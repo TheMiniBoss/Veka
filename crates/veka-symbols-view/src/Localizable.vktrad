@@ -224,6 +224,16 @@
         }
       }
     },
+    "Category": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Catégorie"
+          }
+        }
+      }
+    },
     "Charts": {
       "localizations": {
         "fr": {
@@ -564,12 +574,12 @@
         }
       }
     },
-    "Effects": {
+    "Effect": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Effets"
+            "value": "Effet"
           }
         }
       }
@@ -944,6 +954,16 @@
         }
       }
     },
+    "More options": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus d’options"
+          }
+        }
+      }
+    },
     "Move down": {
       "localizations": {
         "fr": {
@@ -1054,12 +1074,22 @@
         }
       }
     },
-    "No variable layers: Draw fills its outline instead (see Variable on the left).": {
+    "No variable layers: Draw fills its outline instead (see the Variable category).": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pas de calques variables : « Tracé » remplit le contour (voir « Variables » à gauche)."
+            "value": "Pas de calques variables : « Tracé » remplit le contour (voir la catégorie « Variables »)."
+          }
+        }
+      }
+    },
+    "None": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun"
           }
         }
       }
@@ -1154,6 +1184,16 @@
         }
       }
     },
+    "Rotation": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rotation"
+          }
+        }
+      }
+    },
     "Save": {
       "localizations": {
         "fr": {
@@ -1234,6 +1274,16 @@
         }
       }
     },
+    "Size": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taille"
+          }
+        }
+      }
+    },
     "Small": {
       "localizations": {
         "fr": {
@@ -1244,12 +1294,12 @@
         }
       }
     },
-    "Speed %@×": {
+    "Speed": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vitesse %@×"
+            "value": "Vitesse"
           }
         }
       }
@@ -1326,6 +1376,16 @@
     },
     "Text": {
       "localizations": {}
+    },
+    "Value": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valeur"
+          }
+        }
+      }
     },
     "Variable": {
       "localizations": {

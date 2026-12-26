@@ -1,4 +1,4 @@
-// Veka, the hub: the recent projects and the installed versions of Veka Editor. Run it with
+// Veka, the hub: the recent projects, the Library and the settings of Veka. Run it with
 // `cargo run -p veka-hub` (its translations are in `Localizable.vktrad`).
 
 func validName(value: String) -> Bool {
@@ -16,10 +16,10 @@ view App {
     @State var tool = ""
     // A project the system asks to open while Veka runs (a double-click on macOS).
     let launched = launchFiles()
-    let veka = hubState().update
+    let update = hubState().update
 
     // A tool takes the whole window: it needs the room.
-    VStack {
+    VStack(spacing: 0) {
         if tool == "symbols" {
             SymbolsTool()
                 .on(close) { tool = "" }
@@ -29,54 +29,53 @@ view App {
                 .on(close) { tool = "" }
                 .transition(.scale(0.96).combined(with: .opacity))
         } else {
-            NavigationSplitView {
-                VStack(alignment: .leading, spacing: .small) {
-                    List(selection: $page) {
-                        Label("Projects", systemImage: "folder").tag("projects")
-                        Label("Installs", systemImage: "square.and.arrow.down").tag("installs")
-                        Label("Library", systemImage: "puzzlepiece").tag("library")
-                        Label("Learn", systemImage: "book").tag("learn")
-                        Label("Tools", systemImage: "wrench.and.screwdriver").tag("tools")
+            VStack(spacing: 0) {
+                // The three places of Veka in the middle; at the end, an update when there is one, and the settings.
+                ZStack {
+                    Picker("", selection: $page) {
+                        Text("Projects").tag("projects")
+                        Text("Library").tag("library")
+                        Text("Learn").tag("learn")
                     }
-                    if veka.state != "none" {
-                        VStack(alignment: .leading, spacing: .xs) {
-                            if veka.state == "available" {
-                                Text("Veka \(veka.version) is available").font(.footnote)
-                                Button("Update and restart") { let updating = hubUpdate() }
-                            } else if veka.state == "downloading" {
-                                ProgressView("Updating Veka…")
-                            } else {
-                                Text("Couldn't update Veka.").font(.footnote).foregroundStyle(.danger)
-                                Text(veka.message).font(.footnote).foregroundStyle(.Foreground.secondary)
-                                Button("Retry") { let updating = hubUpdate() }
-                            }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    HStack(spacing: .small) {
+                        Spacer()
+                        if update.state == "available" {
+                            Button("Update", systemImage: "arrow.down.circle") { let updating = hubUpdate() }
+                                .help("Veka \(update.version) is available")
+                                .transition(.scale(0.96).combined(with: .opacity))
+                        } else if update.state == "downloading" {
+                            ProgressView("Updating Veka…")
+                        } else if update.state == "error" {
+                            Button("Retry the update", systemImage: "exclamationmark.triangle") { let updating = hubUpdate() }
+                                .help(update.message)
                         }
-                        .padding(.small)
+                        Button("Settings", systemImage: "gearshape") { page = page == "settings" ? "projects" : "settings" }
+                            .labelStyle(.iconOnly)
+                            .help("Settings")
                     }
-                    Text("Veka \(appVersion())")
-                        .font(.footnote)
-                        .foregroundStyle(.Foreground.secondary)
-                        .padding(.small)
+                    .animation(.snappy, value: update.state)
                 }
-                .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 260)
-
-                if page == "installs" {
-                    Installs()
-                } else if page == "library" {
-                    Library(selected: package)
-                        .on(choose) { id in package = id }
-                } else if page == "learn" {
-                    // Veka Documentation: the guides, the Guidelines and the reference, searchable.
-                    PluginView(name: "hub.Documentation")
-                } else if page == "tools" {
-                    Tools()
-                        .on(openSymbols) { tool = "symbols" }
-                        .on(openIcons) { tool = "icons" }
-                } else {
-                    Projects()
-                        .on(showInstalls) { page = "installs" }
-                        .on(showLearn) { page = "learn" }
+                .padding(.small)
+                VStack(spacing: 0) {
+                    if page == "settings" {
+                        Settings()
+                    } else if page == "library" {
+                        Library(selected: package)
+                            .on(choose) { id in package = id }
+                            .on(openTool) { name in tool = name }
+                    } else if page == "learn" {
+                        // Veka Documentation: the guides, the Guidelines and the reference, searchable.
+                        PluginView(name: "hub.Documentation")
+                    } else {
+                        Projects()
+                            .on(showLearn) { page = "learn" }
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .id(page)
+                .transition(.asymmetric(insertion: .opacity, removal: .identity))
             }
             .transition(.opacity)
         }
@@ -85,6 +84,7 @@ view App {
     .background(.WindowBackground)
     // A tool grows from the page, and goes back to it.
     .animation(.smooth, value: tool)
+    .animation(.quick, value: page)
     // Learn shows the wiki of a project only when it was opened from that project.
     .onChange(of: page) { shown in
         if shown != "learn" {
@@ -123,138 +123,152 @@ view App {
 }
 
 view Projects {
-    @Event showInstalls
     @Event showLearn
     @State var query = ""
     @State var showNew = false
-    @State var newName = "MyApp"
+    @State var newName = ""
     @State var newEditor = ""
+    @State var newProblem = ""
+    // Whether the first project comes next, once the editor is installed.
+    @State var starting = false
     @State var problem = ""
     @State var showProblem = false
 
     let hub = hubState()
     let shown = hub.projects.filter { p in p.name.lowercased().contains(query.trimmed().lowercased()) }
+    let editor = hub.parts.first
+    let editorCount = hub.editors.count
 
     VStack(alignment: .leading, spacing: .medium) {
-        HStack(spacing: .small) {
-            Text("Projects").font(.largeTitle)
-            Spacer()
-            Button("Open…") {
-                let chosen = openFileDialog(["veka"], String(localized: "Open a Veka project"))
-                if chosen != "" {
-                    problem = hubOpen(chosen, "")
-                    showProblem = problem != ""
+        if hub.welcome {
+            // The first launch: the editor is offered, not required.
+            VStack(spacing: .medium) {
+                Spacer()
+                SystemImage("cube")
+                    .font(size: 44)
+                    .foregroundStyle(.white)
+                    .frame(width: 92, height: 92)
+                    .background(LinearGradient(colors: [rgb(0.04, 0.38, 0.86), rgb(0.04, 0.58, 0.72)], from: .topLeading, to: .bottomTrailing))
+                    .cornerRadius(24)
+                Text("Welcome to Veka").font(.largeTitle)
+                Text("Install Veka Editor to design and build apps. You don't need it for the tools, the documentation, or to code in Rust, C or C++.")
+                    .foregroundStyle(.Foreground.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 440)
+                InstallEditor(title: String(localized: "Install Veka Editor"), main: true)
+                    .on(started) { starting = true }
+                // Always there, whatever the download does.
+                Button("Continue without the editor") {
+                    starting = false
+                    let skipped = hubSkipEditor()
                 }
+                    .help("You can install it later, in the settings.")
+                Spacer()
             }
-            Button("New project…") {
-                newEditor = hub.editors.count > 0 ? hub.editors.first.id : ""
-                showNew = true
-            }
-            .buttonStyle(.prominent)
-        }
-        if hub.editors.count == 0 {
-            GroupBox {
-                HStack(spacing: .small) {
-                    SystemImage("square.and.arrow.down")
-                    Text("Install Veka Editor to open your projects.")
-                    Spacer()
-                    Button("Go to Installs") { emit showInstalls }
-                }
-            }
-        }
-        if hub.projects.count == 0 {
-            Spacer()
-            ContentUnavailableView(title: "No projects yet", systemImage: "folder", description: "Create an app, or open a .veka project you already have.")
-            Spacer()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .transition(.opacity)
         } else {
-            TextField("Search projects", text: $query)
-            ScrollView {
-                VStack(alignment: .leading, spacing: .xs) {
-                    ForEach(shown) { p in
-                        GroupBox {
-                            HStack(spacing: .medium) {
-                                SystemImage(p.missing ? "exclamationmark.triangle" : "app")
-                                    .font(.title2)
-                                VStack(alignment: .leading, spacing: .xxs) {
-                                    Text(p.name).font(.headline)
-                                    Text(p.folder).font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(1)
-                                    if p.missing {
-                                        Text("Moved or deleted").font(.footnote).foregroundStyle(.danger)
-                                    } else if p.removed != "" {
-                                        Text("\(p.removed) isn't installed anymore").font(.footnote)
-                                    }
-                                }
-                                Spacer()
-                                if p.hours < 1 {
-                                    Text("Just now").font(.footnote).foregroundStyle(.Foreground.secondary)
-                                } else if p.hours < 24 {
-                                    Text("\(p.hours) hours ago").font(.footnote).foregroundStyle(.Foreground.secondary)
-                                } else {
-                                    Text("\(p.hours / 24) days ago").font(.footnote).foregroundStyle(.Foreground.secondary)
-                                }
-                                if p.missing || p.editor == "" {
-                                    Text("")
-                                } else if hub.editors.count > 1 {
-                                    Menu(p.editor == "dev" ? String(localized: "Development build") : p.version) {
-                                        ForEach(hub.editors) { e in
-                                            Button(e.dev ? String(localized: "Development build") : e.version) {
-                                                problem = hubOpen(p.path, e.id)
-                                                showProblem = problem != ""
-                                            }
-                                        }
-                                    }
-                                    .help("Open with another version")
-                                } else {
-                                    Text(p.editor == "dev" ? String(localized: "Development build") : p.version).font(.footnote)
-                                }
-                                Button("Open") {
-                                    problem = hubOpen(p.path, "")
+            HStack(spacing: .small) {
+                Text("Projects").font(.largeTitle)
+                Spacer()
+                // A search is useful once the projects no longer fit at a glance.
+                if hub.projects.count > 6 {
+                    TextField("Search projects", text: $query).frame(maxWidth: 220)
+                }
+                Button("Open…") {
+                    let chosen = openFileDialog(["veka"], String(localized: "Open a Veka project"))
+                    if chosen != "" {
+                        problem = hubOpen(chosen, "")
+                        showProblem = problem != ""
+                    }
+                }
+                Button("New project", systemImage: "plus") {
+                    newName = hub.new.name
+                    newEditor = editorCount > 0 ? hub.editors.first.id : ""
+                    newProblem = ""
+                    showNew = true
+                }
+                .buttonStyle(.prominent)
+            }
+            // Only once there is something to open with it.
+            if editorCount == 0 && hub.projects.count > 0 {
+                GroupBox {
+                    HStack(spacing: .small) {
+                        SystemImage("square.and.arrow.down")
+                        Text("Install Veka Editor to open your projects.")
+                        Spacer()
+                        InstallEditor(title: String(localized: "Install"))
+                    }
+                }
+            }
+            if hub.projects.count == 0 {
+                Spacer()
+                ContentUnavailableView(title: "No projects yet", systemImage: "folder", description: "Create an app, or open a .veka project you already have.")
+                Spacer()
+            } else if shown.count == 0 {
+                Spacer()
+                ContentUnavailableView(search: query.trimmed())
+                Spacer()
+            } else {
+                ScrollView {
+                    LazyVGrid(adaptive: 230, spacing: 16, columnSpacing: 16) {
+                        ForEach(shown) { p in
+                            ProjectCard(project: p, editors: hub.editors)
+                                .on(open) { editor in
+                                    problem = hubOpen(p.path, editor)
                                     showProblem = problem != ""
                                 }
-                                .disabled(p.missing || hub.editors.count == 0)
-                                Menu("More", systemImage: "ellipsis") {
-                                    Button("Project Wiki") {
-                                        problem = hubWiki(p.path)
-                                        showProblem = problem != ""
-                                        if problem == "" {
-                                            emit showLearn
-                                        }
-                                    }
-                                    .disabled(p.missing)
-                                    Button("Show in folder") {
-                                        problem = hubReveal(p.path)
-                                        showProblem = problem != ""
-                                    }
-                                    .disabled(p.missing)
-                                    Button("Remove from the list") {
-                                        problem = hubForget(p.path)
-                                        showProblem = problem != ""
+                                .on(wiki) {
+                                    problem = hubWiki(p.path)
+                                    showProblem = problem != ""
+                                    if problem == "" {
+                                        emit showLearn
                                     }
                                 }
-                                .labelStyle(.iconOnly)
-                                .help("More")
-                            }
+                                .on(failed) { why in
+                                    problem = why
+                                    showProblem = problem != ""
+                                }
+                                // A card is its project, not its place: its open menu never moves to another one.
+                                .id(p.path)
+                                .transition(.scale(0.96).combined(with: .opacity))
                         }
-                        // A row is its project, not its place: its open menu never moves to another one.
-                        .id(p.path)
-                        .transition(.scale(0.96).combined(with: .opacity))
                     }
-                    if shown.count == 0 {
-                        ContentUnavailableView(search: query.trimmed())
-                    }
+                    .animation(.snappy, value: shown.count)
+                    // Room for a card that swells.
+                    .padding(6)
                 }
-                .animation(.snappy, value: shown.count)
             }
         }
     }
-    .padding(.large)
-    // New project: its name and version, then where to put it.
+    .padding(horizontal: .xl, vertical: .medium)
+    .animation(.smooth, value: editorCount)
+    .onChange(of: editorCount) { n in
+        if starting && n > 0 {
+            starting = false
+            newName = hub.new.name
+            newEditor = ""
+            newProblem = ""
+            showNew = true
+        }
+    }
+    // New project: its name is enough, the rest has a value that can be changed.
     .sheet(isPresented: $showNew) {
         VStack(alignment: .leading, spacing: .medium) {
             Text("New project").font(.headline)
-            Text("App name")
             TextField("Project name", text: $newName)
-            if hub.editors.count > 1 {
+                .accessibilityLabel("Project name")
+            HStack(spacing: .small) {
+                Text("In \(hub.new.shown)").font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(1).help(hub.new.folder)
+                Spacer()
+                Button("Change…") {
+                    let folder = chooseFolderDialog(String(localized: "Where should the project be created?"))
+                    if folder != "" {
+                        newProblem = hubNewFolder(folder)
+                    }
+                }
+            }
+            if editorCount > 1 {
                 Picker("Editor version", selection: $newEditor) {
                     ForEach(hub.editors) { e in
                         Text(e.dev ? String(localized: "Development build") : e.version).tag(e.id)
@@ -262,21 +276,19 @@ view Projects {
                 }
                 .pickerStyle(.menu)
             }
-            if validName(newName) {
-                Text("Choose where to create the project next.").font(.footnote)
-            } else {
-                Text("Enter an app name without a path.").font(.footnote)
+            if newName != "" && !validName(newName) {
+                Text("Enter an app name without a path.").font(.footnote).foregroundStyle(.danger)
+            } else if newProblem != "" {
+                Text(String(localized: newProblem)).font(.footnote).foregroundStyle(.danger)
             }
             ActionRow {
                 Button("Cancel", role: .cancel) { showNew = false }
                     .keyboardShortcut(.cancelAction)
-                Button("Choose location…", role: .primary) {
+                Button("Create", role: .primary) {
                     if validName(newName) {
-                        let folder = chooseFolderDialog(String(localized: "Where should the project be created?"))
-                        if folder != "" {
+                        newProblem = hubNew(hub.new.folder, newName, newEditor)
+                        if newProblem == "" {
                             showNew = false
-                            problem = hubNew(folder, newName, newEditor)
-                            showProblem = problem != ""
                         }
                     }
                 }
@@ -292,53 +304,143 @@ view Projects {
     }
 }
 
-// A tool's card opens it wherever it's pressed, and swells under the press.
-view Tools {
-    @Event openSymbols
-    @Event openIcons
+// A project: a click anywhere opens it, and the card swells while its editor starts.
+view ProjectCard {
+    @Param var project
+    @Param var editors
+    @Event open(String)
+    @Event wiki
+    @Event failed(String)
 
-    VStack(alignment: .leading, spacing: .medium) {
-        Text("Tools").font(.largeTitle)
-        HStack(spacing: .medium) {
-            SystemImage("star").font(.title2)
+    // The cover of a project without an icon: always the same for a name.
+    let covers = [
+        [rgb(0.07, 0.4, 0.8), rgb(0.2, 0.68, 0.78)],
+        [rgb(0.78, 0.29, 0.2), rgb(0.9, 0.6, 0.22)],
+        [rgb(0.36, 0.24, 0.73), rgb(0.7, 0.33, 0.62)],
+        [rgb(0.08, 0.46, 0.38), rgb(0.35, 0.66, 0.35)],
+        [rgb(0.7, 0.19, 0.42), rgb(0.9, 0.47, 0.42)],
+        [rgb(0.2, 0.28, 0.45), rgb(0.38, 0.52, 0.7)]
+    ]
+    let ready = !project.missing && editors.count > 0 && !project.opening
+
+    VStack(alignment: .leading, spacing: 0) {
+        ZStack {
+            if project.missing {
+                SystemImage("exclamationmark.triangle").font(size: 40).foregroundStyle(.Foreground.secondary)
+            } else if project.hasIcon {
+                Image(project.icon).resizable().frame(width: 84, height: 84)
+            } else {
+                Text(project.letter).font(size: 52).foregroundStyle(.white)
+            }
+        }
+        .accessibilityHidden(true)
+        .frame(maxWidth: .infinity)
+        .frame(height: 128)
+        .background(LinearGradient(colors: project.missing ? [.gray.opacity(0.3), .gray.opacity(0.3)] : covers[project.cover], from: .topLeading, to: .bottomTrailing))
+        HStack(spacing: .small) {
             VStack(alignment: .leading, spacing: .xxs) {
-                Text("Symbols").font(.headline)
-                Text("Pick a symbol, set its weight and colors, try its effects and copy its code.")
-                    .font(.footnote)
-                    .foregroundStyle(.Foreground.secondary)
+                // The name is the button the keyboard and screen readers find.
+                // Its margin goes, so the name lines up with the text under it.
+                Button(project.name) { emit open("") }
+                    .buttonStyle(.plain)
+                    .tint(.Foreground)
+                    .offset(x: -14)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .disabled(!ready)
+                if project.missing {
+                    Text("Moved or deleted").font(.footnote).foregroundStyle(.danger)
+                } else if project.opening {
+                    Text("Opening…").font(.footnote).foregroundStyle(.Foreground.secondary)
+                } else if project.removed != "" {
+                    Text("\(project.removed) isn't installed anymore").font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(1)
+                } else if project.hours < 1 {
+                    Text("Just now").font(.footnote).foregroundStyle(.Foreground.secondary)
+                } else if project.hours < 24 {
+                    Text("\(project.hours) hours ago").font(.footnote).foregroundStyle(.Foreground.secondary)
+                } else {
+                    Text("\(project.hours / 24) days ago").font(.footnote).foregroundStyle(.Foreground.secondary)
+                }
             }
             Spacer()
-            Button("Open") { emit openSymbols }
-        }
-        .padding(.medium)
-        .material(.abstractWaves(chroma: .monochrome, speed: 0, refraction: 0, cornerRadius: 16, elastic: true))
-        .onTapGesture { emit openSymbols }
-        HStack(spacing: .medium) {
-            SystemImage("square.dashed").font(.title2)
-            VStack(alignment: .leading, spacing: .xxs) {
-                Text("Icon Creator").font(.headline)
-                Text("Make your app's icon from a background and layers, with a Liquid Glass look, for macOS and Windows.")
-                    .font(.footnote)
-                    .foregroundStyle(.Foreground.secondary)
+            Menu("More", systemImage: "ellipsis") {
+                if editors.count > 1 && !project.missing {
+                    Menu("Open with") {
+                        ForEach(editors) { e in
+                            Button(e.dev ? String(localized: "Development build") : e.version) { emit open(e.id) }
+                        }
+                    }
+                }
+                Button("Project Wiki") { emit wiki }
+                    .disabled(project.missing)
+                Button("Show in folder") { emit failed(hubReveal(project.path)) }
+                    .disabled(project.missing)
+                Button("Remove from the list") { emit failed(hubForget(project.path)) }
             }
-            Spacer()
-            Button("Open") { emit openIcons }
+            .labelStyle(.iconOnly)
+            .help("More")
         }
         .padding(.medium)
-        .material(.abstractWaves(chroma: .monochrome, speed: 0, refraction: 0, cornerRadius: 16, elastic: true))
-        .onTapGesture { emit openIcons }
-        Spacer()
     }
-    .padding(.large)
+    .cornerRadius(.large)
+    .material(.abstractWaves(chroma: .monochrome, speed: 0, refraction: 0, cornerRadius: 16, elastic: true))
+    .help(project.path)
+    .scaleEffect(project.opening ? 1.03 : 1)
+    .animation(.bouncy, value: project.opening)
+    .onTapGesture {
+        if ready {
+            emit open("")
+        }
+    }
 }
 
-// The Symbols tool, with its way back to the Tools page.
+// Installs Veka Editor in place: the button, its progress, or what went wrong.
+view InstallEditor {
+    @Param var title: String
+    // The main action of its page.
+    @Param var main = false
+    @Event started
+    let hub = hubState()
+    let editor = hub.parts.first
+    let release = hub.release
+
+    VStack(spacing: .small) {
+        if editor.state == "downloading" {
+            ProgressView("Downloading…", value: editor.progress, total: 1.0)
+                .frame(width: 220)
+        } else if editor.state == "installing" {
+            ProgressView("Installing…")
+        } else if release.state == "checking" || release.state == "idle" {
+            ProgressView("Looking for the latest version…")
+        } else if release.state == "error" {
+            Text("Couldn't look for new versions.")
+            Text(release.message).font(.footnote).foregroundStyle(.Foreground.secondary)
+            Button("Retry") { let checking = hubCheck() }
+        } else if editor.available {
+            if editor.state == "error" {
+                Text("Couldn't install it. Your installed versions haven't changed.").foregroundStyle(.danger)
+                Text(editor.message).font(.footnote).foregroundStyle(.Foreground.secondary)
+            }
+            Button(editor.state == "error" ? String(localized: "Retry") : title) {
+                emit started
+                let installing = hubInstall("editor")
+            }
+            .buttonStyle(main ? .prominent : .automatic)
+        } else {
+            Text("There is nothing to download yet.")
+            Link("Open the downloads page", destination: hub.releasesPage)
+        }
+    }
+    .animation(.snappy, value: editor.state)
+}
+
+// The Symbols tool, with its way back to the Library.
 view SymbolsTool {
     @Event close
 
     VStack(spacing: .xxs) {
         HStack(spacing: .small) {
-            Button("Tools", systemImage: "chevron.left") { emit close }
+            Button("Library", systemImage: "chevron.left") { emit close }
             Text("Symbols").font(.headline)
             Spacer()
         }
@@ -349,13 +451,13 @@ view SymbolsTool {
     }
 }
 
-// Icon Creator, with its way back to the Tools page.
+// Icon Creator, with its way back to the Library.
 view IconTool {
     @Event close
 
     VStack(spacing: .xxs) {
         HStack(spacing: .small) {
-            Button("Tools", systemImage: "chevron.left") { emit close }
+            Button("Library", systemImage: "chevron.left") { emit close }
             Text("Icon Creator").font(.headline)
             Spacer()
         }
@@ -364,6 +466,38 @@ view IconTool {
         PluginView(name: "hub.IconCreator")
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+}
+
+// A row of the Library: a click anywhere opens it, and it swells under the press. Its name is the button the
+// keyboard and screen readers find.
+view LibraryRow {
+    @Param var title: String
+    @Param var detail: String
+    @Param var symbol: String
+    @Event open
+    @Slot action
+
+    HStack(spacing: .medium) {
+        SystemImage(symbol)
+            .font(.title2)
+            .foregroundStyle(.white)
+            .frame(width: 40, height: 40)
+            .background(LinearGradient(colors: [rgb(0.04, 0.38, 0.86), rgb(0.04, 0.55, 0.7)], from: .topLeading, to: .bottomTrailing))
+            .cornerRadius(11)
+        VStack(alignment: .leading, spacing: .xxs) {
+            Button(title) { emit open }
+                .buttonStyle(.plain)
+                .tint(.Foreground)
+                .offset(x: -14)
+                .font(.headline)
+            Text(detail).font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(2)
+        }
+        Spacer()
+        Slot(action)
+    }
+    .padding(.medium)
+    .material(.abstractWaves(chroma: .monochrome, speed: 0, refraction: 0, cornerRadius: 16, elastic: true))
+    .onTapGesture { emit open }
 }
 
 // What a package's row and page offer: a plugin installs in Veka Editor, an add-on goes into a project.
@@ -403,8 +537,8 @@ view Library {
     // The package shown ("" for the list), chosen with `choose`.
     @Param var selected: String = ""
     @Event choose(String)
+    @Event openTool(String)
     @State var query = ""
-    @State var category = "All"
     @State var problem = ""
     @State var showProblem = false
     @State var removing = ""
@@ -419,17 +553,18 @@ view Library {
 
     let library = libraryState()
     let needle = query.trimmed().lowercased()
-    let found = library.packages.filter { p in p.name.lowercased().contains(needle) || p.description.lowercased().contains(needle) || p.id.contains(needle) }
-    // The categories that hold something, and the ones shown.
-    let categories = library.categories.filter { c in library.packages.contains { p in p.category == c } }
-    let shown = categories.filter { c in (category == "All" || category == c) && found.contains { p in p.category == c } }
+    let found = library.packages.filter { p in p.name.lowercased().contains(needle) || p.description.lowercased().contains(needle) || p.id.contains(needle) || String(localized: p.category).lowercased().contains(needle) }
+    let iconTitle = String(localized: "Icon Creator")
+    let iconDetail = String(localized: "Your app's icon, for macOS and Windows")
+    let symbolsTitle = String(localized: "Symbols")
+    let symbolsDetail = String(localized: "Pick a symbol, change its look, copy its code")
+    let showIcons = iconTitle.lowercased().contains(needle) || iconDetail.lowercased().contains(needle)
+    let showSymbols = symbolsTitle.lowercased().contains(needle) || symbolsDetail.lowercased().contains(needle)
     let chosen = library.packages.filter { p in p.id == selected }
     let added = library.packages.filter { p in p.id == adding }
     let projects = showProjects ? hubState().projects.filter { p in !p.missing } : []
 
-    GeometryReader { area in
-        // Beside the packages when there is room, else in a menu.
-        let wide = area.size.width >= 700
+    VStack(spacing: 0) {
         ScrollView {
             VStack(alignment: .leading, spacing: .medium) {
                 if selected != "" {
@@ -440,7 +575,6 @@ view Library {
                             let p = chosen.first
                             HStack(spacing: .medium) {
                                 SystemImage(p.kind == "plugin" ? "puzzlepiece" : "shippingbox").font(.largeTitle)
-                                    .matchedGeometryEffect(id: p.id)
                                 VStack(alignment: .leading, spacing: .xxs) {
                                     Text(p.name).font(.largeTitle)
                                     Text(p.kind == "plugin" ? String(localized: "Plugin") : String(localized: "Add-on")).font(.footnote).foregroundStyle(.Foreground.secondary)
@@ -520,13 +654,30 @@ view Library {
                         HStack(spacing: .small) {
                             Text("Library").font(.largeTitle)
                             Spacer()
+                            TextField("Search the Library", text: $query).frame(maxWidth: 240)
                             Button("Refresh", systemImage: "arrow.clockwise") { let started = libraryRefresh() }
+                                .labelStyle(.iconOnly)
+                                .help("Refresh")
                                 .disabled(library.state == "loading")
                                 .symbolEffect(.rotate, isActive: library.state == "loading")
                         }
-                        Text("Install plugins in Veka Editor, and add add-ons to your projects. Free, and reviewed before they are listed.")
-                            .foregroundStyle(.Foreground.secondary)
-                        TextField("Search the Library", text: $query)
+                        if showIcons || showSymbols {
+                            VStack(alignment: .leading, spacing: .small) {
+                                Text("Tools").font(.headline)
+                                if showIcons {
+                                    LibraryRow(title: iconTitle, detail: iconDetail, symbol: "photo") {
+                                        SystemImage("chevron.right")
+                                    }
+                                    .on(open) { emit openTool("icons") }
+                                }
+                                if showSymbols {
+                                    LibraryRow(title: symbolsTitle, detail: symbolsDetail, symbol: "star") {
+                                        SystemImage("chevron.right")
+                                    }
+                                    .on(open) { emit openTool("symbols") }
+                                }
+                            }
+                        }
                         if library.state == "error" {
                             Text("Couldn't reach the Library. Your installed packages still work.")
                             Text(library.message).font(.footnote).foregroundStyle(.Foreground.secondary)
@@ -534,83 +685,44 @@ view Library {
                         } else if library.state == "loading" && library.packages.count == 0 {
                             ProgressView("Loading the Library…")
                         }
-                        if !wide && categories.count > 0 {
-                            Picker("Category", selection: $category) {
-                                Text("All").tag("All")
-                                ForEach(categories) { c in
-                                    Text(String(localized: c)).tag(c)
-                                }
-                            }
-                            .pickerStyle(.menu)
-                        }
-                        HStack(alignment: .top, spacing: .medium) {
-                            if wide && categories.count > 0 {
-                                List(selection: $category) {
-                                    Text("All").tag("All")
-                                    ForEach(categories) { c in
-                                        Text(String(localized: c)).tag(c)
-                                    }
-                                }
-                                .listStyle(.sidebar)
-                                .accessibilityLabel("Categories")
-                                .frame(width: 180)
-                            }
-                            VStack(alignment: .leading, spacing: .medium) {
-                                ForEach(shown) { c in
-                                    VStack(alignment: .leading, spacing: .small) {
-                                        Text(String(localized: c)).font(.headline)
-                                        ForEach(found.filter { p in p.category == c }) { p in
-                                            GroupBox {
-                                                HStack(spacing: .medium) {
-                                                    SystemImage(p.kind == "plugin" ? "puzzlepiece" : "shippingbox").font(.title2)
-                                                        .matchedGeometryEffect(id: p.id)
-                                                    VStack(alignment: .leading, spacing: .xxs) {
-                                                        Text(p.name).font(.headline)
-                                                        Text(p.description).font(.footnote).foregroundStyle(.Foreground.secondary).lineLimit(2)
-                                                        if p.error != "" && !showProjects {
-                                                            Text(String(localized: p.error)).font(.footnote).foregroundStyle(.danger)
-                                                        }
-                                                    }
-                                                    Spacer()
-                                                    PackageAction(package: p)
-                                                        .on(install) {
-                                                            if p.kind == "plugin" && p.installed == "" {
-                                                                installing = p.id
-                                                                installingName = p.name
-                                                                showPlugin = true
-                                                            } else {
-                                                                let started = libraryInstall(p.id)
-                                                            }
-                                                        }
-                                                        .on(add) {
-                                                            adding = p.id
-                                                            showProjects = true
-                                                        }
-                                                    Button("Details") { emit choose(p.id) }
+                        if found.count > 0 {
+                            VStack(alignment: .leading, spacing: .small) {
+                                Text("Add-ons and plugins").font(.headline)
+                                ForEach(found) { p in
+                                    LibraryRow(title: p.name, detail: p.error != "" && !showProjects ? String(localized: p.error) : p.description, symbol: p.kind == "plugin" ? "puzzlepiece" : "shippingbox") {
+                                        PackageAction(package: p)
+                                            .on(install) {
+                                                if p.kind == "plugin" && p.installed == "" {
+                                                    installing = p.id
+                                                    installingName = p.name
+                                                    showPlugin = true
+                                                } else {
+                                                    let started = libraryInstall(p.id)
                                                 }
                                             }
-                                            .id(p.id)
-                                        }
+                                            .on(add) {
+                                                adding = p.id
+                                                showProjects = true
+                                            }
                                     }
-                                }
-                                if shown.count == 0 && needle != "" {
-                                    ContentUnavailableView(search: query.trimmed())
-                                } else if shown.count == 0 && library.state == "ready" {
-                                    ContentUnavailableView(title: "No packages yet", systemImage: "puzzlepiece", description: "Packages appear here once they are listed.")
+                                    .on(open) { emit choose(p.id) }
+                                    .id(p.id)
+                                    .transition(.scale(0.96).combined(with: .opacity))
                                 }
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        } else if needle != "" && !showIcons && !showSymbols {
+                            ContentUnavailableView(search: query.trimmed())
                         }
                     }
+                    .animation(.snappy, value: found.count)
                     .id("list")
                     .transition(.asymmetric(insertion: .opacity, removal: .identity))
                 }
             }
-            .padding(.large)
+            .padding(horizontal: .xl, vertical: .medium)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
-    // The card's symbol moves to the page of its package, and back.
     .animation(.smooth, value: selected)
     // An add-on goes into a project: which one, then what the add-on asks for.
     .sheet(isPresented: $showProjects) {
@@ -619,7 +731,7 @@ view Library {
                 let p = added.first
                 Text("Add \(p.name) to a project").font(.headline)
                 if projects.count == 0 {
-                    ContentUnavailableView(title: "No projects yet", systemImage: "folder", description: "Create or open a project first, on the Projects page.")
+                    ContentUnavailableView(title: "No projects yet", systemImage: "folder", description: "Create or open a project first.")
                 }
                 ScrollView {
                     VStack(alignment: .leading, spacing: .xs) {
@@ -698,7 +810,7 @@ view Library {
     }
 }
 
-view Installs {
+view Settings {
     @State var problem = ""
     @State var showProblem = false
     @State var removingPart = ""
@@ -706,147 +818,174 @@ view Installs {
     @State var removingTitle = ""
     @State var showRemove = false
     @State var showNotes = false
+    @State var showVersions = false
     @State var noteKind = ""
 
     let hub = hubState()
     let release = hub.release
+    let update = hub.update
+    let editor = hub.parts.first
     // The kind of notes shown: the chosen one, or the first there is.
     let kinds = hub.notes.sections.map { s in s.kind }
     let kind = kinds.contains(noteKind) ? noteKind : kinds.count > 0 ? kinds.first : ""
 
     ScrollView {
         VStack(alignment: .leading, spacing: .medium) {
-            HStack(spacing: .small) {
-                Text("Installs").font(.largeTitle)
-                Spacer()
-                if release.state == "ready" {
-                    Button("Check for new versions") { let checking = hubCheck() }
-                }
-            }
-
-            Text("Latest version").font(.headline)
-            GroupBox {
-                VStack(alignment: .leading, spacing: .small) {
-                    if release.state == "dev" {
-                        Text("This is a development build of Veka: it opens projects with the editor built next to it.")
-                    } else if release.state == "checking" || release.state == "idle" {
-                        ProgressView("Looking for the latest version…")
-                    } else if release.state == "error" {
-                        Text("Couldn't look for new versions. Your installed versions still work.")
-                        Text(release.message).font(.footnote).foregroundStyle(.Foreground.secondary)
-                        HStack(spacing: .small) {
-                            Button("Retry") { let checking = hubCheck() }
-                            Link("Open the downloads page", destination: hub.releasesPage)
-                        }
-                    } else if release.version == "" {
-                        Text("There is nothing to download yet.")
-                        Link("Open the downloads page", destination: hub.releasesPage)
-                    } else {
-                        HStack(spacing: .small) {
-                            Text("Veka \(release.version)").font(.headline)
-                            Spacer()
-                            if release.stable {
-                                Text("Stable release").font(.footnote)
-                            } else {
-                                Text("Test build, with the newest features").font(.footnote)
-                            }
-                        }
-                        ForEach(hub.parts) { p in
-                            Divider()
-                            PartRow(part: p)
-                        }
-                        if kinds.count > 0 {
-                            Divider()
-                            DisclosureGroup("What's new", isExpanded: $showNotes) {
-                                VStack(alignment: .leading, spacing: .small) {
-                                    Text(hub.notes.title).font(.headline)
-                                    Picker("Kind of change", selection: $noteKind) {
-                                        ForEach(kinds) { k in
-                                            Text(String(localized: k)).tag(k)
-                                        }
-                                    }
-                                    .pickerStyle(.segmented)
-                                    ForEach(hub.notes.sections.filter { s in s.kind == kind }) { s in
-                                        ForEach(s.points) { point in
-                                            Text("• \(point)")
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
-            // Rust needs no download: Cargo gets Veka from the line below.
-            GroupBox {
-                VStack(alignment: .leading, spacing: .small) {
-                    HStack(spacing: .medium) {
-                        SystemImage("shippingbox").font(.title2)
-                        VStack(alignment: .leading, spacing: .xxs) {
-                            Text("Rust").font(.headline)
-                            Text("Nothing to install: add this line to Cargo.toml.").font(.footnote)
-                        }
-                        Spacer()
-                        Button("Copy") { setClipboardText(hub.rust) }
-                    }
-                    Text(hub.rust).font(.footnote).foregroundStyle(.Foreground.secondary)
-                    Text("On Windows, it needs the C++ tools of Visual Studio, with “C++ ATL”.")
-                        .font(.footnote)
-                        .foregroundStyle(.Foreground.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
-            Text("Installed versions").font(.headline)
-            if hub.installed.count == 0 {
-                Text("Nothing is installed yet.")
-            }
-            ForEach(hub.installed) { i in
+            Text("Settings").font(.largeTitle)
+            if update.state != "none" {
                 GroupBox {
                     HStack(spacing: .medium) {
-                        SystemImage(i.part == "editor" ? "shippingbox" : i.part == "cli" ? "terminal" : "curlybraces").font(.title2)
+                        SystemImage("arrow.down.circle").font(.title2)
                         VStack(alignment: .leading, spacing: .xxs) {
-                            if i.dev {
-                                Text("Development build").font(.headline)
-                            } else if i.part == "editor" {
-                                Text("Veka Editor \(i.version)").font(.headline)
-                            } else if i.part == "cli" {
-                                Text("Veka command \(i.version)").font(.headline)
-                            } else {
-                                Text("C and C++ SDK \(i.version)").font(.headline)
-                            }
-                            if i.newest {
-                                Text("Newest").font(.footnote)
+                            Text("Veka \(update.version) is available").font(.headline)
+                            if update.state == "error" {
+                                Text("Couldn't update Veka.").font(.footnote).foregroundStyle(.danger)
+                                Text(update.message).font(.footnote).foregroundStyle(.Foreground.secondary)
                             }
                         }
                         Spacer()
-                        Menu("More", systemImage: "ellipsis") {
-                            Button("Show in folder") {
-                                problem = hubReveal(i.folder)
-                                showProblem = problem != ""
+                        if update.state == "downloading" {
+                            ProgressView("Updating Veka…")
+                        } else {
+                            Button(update.state == "error" ? String(localized: "Retry") : String(localized: "Update and restart")) { let updating = hubUpdate() }
+                        }
+                    }
+                }
+            }
+            GroupBox {
+                VStack(alignment: .leading, spacing: .small) {
+                    HStack(spacing: .medium) {
+                        SystemImage("cube").font(.title2)
+                        VStack(alignment: .leading, spacing: .xxs) {
+                            Text(hub.editors.count == 0 || hub.editors.first.dev ? String(localized: "Veka Editor") : "\(String(localized: "Veka Editor")) \(hub.editors.first.version)").font(.headline)
+                            if release.state == "dev" {
+                                Text("Development build: projects open with the editor built next to Veka.").font(.footnote).foregroundStyle(.Foreground.secondary)
+                            } else if release.state == "checking" || release.state == "idle" {
+                                Text("Looking for the latest version…").font(.footnote).foregroundStyle(.Foreground.secondary)
+                            } else if release.state == "error" {
+                                Text("Couldn't look for new versions. Your installed versions still work.").font(.footnote)
+                                Text(release.message).font(.footnote).foregroundStyle(.Foreground.secondary)
+                            } else if editor.installed {
+                                Text("Up to date").font(.footnote).foregroundStyle(.Foreground.secondary)
+                            } else if editor.available {
+                                Text(release.stable ? String(localized: "\(release.version) is available, \(editor.size)") : String(localized: "\(release.version) is available, \(editor.size), a test build")).font(.footnote).foregroundStyle(.Foreground.secondary)
+                            } else {
+                                Text("There is nothing to download yet.").font(.footnote).foregroundStyle(.Foreground.secondary)
                             }
-                            if !i.dev {
-                                Button("Remove…", role: .destructive) {
-                                    removingPart = i.part
-                                    removing = i.id
-                                    removingTitle = i.part == "editor" ? String(localized: "Remove Veka Editor \(i.version)?") : i.part == "cli" ? String(localized: "Remove the veka command \(i.version)?") : String(localized: "Remove the C and C++ SDK \(i.version)?")
-                                    showRemove = true
+                        }
+                        Spacer()
+                        if editor.state == "downloading" {
+                            ProgressView("Downloading…", value: editor.progress, total: 1.0)
+                                .frame(width: 180)
+                        } else if editor.state == "installing" {
+                            ProgressView("Installing…")
+                        } else if release.state == "ready" && editor.available && !editor.installed {
+                            Button(editor.state == "error" ? String(localized: "Retry") : editor.has ? String(localized: "Update") : String(localized: "Install")) { let installing = hubInstall("editor") }
+                                .buttonStyle(.prominent)
+                        } else if release.state == "ready" || release.state == "error" {
+                            Button("Check") { let checking = hubCheck() }
+                                .help("Check for new versions")
+                        }
+                    }
+                    if editor.state == "error" {
+                        Text("Couldn't install it. Your installed versions haven't changed.").foregroundStyle(.danger)
+                        Text(editor.message).font(.footnote).foregroundStyle(.Foreground.secondary)
+                    }
+                    if kinds.count > 0 {
+                        DisclosureGroup("What's new", isExpanded: $showNotes) {
+                            VStack(alignment: .leading, spacing: .small) {
+                                Text(hub.notes.title).font(.headline)
+                                Picker("Kind of change", selection: $noteKind) {
+                                    ForEach(kinds) { k in
+                                        Text(String(localized: k)).tag(k)
+                                    }
+                                }
+                                .pickerStyle(.segmented)
+                                ForEach(hub.notes.sections.filter { s in s.kind == kind }) { s in
+                                    ForEach(s.points) { point in
+                                        Text("• \(point)")
+                                    }
                                 }
                             }
                         }
-                        .labelStyle(.iconOnly)
-                        .help("More")
                     }
                 }
-                // A row is its version, not its place: its open menu never moves to another one.
-                .id("\(i.part) \(i.id)")
-                .transition(.scale(0.96).combined(with: .opacity))
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+
+            Text("For developers").font(.headline)
+            ForEach(hub.parts.filter { p in p.id != "editor" }) { p in
+                PartRow(part: p)
+                    .on(remove) {
+                        removingPart = p.id
+                        removing = ""
+                        removingTitle = p.id == "cli" ? String(localized: "Remove the veka command?") : String(localized: "Remove the C and C++ SDK?")
+                        showRemove = true
+                    }
+                    .id(p.id)
+            }
+            // Rust needs no download: Cargo gets Veka from this line.
+            GroupBox {
+                HStack(spacing: .medium) {
+                    SystemImage("shippingbox").font(.title2)
+                    VStack(alignment: .leading, spacing: .xxs) {
+                        Text("Rust").font(.headline)
+                        Text("Nothing to install: add this line to Cargo.toml.").font(.footnote).foregroundStyle(.Foreground.secondary)
+                    }
+                    Spacer()
+                    Button("Copy") { setClipboardText(hub.rust) }
+                        .help(hub.rust)
+                }
+            }
+            if hub.installed.count > 0 {
+                DisclosureGroup("Installed versions", isExpanded: $showVersions) {
+                    VStack(alignment: .leading, spacing: .small) {
+                        ForEach(hub.installed) { i in
+                            HStack(spacing: .medium) {
+                                VStack(alignment: .leading, spacing: .xxs) {
+                                    if i.dev {
+                                        Text("Development build")
+                                    } else if i.part == "editor" {
+                                        Text("Veka Editor \(i.version)")
+                                    } else if i.part == "cli" {
+                                        Text("Veka command \(i.version)")
+                                    } else {
+                                        Text("C and C++ SDK \(i.version)")
+                                    }
+                                    if i.newest {
+                                        Text("Newest").font(.footnote).foregroundStyle(.Foreground.secondary)
+                                    }
+                                }
+                                Spacer()
+                                Menu("More", systemImage: "ellipsis") {
+                                    Button("Show in folder") {
+                                        problem = hubReveal(i.folder)
+                                        showProblem = problem != ""
+                                    }
+                                    if !i.dev {
+                                        Button("Remove…", role: .destructive) {
+                                            removingPart = i.part
+                                            removing = i.id
+                                            removingTitle = i.part == "editor" ? String(localized: "Remove Veka Editor \(i.version)?") : i.part == "cli" ? String(localized: "Remove the veka command \(i.version)?") : String(localized: "Remove the C and C++ SDK \(i.version)?")
+                                            showRemove = true
+                                        }
+                                    }
+                                }
+                                .labelStyle(.iconOnly)
+                                .help("More")
+                            }
+                            // A row is its version, not its place: its open menu never moves to another one.
+                            .id("\(i.part) \(i.id)")
+                            .transition(.scale(0.96).combined(with: .opacity))
+                        }
+                    }
+                    .animation(.snappy, value: hub.installed.count)
+                }
+            }
+            Text("Veka \(appVersion())").font(.footnote).foregroundStyle(.Foreground.secondary)
         }
-        .padding(.large)
-        .animation(.snappy, value: hub.installed.count)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(horizontal: .xl, vertical: .medium)
     }
     // Removing a version: Cancel on the left, nothing removed by Enter (VG-ALERT-02).
     .alert(removingTitle, isPresented: $showRemove, message: removingPart == "editor" ? String(localized: "Its files are deleted. Your projects stay, and open with the newest version left.") : String(localized: "Its files are deleted. You can install it again.")) {
@@ -861,52 +1000,63 @@ view Installs {
     }
 }
 
-// One part of the latest Release: what it is, and Install, its progress, or Installed.
+// The veka command or the SDK: a switch installs it, or asks to remove it.
 view PartRow {
     @Param var part
+    @Event remove
+    @State var on = part.has
+    let release = hubState().release.state
 
-    VStack(alignment: .leading, spacing: .small) {
-        HStack(spacing: .medium) {
-            SystemImage(part.id == "editor" ? "shippingbox" : part.id == "cli" ? "terminal" : "curlybraces").font(.title2)
-            VStack(alignment: .leading, spacing: .xxs) {
-                if part.id == "editor" {
-                    Text("Veka Editor").font(.headline)
-                    Text("Design and build apps. Comes with the veka command.").font(.footnote)
-                } else if part.id == "cli" {
-                    Text("Veka command").font(.headline)
-                    Text("Run and check .vk apps, without the editor.").font(.footnote)
-                } else {
-                    Text("C and C++ SDK").font(.headline)
-                    Text("veka.h, the libraries and CMake. Also for C#, Unreal and Unity.").font(.footnote)
+    GroupBox {
+        VStack(alignment: .leading, spacing: .small) {
+            HStack(spacing: .medium) {
+                SystemImage(part.id == "cli" ? "terminal" : "curlybraces").font(.title2)
+                VStack(alignment: .leading, spacing: .xxs) {
+                    Text(part.id == "cli" ? String(localized: "Veka command") : String(localized: "C and C++ SDK")).font(.headline)
+                    Text(part.id == "cli" ? String(localized: "Run and check .vk apps, without the editor.") : String(localized: "veka.h, the libraries and CMake. Also for C#, Unreal and Unity.")).font(.footnote).foregroundStyle(.Foreground.secondary)
                 }
-                if part.available {
-                    Text(part.size).font(.footnote).foregroundStyle(.Foreground.secondary)
+                Spacer()
+                if part.state == "downloading" {
+                    ProgressView("Downloading…", value: part.progress, total: 1.0)
+                        .frame(width: 180)
+                } else if part.state == "installing" {
+                    ProgressView("Installing…")
+                } else if !part.has && !part.available {
+                    // No switch that can't be turned on: why it isn't there.
+                    Text(release == "checking" || release == "idle" ? String(localized: "Looking for the latest version…") : release == "error" ? String(localized: "Couldn't look for new versions.") : String(localized: "Not available yet"))
+                        .font(.footnote)
+                        .foregroundStyle(.Foreground.secondary)
+                } else {
+                    if part.has && part.available && !part.installed {
+                        Button("Update") { let installing = hubInstall(part.id) }
+                    } else if !part.has && part.available {
+                        Text(part.size).font(.footnote).foregroundStyle(.Foreground.secondary)
+                    }
+                    Toggle("", isOn: $on)
+                        .accessibilityLabel(part.id == "cli" ? String(localized: "Veka command") : String(localized: "C and C++ SDK"))
                 }
             }
-            Spacer()
-            if part.installed {
-                Label("Installed", systemImage: "checkmark.circle")
-                    .symbolEffect(.bounce, value: part.installed)
-            } else if part.state == "downloading" {
-                ProgressView("Downloading…", value: part.progress, total: 1.0)
-                    .frame(width: 220)
-            } else if part.state == "installing" {
-                ProgressView("Installing…")
-            } else if !part.available {
-                Text("Not in this version").font(.footnote).foregroundStyle(.Foreground.secondary)
-            } else if part.has {
-                Button("Update") { let installing = hubInstall(part.id) }
-            } else if part.id == "editor" {
-                Button("Install") { let installing = hubInstall(part.id) }
-                    .buttonStyle(.prominent)
-            } else {
-                Button("Install") { let installing = hubInstall(part.id) }
+            if part.state == "error" {
+                Text("Couldn't install it. Your installed versions haven't changed.").foregroundStyle(.danger)
+                Text(part.message).font(.footnote).foregroundStyle(.Foreground.secondary)
+                Button("Retry") { let installing = hubInstall(part.id) }
             }
         }
-        if part.state == "error" {
-            Text("Couldn't install it. Your installed versions haven't changed.").foregroundStyle(.danger)
-            Text(part.message).font(.footnote).foregroundStyle(.Foreground.secondary)
-            Button("Retry") { let installing = hubInstall(part.id) }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .onChange(of: on) { wanted in
+        if wanted && !part.has {
+            let installing = hubInstall(part.id)
+        } else if !wanted && part.has {
+            // The switch goes off once the files are gone: until then, it says what is installed.
+            on = true
+            emit remove
+        }
+    }
+    .onChange(of: part.has) { has in on = has }
+    .onChange(of: part.state) { state in
+        if state == "error" {
+            on = part.has
         }
     }
 }

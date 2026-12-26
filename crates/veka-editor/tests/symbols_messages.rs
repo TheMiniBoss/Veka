@@ -77,11 +77,12 @@ fn the_confirmations_of_the_symbols_page_speak_french() {
     }));
     let mut s = Surface::new(program.view(EDITOR_VIEW));
     // Tall enough for the whole layer editor, without scrolling.
-    s.resize(Size::new(1280., 1200.), 1.);
+    s.resize(Size::new(1280., 1600.), 1.);
     frames(&mut s);
 
     click_label(&mut s, "Outils");
     click_label(&mut s, "Symboles");
+    click_label(&mut s, "Plus d’options");
     click_label(&mut s, "Régler les animations");
     click_label(&mut s, "Découpe (en une seule couleur)");
     // The layer editor's own button, on the line of its Revert button.

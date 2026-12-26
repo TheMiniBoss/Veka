@@ -142,7 +142,7 @@ fn found_editor(release: Release) -> Check {
     Check::Ready(vec![(Part::Editor, release)])
 }
 
-/// The field `name` of the part `part` on the Installs page.
+/// The field `name` of the part `part` on the Settings page.
 fn of_part(hub: &Hub, part: Part, name: &str) -> Val {
     items(&field(&hub.state(), "parts"))
         .into_iter()
@@ -206,7 +206,10 @@ fn a_project_opens_with_its_editor_then_the_newest() {
 #[test]
 fn without_an_editor_a_project_is_kept_and_the_reason_said() {
     let f = fixture("none");
-    let problem = f.hub.create(&f.work, "App", "").unwrap_err();
+    // Created, for the veka command or another code editor; opening it needs the editor.
+    f.hub.create(&f.work, "App", "").unwrap();
+    let path = projects::load(&f.data)[0].path.clone();
+    let problem = f.hub.open(&path, "").unwrap_err();
     assert!(problem.contains("Install"), "{problem}");
     assert!(f.launches.borrow().is_empty());
     assert_eq!(projects::load(&f.data).len(), 1);
@@ -394,7 +397,7 @@ fn an_older_installed_part_is_offered_an_update() {
     f.hub.set_release(Check::Ready(vec![(Part::Sdk, new)]));
     assert_eq!(of_part(&f.hub, Part::Sdk, "installed"), Val::Bool(false));
     assert_eq!(of_part(&f.hub, Part::Sdk, "has"), Val::Bool(true));
-    let shown = texts(&f, "installs");
+    let shown = texts(&f, "settings");
     assert!(shown.iter().any(|t| t == "Update"), "{shown:?}");
 }
 
@@ -437,12 +440,14 @@ fn rust_takes_a_line_for_cargo_on_the_release() {
 }
 
 #[test]
-fn the_sidebar_offers_a_newer_veka() {
+fn a_newer_veka_is_offered() {
     let f = fixture("notice");
     install(&f, "0.96.0-261223.1");
-    assert!(!texts(&f, "projects").iter().any(|t| t == "Update and restart"));
+    assert!(!texts(&f, "projects").iter().any(|t| t == "Update"));
     f.hub.set_update(Some(setup_release(&f.work, "0.97.0-261224.1")));
-    let shown = texts(&f, "projects");
+    // On every page, and in full in the settings.
+    assert!(texts(&f, "projects").iter().any(|t| t == "Update"));
+    let shown = texts(&f, "settings");
     assert!(
         shown.iter().any(|t| t == "Veka v0.97 (261224.1) is available"),
         "{shown:?}"
@@ -482,6 +487,20 @@ fn texts_in(f: &Fixture, page: &str, locale: &str) -> Vec<String> {
 
 /// [`texts_in`] with the package a link asks to show.
 fn texts_of(f: &Fixture, page: &str, package: &str, locale: &str) -> Vec<String> {
+    let name = if package.is_empty() {
+        page.to_string()
+    } else {
+        format!("{page}-{}", package.replace('/', "-"))
+    };
+    texts_as(f, page, package, &name, locale)
+}
+
+/// [`texts_in`], written as `name` when the pages are dumped.
+fn texts_named(f: &Fixture, page: &str, name: &str, locale: &str) -> Vec<String> {
+    texts_as(f, page, "", name, locale)
+}
+
+fn texts_as(f: &Fixture, page: &str, package: &str, name: &str, locale: &str) -> Vec<String> {
     clear_string_catalogs();
     add_string_catalog(StringCatalog::parse(STRINGS).unwrap());
     // As on a system in that language (the test thread's own).
@@ -497,11 +516,6 @@ fn texts_of(f: &Fixture, page: &str, package: &str, locale: &str) -> Vec<String>
     s.frame();
     assert!(program.errors().is_empty());
     assert_eq!(Program::take_runtime_error(), None);
-    let name = if package.is_empty() {
-        page.to_string()
-    } else {
-        format!("{page}-{}", package.replace('/', "-"))
-    };
     snapshot(&mut s, &format!("{name}-{locale}"));
     // Every page follows the Guidelines (an icon-only button has a name…).
     let warnings = s.design_check(&[]);
@@ -538,35 +552,44 @@ fn dump(s: &Surface, name: &str, scale: f32) {
 #[test]
 fn the_pages_show_projects_and_versions() {
     let f = fixture("pages");
-    let empty = texts(&f, "projects");
-    assert!(empty.iter().any(|t| t == "No projects yet"), "{empty:?}");
+    // The first launch: one button, once the editor to download is known.
+    f.hub
+        .set_release(found_editor(release(&f.work, "0.94.0-261222.1")));
+    let first = texts_named(&f, "projects", "welcome", "en-US");
+    for expected in [
+        "Welcome to Veka",
+        "Install Veka Editor",
+        "Continue without the editor",
+    ] {
+        assert!(first.iter().any(|t| t == expected), "{expected}: {first:?}");
+    }
+    assert!(!first.iter().any(|t| t == "Open…"), "{first:?}");
     install(&f, "0.93.0-261220.1");
+    let empty = texts_named(&f, "projects", "projects-none", "en-US");
+    assert!(empty.iter().any(|t| t == "No projects yet"), "{empty:?}");
     f.hub.create(&f.work, "Meteo", "").unwrap();
+    // Its editor starts: the card says so.
     let shown = texts(&f, "projects");
     assert!(shown.iter().any(|t| t == "Meteo"), "{shown:?}");
-    assert!(shown.iter().any(|t| t == "Just now"), "{shown:?}");
+    assert!(shown.iter().any(|t| t == "Opening…"), "{shown:?}");
     f.hub.set_release(Check::Ready(
         Part::ALL
             .into_iter()
             .map(|part| (part, release_of(&f.work, part, "0.94.0-261222.1")))
             .collect(),
     ));
-    let installs = texts(&f, "installs");
+    let installs = texts(&f, "settings");
     for expected in [
-        "Veka v0.94 (261222.1)",
-        "Veka Editor",
+        "Veka Editor v0.93 (261220.1)",
+        "For developers",
         "Veka command",
         "C and C++ SDK",
         "Rust",
-        "Install",
+        "Update",
         "Copy",
     ] {
         assert!(installs.iter().any(|t| t == expected), "{expected}: {installs:?}");
     }
-    assert!(
-        installs.iter().any(|t| t == "Veka Editor v0.93 (261220.1)"),
-        "{installs:?}"
-    );
 }
 
 #[test]
@@ -577,21 +600,24 @@ fn the_pages_are_in_french_on_a_french_system() {
     let projects = texts_in(&f, "projects", "fr-FR");
     for expected in [
         "Projets",
-        "Installations",
-        "Nouveau projet…",
-        "Ouvrir",
-        "À l'instant",
+        "Bibliothèque",
+        "Apprendre",
+        "Réglages",
+        "Nouveau projet",
+        "Ouvrir…",
+        "Ouverture…",
         "Plus",
     ] {
         assert!(projects.iter().any(|t| t == expected), "{expected}: {projects:?}");
     }
     f.hub
         .set_release(found_editor(release(&f.work, "0.94.0-261222.1")));
-    let installs = texts_in(&f, "installs", "fr-FR");
+    let installs = texts_in(&f, "settings", "fr-FR");
     for expected in [
-        "Dernière version",
+        "Réglages",
         // An editor is installed, older than the latest one.
         "Mettre à jour",
+        "Pour les développeurs",
         "Versions installées",
         "Commande veka",
         "SDK C et C++",
@@ -622,7 +648,10 @@ fn a_search_with_no_project_speaks_french() {
     use veka::ui::{InputEvent, PointerButton};
     let f = fixture("search");
     install(&f, "0.93.0-261220.1");
-    f.hub.create(&f.work, "Meteo", "").unwrap();
+    // The search comes with more projects than a glance takes in.
+    for n in 1..=7 {
+        f.hub.create(&f.work, &format!("Meteo {n}"), "").unwrap();
+    }
     clear_string_catalogs();
     add_string_catalog(StringCatalog::parse(STRINGS).unwrap());
     set_system_locale(Locale::new("fr-FR"));
@@ -712,12 +741,12 @@ fn the_library_page_lists_packages_and_shows_one() {
     let list = texts(&f, "library");
     for expected in [
         "Library",
-        "All",
-        "Effects and animation",
-        "3D and graphics",
+        "Tools",
+        "Icon Creator",
+        "Symbols",
+        "Add-ons and plugins",
         "Sparks",
         "Shader",
-        "Details",
         "Install",
         "Add to project…",
     ] {
@@ -757,8 +786,8 @@ fn the_library_page_lists_packages_and_shows_one() {
     let french = texts_in(&f, "library", "fr-FR");
     for expected in [
         "Bibliothèque",
-        "Effets et animation",
-        "Détails",
+        "Outils",
+        "Modules et plugins",
         "Ajouter au projet…",
     ] {
         assert!(french.iter().any(|t| t == expected), "{expected}: {french:?}");
@@ -884,8 +913,8 @@ fn the_learn_page_shows_the_documentation_and_a_project_wiki() {
 #[test]
 fn the_tools_page_opens_symbols_and_comes_back() {
     let f = fixture("tools");
-    let tools = texts(&f, "tools");
-    for expected in ["Tools", "Symbols", "Open"] {
+    let tools = texts(&f, "library");
+    for expected in ["Tools", "Symbols", "Icon Creator"] {
         assert!(tools.iter().any(|t| t == expected), "{expected}: {tools:?}");
     }
 
@@ -894,19 +923,19 @@ fn the_tools_page_opens_symbols_and_comes_back() {
     set_system_locale(Locale::new("fr-FR"));
     let program = Program::new(HUB_VK);
     program.set_system(Rc::new(Host(f.hub.clone())));
-    program.set_model(veka_hub::model("tools", "", ""));
+    program.set_model(veka_hub::model("library", "", ""));
     let mut s = Surface::new(program.view(HUB_VIEW));
     s.resize(Size::new(1040.0, 680.0), 1.0);
     s.frame();
-    click_text(&mut s, "Ouvrir");
+    click_text(&mut s, "Symboles");
     snapshot(&mut s, "tools-symbols-fr-FR");
     let symbols = s.texts();
     // The page Veka Editor shows, in French, over the whole window.
-    for expected in ["Copier le code", "Mes symboles", "Outils"] {
+    for expected in ["Copier le code", "Mes symboles", "Bibliothèque"] {
         assert!(symbols.iter().any(|t| t == expected), "{expected}: {symbols:?}");
     }
     assert!(!symbols.iter().any(|t| t == "Apprendre"), "{symbols:?}");
-    click_text(&mut s, "Outils");
+    click_text(&mut s, "Bibliothèque");
     let back = s.texts();
     assert!(back.iter().any(|t| t == "Apprendre"), "{back:?}");
     assert!(!back.iter().any(|t| t == "Mes symboles"), "{back:?}");
@@ -923,23 +952,22 @@ fn the_tools_page_opens_icon_creator_on_a_recent_project() {
     set_system_locale(Locale::new("fr-FR"));
     let program = Program::new(HUB_VK);
     program.set_system(Rc::new(Host(f.hub.clone())));
-    program.set_model(veka_hub::model("tools", "", ""));
+    program.set_model(veka_hub::model("library", "", ""));
     let mut s = Surface::new(program.view(HUB_VIEW));
     s.resize(Size::new(1040.0, 680.0), 1.0);
     s.frame();
-    // The second tool.
-    click_nth_text(&mut s, "Ouvrir", 1);
+    click_text(&mut s, "Icon Creator");
     let shown = s.texts();
-    for expected in ["Outils", "Aucun projet", "Meteo"] {
+    for expected in ["Bibliothèque", "Aucun projet", "Meteo"] {
         assert!(shown.iter().any(|t| t == expected), "{expected}: {shown:?}");
     }
     click_text(&mut s, "Meteo");
     snapshot(&mut s, "tools-icons-fr-FR");
     let opened = s.texts();
-    for expected in ["Fond", "Mettre à jour les icônes"] {
+    for expected in ["Fond", "Utiliser cette icône"] {
         assert!(opened.iter().any(|t| t == expected), "{expected}: {opened:?}");
     }
-    click_text(&mut s, "Outils");
+    click_text(&mut s, "Bibliothèque");
     assert!(s.texts().iter().any(|t| t == "Apprendre"));
     assert_eq!(Program::take_runtime_error(), None);
 }
@@ -957,7 +985,7 @@ fn a_tool_card_swells_under_a_press_and_opens_the_tool() {
     set_system_locale(Locale::new("en-US"));
     let program = Program::new(HUB_VK);
     program.set_system(Rc::new(Host(f.hub.clone())));
-    program.set_model(veka_hub::model("tools", "", ""));
+    program.set_model(veka_hub::model("library", "", ""));
     let mut s = Surface::new(program.view(HUB_VIEW));
     s.resize(Size::new(1040.0, 680.0), 1.0);
     let mut clock = 0.0_f64;
@@ -1009,13 +1037,20 @@ fn a_tool_card_swells_under_a_press_and_opens_the_tool() {
     assert_eq!(Program::take_runtime_error(), None);
 }
 
+/// Lets the animations end.
+fn settle(s: &mut Surface) {
+    for i in 0..90u64 {
+        let now = veka::foundation::Instant::from_nanos(10_000_000_000 + i * 16_000_000);
+        s.frame_at(now);
+    }
+}
+
 /// Clicks the first text `text` of the window, and lets it settle.
 fn click_text(s: &mut Surface, text: &str) {
     click_nth_text(s, text, 0);
 }
 
 fn click_nth_text(s: &mut Surface, text: &str, n: usize) {
-    use veka::ui::{InputEvent, PointerButton};
     let texts = s.texts();
     let i = texts
         .iter()
@@ -1025,6 +1060,11 @@ fn click_nth_text(s: &mut Surface, text: &str, n: usize) {
         .map(|(i, _)| i)
         .unwrap_or_else(|| panic!("{text} {n} in {texts:?}"));
     let position = s.rects_of("Text")[i].center();
+    click_at(s, position);
+}
+
+fn click_at(s: &mut Surface, position: veka::prelude::Point) {
+    use veka::ui::{InputEvent, PointerButton};
     let button = PointerButton::Primary;
     s.handle(InputEvent::PointerMoved { position });
     s.handle(InputEvent::PointerDown { position, button });
@@ -1035,7 +1075,7 @@ fn click_nth_text(s: &mut Surface, text: &str, n: usize) {
 
 /// The documentation in the Learn page doesn't add a second sidebar button next to Veka's.
 #[test]
-fn the_learn_page_has_one_sidebar_button() {
+fn the_learn_page_has_back_and_forward_only() {
     let f = fixture("learn-toolbar");
     install(&f, "0.93.0-261220.1");
     clear_string_catalogs();
@@ -1051,10 +1091,10 @@ fn the_learn_page_has_one_sidebar_button() {
     let icons: Vec<_> = s
         .rects_of("SystemImage")
         .into_iter()
-        .filter(|r| r.origin.y < 40.0 && r.width() > 0.0)
+        .filter(|r| r.origin.y < 90.0 && r.origin.x < 200.0 && r.width() > 0.0)
         .collect();
-    // Veka's sidebar button, Back and Forward.
-    assert_eq!(icons.len(), 3, "{icons:?}");
+    // Back and Forward: the hub has no sidebar of its own to hide.
+    assert_eq!(icons.len(), 2, "{icons:?}");
 }
 
 /// Editing a wiki page at Veka's smallest window: the editor and its preview both fit.
@@ -1140,12 +1180,14 @@ fn an_open_menu_never_moves_to_another_installed_version() {
     set_system_locale(Locale::new("en-US"));
     let program = Program::new(HUB_VK);
     program.set_system(Rc::new(Host(f.hub.clone())));
-    program.set_model(veka_hub::model("installs", "", ""));
+    program.set_model(veka_hub::model("settings", "", ""));
     let mut s = Surface::new(program.view(HUB_VIEW));
     s.resize(Size::new(1040.0, 680.0), 1.0);
     s.frame();
     let open = |s: &Surface| s.rects_of("Menu").iter().filter(|r| r.width() > 0.0).count();
     // Choosing Remove… closes the menu before the alert.
+    click_text(&mut s, "Installed versions");
+    settle(&mut s);
     click_text(&mut s, "More");
     assert_eq!(open(&s), 1);
     click_text(&mut s, "Remove…");
@@ -1255,7 +1297,7 @@ fn the_library_shows_one_page_at_a_time() {
             drawn.filter(|c| matches!(c, DrawCommand::Glyphs(_))).count()
         };
         let list = texts(&s);
-        click_text(&mut s, "Details");
+        click_text(&mut s, "Sparks");
         let coming = texts(&s);
         assert!(
             s.texts().iter().any(|t| t.starts_with("Identifier:")),
@@ -1264,8 +1306,8 @@ fn the_library_shows_one_page_at_a_time() {
         );
         settle(&mut s);
         assert_eq!(coming, texts(&s), "the list is gone at once (reduced: {reduced})");
-        // Back: the sidebar has a « Library » too.
-        click_nth_text(&mut s, "Library", 1);
+        // Back: the top bar has a « Library » too (its menu for small windows holds a second).
+        click_nth_text(&mut s, "Library", 2);
         assert_eq!(texts(&s), list, "the page is gone at once (reduced: {reduced})");
     }
 }
@@ -1516,4 +1558,157 @@ fn a_project_that_did_not_open_is_not_opened_again() {
     s.frame();
     s.frame();
     assert!(f.launches.borrow().is_empty());
+}
+
+/// A surface on the hub's `page`, in `locale`.
+fn hub_page(f: &Fixture, page: &str, locale: &str) -> Surface {
+    clear_string_catalogs();
+    add_string_catalog(StringCatalog::parse(STRINGS).unwrap());
+    set_system_locale(Locale::new(locale));
+    let program = Program::new(HUB_VK);
+    program.set_system(Rc::new(Host(f.hub.clone())));
+    program.set_model(veka_hub::model(page, "", ""));
+    let mut s = Surface::new(program.view(HUB_VIEW));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    s.frame();
+    s.frame();
+    s
+}
+
+/// The editor is offered at first launch, never required.
+#[test]
+fn veka_is_used_without_its_editor() {
+    let f = fixture("no-editor");
+    f.hub.set_new_folder(&f.work).unwrap();
+    f.hub
+        .set_release(found_editor(release(&f.work, "0.94.0-261222.1")));
+    let mut s = hub_page(&f, "projects", "en-US");
+    click_text(&mut s, "Continue without the editor");
+    s.refresh();
+    s.frame();
+    let shown = s.texts();
+    assert!(shown.iter().any(|t| t == "No projects yet"), "{shown:?}");
+    assert!(!shown.iter().any(|t| t.starts_with("Install")), "{shown:?}");
+    // Remembered, and a project can be created without it: nothing opens.
+    assert!(matches!(field(&f.hub.state(), "welcome"), Val::Bool(false)));
+    f.hub.create(&f.work, "Meteo", "").unwrap();
+    assert!(f.launches.borrow().is_empty());
+    let shown = texts_named(&f, "projects", "projects-no-editor", "en-US");
+    for expected in ["Meteo", "Install Veka Editor to open your projects."] {
+        assert!(shown.iter().any(|t| t == expected), "{expected}: {shown:?}");
+    }
+}
+
+/// A new project needs no decision: its name and its folder have a value, and both can be changed.
+#[test]
+fn a_new_project_has_a_free_name_and_a_folder_that_is_remembered() {
+    let f = fixture("new-project");
+    install(&f, "0.93.0-261220.1");
+    let new = |name: &str| text(&field(&field(&f.hub.state(), "new"), name));
+    assert!(new("folder").ends_with("Veka"), "{}", new("folder"));
+
+    f.hub.set_new_folder(&f.work).unwrap();
+    assert_eq!(new("folder"), f.work.to_string_lossy());
+    assert_eq!(new("name"), "MyApp");
+    f.hub.create(&f.work, "MyApp", "").unwrap();
+    assert_eq!(new("name"), "MyApp2");
+    // A folder that was deleted is not proposed again.
+    f.hub.set_new_folder(&f.work.join("gone")).unwrap();
+    assert!(new("folder").ends_with("Veka"), "{}", new("folder"));
+    // As the page asks for it.
+    let source = format!(
+        "view App {{ Text(hubNewFolder({:?})) }}",
+        f.work.to_string_lossy()
+    );
+    let program = Program::new(&source);
+    program.set_system(Rc::new(Host(f.hub.clone())));
+    Surface::new(program.view("App")).frame();
+    assert_eq!(Program::take_runtime_error(), None);
+    assert_eq!(new("folder"), f.work.to_string_lossy());
+    // The folder is created with its first project.
+    f.hub.create(&f.work.join("Veka"), "Radio", "").unwrap();
+    assert!(f.work.join("Veka").is_dir());
+
+    f.hub.set_new_folder(&f.work).unwrap();
+    let mut s = hub_page(&f, "projects", "en-US");
+    click_text(&mut s, "New project");
+    settle(&mut s);
+    snapshot(&mut s, "projects-new-en-US");
+    let shown = s.texts();
+    for expected in ["Change…", "Create", "Cancel"] {
+        assert!(shown.iter().any(|t| t == expected), "{expected}: {shown:?}");
+    }
+    click_text(&mut s, "Create");
+    let projects = items(&field(&f.hub.state(), "projects"));
+    assert_eq!(text(&field(&projects[0], "name")), "MyApp2");
+}
+
+/// A project shows its icon, or a cover with its first letter that never changes.
+#[test]
+fn a_project_shows_its_icon_or_its_letter() {
+    let f = fixture("covers");
+    install(&f, "0.93.0-261220.1");
+    for name in ["Atlas", "Boreal", "Meteo", "radio"] {
+        f.hub.create(&f.work, name, "").unwrap();
+    }
+    let first = || items(&field(&f.hub.state(), "projects")).remove(0);
+    assert_eq!(text(&field(&first(), "letter")), "R");
+    assert!(matches!(field(&first(), "hasIcon"), Val::Bool(false)));
+    assert!(matches!(field(&first(), "opening"), Val::Bool(true)));
+
+    let path = text(&field(&first(), "path"));
+    let mut project = veka_project::Project::open(Path::new(&path)).unwrap();
+    let icon = project.root().join("icon.png");
+    let mut encoder = png::Encoder::new(fs::File::create(&icon).unwrap(), 2, 2);
+    encoder.set_color(png::ColorType::Rgba);
+    let pixels = [220, 60, 40, 255].repeat(4);
+    encoder.write_header().unwrap().write_image_data(&pixels).unwrap();
+    project.manifest.icone = Some("icon.png".into());
+    project.save().unwrap();
+    assert!(matches!(field(&first(), "hasIcon"), Val::Bool(true)));
+
+    let mut s = hub_page(&f, "projects", "en-US");
+    settle(&mut s);
+    s.set_system_appearance(veka::ui::ColorScheme::Dark, None);
+    snapshot(&mut s, "projects-dark-en-US");
+}
+
+/// The switch of a developer tool that is on removes every version of it, once confirmed.
+#[test]
+fn a_developer_tool_is_removed_with_its_switch() {
+    let f = fixture("switch");
+    for id in ["0.93.0-261220.1", "0.94.0-261222.1"] {
+        let release = release_of(&f.work, Part::Cli, id);
+        f.hub
+            .set_release(Check::Ready(vec![(Part::Cli, release.clone())]));
+        f.hub.install_now(Part::Cli, &release);
+    }
+    assert_eq!(Store::of(&f.data, Part::Cli).list().len(), 2);
+    let mut s = hub_page(&f, "settings", "en-US");
+    settle(&mut s);
+    snapshot(&mut s, "settings-cli-en-US");
+    // The other tool, available and not installed: its switch is off, and seen.
+    f.hub.set_release(Check::Ready(vec![
+        (Part::Cli, release_of(&f.work, Part::Cli, "0.94.0-261222.1")),
+        (Part::Sdk, release_of(&f.work, Part::Sdk, "0.94.0-261222.1")),
+    ]));
+    s.refresh();
+    settle(&mut s);
+    assert_eq!(s.rects_of("Toggle").len(), 2);
+    snapshot(&mut s, "settings-switches-en-US");
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    s.frame();
+    let position = s.rects_of("Toggle")[0].center();
+    click_at(&mut s, position);
+    settle(&mut s);
+    snapshot(&mut s, "settings-remove-en-US");
+    assert_eq!(
+        Store::of(&f.data, Part::Cli).list().len(),
+        2,
+        "not before it is confirmed"
+    );
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    s.frame();
+    click_text(&mut s, "Remove");
+    assert!(Store::of(&f.data, Part::Cli).list().is_empty());
 }

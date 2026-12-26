@@ -406,8 +406,13 @@ fn walk(tree: &mut Tree, id: NodeId, mut spec: Option<Animation>, fresh: bool, c
         }
         let mut i = 0;
         while let Some(&c) = tree.nodes[id].children.get(i) {
-            walk(tree, c, spec, true, cx);
             i += 1;
+            // Removed before it was ever shown: nothing to fade out.
+            if tree.nodes[c].leaving {
+                cx.gone.push(c);
+                continue;
+            }
+            walk(tree, c, spec, true, cx);
         }
         return;
     }

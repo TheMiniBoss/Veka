@@ -387,16 +387,14 @@ impl TextFieldPrim {
         let b = st.buffer(&style, secure);
         let current = (b.text(), b.selection());
         b.set_text(&old);
-        b.apply(text, EditOp::Home { select: false });
-        for _ in 0..old[..sel.end.min(old.len())].chars().count() {
-            b.apply(
-                text,
-                EditOp::Right {
-                    select: false,
-                    word: false,
-                },
-            );
-        }
+        // The selection comes back with the text.
+        b.apply(
+            text,
+            EditOp::Select {
+                start: sel.start.min(old.len()),
+                end: sel.end.min(old.len()),
+            },
+        );
         if redo {
             st.undo.push(current);
         } else {
@@ -779,6 +777,7 @@ impl Primitive for TextFieldPrim {
         }
         let action = self.undo(cx, redo);
         let r = reveal_if(true, result(true, action));
+        let r = self.report_selection(cx, r);
         Some(self.report_cursor(cx, r))
     }
 

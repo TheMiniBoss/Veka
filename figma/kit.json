@@ -24,6 +24,14 @@
       "dark": "#00000004",
       "light": "#00000002"
     },
+    "Control/Off edge": {
+      "dark": "#FFFFFF8A",
+      "light": "#0000002C"
+    },
+    "Control/Off tone": {
+      "dark": "#FFFFFF35",
+      "light": "#0000000C"
+    },
     "Control/Shape 2": {
       "dark": "#FFFFFF24",
       "light": "#0000000E"
@@ -297,6 +305,41 @@
             12.0,
             12.0
           ],
+          "type": "rect",
+          "w": 48.0,
+          "x": 212.0,
+          "y": 0.0
+        },
+        {
+          "fill": {
+            "color": "Control/Off tone"
+          },
+          "h": 24.0,
+          "name": "Off tone",
+          "radius": [
+            12.0,
+            12.0,
+            12.0,
+            12.0
+          ],
+          "type": "rect",
+          "w": 48.0,
+          "x": 212.0,
+          "y": 0.0
+        },
+        {
+          "h": 24.0,
+          "name": "Off edge",
+          "radius": [
+            12.0,
+            12.0,
+            12.0,
+            12.0
+          ],
+          "stroke": {
+            "color": "Control/Off edge"
+          },
+          "strokeWidth": 1.0,
           "type": "rect",
           "w": 48.0,
           "x": 212.0,

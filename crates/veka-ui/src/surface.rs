@@ -820,6 +820,7 @@ impl Surface {
         self.live_nodes(self.root).iter().any(|&n| {
             !self.tree.nodes[n].env.disabled
                 && self.tree.nodes[n].prim.keyboard_shortcut() == Some((key, modifiers))
+                && !self.in_closed_presentation(n)
         })
     }
 
@@ -1807,6 +1808,16 @@ impl Surface {
                 .any(|n| self.tree.unshown_variant(n))
     }
 
+    /// `id` is inside a closed sheet or popover, whose shortcuts wait until it opens. Those of a closed
+    /// menu work: they are there to do without it.
+    fn in_closed_presentation(&self, id: NodeId) -> bool {
+        std::iter::successors(Some(id), |&n| self.tree.nodes[n].parent).any(|n| {
+            let node = &self.tree.nodes[n];
+            let layer = (node.prim.as_ref() as &dyn std::any::Any).is::<crate::views::PresentationLayer>();
+            layer && node.rect.width() <= 0.0 && node.rect.height() <= 0.0
+        })
+    }
+
     /// `id` is inside a closed sheet, popover or menu (an overlay laid out with no size).
     fn in_closed_layer(&self, id: NodeId) -> bool {
         std::iter::successors(Some(id), |&n| self.tree.nodes[n].parent).any(|n| {
@@ -2048,6 +2059,7 @@ impl Surface {
         let found = nodes.iter().find(|&&n| {
             !self.tree.nodes[n].env.disabled
                 && self.tree.nodes[n].prim.keyboard_shortcut() == Some((event.key, event.modifiers))
+                && !self.in_closed_presentation(n)
         });
         if let Some(&s) = found
             && let Some(a) = self

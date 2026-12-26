@@ -4,12 +4,14 @@
 //! hubState()                      // projects, editors, parts, installed, release, update… (`Hub::state`)
 //! hubOpen(path, editorId)         // "" or what went wrong; editorId "": the project's version
 //! hubNew(folder, name, editorId)  // creates the project, then opens it
+//! hubSkipEditor()                 // goes on without Veka Editor: the welcome no longer offers it
+//! hubNewFolder(path)              // where new projects go from now on
 //! hubAdd(path)                    // adds a project to the list without opening it
 //! hubForget(path)                 // removes it from the list; its files stay
 //! hubReveal(path)                 // shows it in the file manager
 //! hubCheck()                      // looks for the latest Release again
 //! hubInstall(part)                // downloads and installs it: "editor", "cli" or "sdk"
-//! hubRemove(part, id)             // removes an installed version
+//! hubRemove(part, id)             // removes an installed version; id "": every version of the part
 //! hubUpdate()                     // installs the newer Veka, which reopens
 //! libraryState()                  // the catalogue and what is installed (`Library::state`)
 //! libraryInstall(id)              // a plugin, for the installed versions of Veka Editor it works with
@@ -19,15 +21,16 @@
 //! libraryRemove(id)               // removes an installed package
 //! ```
 
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime};
 
 use veka::lang::{System, Val};
-use veka::ui::Element;
+use veka::ui::{Element, ImageData};
 use veka_install::installs::{self, Part, Store};
 use veka_install::projects;
 use veka_install::releases::{self, Entry, REPO, Release, Version};
@@ -45,10 +48,22 @@ const DOCS_VIEW: &str = "hub.Documentation";
 /// The view of the Symbols tool: the page Veka Editor shows too.
 const SYMBOLS_VIEW: &str = "hub.Symbols";
 
+/// How long a project's card says that it is opening, while its editor starts.
+const OPENING: Duration = Duration::from_secs(4);
+
+/// How many covers a project without an icon can have (`hub.vk` draws them).
+const COVERS: u32 = 6;
+
+/// The file that keeps where new projects go, once another folder than [`default_folder`] is chosen.
+const NEW_FOLDER: &str = "new-projects.txt";
+
+/// The file that says that Veka is used without its editor.
+const NO_WELCOME: &str = "without-editor";
+
 /// The view of the Icon Creator tool.
 const ICONS_VIEW: &str = "hub.IconCreator";
 
-pub(crate) const NO_EDITOR: &str = "Install Veka Editor first, on the Installs page.";
+pub(crate) const NO_EDITOR: &str = "Install Veka Editor first.";
 const NOT_INSTALLED: &str = "This version isn't installed anymore.";
 const MISSING: &str = "The project was moved or deleted.";
 
@@ -103,6 +118,8 @@ struct Net {
 struct Shared {
     data: PathBuf,
     net: Mutex<Net>,
+    /// The project being opened, and since when.
+    opening: Mutex<Option<(PathBuf, Instant)>>,
     /// Re-evaluates the views (from any thread).
     refresh: Arc<dyn Fn() + Send + Sync>,
 }
@@ -203,6 +220,7 @@ impl Hub {
             shared: Arc::new(Shared {
                 data,
                 net: Mutex::default(),
+                opening: Mutex::default(),
                 refresh,
             }),
             dev: None,
@@ -247,14 +265,6 @@ impl Hub {
     pub fn with_applier(mut self, applier: Applier) -> Self {
         self.applier = applier;
         self
-    }
-
-    /// Whether nothing is installed: Veka then opens on the Installs page.
-    pub fn nothing_installed(&self) -> bool {
-        self.dev.is_none()
-            && Part::ALL
-                .iter()
-                .all(|part| Store::of(&self.shared.data, *part).list().is_empty())
     }
 
     /// Takes over what an older Veka installed, on a thread: the SDK of its editor becomes a part of its
@@ -344,8 +354,52 @@ impl Hub {
             editors.iter().find(|e| e.id == editor).ok_or(NOT_INSTALLED)?
         };
         (self.launcher)(&chosen.exe, file)?;
+        self.show_opening(file);
         let pin = (chosen.id != DEV).then_some(chosen.id.as_str());
         projects::touch(&self.shared.data, file, &project.manifest.nom, pin)
+    }
+
+    /// Says on the project's card that it opens, for the time an editor takes to show.
+    fn show_opening(&self, path: &Path) {
+        let mut opening = self.shared.opening.lock().unwrap_or_else(PoisonError::into_inner);
+        *opening = Some((path.to_path_buf(), Instant::now()));
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(OPENING);
+            (shared.refresh)();
+        });
+    }
+
+    fn is_opening(&self, path: &Path) -> bool {
+        let opening = self.shared.opening.lock().unwrap_or_else(PoisonError::into_inner);
+        opening
+            .as_ref()
+            .is_some_and(|(p, since)| projects::same(p, path) && since.elapsed() < OPENING)
+    }
+
+    /// Where new projects go: the folder chosen last, or `Veka` in the user's documents.
+    pub fn new_folder(&self) -> PathBuf {
+        std::fs::read_to_string(self.shared.data.join(NEW_FOLDER))
+            .ok()
+            .map(|text| PathBuf::from(text.trim()))
+            .filter(|folder| folder.is_dir())
+            .unwrap_or_else(default_folder)
+    }
+
+    /// Creates the next projects in `folder`.
+    pub fn set_new_folder(&self, folder: &Path) -> Result<(), String> {
+        let file = self.shared.data.join(NEW_FOLDER);
+        std::fs::create_dir_all(&self.shared.data)
+            .and_then(|()| std::fs::write(&file, folder.to_string_lossy().as_bytes()))
+            .map_err(|e| format!("{}: {e}", file.display()))
+    }
+
+    /// Goes on without the editor, which is still in the settings.
+    pub fn skip_editor(&self) -> Result<(), String> {
+        let file = self.shared.data.join(NO_WELCOME);
+        std::fs::create_dir_all(&self.shared.data)
+            .and_then(|()| std::fs::write(&file, ""))
+            .map_err(|e| format!("{}: {e}", file.display()))
     }
 
     /// Adds the project at `path` to the list.
@@ -366,6 +420,10 @@ impl Hub {
         let _ = std::fs::write(project.root().join(".veka-editor"), "design\n");
         let file = project.document_path();
         projects::touch(&self.shared.data, file, &project.manifest.nom, None)?;
+        // Without an editor, the project is there for the veka command, or for another code editor.
+        if self.editors().is_empty() {
+            return Ok(());
+        }
         self.open(file, editor)
     }
 
@@ -377,6 +435,12 @@ impl Hub {
     /// Removes an installed version of a part.
     pub fn remove(&self, part: Part, id: &str) -> Result<(), String> {
         Store::of(&self.shared.data, part).remove(id)
+    }
+
+    /// Removes every installed version of a part.
+    pub fn remove_all(&self, part: Part) -> Result<(), String> {
+        let store = Store::of(&self.shared.data, part);
+        store.list().iter().try_for_each(|i| store.remove(&i.id()))
     }
 
     /// Sets where the search stands (tests use it for each state).
@@ -475,6 +539,11 @@ impl Hub {
                     ("path", Val::from(path.as_str())),
                     ("folder", Val::from(folder)),
                     ("missing", Val::Bool(!p.path.exists())),
+                    ("hasIcon", Val::Bool(icon(&p.path).is_some())),
+                    ("icon", icon(&p.path).map_or_else(|| Val::from(""), Val::Image)),
+                    ("letter", Val::from(first_letter(&p.name))),
+                    ("cover", Val::Int(cover(&p.name).into())),
+                    ("opening", Val::Bool(self.is_opening(&p.path))),
                     ("editor", Val::from(chosen.map_or("", |e| &e.id))),
                     ("version", Val::from(chosen.map_or("", |e| &e.version))),
                     ("removed", Val::from(removed.as_str())),
@@ -595,8 +664,23 @@ impl Hub {
             ("version", Val::from(update.1)),
             ("message", Val::from(update.2)),
         ]);
+        let folder = self.new_folder();
+        let new = Val::record([
+            ("folder", Val::from(folder.to_string_lossy().as_ref())),
+            ("shown", Val::from(shown_folder(&folder))),
+            ("name", Val::from(free_name(&folder))),
+        ]);
+        // The welcome offers the editor, to who has nothing yet and didn't choose to go without it.
+        let welcome = editors.is_empty()
+            && projects.is_empty()
+            && !self.shared.data.join(NO_WELCOME).exists()
+            && Part::ALL
+                .iter()
+                .all(|part| Store::of(&self.shared.data, *part).list().is_empty());
         Val::record([
+            ("welcome", Val::Bool(welcome)),
             ("projects", Val::from(projects)),
+            ("new", new),
             ("editors", Val::from(choices)),
             ("parts", Val::from(parts)),
             ("installed", Val::from(all)),
@@ -636,9 +720,12 @@ impl System for Hub {
             "hubNew" => changed(self.create(Path::new(&text(0)), &text(1), &text(2))),
             "hubAdd" => changed(self.add(Path::new(&text(0)))),
             "hubForget" => changed(self.forget(Path::new(&text(0)))),
+            "hubSkipEditor" => changed(self.skip_editor()),
+            "hubNewFolder" => changed(self.set_new_folder(Path::new(&text(0)))),
             "hubReveal" => said(reveal(Path::new(&text(0)))),
             "hubWiki" => said(self.wiki(Path::new(&text(0)))),
             "hubRemove" => match Part::from_id(&text(0)) {
+                Some(part) if text(1).is_empty() => changed(self.remove_all(part)),
                 Some(part) => changed(self.remove(part, &text(1))),
                 None => return Some(Err(format!("unknown part `{}`", text(0)))),
             },
@@ -719,6 +806,96 @@ impl System for Hub {
     }
 }
 
+/// The user's home folder.
+fn home() -> Option<PathBuf> {
+    let name = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    std::env::var_os(name)
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+}
+
+/// `Veka` in the user's documents (those of OneDrive when Windows keeps them there).
+fn default_folder() -> PathBuf {
+    let synced = std::env::var_os("OneDrive")
+        .filter(|_| cfg!(windows))
+        .map(|d| PathBuf::from(d).join("Documents"))
+        .filter(|d| d.is_dir());
+    synced
+        .or_else(|| home().map(|h| h.join("Documents")))
+        .unwrap_or_else(std::env::temp_dir)
+        .join("Veka")
+}
+
+/// A folder as a person names it: from the home folder when it is in it (`Documents/Veka`).
+fn shown_folder(folder: &Path) -> String {
+    let short = home().and_then(|h| folder.strip_prefix(h).ok().map(Path::to_path_buf));
+    short
+        .unwrap_or_else(|| folder.to_path_buf())
+        .display()
+        .to_string()
+}
+
+/// A name no project of `folder` has.
+fn free_name(folder: &Path) -> String {
+    let taken = |name: &str| folder.join(name).exists() || folder.join(format!("{name}.veka")).exists();
+    std::iter::once("MyApp".to_string())
+        .chain((2..).map(|n| format!("MyApp{n}")))
+        .find(|name| !taken(name))
+        .expect("a free name")
+}
+
+fn first_letter(name: &str) -> String {
+    name.chars()
+        .next()
+        .map_or_else(String::new, |c| c.to_uppercase().collect())
+}
+
+/// The cover of a project without an icon, always the same for a name.
+fn cover(name: &str) -> u32 {
+    name.chars()
+        .fold(0u32, |n, c| n.wrapping_mul(31).wrapping_add(c.into()))
+        % COVERS
+}
+
+/// What a project's file and its icon were when the icon was read: read again only once they change.
+type Stamp = (Option<SystemTime>, Option<SystemTime>);
+
+/// The icon read for each project, with the file it comes from.
+type Icons = HashMap<PathBuf, (Stamp, PathBuf, Option<ImageData>)>;
+
+/// The icon of a project, when it has one that can be drawn.
+fn icon(project: &Path) -> Option<ImageData> {
+    thread_local! {
+        static ICONS: RefCell<Icons> = RefCell::default();
+    }
+    // A project is a folder on macOS: its manifest is what changes.
+    let manifest = if project.is_dir() {
+        project.join("projet.veka")
+    } else {
+        project.to_path_buf()
+    };
+    let changed = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    let known = ICONS.with_borrow(|icons| {
+        icons
+            .get(project)
+            .filter(|(stamp, file, _)| *stamp == (changed(&manifest), changed(file)))
+            .map(|(_, _, icon)| icon.clone())
+    });
+    if let Some(icon) = known {
+        return icon;
+    }
+    let file = Project::open(project)
+        .ok()
+        .and_then(|p| p.manifest.icone.as_ref().map(|i| p.resolve(i)))
+        .unwrap_or_default();
+    let icon = std::fs::read(&file)
+        .ok()
+        .and_then(|bytes| ImageData::decode(&bytes).ok());
+    let entry = ((changed(&manifest), changed(&file)), file, icon.clone());
+    ICONS.with_borrow_mut(|icons| icons.insert(project.to_path_buf(), entry));
+    icon
+}
+
 /// The latest Release of each part for this system (a stable Veka only looks at stable Releases).
 fn latest_parts(json: &serde_json::Value) -> Check {
     if Part::Editor.asset_suffix().is_none() {
@@ -737,7 +914,7 @@ fn latest_of(parts: &[(Part, Release)], part: Part) -> Option<&Release> {
     parts.iter().find(|(p, _)| *p == part).map(|(_, r)| r)
 }
 
-/// The newest Release among those of the parts: its version and notes head the Installs page.
+/// The newest Release among those of the parts: its version and notes head the Settings page.
 fn newest(parts: &[(Part, Release)]) -> Option<&Release> {
     parts.iter().map(|(_, r)| r).max_by_key(|r| r.version)
 }
@@ -748,7 +925,7 @@ fn cargo_line(tag: Option<&str>) -> String {
     format!("veka = {{ git = \"https://github.com/{REPO}\"{tag} }}")
 }
 
-/// One installed version, for the Installs page.
+/// One installed version, for the Settings page.
 fn installed_val(part: Part, id: &str, version: &str, dir: &Path, newest: bool, dev: bool) -> Val {
     Val::record([
         ("part", Val::from(part.id())),

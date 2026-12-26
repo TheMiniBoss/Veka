@@ -14,7 +14,7 @@ use veka::ui::views::{Chroma, Material, WavesPalette};
 use veka_render_wgpu::{Gpu, OffscreenRenderer};
 
 use crate::compose::{Matter, Picture};
-use crate::model::{Icon, Kind, Layer, Rgb, WavesColors, WavesStyle};
+use crate::model::{Background, Icon, Kind, Layer, Rgb, WavesColors, WavesStyle};
 
 /// What makes a layer's picture: the same key gives the same pixels.
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -39,6 +39,7 @@ const VARIATION_SECONDS: f32 = 54.0;
 struct WavesKey {
     top: Rgb,
     bottom: Rgb,
+    ends: [[u32; 2]; 2],
     colors: WavesColors,
     color: Rgb,
     numbers: [u32; 4],
@@ -133,10 +134,11 @@ impl Renderer {
     /// The Abstract Waves of `icon` for a tile of `side` pixels, and why some are missing.
     pub fn matter(&mut self, icon: &Icon, side: u32) -> (Matter, Vec<String>) {
         let mut errors = Vec::new();
-        let mut over = |top: Rgb, bottom: Rgb, style: WavesStyle| {
+        let mut over = |top: Rgb, bottom: Rgb, ends: [[f32; 2]; 2], style: WavesStyle| {
             let key = WavesKey {
                 top,
                 bottom,
+                ends: ends.map(|p| p.map(f32::to_bits)),
                 colors: style.colors,
                 color: style.color,
                 numbers: [style.size, style.relief, style.highlights, style.variation].map(f32::to_bits),
@@ -147,7 +149,7 @@ impl Renderer {
                 self.waves.clear();
             }
             if !self.waves.contains_key(&key) {
-                let picture = self.draw_waves(top, bottom, style, side);
+                let picture = self.draw_waves([top, bottom], ends, style, side);
                 self.waves.insert(key, picture);
             }
             match &self.waves[&key] {
@@ -161,7 +163,14 @@ impl Renderer {
         let background = &icon.background;
         let behind = background
             .waves
-            .then(|| over(background.top, background.bottom, background.waves_style))
+            .then(|| {
+                over(
+                    background.top,
+                    background.bottom,
+                    background.ends(),
+                    background.waves_style,
+                )
+            })
             .flatten();
         let made_of_waves = |l: &Layer| l.waves && !l.hidden && l.kind != Kind::Image;
         let layers = if icon.layers.iter().any(made_of_waves) {
@@ -171,7 +180,7 @@ impl Renderer {
                     // Original colors are seen through white matter.
                     let color = l.color.unwrap_or(Rgb::WHITE);
                     made_of_waves(l)
-                        .then(|| over(color, color, l.waves_style))
+                        .then(|| over(color, color, Background::default().ends(), l.waves_style))
                         .flatten()
                 })
                 .collect()
@@ -185,8 +194,14 @@ impl Renderer {
         (matter, errors)
     }
 
-    /// Abstract Waves over a gradient from `top` to `bottom`, still: the same each time.
-    fn draw_waves(&mut self, top: Rgb, bottom: Rgb, style: WavesStyle, side: u32) -> Result<Picture, String> {
+    /// Abstract Waves over a gradient of two colors between `ends`, still: the same each time.
+    fn draw_waves(
+        &mut self,
+        [top, bottom]: [Rgb; 2],
+        [from, to]: [[f32; 2]; 2],
+        style: WavesStyle,
+        side: u32,
+    ) -> Result<Picture, String> {
         let bright = |c: Rgb| {
             let [r, g, b] = c.0.map(f32::from);
             0.2126 * r + 0.7152 * g + 0.0722 * b > 127.0
@@ -219,8 +234,8 @@ impl Renderer {
         let view = Rectangle()
             .fill(
                 LinearGradient::new([top.color(), bottom.color()])
-                    .from(UnitPoint::TOP)
-                    .to(UnitPoint::BOTTOM),
+                    .from(UnitPoint::new(from[0], from[1]))
+                    .to(UnitPoint::new(to[0], to[1])),
             )
             .frame(WAVES_POINTS, WAVES_POINTS)
             .overlay(Text("").frame(WAVES_POINTS, WAVES_POINTS).material(matter))
@@ -445,6 +460,7 @@ mod tests {
                 background: Background {
                     top: Rgb::WHITE,
                     bottom: Rgb::WHITE,
+                    angle: 180.0,
                     waves: true,
                     waves_style,
                 },

@@ -10,6 +10,7 @@ description = "Icon Creator: an app's icon from a background and layers, with a 
 [dependencies]
 veka.workspace = true
 veka-project.workspace = true
+veka-symbols-view.workspace = true
 veka-render.workspace = true
 veka-render-wgpu.workspace = true
 serde = { version = "1", features = ["derive"] }
