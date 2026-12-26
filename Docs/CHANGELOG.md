@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.119.6: The Inspector keeps its margins in French
+### Changed
+- Editor: the Inspector of a button is no longer cut off on both sides in French, even at its smallest width.
+  **Add step** goes under **Behavior**, and the button that ends a new step is **Add**, as in the other forms.
+- Editor: a step moves up and down with arrows, whose names show under the pointer.
+
 ## 0.119.4: The editor offers to restart for the plugins of an opened project
 ### Changed
 - Editor: a project opened with **Open…** whose file uses a plugin that is not loaded shows **Restart to see the
