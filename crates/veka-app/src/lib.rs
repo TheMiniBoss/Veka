@@ -889,6 +889,7 @@ impl App {
             extra: None,
             activation: self.activation,
             quitting: false,
+            dismissed: Vec::new(),
             locale: std::env::var("VEKA_LOCALE")
                 .ok()
                 .filter(|l| !l.is_empty())
@@ -1334,6 +1335,8 @@ struct Host {
     extra: Option<status::Extra>,
     /// « Quit » of the status item: the app ends with its last window.
     quitting: bool,
+    /// Windows whose views called `dismissWindow()` while their frame was built (`.onChange`).
+    dismissed: Vec<WindowId>,
     /// The locale given by `App::locale` or `VEKA_LOCALE`, over the system's.
     locale: Option<String>,
     pending: Vec<(WindowDesc, Element)>,
@@ -2087,7 +2090,25 @@ impl Host {
         self.handle_event(ctx, event);
         self.notifications(ctx);
         self.file_dialogs(ctx, redraw);
+        self.close_dismissed(ctx, redraw);
         self.sync_status_item(ctx, false);
+    }
+
+    /// Closes the windows dismissed while a frame was built. Not while it is drawn: the loop is woken, and
+    /// they close at the next event.
+    fn close_dismissed(&mut self, ctx: &mut dyn PlatformContext, drawing: bool) {
+        if self.dismissed.is_empty() {
+            return;
+        }
+        if drawing && let Some(wake) = ctx.waker() {
+            wake();
+            return;
+        }
+        for id in std::mem::take(&mut self.dismissed) {
+            if self.windows.contains_key(&id) {
+                self.close(ctx, id);
+            }
+        }
     }
 
     /// The status item, when its menu changed (`force`: built again).
@@ -2287,7 +2308,12 @@ impl Host {
                 // L'heure de la plateforme : les animations avancent jusque-là. Tant qu'une animation
                 // tourne, `needs_frame` reste vrai et on redessine à chaque synchronisation verticale.
                 let t0 = std::time::Instant::now();
-                let list = w.surface.frame_at(ctx.now());
+                let _ = w.surface.frame_at(ctx.now());
+                // Read now: the next event may be for another window.
+                if w.surface.take_force_close() && !self.dismissed.contains(&window) {
+                    self.dismissed.push(window);
+                }
+                let list = w.surface.draw_list();
                 if w.click_through {
                     ctx.window(window).set_hit_area(Some(&list.painted_bounds(16)));
                 }

@@ -2054,58 +2054,56 @@ if codeErrors.count > 0 {
             // Behavior: what a Button does, as steps (each one line of code).
             if actionInfo.ok {
                 Divider()
-                HStack(spacing: .small) {
-                    Text("Behavior").font(.headline)
-                    Spacer()
-                    Menu("Add step") {
-                        Button("Set a value") {
-                            let t = dataValues.filter { v in v.kind != "" }
+                Text("Behavior").font(.headline)
+                // Under the title: beside it, the two are wider than the panel in French.
+                Menu("Add step") {
+                    Button("Set a value") {
+                        let t = dataValues.filter { v in v.kind != "" }
+                        stepTarget = t.count == 1 ? t.first.name : ""
+                        stepKind = "set"
+                    }
+                    Button("Add to a number") {
+                        let t = dataValues.filter { v in v.kind == "number" }
+                        stepTarget = t.count == 1 ? t.first.name : ""
+                        stepKind = "add"
+                    }
+                    Button("Switch yes or no") {
+                        let t = dataValues.filter { v in v.kind == "bool" }
+                        stepTarget = t.count == 1 ? t.first.name : ""
+                        stepKind = "toggle"
+                    }
+                    Button("Go to a screen") {
+                        stepTarget = screens.count == 1 ? screens.first.name : ""
+                        stepKind = "screen"
+                    }
+                    Button("Go back") {
+                        let t = dataValues.filter { v in v.kind == "list" }
+                        if file != entry && t.count == 0 {
+                            // A page: the first screen takes it away from the path.
+                            pageRequest = { event: "back", line: "emit back", name: "", file: "", serial: pageRequest.serial + 1 }
+                        } else {
                             stepTarget = t.count == 1 ? t.first.name : ""
-                            stepKind = "set"
+                            stepKind = "back"
                         }
-                        Button("Add to a number") {
-                            let t = dataValues.filter { v in v.kind == "number" }
-                            stepTarget = t.count == 1 ? t.first.name : ""
-                            stepKind = "add"
-                        }
-                        Button("Switch yes or no") {
-                            let t = dataValues.filter { v in v.kind == "bool" }
-                            stepTarget = t.count == 1 ? t.first.name : ""
-                            stepKind = "toggle"
-                        }
-                        Button("Go to a screen") {
-                            stepTarget = screens.count == 1 ? screens.first.name : ""
-                            stepKind = "screen"
-                        }
-                        Button("Go back") {
-                            let t = dataValues.filter { v in v.kind == "list" }
-                            if file != entry && t.count == 0 {
-                                // A page: the first screen takes it away from the path.
-                                pageRequest = { event: "back", line: "emit back", name: "", file: "", serial: pageRequest.serial + 1 }
-                            } else {
-                                stepTarget = t.count == 1 ? t.first.name : ""
-                                stepKind = "back"
+                    }
+                    Button("Open a link") { stepKind = "link" }
+                    Divider()
+                    Button("Open a screen in a sheet") {
+                        stepTarget = screens.count == 1 ? screens.first.name : ""
+                        stepKind = "sheet"
+                    }
+                    // In a screen shown in a sheet: `emit close` tells the screen under it to close it.
+                    Button("Close the sheet") {
+                        let ev = vkAddEvent(code, dataView, "close")
+                        let e = ev.ok ? vkSetAction(ev.code, selected.id, actionLines + ["emit close"]) : ev
+                        let moved = e.ok ? vkDeclarations(e.code).filter { m in m.id == selected.id } : []
+                        if e.ok {
+                            code = e.code
+                            if moved.count > 0 {
+                                selection = [moved.first.start, moved.first.start + moved.first.name.count]
                             }
-                        }
-                        Button("Open a link") { stepKind = "link" }
-                        Divider()
-                        Button("Open a screen in a sheet") {
-                            stepTarget = screens.count == 1 ? screens.first.name : ""
-                            stepKind = "sheet"
-                        }
-                        // In a screen shown in a sheet: `emit close` tells the screen under it to close it.
-                        Button("Close the sheet") {
-                            let ev = vkAddEvent(code, dataView, "close")
-                            let e = ev.ok ? vkSetAction(ev.code, selected.id, actionLines + ["emit close"]) : ev
-                            let moved = e.ok ? vkDeclarations(e.code).filter { m in m.id == selected.id } : []
-                            if e.ok {
-                                code = e.code
-                                if moved.count > 0 {
-                                    selection = [moved.first.start, moved.first.start + moved.first.name.count]
-                                }
-                            } else {
-                                message = String(localized: "This change doesn't read as Veka code.")
-                            }
+                        } else {
+                            message = String(localized: "This change doesn't read as Veka code.")
                         }
                     }
                 }
@@ -2122,7 +2120,7 @@ if codeErrors.count > 0 {
                             Text(st.code).font(.footnote).monospaced().lineLimit(3)
                         }
                         HStack(spacing: .small) {
-                            Button("Up") {
+                            Button("Up", systemImage: "arrow.up") {
                                 let lines = actionInfo.steps.map { o in o.index == st.index - 1 ? st.code : o.index == st.index ? actionLines[st.index - 1] : o.code }
                                 let e = vkSetAction(code, selected.id, lines)
                                 if e.ok {
@@ -2130,8 +2128,10 @@ if codeErrors.count > 0 {
                                 }
                             }
                             .disabled(st.index == 0)
+                            .labelStyle(.iconOnly)
+                            .accessibilityLabel("Up")
                             .help("Do this step earlier")
-                            Button("Down") {
+                            Button("Down", systemImage: "arrow.down") {
                                 let lines = actionInfo.steps.map { o in o.index == st.index + 1 ? st.code : o.index == st.index ? actionLines[st.index + 1] : o.code }
                                 let e = vkSetAction(code, selected.id, lines)
                                 if e.ok {
@@ -2139,6 +2139,8 @@ if codeErrors.count > 0 {
                                 }
                             }
                             .disabled(st.index + 1 >= actionInfo.steps.count)
+                            .labelStyle(.iconOnly)
+                            .accessibilityLabel("Down")
                             .help("Do this step later")
                             Spacer()
                             Button("Remove") {
@@ -2192,7 +2194,7 @@ if codeErrors.count > 0 {
                             stepError = ""
                         }
                         Spacer()
-                        Button("Add step") {
+                        Button("Add") {
                             let v = stepValue.trimmed()
                             let value = stepKind == "push" || stepKind == "link" || (stepKind == "set" && stepTargetKind == "text") ? vkQuote(v) : v
                             let line = stepKind == "set" ? "\(stepTarget) = \(value)" : stepKind == "add" ? "\(stepTarget) += \(value)" : stepKind == "toggle" ? "\(stepTarget) = !\(stepTarget)" : stepKind == "push" ? "\(stepTarget).append(\(value))" : stepKind == "back" ? "\(stepTarget).removeLast()" : "openURL(\(value))"
