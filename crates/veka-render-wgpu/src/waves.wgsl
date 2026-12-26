@@ -122,7 +122,7 @@ var<private> k_pulse: vec4f;    // pulse strength, speed (pt/s), width (pt), dec
 var<private> k_light: vec4f;    // reflection, reflection offset, shininess, specular
 var<private> k_paint: vec4f;    // rim, shadow, tint, veil
 var<private> k_more: vec4f;     // clarity, lens, edge lens: reach (signed, pt), width (pt)
-var<private> k_fold: vec4f;     // fold light, edge lens on (1)
+var<private> k_fold: vec4f;     // fold light, edge lens on (1), edge light
 
 // Signed distance to the surface's shapes, in points (`field` of the prototype; fusion included).
 fn w_field(p: vec2f) -> f32 {
@@ -316,13 +316,25 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
         let deep = mix(mix(vec3f(0.05, 0.05, 0.09), vec3f(0.55, 0.57, 0.66), light_mode), tint * 0.55, chroma);
         col = mix(col, deep, clamp(0.20 * sq(0.5 - 0.5 * sin(ph)) * force, 0.0, 1.0));
         col = mix(col, lit, clamp(0.34 * crest * force, 0.0, 1.0));
-        col = mix(col, lit, clamp(0.45 * rim * force * min(highlight, 1.0), 0.0, 1.0));
+        col = mix(col, lit, clamp(0.45 * rim * (1.0 - 0.75 * min(k_fold.z, 1.0)) * force * min(highlight, 1.0), 0.0, 1.0));
     }
     col *= 1.0 - shadow * k_paint.y;
     col += mix(vec3f(0.93, 0.92, 0.97), reflection, clamp(0.5 * k_light.x, 0.0, 1.0)) * spec
         * (0.065 + 0.16 * edge) * highlight * k_light.w;
     col += rim * k_paint.x * (vec3f(0.11) + tint * chroma * 0.15) * highlight;
     col += mix(vec3f(0.6), tint, chroma) * fiber * 0.03;
+    if (k_fold.z > 0.0) {
+        // The light on the edge: one even line, brighter at the top and never broken along the sides. A darker
+        // hairline outside it draws the edge on white, where a light alone does not show.
+        let amount = k_fold.z;
+        let top = 0.5 - 0.5 * outward.y;
+        let high = clamp(0.5 - (p.y - center.y) / max(i.rect.w, 1.0), 0.0, 1.0);
+        let dark_line = exp(-sq((d - 0.9) / 0.7)) * mix(0.10, 0.24, top) * mix(0.75, 1.0, high);
+        let light_line = exp(-sq((d - 1.9) / 0.8)) * 0.8 * top;
+        let hair = exp(-sq((d - 0.2) / 0.6)) * mix(0.40, 0.28, top);
+        col *= 1.0 - clamp(light_mode * hair * amount, 0.0, 1.0);
+        col = mix(col, vec3f(1.0), clamp(mix(dark_line, light_line, light_mode) * amount, 0.0, 1.0));
+    }
     // Clarity: toward what is seen through, refracted, without veil, tint or light.
     col = mix(col, seen, k_more.x);
     col = clamp(col, vec3f(0.0), vec3f(1.0));

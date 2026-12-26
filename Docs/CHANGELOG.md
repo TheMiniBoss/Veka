@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.124.4: Veka opens sooner on Windows
+## 0.125.3: Veka opens sooner on Windows
 ### Added
 - `veka::app::warm_up(transparent)`: opens the GPU on another thread, for the first window to find it ready. `App::run`
   calls it; an app with work to do before calls it first.
@@ -13,6 +13,26 @@ Le plus récent en premier.
 - Veka: the layer of the opening is ready from its first frame, not in the middle of the fade.
 - Veka Setup starts in the language of Windows. It was always in English. Its window is opaque, with the corners and
   the shadow of the system: it can be seen from the start.
+
+## 0.125.0: A light on the edge of Abstract Waves
+### Added
+- Every Abstract Waves surface has a thin light on its edge: panels, buttons, menus, popovers. It is even and
+  brighter at the top; in light mode a gray hairline goes with it, so a panel stands out on white too. A sheet has none.
+- `.abstractWaves` takes `edgeLight` (Rust `WavesTuning`), also in the studio.
+- `.material(.panel(…))` takes the settings of `.abstractWaves`, such as `.panel(cornerRadius: 24, elastic: true)`.
+### Changed
+- Menus, popovers, tooltips and sheets have the quiet waves of panels, as do the cards of the hub, the capsules of the
+  editor's toolbar and the window of the installer. They still had the strong ones.
+
+## 0.124.5: Quieter waves under text
+### Changed
+- Sidebars, panels and cards (`.material(.panel)`): their neutral waves are a few broad folds, barely seen, instead of
+  many bright ones, so a panel is calm and small text reads on it. They had become too strong in 0.123.0, above all in dark
+  mode. Buttons and the other controls keep theirs.
+- Panels and sidebars have rounder corners, 24 points: a search field or a button in their corner follows the same
+  curve, with the same gap all around.
+- The edge of a docked panel no longer refracts what is past its margin, such as the line under a toolbar, which
+  showed as a small colored dash.
 
 ## 0.124.3: Veka adds itself to a Rust app
 ### Changed

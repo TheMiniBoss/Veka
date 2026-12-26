@@ -29,11 +29,15 @@ Every component of Veka follows one scale, so that two surfaces of the same size
 | Button, picker, one-line field, focus ring around them | Capsule |
 | Row of a list, tooltip, text field of several lines | 8 points |
 | Menu, popover, search suggestions | 12 points |
-| Panel, sidebar, sheet | 16 points |
+| Sheet | 16 points |
+| Panel, sidebar | 24 points |
 | Card in the page: `GroupBox`, group of a form or of an inset list, tip | `radius.large` (16 points) |
 
 What is highlighted inside a surface follows its corners: a menu has 12 points and its rows are 4 points inside, so
-the row under the pointer has 8. A capsule there would leave a wider gap in the corners than on the sides. The
+the row under the pointer has 8. A capsule there would leave a wider gap in the corners than on the sides. A
+panel has 24 points for the same reason: a search field, a picker or a button in its corner is a capsule about 32
+points tall, 8 points inside, so both curves have the same center (16 + 8). Keep that margin the same on both sides
+of the corner. The
 shadow of a surface opens its corners as it spreads, and fades out: a single larger rectangle reads as a second frame.
 
 ### VG-LAYOUT-01 (should) Use alignment and distance to show relationships.
