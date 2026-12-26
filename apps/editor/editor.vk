@@ -1876,7 +1876,7 @@ GeometryReader { area in
                                         .allowsHitTesting(mode != "code")
                                         .accessibilityHidden(mode == "code")
                                         .opacity(mode == "code" ? 0 : 1)
-                                        .frame(minWidth: mode == "code" ? 0 : 270, idealWidth: mode == "code" ? 0 : 420, maxWidth: mode == "code" ? 0 : .infinity, maxHeight: .infinity)
+                                        .frame(minWidth: mode == "code" ? 0 : mode == "design" ? 240 : 270, idealWidth: mode == "code" ? 0 : 420, maxWidth: mode == "code" ? 0 : .infinity, maxHeight: .infinity)
                                         .id("canvas")
                                     } else if mode != "code" && file == "" {
                                         VStack {
@@ -1969,7 +1969,8 @@ GeometryReader { area in
                             }
                         }
                         .animation(.snappy, value: "\(debugVisible) \(debugOpen)")
-                        .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
+                        // In Design, the smallest window holds it between the navigator and the Inspector.
+                        .frame(minWidth: mode == "design" ? 240 : 320, maxWidth: .infinity, maxHeight: .infinity)
                         // The Inspector: the properties of the selected view, on the trailing side (VG-NAV-01).
                         if inspectorVisible {
                             Panel(selected.name != "" && inspectorTab == "attributes" ? selected.name : String(localized: "Inspector"), isPresented: $picked, fullBleed: true) {

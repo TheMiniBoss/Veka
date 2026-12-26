@@ -1853,6 +1853,13 @@ impl Surface {
             .is_none_or(|f| !self.tree.nodes.contains_key(f) || !self.can_focus(f));
         if lost && before.is_some_and(|f| self.tree.nodes.contains_key(f) && self.can_focus(f)) {
             self.set_focus(before);
+        } else if self
+            .tree
+            .focused
+            .is_some_and(|f| self.tree.nodes.contains_key(f) && self.in_closed_layer(f))
+        {
+            // Nobody to give it back to: a field of a closed sheet, popover or menu takes no more typing.
+            self.set_focus(None);
         }
         for m in open {
             if self.modals.iter().any(|&(o, _)| o == m) {

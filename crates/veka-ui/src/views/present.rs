@@ -50,7 +50,7 @@ pub enum Presentation {
 pub struct PresentPrim {
     pub kind: Presentation,
     pub presented: Bind<bool>,
-    /// A popover that stays beside its view (a tip), where others take its place in Abstract Waves.
+    /// Its view stays in place (a tip, an alert), where another popover or sheet takes its place in Abstract Waves.
     pub beside: bool,
 }
 
@@ -578,6 +578,11 @@ impl Element {
     /// SwiftUI. Échap la ferme (en mettant l'état à faux).
     pub fn sheet(self, presented: impl Into<Bind<bool>>, content: Element) -> Element {
         self.present(Presentation::Sheet, presented.into(), content, false)
+    }
+
+    /// The sheet of an alert or a confirmation dialog: it asks about its view, which stays in place.
+    pub(crate) fn dialog_sheet(self, presented: Bind<bool>, content: Element) -> Element {
+        self.present(Presentation::Sheet, presented, content, true)
     }
 
     /// Une bulle sous la vue tant que `presented` est vrai, comme `.popover` de SwiftUI. Un clic à côté ou

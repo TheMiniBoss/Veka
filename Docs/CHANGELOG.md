@@ -14,6 +14,12 @@ Le plus récent en premier.
 - Veka Setup starts in the language of Windows. It was always in English. Its window is opaque, with the corners and
   the shadow of the system: it can be seen from the start.
 
+## 0.125.1: A closed sheet lets the keyboard go
+### Changed
+- A field of a sheet or popover that closed takes no more typing, even when no view had the focus before it.
+- A button stays drawn while its alert or confirmation dialog is open.
+- Editor: down to the smallest window (760 × 480), the navigator, the canvas and the Inspector are whole side by side.
+
 ## 0.125.0: A light on the edge of Abstract Waves
 ### Added
 - Every Abstract Waves surface has a thin light on its edge: panels, buttons, menus, popovers. It is even and
