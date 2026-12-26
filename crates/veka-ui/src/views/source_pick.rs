@@ -90,7 +90,7 @@ impl Primitive for SourcePicker {
         let Some(rect) = self.selected.and_then(|s| cx.source_rect(s)) else {
             return;
         };
-        let accent = cx.env().accent.clone();
+        let accent = cx.env().color(&cx.env().accent);
         cx.list().stroke(
             Shape::RoundedRectangle(veka_graphics::CornerRadii::all(3.0)),
             rect.inset(veka_foundation::Insets::all(-1.0)),

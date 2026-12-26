@@ -58,20 +58,21 @@ fn snapshot(s: &mut Surface, name: &str) {
     .unwrap();
 }
 
-/// [`snapshot`] for a page whose animations are run by hand: at the size it has, without resizing it.
+/// [`snapshot`] for a page as it is: without resizing it, nor another frame.
 fn snapshot_at(s: &mut Surface, name: &str) {
     let Some(dir) = std::env::var_os("VEKA_DUMP_DIR") else {
         return;
     };
     let gpu = veka_render_wgpu::Gpu::headless().unwrap();
+    let (width, height) = (s.size().width as u32, s.size().height as u32);
     let frame = veka_render::FrameInfo {
-        width: 1040,
-        height: 680,
+        width,
+        height,
         scale: 1.0,
     };
     let picture = veka_icon::Picture {
-        width: 1040,
-        height: 680,
+        width,
+        height,
         rgba: veka_render_wgpu::render_to_rgba(&gpu, s.draw_list(), frame),
     };
     fs::write(
@@ -509,4 +510,53 @@ fn the_add_menu_adds_a_symbol_even_with_a_symbol_layer_selected() {
     settle(&mut s, &mut clock);
     pick(&mut s, &mut clock, &second);
     assert_eq!(layers(), ["bolt.fill", &second]);
+}
+
+/// The smallest window of the hub: nothing of the page is cut, and the inspector keeps its margins, in both
+/// languages (the longest names of the materials are French).
+#[test]
+fn the_page_fits_the_smallest_window() {
+    let p = project("small");
+    veka_icon::open_project(p.document_path()).unwrap();
+    clear_string_catalogs();
+    veka_icon::load_strings();
+    for (lang, button) in [
+        ("en-US", "Update icon files"),
+        ("fr-FR", "Mettre à jour les icônes"),
+    ] {
+        set_system_locale(Locale::new(lang));
+        let mut s = Surface::new(veka_icon::page(Vec::new()));
+        s.resize(Size::new(760.0, 480.0), 1.0);
+        s.frame();
+        s.frame();
+        snapshot_at(&mut s, &format!("icon-small-{lang}"));
+        let [sidebar, inspector] = s.rects_of("Panel")[..] else {
+            panic!("two panels")
+        };
+        let inside = |r: &Rect| {
+            r.x() >= sidebar.max_x() && r.max_x() <= inspector.x() && r.y() >= 0.0 && r.max_y() <= 480.0
+        };
+        let texts = s.texts();
+        let rects = s.rects_of("Text");
+        for name in ["macOS", "Windows", "64", "32", "16", button] {
+            let shown = texts
+                .iter()
+                .zip(&rects)
+                .any(|(t, r)| t == name && r.width() > 0.0 && inside(r));
+            assert!(shown, "{lang}: {name}");
+        }
+        // The two large previews, whole and side by side.
+        let mut large = s.rects_of("Image");
+        large.retain(|r| r.width() > 64.0 && inside(r));
+        assert!(large.len() >= 2, "{lang}: {large:?}");
+        let sliders = s.rects_of("Slider");
+        let rows: Vec<_> = sliders.iter().filter(|r| r.width() > 150.0).collect();
+        assert!(!rows.is_empty(), "{sliders:?}");
+        for r in rows {
+            assert!(
+                r.x() >= inspector.x() + 12.0 && r.max_x() <= inspector.max_x() - 12.0 + 0.01,
+                "{lang}: {r:?} in {inspector:?}"
+            );
+        }
+    }
 }

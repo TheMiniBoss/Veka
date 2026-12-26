@@ -1,4 +1,5 @@
 use std::{cell::RefCell, fs, rc::Rc};
+use veka::graphics::DrawCommand;
 use veka::lang::Program;
 use veka::ui::{InputEvent, PointerButton, prelude::*};
 use veka_editor::{EDITOR_VIEW, EDITOR_VK};
@@ -1548,4 +1549,116 @@ fn dump(s: &Surface, name: &str) {
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
     encoder.write_header().unwrap().write_image_data(&bytes).unwrap();
+}
+
+/// Side by side, the window previewed is wider than its column: what is cut off no longer takes the clicks of
+/// the panel's handle beside it.
+#[test]
+fn the_inspector_is_resized_beside_a_preview_wider_than_its_column() {
+    let src = "window Main(title: \"Wide\", width: 1400, height: 500) {\n    App()\n}\n\nview App {\n    Rectangle().fill(.Tint)\n}\n";
+    let (project, _, mut s) = design_project("wide", src);
+    if !s.texts().iter().any(|t| t == "Inspector") {
+        let show = button(&s, "Show Inspector");
+        click(&mut s, show);
+    }
+    let inspector = |s: &Surface| {
+        let panels = s.rects_of("Panel");
+        panels
+            .into_iter()
+            .max_by(|a, b| a.max_x().total_cmp(&b.max_x()))
+            .unwrap()
+    };
+    let before = inspector(&s);
+    let cut = s
+        .rects_of("Rectangle")
+        .into_iter()
+        .any(|r| r.max_x() > before.x());
+    assert!(cut, "the preview goes on under the Inspector");
+    let button = PointerButton::Primary;
+    let grab = Point::new(before.x() - 8.0, before.center().y);
+    let to = Point::new(grab.x - 40.0, grab.y);
+    s.handle(InputEvent::PointerMoved { position: grab });
+    s.handle(InputEvent::PointerDown {
+        position: grab,
+        button,
+    });
+    s.handle(InputEvent::PointerMoved { position: to });
+    s.handle(InputEvent::PointerUp { position: to, button });
+    s.frame();
+    s.frame();
+    let after = inspector(&s);
+    assert!(
+        (after.width() - before.width() - 40.0).abs() < 1.0,
+        "{before:?} {after:?}"
+    );
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+/// The navigator closes: Run and Stop, then in the toolbar, never pass over the arrows that slide to them.
+#[test]
+fn run_never_passes_over_the_arrows_when_the_navigator_closes() {
+    let (project, _, mut s) = design_project("navigator-closes", "view App {\n    Text(\"hello\")\n}\n");
+    let mut clock = 20_000u64;
+    let mut step = |s: &mut Surface| {
+        clock += 16;
+        s.frame_at(veka::foundation::Instant::from_nanos(clock * 1_000_000));
+    };
+    for _ in 0..90 {
+        step(&mut s);
+    }
+    let hide = button(&s, "Navigator");
+    let position = hide.center();
+    let pointer = PointerButton::Primary;
+    s.handle(InputEvent::PointerDown {
+        position,
+        button: pointer,
+    });
+    s.handle(InputEvent::PointerUp {
+        position,
+        button: pointer,
+    });
+    // Where the icons of the toolbar are drawn, in the order of its views: the navigator, Run, Stop, then the
+    // two arrows. The matter of a menu is moved the same way, off the line of the icons.
+    let drawn = |s: &Surface| {
+        let mut at = vec![(0.0, 0.0)];
+        let mut icons = Vec::new();
+        for c in &s.draw_list().commands {
+            match c {
+                DrawCommand::PushTransform(t) => {
+                    let (x, y) = at[at.len() - 1];
+                    at.push((x + t.tx, y + t.ty));
+                    if t.ty > 0.0 {
+                        icons.push(x + t.tx);
+                    }
+                }
+                DrawCommand::PopTransform => {
+                    at.pop();
+                }
+                _ => {}
+            }
+        }
+        icons.truncate(5);
+        icons
+    };
+    let mut arrows = Vec::new();
+    for i in 0..60 {
+        step(&mut s);
+        if i == 5 {
+            dump(&s, "navigator-closes");
+        }
+        let icons = drawn(&s);
+        assert!(icons.is_sorted(), "frame {i}: {icons:?}");
+        arrows.push(icons[3]);
+    }
+    assert!(arrows[0] > arrows[59] + 50.0, "the arrows slide: {arrows:?}");
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+/// The titles of the questions about a file are in French too: their names go in a translated sentence.
+#[test]
+fn the_questions_about_a_file_are_translated() {
+    let catalog = veka_editor::EDITOR_STRINGS;
+    for key in ["Save changes to “%@”?", "Delete “%@”?", "Uninstall %@?"] {
+        assert!(catalog.contains(&format!("\"{key}\": {{")), "{key}");
+    }
 }

@@ -967,6 +967,8 @@ HStack(spacing: .small) {
                 VStack(spacing: 0) {
                     // The toolbar.
                     OverflowStack(spacing: .small) {
+                        // At once in their places when the navigator closes, where its own were: moving in with
+                        // the toolbar, they would pass over the arrows.
                         if !navShown {
                             if model == "macos" {
                                 Spacer().frame(width: 76)
@@ -977,9 +979,11 @@ HStack(spacing: .small) {
                                     .help("Show the navigator (⌘0)")
                             }
                             .matchedTransitionSource(id: "navigator")
+                            .transition(.asymmetric(insertion: .identity, removal: .opacity))
                             RunControls(running: running)
                                 .on(run) { runRequest = runRequest + 1 }
                                 .on(stop) { stopRequest = stopRequest + 1 }
+                                .transition(.asymmetric(insertion: .identity, removal: .opacity))
                         }
                         ToolbarPill {
                             Button("Previous file", systemImage: "chevron.left") {
