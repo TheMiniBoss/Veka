@@ -15,6 +15,7 @@ Le plus récent en premier.
 - Veka: the Library is one list, with Icon Creator and Symbols first. A click on a row opens it.
 - Veka: the veka command and the C and C++ SDK have a switch in the settings, which replace the **Installs** page. The
   installed versions are in a list that opens there.
+- Sheets and popovers: the shortcuts of a closed one, such as Return for its default button, no longer answer.
 ### Removed
 - Veka: the categories of the Library. The search looks for them.
 
