@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.119.8: A new step with several values keeps the Inspector whole
+### Changed
+- Editor: the value and the screen of a new step are chosen in a menu, under their name. With several values, the row
+  of choices was wider than the Inspector and cut it off on both sides.
+- Editor, in French: the field of a new step says “Nouvelle valeur” and “Quantité”.
+- Editor: a very long name in the Inspector goes past its end only. The start of each row stays in place.
+
 ## 0.119.7: Typing stays smooth with Lyoka 0.2.3
 ### Added
 - Editor: the arguments of Lyoka's views are suggested, with the name each view takes first.

@@ -187,10 +187,19 @@ fn press(s: &mut Surface, key: KeyEquivalent, modifiers: Modifiers) {
 
 /// Opens a project whose remembered mode is Design, on `src`.
 fn design_project(tag: &str, src: &str) -> (Project, std::path::PathBuf, Surface) {
+    design_project_with(tag, src, &[])
+}
+
+/// [`design_project`] with other `screens` beside its first one, each showing its name.
+fn design_project_with(tag: &str, src: &str, screens: &[&str]) -> (Project, std::path::PathBuf, Surface) {
     let name = format!("veka-design-mode-{tag}-{}", std::process::id());
     let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
     let file = project.resolve(&project.manifest.entree);
     fs::write(&file, src).unwrap();
+    for screen in screens {
+        let code = format!("view {screen} {{\n    Text(\"{screen}\")\n}}\n");
+        fs::write(file.with_file_name(format!("{screen}.vk")), code).unwrap();
+    }
     fs::write(project.root().join(".veka-editor"), "design\n").unwrap();
     let files = Rc::new(RefCell::new(vec![
         project.manifest_path().to_string_lossy().into_owned(),
@@ -1712,8 +1721,9 @@ fn the_questions_about_a_file_are_translated() {
 #[test]
 fn the_inspector_keeps_its_margins_in_french() {
     veka_editor::load_strings();
-    let src = "view App {\n    @State var count = 0\n    @State var on = false\n    VStack(spacing: 12) {\n        Button(\"Count\") {\n            count += 1\n            count += 2\n        }\n        Button(\"Empty\") {\n        }\n        Text(\"Hello\")\n            .foregroundStyle(.Tint)\n            .padding(13)\n        Toggle(\"Wifi\", isOn: $on)\n    }\n}\n";
-    let (project, _, mut s) = design_project("french-inspector", src);
+    let src = "view App {\n    @State var count = 0\n    @State var title = \"\"\n    @State var on = false\n    @State var unreadMessages = 0\n    VStack(spacing: 12) {\n        Button(\"Count\") {\n            count += 1\n            count += 2\n        }\n        Button(\"Empty\") {\n        }\n        Text(\"Hello\")\n            .foregroundStyle(.Tint)\n            .padding(13)\n        Toggle(\"Wifi\", isOn: $on)\n    }\n}\n";
+    let screens = ["Profile", "Settings", "Notifications"];
+    let (project, _, mut s) = design_project_with("french-inspector", src, &screens);
     veka::ui::UserDefaults::standard().set("editorLanguage", &"fr".to_string());
     s.resize(Size::new(1280., 2000.), 1.);
     s.frame();
@@ -1759,16 +1769,45 @@ fn the_inspector_keeps_its_margins_in_french() {
             click_label(&mut s, view);
             check(&s, &format!("{view}, narrow: {narrow}"));
             if view == "Empty" {
-                // The form of a new step.
-                open_menu(&mut s, "Ajouter une étape");
-                let rows = menu_rows(&s);
-                click(&mut s, rows[1]);
-                assert!(s.texts().iter().any(|t| t == "Annuler"), "{:?}", s.texts());
-                check(&s, &format!("the form, narrow: {narrow}"));
-                dump(&s, &format!("inspector-french-{narrow}"));
-                click_last(&mut s, "Annuler");
+                // The form of a new step: a value to set, a number, a screen, a screen in a sheet.
+                for (row, choice) in [(0, "count"), (1, "count"), (3, "Profile"), (6, "Profile")] {
+                    open_menu(&mut s, "Ajouter une étape");
+                    let rows = menu_rows(&s);
+                    click(&mut s, rows[row]);
+                    assert!(s.texts().iter().any(|t| t == choice), "{row}: {:?}", s.texts());
+                    check(&s, &format!("the form of step {row}, narrow: {narrow}"));
+                    dump(&s, &format!("inspector-french-{row}-{narrow}"));
+                    click_last(&mut s, "Annuler");
+                }
             }
         }
     }
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+/// A value with a very long name is wider than the Inspector: the start of each row still shows.
+#[test]
+fn a_very_long_name_leaves_the_start_of_the_inspector_in_place() {
+    let name = "a".repeat(60);
+    let src = format!(
+        "view App {{\n    @State var {name} = 0\n    VStack {{\n        Button(\"Count\") {{\n        }}\n    }}\n}}\n"
+    );
+    let (project, _, mut s) = design_project("long-name", &src);
+    s.resize(Size::new(1280., 1600.), 1.);
+    s.frame();
+    s.frame();
+    click_label(&mut s, "Count");
+    let behavior = |s: &Surface| {
+        let texts = s.texts();
+        let at = texts.iter().position(|t| t == "Behavior").unwrap();
+        s.rects_of("Text")[at].x()
+    };
+    let before = behavior(&s);
+    open_menu(&mut s, "Add step");
+    let rows = menu_rows(&s);
+    click(&mut s, rows[1]);
+    let wide = s.rects_of("Picker").iter().any(|r| r.width() > 400.0);
+    assert!(wide, "{:?}", s.rects_of("Picker"));
+    assert_eq!(behavior(&s), before);
     fs::remove_dir_all(project.root()).unwrap();
 }
