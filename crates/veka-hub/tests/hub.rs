@@ -14,7 +14,7 @@ use veka::prelude::Size;
 use veka::ui::{
     Locale, StringCatalog, Surface, add_string_catalog, clear_string_catalogs, set_system_locale,
 };
-use veka_hub::{Check, HUB_VIEW, HUB_VK, Hub, Library, STRINGS};
+use veka_hub::{AURORA_VK, Check, HUB_VIEW, HUB_VK, Hub, LAUNCH_VIEW, Library, OPENING_VK, STRINGS};
 use veka_install::installs::{Part, Store, editor_exe};
 use veka_install::projects;
 use veka_install::releases::{Release, Version, sha256_file};
@@ -511,18 +511,22 @@ fn texts_of(f: &Fixture, page: &str, package: &str, locale: &str) -> Vec<String>
 
 /// With `VEKA_DUMP_DIR` set, writes the window there as `page.png`, to check it by eye.
 fn snapshot(s: &mut Surface, name: &str) {
+    if std::env::var_os("VEKA_DUMP_DIR").is_none() {
+        return;
+    }
+    s.resize(Size::new(1040.0, 680.0), 2.0);
+    s.frame();
+    dump(s, name, 2.0);
+}
+
+/// The same, of the last frame as it is.
+fn dump(s: &Surface, name: &str, scale: f32) {
     let Some(dir) = std::env::var_os("VEKA_DUMP_DIR") else {
         return;
     };
-    s.resize(Size::new(1040.0, 680.0), 2.0);
-    s.frame();
-    let (width, height) = (2080, 1360);
+    let (width, height) = ((1040.0 * scale) as u32, (680.0 * scale) as u32);
     let gpu = veka_render_wgpu::Gpu::headless().unwrap();
-    let frame = veka_render_wgpu::FrameInfo {
-        width,
-        height,
-        scale: 2.0,
-    };
+    let frame = veka_render_wgpu::FrameInfo { width, height, scale };
     let bytes = veka_render_wgpu::render_to_rgba(&gpu, s.draw_list(), frame);
     let file = fs::File::create(Path::new(&dir).join(format!("{name}.png"))).unwrap();
     let mut encoder = png::Encoder::new(file, width, height);
@@ -1310,4 +1314,206 @@ fn an_add_on_offers_the_projects() {
     assert_eq!((count("Atlas"), count("Boreal")), (1, 1), "{texts:?}");
     assert_eq!((count("In the project"), count("Add")), (1, 1), "{texts:?}");
     assert!(texts.iter().any(|t| t == "Add Sparks to a project"), "{texts:?}");
+}
+
+/// Veka's window as it opens, `millis` after its first frame.
+fn opening(f: &Fixture, model: Val) -> (Surface, impl Fn(&mut Surface, u64)) {
+    opening_in(f, model, false)
+}
+
+fn opening_in(f: &Fixture, model: Val, reduce_motion: bool) -> (Surface, impl Fn(&mut Surface, u64)) {
+    clear_string_catalogs();
+    set_system_locale(Locale::new("en-US"));
+    let program = Program::new(&[AURORA_VK, OPENING_VK, HUB_VK].join("\n"));
+    assert!(program.errors().is_empty(), "{:?}", program.errors());
+    program.set_system(Rc::new(Host(f.hub.clone())));
+    program.set_model(model);
+    let mut s = Surface::new(program.view(LAUNCH_VIEW));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    s.set_reduce_motion(reduce_motion);
+    let at = |s: &mut Surface, millis: u64| {
+        // The clock of the app started before the window.
+        s.frame_at(veka::foundation::Instant::from_nanos((500 + millis) * 1_000_000));
+        assert_eq!(Program::take_runtime_error(), None);
+    };
+    at(&mut s, 0);
+    (s, at)
+}
+
+fn plays(s: &Surface) -> bool {
+    s.texts().iter().any(|t| t == "Veka")
+}
+
+#[test]
+fn the_opening_plays_over_the_window_then_leaves() {
+    let f = fixture("opening");
+    install(&f, "0.93.0-261220.1");
+    f.hub.create(&f.work, "Meteo", "").unwrap();
+    let (mut s, at) = opening(&f, veka_hub::model("projects", "", ""));
+    assert!(plays(&s));
+    assert!(
+        s.texts().iter().any(|t| t == "Meteo"),
+        "the page is ready behind it"
+    );
+    for i in 1..=13 {
+        at(&mut s, i * 100);
+        assert!(plays(&s), "at {} ms", i * 100);
+        if [2, 11, 13].contains(&i) {
+            dump(&s, &format!("opening-{}", i * 100), 1.0);
+        }
+    }
+    for i in 14..=22 {
+        at(&mut s, i * 100);
+    }
+    assert!(!plays(&s), "{:?}", s.texts());
+}
+
+#[test]
+fn a_click_or_escape_skips_the_opening() {
+    use veka::foundation::{Key, Modifiers};
+    use veka::ui::{InputEvent, PointerButton};
+    let f = fixture("skip");
+    let click = |s: &mut Surface| {
+        // On « Open… » of the page behind: the opening takes the click.
+        let position = veka::prelude::Point::new(900.0, 80.0);
+        for event in [
+            InputEvent::PointerDown {
+                position,
+                button: PointerButton::Primary,
+            },
+            InputEvent::PointerUp {
+                position,
+                button: PointerButton::Primary,
+            },
+        ] {
+            s.handle(event);
+        }
+    };
+    let escape = |s: &mut Surface| {
+        s.handle(InputEvent::Key {
+            key: Key::Escape,
+            modifiers: Modifiers::NONE,
+            pressed: true,
+            repeat: false,
+        });
+    };
+    for (by, skip) in [("click", &click as &dyn Fn(&mut Surface)), ("Escape", &escape)] {
+        let (mut s, at) = opening(&f, veka_hub::model("projects", "", ""));
+        at(&mut s, 200);
+        assert!(plays(&s));
+        skip(&mut s);
+        at(&mut s, 220);
+        // It fades, without waiting for its end.
+        for i in 23..=70 {
+            at(&mut s, i * 10);
+        }
+        assert!(!plays(&s), "{by}: {:?}", s.texts());
+    }
+}
+
+#[test]
+fn a_problem_or_a_link_shows_at_once() {
+    let f = fixture("no-opening");
+    for model in [
+        veka_hub::model("projects", "The project's .veka file has errors.", ""),
+        veka_hub::model("library", "", "ada/sparks"),
+        veka_hub::model("library", "", ""),
+    ] {
+        let (s, _) = opening(&f, model);
+        assert!(!plays(&s), "{:?}", s.texts());
+    }
+}
+
+/// How much is drawn in the first frames of the window. `late`: motion is reduced right after the first one.
+fn drawn(f: &Fixture, plays: bool, late: bool) -> Vec<usize> {
+    let model = Val::record([
+        ("page", Val::from("projects")),
+        ("problem", Val::from("")),
+        ("package", Val::from("")),
+        ("opening", Val::Bool(plays)),
+    ]);
+    let (mut s, at) = opening_in(f, model, !late);
+    let size = |s: &Surface| format!("{:?}", s.draw_list()).len();
+    let mut sizes = if late { vec![] } else { vec![size(&s)] };
+    s.set_reduce_motion(true);
+    for i in 1..=10 {
+        at(&mut s, i * 16);
+        sizes.push(size(&s));
+    }
+    sizes
+}
+
+/// What is drawn is the page alone, not only what the tree holds: a view that fades out has left it already.
+#[test]
+fn with_reduced_motion_the_opening_does_not_flash() {
+    let f = fixture("reduced");
+    for late in [false, true] {
+        let (with, without) = (drawn(&f, true, late), drawn(&f, false, late));
+        for (a, b) in with.iter().zip(&without) {
+            assert!(a.abs_diff(*b) < 200, "late: {late}, {with:?}, {without:?}");
+        }
+    }
+}
+
+/// On macOS the project double-clicked in the Finder arrives once Veka runs, before its window or after.
+#[test]
+fn a_project_from_the_finder_opens_without_the_opening() {
+    for before in [true, false] {
+        let f = fixture(if before { "finder-before" } else { "finder-after" });
+        install(&f, "0.93.0-261220.1");
+        f.hub.create(&f.work, "Meteo", "").unwrap();
+        let project = f.launches.borrow_mut().pop().unwrap().1;
+        clear_string_catalogs();
+        set_system_locale(Locale::new("en-US"));
+        let files = veka_system::LaunchFiles::default();
+        let program = Program::new(&[AURORA_VK, OPENING_VK, HUB_VK].join("\n"));
+        program.set_system(Rc::new(Running(f.hub.clone(), files.clone())));
+        program.set_model(veka_hub::model("projects", "", ""));
+        let arrives = || {
+            files
+                .borrow_mut()
+                .push(project.to_string_lossy().replace('\\', "/"));
+            program.set_model(program.model());
+        };
+        if before {
+            arrives();
+        }
+        let mut s = Surface::new(program.view(LAUNCH_VIEW));
+        s.resize(Size::new(1040.0, 680.0), 1.0);
+        let at = |s: &mut Surface, millis: u64| {
+            s.frame_at(veka::foundation::Instant::from_nanos(millis * 1_000_000));
+            assert_eq!(Program::take_runtime_error(), None);
+        };
+        at(&mut s, 0);
+        assert_eq!(plays(&s), !before);
+        if !before {
+            arrives();
+        }
+        for i in 1..=50 {
+            at(&mut s, i * 10);
+        }
+        assert!(!plays(&s), "{:?}", s.texts());
+        assert_eq!(f.launches.borrow().len(), 1, "it opens in its editor, once");
+    }
+}
+
+/// `run` already opened, or failed to open, what the arguments gave: the window does not do it again.
+#[test]
+fn a_project_that_did_not_open_is_not_opened_again() {
+    let f = fixture("not-again");
+    install(&f, "0.93.0-261220.1");
+    f.hub.create(&f.work, "Meteo", "").unwrap();
+    let project = f.launches.borrow_mut().pop().unwrap().1;
+    let files = veka_system::LaunchFiles::default();
+    files
+        .borrow_mut()
+        .push(project.to_string_lossy().replace('\\', "/"));
+    let program = Program::new(&[AURORA_VK, OPENING_VK, HUB_VK].join("\n"));
+    program.set_system(Rc::new(Running(f.hub.clone(), files)));
+    program.set_model(veka_hub::model("projects", "It can't be opened.", ""));
+    let mut s = Surface::new(program.view(LAUNCH_VIEW));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    s.frame();
+    s.frame();
+    assert!(f.launches.borrow().is_empty());
 }

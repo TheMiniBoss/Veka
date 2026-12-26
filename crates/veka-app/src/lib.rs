@@ -120,7 +120,12 @@ pub struct App {
     doc_kinds: Vec<Rc<dyn DocKind>>,
     /// [`App::drivable`].
     drivable: bool,
+    /// [`App::while_launching`].
+    launching: Option<LaunchStep>,
 }
+
+/// What [`App::while_launching`] calls after a frame.
+type LaunchStep = Box<dyn FnMut() -> bool>;
 
 /// Re-evaluates the `.vk` views from any thread: background work (network, computation) changed what
 /// the host's system functions return. See [`App::refresher`].
@@ -174,6 +179,7 @@ impl Default for App {
             activation: ActivationPolicy::Regular,
             doc_kinds: Vec::new(),
             drivable: true,
+            launching: None,
         }
     }
 }
@@ -866,6 +872,15 @@ impl App {
         self
     }
 
+    /// Work of the launch that must stay on the main thread, done with a window already on screen: `step`
+    /// is called after each frame shown, until it returns `false`. The window opens at once on a loading
+    /// screen, `step` does one part of the work, changes what the views show
+    /// ([`Refresher::refresh`]) and comes back after the next frame.
+    pub fn while_launching(mut self, step: impl FnMut() -> bool + 'static) -> Self {
+        self.launching = Some(Box::new(step));
+        self
+    }
+
     /// Comme [`run`](Self::run), avec une plateforme donnée.
     pub fn run_on(self, platform: impl Platform) -> Result<(), AppError> {
         startup::mark("platform run");
@@ -921,6 +936,7 @@ impl App {
             docs: HashMap::new(),
             backup_due: Arc::new(AtomicBool::new(false)),
             drift_timer: Arc::new(AtomicBool::new(false)),
+            launching: self.launching,
             #[cfg(debug_assertions)]
             drivable,
             #[cfg(debug_assertions)]
@@ -1261,6 +1277,8 @@ struct HostWindow {
     /// `VEKA_STATS=1` : le temps des images, affiché chaque seconde.
     stats: Option<Stats>,
     /// Fenêtre transparente : les clics passent là où rien n'est dessiné.
+    /// Frames left before `PlatformWindow::end_first_color`.
+    first_color: Option<u8>,
     click_through: bool,
     /// La zone donnée à l'IME la dernière fois.
     ime_area: Option<Rect>,
@@ -1363,6 +1381,8 @@ struct Host {
     backup_due: Arc<AtomicBool>,
     /// A timer runs for the next frame of a slow drift ([`Host::schedule_drift`]).
     drift_timer: Arc<AtomicBool>,
+    /// [`App::while_launching`], until it is done.
+    launching: Option<LaunchStep>,
     #[cfg(debug_assertions)]
     drivable: bool,
     /// The jobs of the test driver (`VEKA_DRIVE`).
@@ -1496,11 +1516,17 @@ impl Host {
     fn open(
         &mut self,
         ctx: &mut dyn PlatformContext,
-        desc: WindowDesc,
+        mut desc: WindowDesc,
         root: Element,
         group: Option<String>,
         scene: &str,
     ) -> Result<WindowId, AppError> {
+        // The animation it announces does not play, or the window has no color of its own.
+        if ctx.appearance().reduce_motion || desc.is_transparent() {
+            desc.first_color = None;
+        }
+        // Two frames later, the first one is on screen for sure.
+        let first_color = desc.first_color.map(|_| 3);
         let transparent = desc.is_transparent();
         // A window of the app (not a floating panel, not see-through, without a system material) gets
         // the ambient background of its vibrance behind its content.
@@ -1570,6 +1596,7 @@ impl Host {
                 renderer,
                 stats: Stats::from_env(),
                 click_through,
+                first_color,
                 ime_area: None,
                 group,
                 floating: None,
@@ -2356,6 +2383,13 @@ impl Host {
                 }
                 match result {
                     Ok(()) => {
+                        if let Some(left) = w.first_color.as_mut() {
+                            *left -= 1;
+                            if *left == 0 {
+                                w.first_color = None;
+                                ctx.window(window).end_first_color();
+                            }
+                        }
                         // The first frames of the launch, all windows together.
                         static TRACED: AtomicUsize = AtomicUsize::new(0);
                         if startup::enabled() && TRACED.fetch_add(1, Ordering::Relaxed) < 12 {
@@ -2366,7 +2400,11 @@ impl Host {
                                 t1.elapsed().as_secs_f64() * 1000.0
                             ));
                         }
-                        if self.exit_after_first_frame {
+                        // The next step of the launch, now that this frame is on screen.
+                        if self.launching.as_mut().is_some_and(|step| !step()) {
+                            self.launching = None;
+                        }
+                        if self.exit_after_first_frame && self.launching.is_none() {
                             ctx.exit();
                         }
                     }

@@ -1,4 +1,4 @@
-// A single Colora palette for the launch scene and the Windows installer.
+// A single Colora palette for the opening of Veka and the Windows installer.
 theme Aurora {
     Tint: #1474E5 / #2878EF
     Aurora.Ink: #060B1A
@@ -26,9 +26,14 @@ view AuroraField {
     @Param var lift = 32.0
     @Param var diameter = 124.0
     @Param var lens = 1.0
+    // It fills a window that has its own corners.
+    @Param var square = false
     @Timeline var tide = Tide(autoplay: true)
     let t = tide.angle
     ZStack {
+        if square {
+            Rectangle().fill(.Aurora.Ink)
+        }
         RoundedRectangle(.large).fill(.Aurora.Sky)
         RoundedRectangle(.large).fill(.Aurora.Tide).opacity(0.39 + 0.29 * sin(t * 2))
         Canvas { ctx, size in
@@ -36,7 +41,8 @@ view AuroraField {
             let h = size.height
             let x = centreX > 0 ? centreX : w * 0.5
             let y = h * 0.5 - lift
-            let r = min(w, h) * 0.168
+            // Follows the prism, which hides where the curves end.
+            let r = diameter * 0.55
             ForEach(0..<86) { i in
                 let a = Float(i)
                 let px = (sin(84.32 * a) * 0.47 + 0.5) * w + 6 * cos(t + a)
