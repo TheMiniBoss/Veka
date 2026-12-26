@@ -230,7 +230,7 @@ pub use share_link::{ShareLink, ShareLinkItems, ShareLinkView};
 pub use source_drop::{DropEdge, SourceDrop, SourceDropPrim};
 pub(crate) use source_drop::{SourceDropState, SourceDropTarget};
 pub(crate) use source_pick::PackedSource;
-pub use source_pick::{SourcePickHandler, SourcePicker, SourcePos};
+pub use source_pick::{SourceFrameHandler, SourcePickHandler, SourcePicker, SourcePos};
 pub use split::{
     HSplitView, SPLIT_HANDLE, SplitState, SplitViewPrim, VSplitView, split_view, split_view_fractions,
 };

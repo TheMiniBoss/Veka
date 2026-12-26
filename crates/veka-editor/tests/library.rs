@@ -91,6 +91,29 @@ fn tab(s: &Surface, title: &str) -> Rect {
     rects[i]
 }
 
+/// Opens the menu of the navigator, and clicks its row number `row`.
+fn more(s: &mut Surface, row: usize) {
+    let nodes = s.accessibility_update().nodes;
+    let more = nodes.iter().filter(|(_, n)| n.label() == Some("More"));
+    let b = more
+        .filter_map(|(_, n)| n.bounds())
+        .next_back()
+        .expect("the menu");
+    let (w, h) = ((b.x1 - b.x0) as f32, (b.y1 - b.y0) as f32);
+    let rect = Rect::new(b.x0 as f32, b.y0 as f32, w, h);
+    s.handle(InputEvent::PointerMoved {
+        position: rect.center(),
+    });
+    click(s, rect);
+    let rows: Vec<Rect> = s
+        .rects_of("MenuItem")
+        .into_iter()
+        .filter(|r| r.width() > 0.0)
+        .collect();
+    assert_eq!(rows.len(), 3, "{rows:?}");
+    click(s, rows[row]);
+}
+
 fn get(v: &Val, field: &str) -> Val {
     match v {
         Val::Record(f) => f
@@ -161,9 +184,8 @@ fn library_tab() {
     s.resize(Size::new(1280.0, 780.0), 1.0);
     s.frame();
     s.frame();
-    // The add-ons and plugins, pinned at the bottom of the navigator.
-    let library_row = tab(&s, "Add-ons and plugins");
-    click(&mut s, library_row);
+    // The add-ons and plugins, in the menu of the navigator.
+    more(&mut s, 2);
     let texts = s.texts();
     assert_eq!(Program::take_runtime_error(), None);
     for t in [
@@ -228,8 +250,7 @@ fn library_tab() {
     }
     s.frame();
     s.frame();
-    let library_row = tab(&s, "Add-ons and plugins");
-    click(&mut s, library_row);
+    more(&mut s, 2);
     let texts = s.texts();
     assert!(
         texts.iter().any(|x| x.contains("Restart the editor")),
@@ -321,16 +342,11 @@ fn library_tab() {
         .unwrap();
     assert_eq!(get(&plan, "name"), Val::from("App"));
     assert_eq!(get(&plan, "errors"), Val::from(Vec::<Val>::new()));
-    // The project's page: its row at the top of the navigator.
-    let row = s
-        .texts()
-        .iter()
-        .zip(s.rects_of("Text"))
-        .find(|(t, r)| *t == "App" && r.x() < 264.0 && r.x() >= 0.0 && r.width() > 0.0 && r.y() > 0.0)
-        .map(|(_, r)| r)
-        .unwrap_or_else(|| panic!("{:?}", s.texts()));
-    click(&mut s, row);
-    let export_button = tab(&s, "Export App…");
+    // The project's page, in the same menu.
+    more(&mut s, 1);
+    let texts = s.texts();
+    let at = texts.iter().rposition(|t| t == "Export App…").unwrap();
+    let export_button = s.rects_of("Text")[at];
     click(&mut s, export_button);
     let texts = s.texts();
     assert_eq!(Program::take_runtime_error(), None);

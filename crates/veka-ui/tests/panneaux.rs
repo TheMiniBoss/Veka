@@ -255,14 +255,14 @@ fn disclosure_group_replie_et_deplie() {
         300.0,
         300.0,
     );
-    assert_eq!(s.texts(), vec!["›", "Fichiers"]);
-    let header = s.rects_of("Text")[1].center();
+    assert_eq!(s.texts(), vec!["Fichiers"]);
+    let header = s.rects_of("Text")[0].center();
     click(&mut s, header);
-    assert_eq!(s.texts(), vec!["›", "Fichiers", "a.vk", "b.vk"]);
+    assert_eq!(s.texts(), vec!["Fichiers", "a.vk", "b.vk"]);
     // Le bloc est centré dans la fenêtre : l'en-tête a bougé.
-    let header = s.rects_of("Text")[1].center();
+    let header = s.rects_of("Text")[0].center();
     click(&mut s, header);
-    assert_eq!(s.texts(), vec!["›", "Fichiers"]);
+    assert_eq!(s.texts(), vec!["Fichiers"]);
 }
 
 #[test]
@@ -276,14 +276,14 @@ fn disclosure_group_relie_a_un_etat() {
     });
     let mut s = surface(v, 300.0, 300.0);
     let open = cell.get().unwrap();
-    assert_eq!(s.texts(), vec!["›", "Dossier", "dedans"]);
-    let p = s.rects_of("Text")[1].center();
+    assert_eq!(s.texts(), vec!["Dossier", "dedans"]);
+    let p = s.rects_of("Text")[0].center();
     click(&mut s, p);
     assert!(!open.get());
-    assert_eq!(s.texts(), vec!["›", "Dossier"]);
+    assert_eq!(s.texts(), vec!["Dossier"]);
     open.set(true);
     s.frame();
-    assert_eq!(s.texts(), vec!["›", "Dossier", "dedans"]);
+    assert_eq!(s.texts(), vec!["Dossier", "dedans"]);
 }
 
 #[derive(Clone)]
@@ -310,18 +310,18 @@ fn outline_group_deplie_noeud_par_noeud() {
         300.0,
         300.0,
     );
-    assert_eq!(s.texts(), vec!["›", "src", "LISEZMOI"]);
+    assert_eq!(s.texts(), vec!["src", "LISEZMOI"]);
     // Le chevron de `src`.
-    let chevron = s.rects_of("Text")[0].center();
+    let chevron = s.rects_of("SystemImage")[0].center();
     click(&mut s, chevron);
-    assert_eq!(s.texts(), vec!["›", "src", "main.vk", "›", "util", "LISEZMOI"]);
+    assert_eq!(s.texts(), vec!["src", "main.vk", "util", "LISEZMOI"]);
     // `util` est le deuxième chevron visible (le premier est celui de `src`, tourné).
-    let util = s.rects_of("Text")[3].center();
+    let util = s.rects_of("SystemImage")[1].center();
     click(&mut s, util);
     assert!(s.texts().contains(&"fs.vk".to_string()));
     // Replier `src` cache tout son contenu, y compris `fs.vk`.
     click(&mut s, chevron);
-    assert_eq!(s.texts(), vec!["›", "src", "LISEZMOI"]);
+    assert_eq!(s.texts(), vec!["src", "LISEZMOI"]);
 }
 
 #[test]
@@ -349,7 +349,7 @@ fn outline_group_retient_l_etat_par_identite() {
     });
     let mut s = surface(v, 300.0, 300.0);
     // Déplie « src » (la première racine).
-    let p = s.rects_of("Text")[0].center();
+    let p = s.rects_of("SystemImage")[0].center();
     click(&mut s, p);
     assert!(s.texts().contains(&"main.vk".to_string()));
     assert!(!s.texts().contains(&"guide.md".to_string()));

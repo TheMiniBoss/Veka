@@ -129,25 +129,22 @@ fn the_smallest_window_cuts_nothing() {
             let rects = s.rects_of("Text");
             let mut required = vec!["New project…", "Open…"];
             if open {
-                // The open file in its tab, and the buttons of the toolbar and of the navigator (icons, named
+                // The open file, and the buttons of the toolbar, of the navigator and of the canvas (icons, named
                 // to screen readers).
                 required = vec!["App.vk"];
                 let elements = named(&s);
                 for label in [
                     "Navigator",
                     "Run",
-                    "Stop",
-                    "Files",
-                    "Outline",
-                    "Symbols",
-                    "Search",
-                    "Issues",
-                    "Add",
+                    "New screen…",
+                    "More",
                     "Library",
                     "Design",
-                    "Side by side",
                     "Code",
-                    "Inspector",
+                    "Window",
+                    "Phone",
+                    "Tablet",
+                    "Preview options",
                 ] {
                     let visible = elements.iter().any(|e| {
                         e.0 == label
@@ -207,7 +204,7 @@ fn the_buttons_of_the_bars_keep_the_pointer() {
         over.map(|r| r.kind)
     };
     let elements = named(&s);
-    for label in ["Navigator", "Run", "Library", "Design", "Inspector"] {
+    for label in ["Navigator", "Run", "Library", "Design", "Code"] {
         let button = elements.iter().find(|e| e.0 == label);
         let center = button.unwrap().1.center();
         assert_eq!(kind(center), Some(RegionKind::Client), "{label}");
@@ -262,10 +259,10 @@ fn the_menu_bar_follows_the_editor_s_language() {
     assert!(bar.menus.iter().any(|m| line(&m.items, "Fermer").is_some()));
     // The texts the views work out follow too: in the window, and in the menu titles.
     let texts = s.texts();
-    for text in ["Enregistré", "Cet ordinateur · Fenêtre", "Projet ouvert : "] {
+    for text in ["Lancer", "Projet ouvert : "] {
         assert!(texts.iter().any(|t| t.contains(text)), "{text} in {texts:?}");
     }
-    for title in ["Afficher le navigateur", "Masquer la zone de débogage"] {
+    for title in ["Afficher le navigateur", "Afficher la zone de débogage"] {
         let shown = bar.menus.iter().any(|m| line(&m.items, title).is_some());
         assert!(shown, "{title} in {}", bar.to_json());
     }
@@ -316,6 +313,7 @@ fn resizing_the_window_keeps_the_state_of_the_preview() {
 
     let name = format!("Resize{}", std::process::id());
     let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
+    std::fs::write(project.root().join(".veka-editor"), "split\n").unwrap();
     let app = "view App {\n    @State var count = 0\n    Button(\"Counted \\(count)\") { count += 1 }\n}\n";
     let entry = project.resolve(&project.manifest.entree);
     std::fs::write(&entry, app).unwrap();
@@ -372,7 +370,7 @@ fn resizing_the_window_keeps_the_state_of_the_preview() {
             .filter(|t| t.starts_with("Counted"))
             .collect()
     };
-    click(&mut s, "Live");
+    press(&mut s, 'r', Modifiers::COMMAND);
     click(&mut s, "Counted 0");
     assert_eq!(counted(&s), ["Counted 1"]);
     for size in [
@@ -388,10 +386,6 @@ fn resizing_the_window_keeps_the_state_of_the_preview() {
     // The layout changes around the canvas: each panel hidden then shown, the code closed then opened.
     for (what, keys) in [
         (
-            "navigator",
-            [('0', Modifiers::COMMAND), ('0', Modifiers::COMMAND)],
-        ),
-        (
             "design mode",
             [('1', Modifiers::COMMAND), ('2', Modifiers::COMMAND)],
         ),
@@ -401,16 +395,6 @@ fn resizing_the_window_keeps_the_state_of_the_preview() {
             press(&mut s, key, modifiers);
             assert_eq!(counted(&s), ["Counted 1"], "{what}");
         }
-    }
-    for label in ["Inspector", "Inspector"] {
-        let rect = s
-            .accessibility_elements()
-            .iter()
-            .find(|e| e.label.as_deref() == Some(label))
-            .map(|e| e.rect)
-            .unwrap_or_else(|| panic!("{label}"));
-        click_at(&mut s, rect.center());
-        assert_eq!(counted(&s), ["Counted 1"], "{label}");
     }
     // A code that stops reading for a moment: the canvas shows a banner above the preview.
     let editor = s.rects_of("TextEditorFrame")[0];
@@ -430,13 +414,15 @@ fn resizing_the_window_keeps_the_state_of_the_preview() {
         s.texts()
     );
     assert_eq!(counted(&s), ["Counted 1"], "fixed code");
-    press(&mut s, 'r', Modifiers::COMMAND);
-    assert_eq!(counted(&s), ["Counted 0"], "Run starts the app again");
-    click(&mut s, "Counted 0");
+    press(&mut s, '.', Modifiers::COMMAND);
+    assert_eq!(counted(&s), ["Counted 0"], "Stop puts the values back");
     for file in ["Copy.vk", "Other.vk"] {
         click(&mut s, file);
-        assert_eq!(counted(&s), ["Counted 0"], "{file} starts fresh");
+        press(&mut s, 'r', Modifiers::COMMAND);
         click(&mut s, "Counted 0");
+        assert_eq!(counted(&s), ["Counted 1"], "{file}");
+        press(&mut s, '.', Modifiers::COMMAND);
+        assert_eq!(counted(&s), ["Counted 0"], "{file} starts fresh");
     }
     std::fs::remove_dir_all(project.root()).unwrap();
 }
