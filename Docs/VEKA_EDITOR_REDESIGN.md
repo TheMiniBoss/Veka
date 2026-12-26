@@ -11,7 +11,7 @@ moving the rest.
 | Toolbar | project menu, Run or Stop, warnings, Design and Code, Library | always | none |
 | Navigator (leading) | search, files with the open one's views, Data, Resources | not while running | a left panel: a choice beside Project |
 | Tabs | the open files | several files, or a page of the project | none |
-| Center | code, canvas and its device | always | a center panel: a choice beside Preview (such as Lyoka's Scene) |
+| Center | canvas and its device; in Code, the code with the app beside it | always | a center panel: a choice beside Preview (such as Lyoka's Scene) |
 | Selection bar | the actions of the selected view | beside it, in Design | none |
 | Inspector (trailing) | the selected view: the usual first, More options | a view is picked | a right panel: a choice beside Properties |
 | Debug area (bottom) | Console, Assets | while running, or ⇧⌘Y | a bottom panel: one more tab (such as a timeline), always there |

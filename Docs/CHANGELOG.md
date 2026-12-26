@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.120.1: Veka opens on its animation, the editor on a loading screen
+## 0.122.1: Veka opens on its animation, the editor on a loading screen
 ### Added
 - Veka: the opening plays in Veka's own window, over the projects, and fades after a second. A click or Escape skips
   it. It does not play for a link, a project that didn't open, or with reduced motion.
@@ -14,6 +14,20 @@ Le plus récent en premier.
 ### Removed
 - The splash window of the editor and of Veka Setup. It stayed above the other apps, showed after the plugins had
   loaded on macOS, with the editor already visible behind it, and added about two seconds to each launch.
+
+## 0.122.0: Any value in the Inspector, and the app beside the code
+### Added
+- Inspector: every number has a slider, a field for the exact value and its tokens as shortcuts: size, weight, letter
+  and line spacing, padding, width, height, corner radius, place, rotation and opacity.
+- Inspector: **Any color…** and **Gradient…** (two colors and an angle) for the color and the background of a view.
+- Editor: **Any size**, under the canvas, for a preview of the width and height you type.
+- `.vk`: `.font(size: 40)`, and a point by its place in `LinearGradient(from: [0, 0.5], to: [1, 0.5])`.
+- `.vk`, for editors: `vkPart`, `vkWithPart`, `vkNumberOf`, `vkNumberCode`, `vkPaint` and `vkGradientCode`.
+### Changed
+- Editor: **Code** shows the app beside the code, and it follows each letter typed. A button of the toolbar hides it
+  or brings it back, and the choice is kept (Command 2 and 3).
+- Editor: a distance, a size or a color chosen freely is no longer a warning. A value that a token writes exactly
+  still offers it, and `veka check --design` still lists them all.
 
 ## 0.120.0: A simpler editor
 ### Added

@@ -405,7 +405,7 @@ fn the_inspector_edits_the_selected_view() {
     click_label(&mut s, "Hello");
     // What the view has and its look first; the rest is under More options.
     let texts = s.texts();
-    for expected in ["Padding", "small", "Font", "Color", "More options"] {
+    for expected in ["Padding", "small", "Size", "Color", "More options"] {
         assert!(texts.iter().any(|t| t == expected), "{expected} in {texts:?}");
     }
     assert!(!texts.iter().any(|t| t == "Opacity"), "{texts:?}");
@@ -423,23 +423,18 @@ fn the_inspector_edits_the_selected_view() {
     press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
     let saved = fs::read_to_string(&file).unwrap();
     assert!(saved.contains("Text(\"Say \\\"hi\\\"\")"), "{saved}");
-    // A token from a menu replaces the padding; None takes it away.
-    let texts = s.texts();
-    let padding = texts.iter().position(|t| t == "Padding").unwrap();
-    let menu = padding + texts[padding..].iter().position(|t| t == "small").unwrap();
-    let rect = s.rects_of("Text")[menu];
-    s.handle(InputEvent::PointerMoved {
-        position: rect.center(),
-    });
+    // A shortcut replaces the padding, Default takes it away.
+    let rect = button(&s, "Shortcuts for Padding");
     click(&mut s, rect);
-    // The open menu's rows: None, xxs, xs, small, medium, large…
+    // The open menu's rows: Default, xxs, xs, small, medium, large…
     let rows = menu_rows(&s);
-    assert!(rows.len() >= 8, "{rows:?}");
+    assert_eq!(rows.len(), 8, "{rows:?}");
     click(&mut s, rows[5]);
     press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
     let saved = fs::read_to_string(&file).unwrap();
     assert!(saved.contains(".padding(.large)"), "{saved}");
-    open_menu(&mut s, "large");
+    let rect = button(&s, "Shortcuts for Padding");
+    click(&mut s, rect);
     let rows = menu_rows(&s);
     click(&mut s, rows[0]);
     press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
@@ -447,7 +442,7 @@ fn the_inspector_edits_the_selected_view() {
     assert!(!saved.contains(".padding"), "{saved}");
     // Accessibility, under More options (in a taller window): its value opens the label's field, written quoted.
     click_label(&mut s, "More options");
-    s.resize(Size::new(1280., 1400.), 1.);
+    s.resize(Size::new(1280., 2400.), 1.);
     s.frame();
     s.frame();
     let texts = s.texts();
@@ -506,47 +501,35 @@ fn a_custom_color_and_any_modifier_from_the_inspector() {
     let src =
         "view App {\n    VStack {\n        Text(\"Hello\")\n            .foregroundStyle(.Tint)\n    }\n}\n";
     let (project, file, mut s) = design_project("color-modifier", src);
-    s.resize(Size::new(1280., 1600.), 1.);
+    s.resize(Size::new(1280., 2600.), 1.);
     s.frame();
     s.frame();
     click_label(&mut s, "Hello");
-    // Color: Custom color… opens a picker; a typed red writes `rgb(…)`.
-    let texts = s.texts();
-    let color = texts.iter().position(|t| t == "Color").unwrap();
-    let tint = color + texts[color..].iter().position(|t| t == "Tint").unwrap();
-    let rect = s.rects_of("Text")[tint];
-    s.handle(InputEvent::PointerMoved {
-        position: rect.center(),
-    });
-    click(&mut s, rect);
+    // Any color… writes one of its own, with its swatch to change it.
+    open_menu(&mut s, "Tint");
     let rows = menu_rows(&s);
-    // None, Foreground, Foreground.secondary, Tint, Success, Warning, Danger, Custom color…, Custom…
+    // Any color…, Gradient…, Foreground, Foreground.secondary, Tint, Success, Warning, Danger, Default
     assert_eq!(rows.len(), 9, "{rows:?}");
-    click(&mut s, rows[7]);
-    assert!(
-        s.texts()
-            .iter()
-            .any(|t| t == "Prefer a semantic color: it follows light and dark."),
-        "{:?}",
-        s.texts()
-    );
-    // The picker's fields (R, G, B, A), under its title: the Inspector is too narrow for one row. The row,
-    // with larger fields, is laid out but not shown.
-    let fields: Vec<Rect> = s
-        .rects_of("TextField")
-        .into_iter()
-        .filter(|r| r.origin.x > 1000.0 && r.size.width == 38.0)
-        .collect();
-    assert_eq!(fields.len(), 4, "{fields:?}");
-    assert!(fields[3].origin.x + 38.0 <= 1280.0, "{fields:?}");
-    click(&mut s, fields[0]);
-    press(&mut s, KeyEquivalent::Character('a'), Modifiers::COMMAND);
-    type_text(&mut s, "255");
-    press(&mut s, KeyEquivalent::Enter, Modifiers::NONE);
-    click_last(&mut s, "Done");
+    click(&mut s, rows[0]);
     press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
     let saved = fs::read_to_string(&file).unwrap();
-    assert!(saved.contains(".foregroundStyle(rgb(1, 0, 0))"), "{saved}");
+    assert!(
+        saved.contains(".foregroundStyle(rgb(0.02, 0.38, 0.85))"),
+        "{saved}"
+    );
+    // A gradient keeps that color, and turns with its angle.
+    open_menu(&mut s, "Custom");
+    let rows = menu_rows(&s);
+    click(&mut s, rows[1]);
+    type_in(&mut s, "Angle", "90");
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert!(
+        saved.contains(
+            ".foregroundStyle(LinearGradient(colors: [rgb(0.02, 0.38, 0.85), rgb(0.02, 0.5, 0.62)], from: [0, 0.5], to: [1, 0.5]))"
+        ),
+        "{saved}"
+    );
     // Add modifier…: found by a part of its name, then its arguments.
     click_label(&mut s, "More options");
     click_last(&mut s, "Add modifier…");
@@ -708,10 +691,12 @@ fn data_values_and_button_steps_are_written_as_code() {
         .filter(|r| r.size.width > 0.0)
         .collect();
     click(&mut s, rows[1]);
+    // Under the button's title.
     let amount = *s
         .rects_of("TextField")
         .iter()
-        .rfind(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
+        .filter(|r| r.origin.x > 1000.0 && r.size.width > 0.0)
+        .nth(1)
         .unwrap_or_else(|| panic!("{:?}", s.texts()));
     click(&mut s, amount);
     type_text(&mut s, "1");
@@ -1191,7 +1176,7 @@ fn the_interface_speaks_french_from_the_view_menu() {
     for expected in [
         "Lancer",
         "Bibliothèque",
-        "Côte à côte",
+        "Code et aperçu",
         "Données",
         "Aperçu en direct",
         "Outils",
@@ -1413,7 +1398,7 @@ fn quick_help_stays_inside_the_editor() {
 fn the_inspector_opens_the_documentation() {
     let src = "view App {\n    VStack {\n        Text(\"Hello\")\n    }\n}\n";
     let (project, mut s, shown_pages) = documented_editor("tab", "design", src);
-    s.resize(Size::new(1280., 1400.), 1.);
+    s.resize(Size::new(1280., 2600.), 1.);
     s.frame();
     s.frame();
     click_label(&mut s, "Hello");
@@ -1841,5 +1826,113 @@ fn a_very_long_name_leaves_the_start_of_the_inspector_in_place() {
     let wide = s.rects_of("Picker").iter().any(|r| r.width() > 400.0);
     assert!(wide, "{:?}", s.rects_of("Picker"));
     assert_eq!(behavior(&s), before);
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+/// Types `text` in the last field read as `label`, in place of what it has.
+fn type_in(s: &mut Surface, label: &str, text: &str) {
+    let field = s
+        .accessibility_update()
+        .nodes
+        .iter()
+        .filter(|(_, n)| n.label() == Some(label) && format!("{:?}", n.role()) == "TextInput")
+        .filter_map(|(_, n)| n.bounds())
+        .next_back()
+        .unwrap_or_else(|| panic!("no field {label}"));
+    let at = Point::new(
+        ((field.x0 + field.x1) / 2.0) as f32,
+        ((field.y0 + field.y1) / 2.0) as f32,
+    );
+    click(s, Rect::new(at.x, at.y, 0.0, 0.0));
+    press(s, KeyEquivalent::Character('a'), Modifiers::COMMAND);
+    type_text(s, text);
+    s.frame();
+}
+
+/// Any value can be typed, not only the ones of Veka, and the Design Check doesn't hold it against people.
+#[test]
+fn any_size_is_written_in_the_inspector() {
+    let src = "view App {\n    VStack {\n        Text(\"Hello\")\n            .font(.title)\n    }\n}\n";
+    let (project, file, mut s) = design_project("free", src);
+    s.resize(Size::new(1280., 2400.), 1.);
+    s.frame();
+    s.frame();
+    click_label(&mut s, "Hello");
+    click_label(&mut s, "More options");
+    for (label, value) in [
+        ("Size", "43"),
+        ("Weight", "650"),
+        ("Letter spacing", "-1.5"),
+        ("Width", "211"),
+        ("Height", "77"),
+        ("Rotation", "-8"),
+        ("Corner radius", "19"),
+    ] {
+        type_in(&mut s, label, value);
+    }
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    for expected in [
+        ".font(size: 43)",
+        ".fontWeight(650)",
+        ".tracking(-1.5)",
+        ".frame(width: 211, height: 77)",
+        ".rotationEffect(-8)",
+        ".cornerRadius(19)",
+    ] {
+        assert!(saved.contains(expected), "{expected} in {saved}");
+    }
+    assert!(
+        !s.texts().iter().any(|t| t.contains("warning")),
+        "{:?}",
+        s.texts()
+    );
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+/// Code shows the app beside it, which follows what is typed; it can be hidden, and stays so.
+#[test]
+fn code_keeps_the_app_beside_it() {
+    let src = "view App {\n    Text(\"Hello\")\n}\n";
+    let (project, _, mut s) = design_project("beside", src);
+    click_label(&mut s, "Code");
+    assert!(code_shown(&s));
+    let apps = |s: &Surface| s.texts().iter().filter(|t| *t == "Hello").count();
+    assert_eq!(apps(&s), 1);
+    let rect = button(&s, "Hide preview");
+    click(&mut s, rect);
+    s.frame();
+    assert!(code_shown(&s));
+    click_label(&mut s, "Design");
+    assert!(!code_shown(&s));
+    click_label(&mut s, "Code");
+    // Still hidden: the button offers to show it.
+    button(&s, "Show preview");
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+/// The preview takes any size typed under it.
+#[test]
+fn the_preview_takes_any_size() {
+    let src = "view App {\n    Text(\"Hello\")\n}\n";
+    let (project, _, mut s) = design_project("any-size", src);
+    let rect = button(&s, "Any size");
+    click(&mut s, rect);
+    s.frame();
+    type_in(&mut s, "Width of the preview", "517");
+    type_in(&mut s, "Height of the preview", "333");
+    s.frame();
+    // The preview has that size (as large as the canvas lets it), and Phone gives another one.
+    let shape = |s: &Surface| {
+        let i = s.texts().iter().position(|t| t == "Hello").unwrap();
+        let app = s.rects_of("Text")[i];
+        (app.center().x, app.center().y)
+    };
+    let own = shape(&s);
+    let rect = button(&s, "Phone");
+    click(&mut s, rect);
+    s.frame();
+    s.frame();
+    assert_ne!(own, shape(&s));
     fs::remove_dir_all(project.root()).unwrap();
 }

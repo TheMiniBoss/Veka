@@ -1,8 +1,9 @@
 # Designing in Veka Editor
 
 Veka Editor's **Design** mode builds a screen without writing code, and every change it makes is ordinary `.vk` in the
-file. **Code** is the text editor alone. Switch with the toolbar, or with Command 1 and 3 (Ctrl on Windows); Command 2
-(**View > Side by side**) shows both. A project opens in Design, then in the mode it was left in. **View > Language** shows the editor in English or in French, or in the system's language. The code, the names of
+file. **Code** shows that code with the app beside it, which follows each letter typed. Switch with the toolbar, or with
+Command 1 and 2 (Ctrl on Windows). The button beside the switch hides the app when the code needs all the room
+(Command 3), and the choice is kept. A project opens in Design, then in the mode it was left in. **View > Language** shows the editor in English or in French, or in the system's language. The code, the names of
 views and modifiers, and the previewed app stay as they are written: the app shows its own translations.
 
 **Help > Veka Documentation** (Shift Command 0, Ctrl Shift 0 on Windows) opens the guides, these guidelines and the
@@ -20,7 +21,7 @@ with its first words, then **Data** and **Resources**. Its field searches the fi
 
 A click on a view brings two things: its **actions** beside it on the canvas, which follow it, and its properties in the
 **Inspector**. Escape climbs to the view around it, then selects nothing, and both go away. Under the canvas, pick the
-app's own window, a phone or a tablet; **…** has the title bar (Windows or macOS) and light or dark. The open files get
+app's own window, a phone, a tablet or **Any size**, typed in points; **…** has the title bar (Windows or macOS) and light or dark. The open files get
 tabs once there are several.
 
 While the app runs, the navigator and the Inspector step aside and the **Console** says what happens; **Stop** brings
@@ -61,13 +62,14 @@ navigator lists every view of the open file, nested as in the code, to select on
 ### VG-DESIGNER-05 (should) Set properties in the Inspector with tokens first.
 
 The **Inspector**, on the trailing side, shows the picked view: its text first, written on the canvas as you type it, then
-what the view already has and what is changed most (the font and color of a text, the spacing, alignment and padding
-of a stack). **More options** has the rest: frame, background, corner radius, opacity, the accessibility label and hint,
-the other modifiers, and the page of the documentation. In the code, Option-click (Alt-click) any view or modifier to
-read its help under the word. Each menu offers the design tokens first (`.medium`,
-`.headline`, `.Tint`, `.large`), so a screen built from it already follows the spacing, type and color rules;
-**None** takes the modifier away; **Custom…** writes any other value, and **Custom color…** (Color, Background) a color picked by eye
-(`rgb(0.2, 0.5, 1)`): prefer a semantic color, which follows light and dark. A text is written quoted, and can show the screen's values: type `{count}`, or
+what the view already has and what is changed most (the size and color of a text, the spacing, alignment and padding
+of a stack). **More options** has the rest: background, weight, letter and line spacing, corner radius, opacity, width
+and height, place, rotation, the accessibility label and hint, the other modifiers, and the page of the documentation.
+Any value works: drag the slider, type the exact number, or take a token from the arrow beside it. **Any color…** and
+**Gradient…** write a color or a gradient of your own. In the code, Option-click (Alt-click) any view or modifier to
+read its help under the word. The tokens (`.medium`, `.title`, `.Tint`, `.large`)
+follow the size of the text, light and dark, and the theme, so prefer them for what repeats across screens; a value of
+your own is written as it is, and the editor doesn't count it as a warning. **Default** takes the setting away. A text is written quoted, and can show the screen's values: type `{count}`, or
 pick it under **Insert value**, and it is written `"\(count) clicks"`. Only literal values are edited there: a value that
 reads a state or computes something is shown as written, with **Edit in code**. The other modifiers of the view are
 listed in order, each with **Remove**; **Add modifier…** finds any other one by a part of its name

@@ -130,6 +130,159 @@ view SymbolsPage {
     }
 }
 
+// A number of the Inspector: a slider to try values, a field for the exact one, and the tokens of Veka as
+// shortcuts. `written` is the value in the code (`12`, `.medium`, nothing), `number` what it stands for.
+view NumberSetting {
+    @Param var title: String
+    @Param var written: String
+    @Param var number: Double
+    @Param var low: Double
+    @Param var high: Double
+    @Param var step: Double
+    @Param var tokens
+    @Param var removable: Bool
+    @Event write(String)
+    @State var amount = number
+    @State var typed = vkLiteral(written).kind == "symbol" ? vkLiteral(written).value : written
+    @State var wrong = false
+    @State var editing = false
+
+    let shown = vkLiteral(written).kind == "symbol" ? vkLiteral(written).value : written
+    let value = typed.trimmed()
+
+    VStack(alignment: .leading, spacing: .xxs) {
+        HStack(spacing: .xs) {
+            Text(title).font(.footnote).foregroundStyle(.Foreground.secondary)
+            Spacer()
+            TextField(String(localized: "Auto"), text: $typed)
+                .accessibilityLabel(title)
+                .frame(width: 88)
+                .focused($editing)
+                .onSubmit {
+                    if tokens.contains(value) {
+                        emit write(".\(value)")
+                    } else if value == "" && !removable {
+                        typed = shown
+                    } else if value == "" || vkLiteral(value).kind == "number" {
+                        emit write(value)
+                    } else {
+                        wrong = true
+                    }
+                }
+            if tokens.count > 0 || removable {
+                Menu("Shortcuts for \(title)", systemImage: "chevron.down") {
+                    if removable {
+                        Button("Default") {
+                            typed = ""
+                            emit write("")
+                        }
+                        Divider()
+                    }
+                    ForEach(tokens) { t in
+                        Button(t) {
+                            typed = t
+                            emit write(".\(t)")
+                        }
+                    }
+                }
+                .labelStyle(.iconOnly)
+                .controlSize(.small)
+                .accessibilityLabel("Shortcuts for \(title)")
+            }
+        }
+        Slider(value: $amount, in: low...high, step: step)
+            .accessibilityLabel(title)
+        if wrong {
+            Text("Type a number, like 0.5.").font(.footnote).foregroundStyle(.Danger)
+        }
+    }
+    .onChange(of: amount) { v in
+        if v != number && v != max(low, min(high, number)) {
+            typed = vkNumberCode(v)
+            emit write(vkNumberCode(v))
+        }
+    }
+    // A number is written as it is typed.
+    .onChange(of: typed) { t in
+        wrong = false
+        if t != shown && vkLiteral(t).kind == "number" {
+            emit write(t.trimmed())
+        }
+    }
+    // The field follows the code, but not under the fingers: a letter typed meanwhile would be lost.
+    .onChange(of: written) { w in
+        if !editing {
+            typed = shown
+        }
+        amount = max(low, min(high, number))
+    }
+    .onChange(of: editing) { on in
+        if !on {
+            typed = shown
+        }
+    }
+}
+
+// A color of the Inspector: any color, a gradient between two, or a color of Veka that follows light and dark.
+view ColorSetting {
+    @Param var title: String
+    @Param var written: String
+    @Param var tokens
+    @Event write(String)
+    @State var first = vkPaint(written).first
+    @State var second = vkPaint(written).second
+
+    let paint = vkPaint(written)
+    let own = paint.kind == "color" || paint.kind == "gradient"
+
+    VStack(alignment: .leading, spacing: .xs) {
+        HStack(spacing: .xs) {
+            Text(title).font(.footnote).foregroundStyle(.Foreground.secondary)
+            Spacer()
+            if own {
+                ColorPicker("", selection: $first).accessibilityLabel(title)
+            }
+            if paint.kind == "gradient" {
+                ColorPicker("", selection: $second).accessibilityLabel("Second color")
+            }
+            Menu(paint.kind == "none" ? String(localized: "Default") : paint.kind == "token" ? written.replacing("Foreground.secondary", with: "Secondary").replacing(".", with: "") : paint.kind == "color" ? String(localized: "Custom") : paint.kind == "gradient" ? String(localized: "Gradient") : written) {
+                Button("Any color…") { emit write(vkColorCode(own ? first : rgb(0.02, 0.38, 0.85))) }
+                Button("Gradient…") { emit write(vkGradientCode(own ? first : rgb(0.02, 0.38, 0.85), rgb(0.02, 0.5, 0.62), 180)) }
+                Divider()
+                ForEach(tokens) { t in
+                    Button(t) { emit write(".\(t)") }
+                }
+                if written != "" {
+                    Divider()
+                    Button("Default") { emit write("") }
+                }
+            }
+        }
+        if paint.kind == "gradient" {
+            NumberSetting(title: String(localized: "Angle"), written: "\(vkNumberCode(paint.angle))", number: paint.angle, low: 0, high: 360, step: 1, tokens: [], removable: false)
+                .on(write) { a in emit write(vkGradientCode(first, second, vkNumberOf(a, ""))) }
+        }
+    }
+    .onChange(of: first) { c in
+        if own && vkColorCode(c) != vkColorCode(paint.first) {
+            emit write(paint.kind == "gradient" ? vkGradientCode(c, second, paint.angle) : vkColorCode(c))
+        }
+    }
+    .onChange(of: second) { c in
+        if paint.kind == "gradient" && vkColorCode(c) != vkColorCode(paint.second) {
+            emit write(vkGradientCode(first, c, paint.angle))
+        }
+    }
+    .onChange(of: written) { w in
+        if vkColorCode(first) != vkColorCode(paint.first) {
+            first = paint.first
+        }
+        if vkColorCode(second) != vkColorCode(paint.second) {
+            second = paint.second
+        }
+    }
+}
+
 // The editor's own texts (Localizable.vktrad, in the table "editor", apart from the previewed app's), in the
 // language picked under View > Language, or the system's. They apply to the views inside, so the editor is one.
 view App {
@@ -194,7 +347,7 @@ view Editor {
     @State var codeFrame = [0, 0]
     @State var windowFrame = [0, 0, 0, 0]
     // The fields of the snippet being filled in, after the selected one: distances from the end of the code,
-    // in bytes (`design.length`), which typing in a field doesn't change. Tab goes to the next one.
+    // in bytes (`review.length`), which typing in a field doesn't change. Tab goes to the next one.
     @State var snippetStops = []
     @State var chosenPath = ""
     @State var lastLaunch = ""
@@ -226,9 +379,14 @@ view Editor {
     @State var showExport = false
     // Design (canvas only, the first one), Side by side (code and canvas) or Code, remembered per project.
     @State var mode = "design"
+    // The choice of the toolbar: Design, or Code with the app beside it unless it was hidden.
+    @State var modeTab = "design"
+    @State var codeAlone = false
     // The preview shows the app in its window, as on Windows, macOS or this computer, at the window's own size
     // (`[]`), a phone's, a tablet's, or the size its resize handle gave.
     @State var canvasSize = "fill"
+    @State var sizeWidth = ""
+    @State var sizeHeight = ""
     // The view of the file on the canvas, picked in its menu ("": the file's own).
     @State var canvasView = ""
     @State var previewSize = []
@@ -291,14 +449,13 @@ view Editor {
     @State var helpShown = false
     @State var helpAt = [0.0, 0.0]
     @State var inspectorField = ""
+    @State var essentials = []
+    @State var settingWrite = { serial: 0, id: "", target: "", name: "", label: "", whole: "", value: "" }
     @State var inspectorRow = { key: "", target: "", name: "", label: "", edit: "" }
     @State var inspectorDraft = ""
     // The text of the selected view, as it is typed.
     @State var textDraft = ""
     // A custom color (Color, Background): the modifier it is for, the color picked, and its code when it opened.
-    @State var colorRow = ""
-    @State var colorDraft = rgb(0, 0, 0)
-    @State var colorStart = ""
     // Add modifier…: the search, and the modifier whose arguments are being typed.
     @State var addModifierOpen = false
     @State var modifierQuery = ""
@@ -376,28 +533,40 @@ view Editor {
     let component = canEdit ? vkComponent(selected.name) : { name: "", kind: "", params: [] }
     let spacingTokens = ["xxs", "xs", "small", "medium", "large", "xl", "xxl"]
     let argFound = component.params.filter { prm in prm.type == "string" || prm.type == "number" || prm.type == "bool" || prm.type == "enum" }.map { prm in { prm: prm, labeled: vkArgument(code, selected.id, prm.name), first: prm.index == 0 ? vkArgument(code, selected.id, "") : "" } }
-    let argRows = argFound.map { a in { key: "arg:\(a.prm.name)", section: a.prm.name == "spacing" || a.prm.name == "alignment" ? "Layout" : "Content", title: a.prm.title, target: "arg", name: a.prm.name, label: a.labeled != "" || a.first == "" ? a.prm.name : "", text: a.labeled != "" ? a.labeled : a.first, present: a.labeled != "" || a.first != "", kind: a.prm.type == "string" || (a.prm.type == "number" && a.prm.name != "spacing") ? "field" : "choice", edit: a.prm.type, tokens: a.prm.type == "enum" ? a.prm.values : a.prm.type == "bool" ? ["true", "false"] : spacingTokens, prefix: a.prm.type == "bool" ? "" : ".", custom: a.prm.type == "number" } }
+    let argRows = argFound.map { a in { key: "arg:\(a.prm.name)", section: a.prm.name == "spacing" || a.prm.name == "alignment" ? "Layout" : "Content", title: a.prm.title, target: "arg", name: a.prm.name, label: a.labeled != "" || a.first == "" ? a.prm.name : "", text: a.labeled != "" ? a.labeled : a.first, present: a.labeled != "" || a.first != "", whole: "", kind: a.prm.name == "spacing" ? "number" : a.prm.type == "string" || a.prm.type == "number" ? "field" : "choice", edit: a.prm.type, tokens: a.prm.type == "enum" ? a.prm.values : a.prm.type == "bool" ? ["true", "false"] : spacingTokens, prefix: a.prm.type == "bool" ? "" : ".", custom: a.prm.type == "number", family: "spacing", low: 0, high: 80, step: 1 } }
     let selectedMods = canEdit ? vkModifiers(code, selected.id) : []
     let modSpecs = [
-        { section: "Layout", name: "padding", title: "Padding", kind: "choice", edit: "raw", tokens: spacingTokens },
-        { section: "Layout", name: "frame", title: "Frame", kind: "field", edit: "raw", tokens: [] },
-        { section: "Style", name: "font", title: "Font", kind: "choice", edit: "raw", tokens: ["largeTitle", "title", "title2", "title3", "headline", "body", "callout", "subheadline", "footnote", "caption", "caption2"] },
-        { section: "Style", name: "foregroundStyle", title: "Color", kind: "choice", edit: "raw", tokens: ["Foreground", "Foreground.secondary", "Tint", "Success", "Warning", "Danger"] },
-        { section: "Style", name: "background", title: "Background", kind: "choice", edit: "raw", tokens: ["Background", "WindowBackground", "Fill", "Tint"] },
-        { section: "Style", name: "cornerRadius", title: "Corner radius", kind: "choice", edit: "raw", tokens: ["small", "medium", "large", "capsule", "concentric"] },
-        { section: "Style", name: "opacity", title: "Opacity", kind: "field", edit: "number", tokens: [] },
-        { section: "Accessibility", name: "accessibilityLabel", title: "Label", kind: "field", edit: "string", tokens: [] },
-        { section: "Accessibility", name: "accessibilityHint", title: "Hint", kind: "field", edit: "string", tokens: [] }
+        { section: "Style", name: "font", part: "size", title: "Size", kind: "number", edit: "raw", tokens: ["largeTitle", "title", "title2", "title3", "headline", "body", "callout", "subheadline", "footnote", "caption", "caption2"], family: "font", low: 8, high: 120, step: 1 },
+        { section: "Style", name: "foregroundStyle", part: "", title: "Color", kind: "color", edit: "raw", tokens: ["Foreground", "Foreground.secondary", "Tint", "Success", "Warning", "Danger"], family: "", low: 0, high: 1, step: 1 },
+        { section: "Style", name: "background", part: "", title: "Background", kind: "color", edit: "raw", tokens: ["Background", "WindowBackground", "Fill", "Tint"], family: "", low: 0, high: 1, step: 1 },
+        { section: "Style", name: "fontWeight", part: "", title: "Weight", kind: "number", edit: "raw", tokens: ["thin", "light", "regular", "medium", "semibold", "bold", "heavy", "black"], family: "weight", low: 100, high: 900, step: 10 },
+        { section: "Style", name: "tracking", part: "", title: "Letter spacing", kind: "number", edit: "raw", tokens: [], family: "", low: -5, high: 20, step: 0.5 },
+        { section: "Style", name: "lineSpacing", part: "", title: "Line spacing", kind: "number", edit: "raw", tokens: [], family: "", low: 0, high: 40, step: 1 },
+        { section: "Style", name: "cornerRadius", part: "", title: "Corner radius", kind: "number", edit: "raw", tokens: ["small", "medium", "large", "capsule", "concentric"], family: "radius", low: 0, high: 100, step: 1 },
+        { section: "Style", name: "opacity", part: "", title: "Opacity", kind: "number", edit: "raw", tokens: [], family: "", low: 0, high: 1, step: 0.01 },
+        { section: "Layout", name: "padding", part: "", title: "Padding", kind: "number", edit: "raw", tokens: spacingTokens, family: "spacing", low: 0, high: 80, step: 1 },
+        { section: "Layout", name: "padding", part: "horizontal", title: "Horizontal padding", kind: "number", edit: "raw", tokens: spacingTokens, family: "spacing", low: 0, high: 80, step: 1 },
+        { section: "Layout", name: "padding", part: "vertical", title: "Vertical padding", kind: "number", edit: "raw", tokens: spacingTokens, family: "spacing", low: 0, high: 80, step: 1 },
+        { section: "Layout", name: "frame", part: "width", title: "Width", kind: "number", edit: "raw", tokens: [], family: "", low: 0, high: 800, step: 1 },
+        { section: "Layout", name: "frame", part: "height", title: "Height", kind: "number", edit: "raw", tokens: [], family: "", low: 0, high: 800, step: 1 },
+        { section: "Layout", name: "frame", part: "", title: "Frame", kind: "field", edit: "raw", tokens: [], family: "", low: 0, high: 1, step: 1 },
+        { section: "Layout", name: "offset", part: "x", title: "Move horizontally", kind: "number", edit: "raw", tokens: [], family: "", low: -200, high: 200, step: 1 },
+        { section: "Layout", name: "offset", part: "y", title: "Move vertically", kind: "number", edit: "raw", tokens: [], family: "", low: -200, high: 200, step: 1 },
+        { section: "Layout", name: "rotationEffect", part: "", title: "Rotation", kind: "number", edit: "raw", tokens: [], family: "", low: -180, high: 180, step: 1 },
+        { section: "Accessibility", name: "accessibilityLabel", part: "", title: "Label", kind: "field", edit: "string", tokens: [], family: "", low: 0, high: 1, step: 1 },
+        { section: "Accessibility", name: "accessibilityHint", part: "", title: "Hint", kind: "field", edit: "string", tokens: [], family: "", low: 0, high: 1, step: 1 }
     ]
     let modNames = modSpecs.map { m in m.name }
     let modFound = modSpecs.map { m in { spec: m, found: selectedMods.filter { f in f.name == m.name } } }
-    let modRows = modFound.map { m in { key: "mod:\(m.spec.name)", section: m.spec.section, title: m.spec.title, target: "mod", name: m.spec.name, label: "", text: m.found.count > 0 ? m.found.first.arguments : "", present: m.found.count > 0, kind: m.spec.kind, edit: m.spec.edit, tokens: m.spec.tokens, prefix: ".", custom: true } }
+    // One row by part of a modifier (`.frame(width:height:)` has two), or for all its arguments.
+    let modParts = modFound.map { m in { spec: m.spec, whole: m.found.count > 0 ? m.found.first.arguments : "", part: m.found.count > 0 ? vkPart(m.found.first.arguments, m.spec.part) : "", first: m.found.count > 0 && m.spec.name == "font" ? vkPart(m.found.first.arguments, "") : "", found: m.found.count > 0 } }
+    let modRows = modParts.map { m in { key: "mod:\(m.spec.name):\(m.spec.part)\(m.spec.kind == "field" ? "all" : "")", section: m.spec.section, title: m.spec.title, target: "mod", name: m.spec.name, label: m.spec.part, whole: m.whole, text: m.spec.kind == "field" ? m.whole : m.part != "" ? m.part : m.first, present: m.spec.kind == "field" || m.spec.part == "" ? m.found && (m.spec.kind == "field" || m.part != "" || m.whole == "") : m.part != "" || m.first != "", kind: m.spec.kind, edit: m.spec.edit, tokens: m.spec.tokens, prefix: ".", custom: true, family: m.spec.family, low: m.spec.low, high: m.spec.high, step: m.spec.step } }
     // What shows first: what the view already has, its first value, the arrangement of a stack, the look of the rest.
     let isStack = containers.contains(selected.name)
-    let mainNames = isStack ? ["arg:spacing", "arg:alignment", "mod:padding"] : ["mod:font", "mod:foregroundStyle"]
+    let mainNames = isStack ? ["arg:spacing", "arg:alignment", "mod:padding:", "mod:background:"] : ["mod:font:size", "mod:foregroundStyle:"]
     let firstName = component.params.count > 0 ? component.params.first.name : ""
-    let inspectorRows = (argRows + modRows).map { r in { key: r.key, section: r.section, title: r.title, target: r.target, name: r.name, label: r.label, text: r.text, present: r.present, kind: r.kind, edit: r.edit, tokens: r.tokens, prefix: r.prefix, custom: r.custom, main: r.present || r.key == "arg:\(firstName)" || mainNames.contains(r.key), literal: vkLiteral(r.text) } }
-    let inspectorSections = ["Content", "Layout", "Style", "Accessibility"].filter { s in inspectorRows.filter { r in r.section == s && !r.main }.count > 0 }
+    let inspectorRows = (argRows + modRows).map { r in { key: r.key, section: r.section, title: r.title, target: r.target, name: r.name, label: r.label, whole: r.whole, text: r.text, present: r.present, kind: r.kind, edit: r.edit, tokens: r.tokens, prefix: r.prefix, custom: r.custom, family: r.family, low: r.low, high: r.high, step: r.step, main: essentials.contains(r.key) || r.key == "arg:\(firstName)" || mainNames.contains(r.key), literal: vkLiteral(r.text) } }
+    let inspectorSections = ["Style", "Layout", "Content", "Accessibility"].filter { s in inspectorRows.filter { r in r.section == s && !r.main }.count > 0 }
     let inspectorGroups = moreOptions ? ["", "more"] + inspectorSections : ["", "more"]
     // The text the view shows, edited in place.
     let textRow = inspectorRows.filter { r in r.key == "arg:\(firstName)" && r.edit == "string" && r.literal.kind == "string" }
@@ -477,18 +646,22 @@ view Editor {
     let insertIndex = selected.name == "" || insertInside ? 999 : selected.index + 1
     let insertOwner = selected.name == "" ? (outline.count > 0 ? outline.first.view : "") : selected.view
     let previewSizeText = previewSize.count == 2 ? "\(previewSize[0]) × \(previewSize[1])" : ""
-    let design = isSource ? designCheck(file, code, autocomplete ? selection : [], wrapLines ? viewportWidth : 0, scrollY, viewportHeight, suggestForce) : { issues: [], ranges: [], error: "" }
+    let review = isSource ? designCheck(file, code, autocomplete ? selection : [], wrapLines ? viewportWidth : 0, scrollY, viewportHeight, suggestForce) : { issues: [], ranges: [], error: "" }
+    // A size, a color or a distance chosen freely is not a mistake: the editor only speaks of a value a token
+    // writes exactly. `veka check --design` still lists them all.
+    let free = ["VG-SPACING-01", "VG-RADIUS-01", "VG-TYPE-01", "VG-COLOR-04"]
+    let findings = review.issues.filter { i in i.fix != "" || !free.contains(i.rule) }
     // The Design Check's findings in Design: each on the view it is about, outlined on the canvas and listed
     // in the Inspector when that view is selected.
-    let checked = designing && showChecks ? design.issues.map { i in { issue: i, decl: vkDeclarationAt(code, i.start) } }.filter { f in f.decl.name != "" } : []
+    let checked = designing && showChecks ? findings.map { i in { issue: i, decl: vkDeclarationAt(code, i.start) } }.filter { f in f.decl.name != "" } : []
     // Not over the app while it runs.
     let flagged = tryApp ? [] : checked.map { f in { line: f.decl.line, column: f.decl.column } }
     let selectedIssues = canEdit ? checked.filter { f in f.decl.id == selected.id }.map { f in f.issue } : []
     // With room after the longest line: the next letter must not wrap before the code gets wider, which would
     // put the caret, and the list, on another line.
-    let contentWidth = nativeEditor && isSource && !wrapLines ? design.width + 40 : 0
-    let contentHeight = nativeEditor && isSource ? design.height : 0
-    let suggestions = nativeEditor && isSource && autocomplete && !suggestionsClosed ? design.suggestions : []
+    let contentWidth = nativeEditor && isSource && !wrapLines ? review.width + 40 : 0
+    let contentHeight = nativeEditor && isSource ? review.height : 0
+    let suggestions = nativeEditor && isSource && autocomplete && !suggestionsClosed ? review.suggestions : []
     let canComplete = (editorFocused || listPressed) && !modal && !showSymbols && suggestions.count > 0
     let inSnippet = editorFocused && !modal && !showSymbols && !canComplete && snippetStops.count > 0
     let suggestion = suggestions.count > 0 ? suggestions[suggestionIndex < suggestions.count ? suggestionIndex : 0] : { label: "", kind: "", detail: "", doc: "", text: "", selection: [], line: 1, column: 1 }
@@ -516,8 +689,8 @@ view Editor {
     let rightPanels = panels.filter { p in p.place == "right" }
     let centerShown = centerPanels.filter { p in p.id == panel }.count > 0
     // While the app runs, only the app and what it says are there.
-    let issueCount = showChecks ? design.issues.count : 0
-    let fixable = design.issues.filter { i in i.fix != "" }.count
+    let issueCount = showChecks ? findings.count : 0
+    let fixable = findings.filter { i in i.fix != "" }.count
     let navVisible = navShown && !running
     let inspectorVisible = inspectorOpen && picked && !running && (designing || rightPanels.count > 0)
     let debugVisible = debugOpen || bottomPanels.count > 0
@@ -653,7 +826,7 @@ view Editor {
                                 }
                                 ScrollView {
                                     VStack(alignment: .leading, spacing: .small) {
-                                        ForEach(design.issues) { issue in
+                                        ForEach(findings) { issue in
                                             HStack(alignment: .top, spacing: .small) {
                                                 // Down to the middle of the first line of the message.
                                                 Image(systemName: "exclamationmark.triangle").font(.footnote).foregroundStyle(.Warning).offset(y: 3)
@@ -689,12 +862,18 @@ view Editor {
                         }
                         .transition(.scale(0.9).combined(with: .opacity))
                 }
-                Picker("", selection: $mode) {
+                if mode != "design" && !running {
+                    // The app stays beside the code; without it, the code has all the room.
+                    Button(mode == "split" ? String(localized: "Hide preview") : String(localized: "Show preview"), systemImage: "sidebar.right") { mode = mode == "split" ? "code" : "split" }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .tint(mode == "split" ? .Tint : .Foreground)
+                        .help(mode == "split" ? String(localized: "Hide the preview beside the code (⌘3)") : String(localized: "Show the preview beside the code (⌘2)"))
+                        .transition(.opacity)
+                }
+                Picker("", selection: $modeTab) {
                     Text("Design").help("Design: the canvas (⌘1)").tag("design")
-                    if mode == "split" {
-                        Text("Side by side").help("Side by side: code and canvas (⌘2)").tag("split")
-                    }
-                    Text("Code").help("Code (⌘3)").tag("code")
+                    Text("Code").help("Code, with the app beside it (⌘2)").tag("code")
                 }
                 .pickerStyle(.segmented)
                 .accessibilityLabel("Mode")
@@ -1311,16 +1490,16 @@ VStack(alignment: .leading, spacing: .medium) {
 HStack(spacing: .xs) {
     if nativeEditor && isSource {
         ZStack {
-            ForEach(design.rows) { row in
+            ForEach(review.rows) { row in
                 Text("\(row.number)")
                     .numeric()
                     .font(.footnote)
                     .foregroundStyle(row.number == line ? .Tint : .Foreground.secondary)
-                    .frame(width: design.gutter, height: design.rowHeight, alignment: .trailing)
+                    .frame(width: review.gutter, height: review.rowHeight, alignment: .trailing)
                     .offset(y: row.y)
             }
         }
-        .frame(width: design.gutter, maxHeight: .infinity, alignment: .topTrailing)
+        .frame(width: review.gutter, maxHeight: .infinity, alignment: .topTrailing)
         .cornerRadius(.small)
     }
     GeometryReader { area in
@@ -1333,7 +1512,7 @@ HStack(spacing: .xs) {
                 .windowUndo()
                 // What the panels of plugins read and edit.
                 .editorDocument(text: $code, selection: $selection, path: isSource ? file : "", project: root)
-                .codeHighlighting(.vk, warnings: design.ranges)
+                .codeHighlighting(.vk, warnings: review.ranges.filter { g in findings.filter { f in f.start == g[0] }.count > 0 })
                 .readOnly(file == "")
                 .textSelection($selection)
                 .focused($editorFocused)
@@ -1416,8 +1595,8 @@ HStack(spacing: .xs) {
         }
     }
 }
-if design.error != "" {
-    Label(design.error, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.danger)
+if review.error != "" {
+    Label(review.error, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.danger)
 }
 // Where the caret is, under the code.
 if file != "" {
@@ -1500,7 +1679,8 @@ GeometryReader { area in
                 if d.name != "" {
                     selection = [d.start, d.start + d.name.count]
                     editorFocused = false
-                    picked = true
+                    // In Code, the app and the code need the room: ⌥⌘I brings the Inspector.
+                    picked = picked || mode == "design"
                 }
             }
             // A view dragged from the Library lands before or after the view under the pointer, or inside an
@@ -1627,13 +1807,20 @@ GeometryReader { area in
                                                         Label("Window", systemImage: "macwindow").help("The app's own window").tag("fill")
                                                         Label("Phone", systemImage: "iphone").help("Phone").tag("phone")
                                                         Label("Tablet", systemImage: "ipad").help("Tablet").tag("tablet")
-                                                        if canvasSize == "custom" {
-                                                            Label(previewSizeText, systemImage: "arrow.up.left.and.arrow.down.right").help(previewSizeText).tag("custom")
-                                                        }
+                                                        Label("Any size", systemImage: "arrow.up.left.and.arrow.down.right").help("Any size").tag("custom")
                                                     }
                                                     .labelStyle(.iconOnly)
                                                     .pickerStyle(.segmented)
                                                     .accessibilityLabel("Size")
+                                                    if canvasSize == "custom" {
+                                                        TextField(String(localized: "Width"), text: $sizeWidth)
+                                                            .accessibilityLabel("Width of the preview")
+                                                            .frame(width: 60)
+                                                        Text("×").foregroundStyle(.Foreground.secondary)
+                                                        TextField(String(localized: "Height"), text: $sizeHeight)
+                                                            .accessibilityLabel("Height of the preview")
+                                                            .frame(width: 60)
+                                                    }
                                                     Menu("Preview options", systemImage: "ellipsis") {
                                                         Picker("Platform", selection: $previewPlatform) {
                                                             Text("This computer").tag("current")
@@ -2090,7 +2277,15 @@ if codeErrors.count > 0 {
                     }
                     ForEach(inspectorRows.filter { r in r.key != textKey && (r.main ? section == "" : r.section == section) }) { r in
                         VStack(alignment: .leading, spacing: .xxs) {
-                            if inspectorField == r.key {
+                            if r.kind == "number" && (r.text == "" || r.literal.kind == "number" || r.literal.kind == "symbol") {
+                                NumberSetting(title: String(localized: r.title), written: r.text, number: vkNumberOf(r.text != "" ? r.text : r.name == "font" ? "17" : r.name == "fontWeight" ? "400" : r.name == "opacity" ? "1" : "0", r.family), low: r.low, high: r.high, step: r.step, tokens: r.tokens, removable: r.target == "mod")
+                                    .on(write) { v in settingWrite = { serial: settingWrite.serial + 1, id: selected.id, target: r.target, name: r.name, label: r.label, whole: r.whole, value: v } }
+                                    .id("\(selected.id) \(r.key)")
+                            } else if r.kind == "color" {
+                                ColorSetting(title: String(localized: r.title), written: r.text, tokens: r.tokens)
+                                    .on(write) { v in settingWrite = { serial: settingWrite.serial + 1, id: selected.id, target: r.target, name: r.name, label: r.label, whole: r.whole, value: v } }
+                                    .id("\(selected.id) \(r.key)")
+                            } else if inspectorField == r.key {
                                 Text(String(localized: r.title)).font(.footnote).foregroundStyle(.Foreground.secondary)
                                 TextField(r.title, text: $inspectorDraft)
                                     .onSubmit { inspectorSubmit = true }
@@ -2160,14 +2355,6 @@ if codeErrors.count > 0 {
                                                     }
                                                 }
                                             }
-                                            if r.name == "foregroundStyle" || r.name == "background" {
-                                                Divider()
-                                                Button("Custom color…") {
-                                                    colorStart = vkColorCode(vkColorOf(r.text))
-                                                    colorDraft = vkColorOf(r.text)
-                                                    colorRow = r.name
-                                                }
-                                            }
                                             if r.custom {
                                                 Divider()
                                                 Button("Custom…") {
@@ -2186,17 +2373,6 @@ if codeErrors.count > 0 {
                                             inspectorField = r.key
                                         }
                                         .help("Edit \(r.title)")
-                                    }
-                                }
-                                // A color of its own, written as it changes (`rgb(0.2, 0.5, 1)`).
-                                if colorRow == r.name {
-                                    ColorPicker("Custom color", selection: $colorDraft, inline: true)
-                                    HStack(spacing: .small) {
-                                        Text("Prefer a semantic color: it follows light and dark.")
-                                            .font(.footnote)
-                                            .foregroundStyle(.Foreground.secondary)
-                                        Spacer()
-                                        Button("Done") { colorRow = "" }
                                     }
                                 }
                             }
@@ -2567,14 +2743,14 @@ if root != "" && library.restartNeeded {
             }
                 .keyboardShortcut("1")
                 .disabled(root == "" || modal)
-            Button("Side by side") {
+            Button("Code and preview") {
                 mode = "split"
                 showSymbols = false
                 panel = "preview"
             }
                 .keyboardShortcut("2")
                 .disabled(root == "" || modal)
-            Button("Code") {
+            Button("Code only") {
                 mode = "code"
                 showSymbols = false
                 panel = "preview"
@@ -2711,7 +2887,7 @@ if root != "" && library.restartNeeded {
                 Button("Next field") {
                     if inSnippet {
                         let stop = snippetStops.first
-                        selection = [design.length - stop[0], design.length - stop[1]]
+                        selection = [review.length - stop[0], review.length - stop[1]]
                         snippetStops.removeFirst()
                         editorFocused = true
                     }
@@ -2738,6 +2914,20 @@ if root != "" && library.restartNeeded {
             previewSize = [820, 1180]
         } else if preset == "fill" {
             previewSize = []
+        } else if previewSize.count != 2 || previewSize[0] == 390 && previewSize[1] == 844 || previewSize[0] == 820 && previewSize[1] == 1180 {
+            previewSize = [640, 480]
+        }
+    }
+    .onChange(of: sizeWidth) { t in
+        let w = vkLiteral(t).kind == "number" ? vkNumberOf(t, "") : 0
+        if w >= 120 && w <= 4000 && previewSize.count == 2 && w != previewSize[0] {
+            previewSize = [w, previewSize[1]]
+        }
+    }
+    .onChange(of: sizeHeight) { t in
+        let h = vkLiteral(t).kind == "number" ? vkNumberOf(t, "") : 0
+        if h >= 120 && h <= 4000 && previewSize.count == 2 && h != previewSize[1] {
+            previewSize = [previewSize[0], h]
         }
     }
     .onChange(of: previewSize) { size in
@@ -2745,9 +2935,28 @@ if root != "" && library.restartNeeded {
         if preset != canvasSize {
             canvasSize = preset
         }
+        if size.count == 2 {
+            sizeWidth = vkNumberCode(size[0])
+            sizeHeight = vkNumberCode(size[1])
+        }
     }
     // The mode is remembered per project (nothing is written for a project that stays in Design).
+    .onChange(of: modeTab) { t in
+        if t == "design" {
+            mode = "design"
+        } else if mode == "design" {
+            mode = codeAlone ? "code" : "split"
+        }
+    }
     .onChange(of: mode) { m in
+        modeTab = m == "design" ? "design" : "code"
+        // The code and the app share the window; the Inspector comes back in Design, or with ⌥⌘I.
+        if m != "design" {
+            codeAlone = m == "code"
+            picked = rightPanels.count > 0
+        } else if selected.name != "" {
+            picked = true
+        }
         showSymbols = false
         panel = "preview"
         let memory = joinPath(root, ".veka-editor")
@@ -2762,16 +2971,19 @@ if root != "" && library.restartNeeded {
     .onChange(of: rightPanels.count > 0) { there in
         picked = there
     }
+    // What the view has when it is picked shows first. A setting stays where it is while it is changed.
+    .onChange(of: "\(file) \(selected.id) \(canEdit)") { v in
+        essentials = inspectorRows.filter { r in r.present && r.key != "mod:frame:all" }.map { r in r.key }
+    }
     .onChange(of: selected.id) { id in
         // A view picked shows its properties; the caret moving in the code does not.
         if id == "" {
             picked = rightPanels.count > 0
-        } else if !editorFocused && designing {
+        } else if !editorFocused && mode == "design" {
             picked = true
         }
         inspectorField = ""
         inspectorError = ""
-        colorRow = ""
         addModifierOpen = false
         stepKind = ""
         stepError = ""
@@ -2807,14 +3019,16 @@ if root != "" && library.restartNeeded {
             }
         }
     }
-    // A custom color is written as it changes, once it differs from the one it opened with.
-    .onChange(of: colorDraft) { c in
-        if colorRow != "" && vkColorCode(c) != colorStart {
-            colorStart = ""
-            let e = vkSetModifier(code, selected.id, colorRow, vkColorCode(c))
-            if e.ok {
-                code = e.code
-            }
+    // A setting of the Inspector, written as it changes: a part of a modifier (nothing: without it), or an
+    // argument of the view.
+    .onChange(of: settingWrite.serial) { n in
+        let w = settingWrite
+        // `.font(size: 40)` takes the place of `.font(.title)`, but stays beside a font of the app.
+        let font = w.name == "font" && !w.whole.contains("custom:")
+        let whole = font ? (w.value == "" || w.value.hasPrefix(".") ? w.value : "size: \(w.value)") : vkWithPart(w.whole, w.label, w.value)
+        let e = w.target == "arg" ? vkSetArgument(code, w.id, w.label, w.value) : whole == "" ? vkRemoveModifier(code, w.id, w.name) : vkSetModifier(code, w.id, w.name, whole)
+        if e.ok {
+            code = e.code
         }
     }
     // Apply the typed value (Return or Apply): a text is quoted, a number checked, anything else written as is;

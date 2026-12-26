@@ -236,6 +236,55 @@ pub fn set_argument(source: &str, id: &str, label: &str, value: &str) -> Option<
     checked(source, edit, &with)
 }
 
+/// The parts of the arguments of a modifier as written between its parentheses (`width: 20, height: 40`):
+/// each label and its value. `None`: they don't read as arguments.
+fn argument_parts(written: &str) -> Option<Vec<(Option<String>, String)>> {
+    if written.trim().is_empty() {
+        return Some(Vec::new());
+    }
+    let source = format!("view A {{\n    Text({written})\n}}\n");
+    let analysis = analyze(&source);
+    let (text, found) = (&analysis.0, &analysis.1);
+    let (_, args) = arguments(text, found.iter().find(|f| f.decl.id == "0")?)?;
+    Some(
+        args.into_iter()
+            .map(|(l, v)| (l, source[v].trim().to_string()))
+            .collect(),
+    )
+}
+
+/// The value `label` in the arguments of a modifier (`""`: the first one without a label).
+pub fn part(written: &str, label: &str) -> Option<String> {
+    argument_parts(written)?
+        .into_iter()
+        .find(|(l, _)| labelled(l, label))
+        .map(|(_, v)| v)
+}
+
+/// The arguments of a modifier with `label` set to `value`, or without it when `value` is empty. `None`:
+/// they don't read as arguments.
+pub fn with_part(written: &str, label: &str, value: &str) -> Option<String> {
+    let mut parts = argument_parts(written)?;
+    let value = value.trim();
+    match parts.iter().position(|(l, _)| labelled(l, label)) {
+        Some(i) if value.is_empty() => drop(parts.remove(i)),
+        Some(i) => parts[i].1 = value.to_string(),
+        None if value.is_empty() => {}
+        None if label.is_empty() => parts.insert(0, (None, value.to_string())),
+        None => parts.push((Some(label.to_string()), value.to_string())),
+    }
+    let out: Vec<String> = parts
+        .into_iter()
+        .map(|(l, v)| match l {
+            Some(l) => format!("{l}: {v}"),
+            None => v,
+        })
+        .collect();
+    let out = out.join(", ");
+    argument_parts(&out)?;
+    Some(out)
+}
+
 /// Writes `code` (one view, `.vk`) as the child `index` of the declaration `id`, on its own line (at the
 /// end when `index` is past its children); the next lines of `code` get the indentation of the child. `None`: no such declaration, or the text would no longer read.
 pub fn insert_child(source: &str, id: &str, index: usize, code: &str) -> Option<String> {
@@ -1310,6 +1359,29 @@ mod tests {
     }
 
     const SCENE: &str = "view App {\n    lyoka.Scene {\n        lyoka.Model(path: \"a.glb\", position: [0, 0, 0])\n        lyoka.Light()\n    }\n    Text(\"x\")\n}\n";
+
+    #[test]
+    fn the_parts_of_a_modifier_are_read_and_set() {
+        let frame = "width: 20, maxHeight: .infinity";
+        assert_eq!(part(frame, "width").as_deref(), Some("20"));
+        assert_eq!(part(frame, "height"), None);
+        assert_eq!(part("[1, 2], shape: .capsule", "").as_deref(), Some("[1, 2]"));
+        assert_eq!(with_part("", "width", "20").as_deref(), Some("width: 20"));
+        assert_eq!(
+            with_part(frame, "height", "8").as_deref(),
+            Some("width: 20, maxHeight: .infinity, height: 8")
+        );
+        assert_eq!(
+            with_part(frame, "width", "").as_deref(),
+            Some("maxHeight: .infinity")
+        );
+        assert_eq!(
+            with_part("shape: .capsule", "", ".Tint").as_deref(),
+            Some(".Tint, shape: .capsule")
+        );
+        assert_eq!(with_part("20", "", "").as_deref(), Some(""));
+        assert_eq!(with_part("20", "", "(1"), None);
+    }
 
     #[test]
     fn arguments_are_read_and_set() {
