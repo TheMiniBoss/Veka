@@ -260,7 +260,7 @@ fn veka(kind: ControlKind) -> (f32, f32, ControlInternals) {
                 base: 1.004,
                 blur: 1.004,
                 grow: 1.004,
-                highlight: 0.0,
+                highlight: 0.8,
                 intensity: 1.004,
                 magnification: 1.004,
                 ..one
@@ -273,7 +273,7 @@ fn veka(kind: ControlKind) -> (f32, f32, ControlInternals) {
                 base: 1.004,
                 blur: 1.004,
                 grow: 0.75,
-                highlight: 0.0,
+                highlight: 0.8,
                 intensity: 0.75,
                 magnification: 0.0,
                 ..one

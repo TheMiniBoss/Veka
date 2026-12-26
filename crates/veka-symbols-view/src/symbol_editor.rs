@@ -396,7 +396,7 @@ pub fn editor(
             .padding(6);
             let row = if on {
                 row.foreground(Color::White)
-                    .background_shape(Color::Blue, Shape::RoundedRectangle(CornerRadii::all(6.0)))
+                    .background_shape(Color::Blue, Shape::RoundedRectangle(CornerRadii::all(8.0)))
             } else {
                 row
             };

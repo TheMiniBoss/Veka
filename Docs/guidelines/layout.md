@@ -20,6 +20,22 @@ Use `radius.small` (4 pt), `radius.medium` (8 pt) or `radius.large` (16 pt). The
 
 Use `.cornerRadius(.concentric)` in Veka source or `.corner_radius(CornerRadius::Concentric)` in Rust. Apply the outer clip after padding. The clip rounds all it holds, pictures and materials included.
 
+### VG-RADIUS-02 (should) Take the corners from the size of the surface.
+
+Every component of Veka follows one scale, so that two surfaces of the same size have the same corners:
+
+| Surface | Corners |
+|---|---|
+| Button, picker, one-line field, focus ring around them | Capsule |
+| Row of a list, tooltip, text field of several lines | 8 points |
+| Menu, popover, search suggestions | 12 points |
+| Panel, sidebar, sheet | 16 points |
+| Card in the page: `GroupBox`, group of a form or of an inset list, tip | `radius.large` (16 points) |
+
+What is highlighted inside a surface follows its corners: a menu has 12 points and its rows are 4 points inside, so
+the row under the pointer has 8. A capsule there would leave a wider gap in the corners than on the sides. The
+shadow of a surface opens its corners as it spreads, and fades out: a single larger rectangle reads as a second frame.
+
 ### VG-LAYOUT-01 (should) Use alignment and distance to show relationships.
 
 Start a form with a leading-aligned `VStack`. Place a symbol and its label in an `HStack` with `.xs` between them. Use `.small` between related rows, `.medium` or `.large` between groups, `.xl` around a window and `.xxl` between major sections. Reserve `.xxs` for details within a control. Keep the outer margin consistent across sibling screens.

@@ -3,7 +3,7 @@
 // "Waves refraction": the Veka plugin looks for it. It draws the whole surface when its two corner
 // handles are at the corners of the layer, and bends what is behind when the layer also has the glass effect.
 // After porting a change of waves.wgsl, set the line below to the "shader" value of figma/kit.json.
-// ported-from: 30070a73b7fd459b
+// ported-from: cb4df1fac980e8ce
 import { defineProperties } from "figma:shaders"
 
 export default function Effect() {}
@@ -45,6 +45,9 @@ const SHADOW = 0.0;
 const TINT = 1.442;
 const VEIL = 0.094;
 const LENS = 4.0;
+const EDGE_REFRACTION = 9.0;
+const EDGE_WIDTH = 11.0;
+const FOLD_LIGHT = 1.0;
 
 // The farthest, in points, that a surface's edge reads from where it is, and its two colors apart.
 const W_RIM_REACH = 32.0;
@@ -97,13 +100,16 @@ fn fine(p: vec2f, ph: f32) -> f32 {
   return sin(ph * FIBER_FREQUENCY + 0.8 * sin((w.x * 0.055 - w.y * 0.035) * k));
 }
 
-// Height of the surface.
-fn relief(p: vec2f) -> f32 {
-  let d = max(0.0, -field(p));
-  let edge = BEZEL_HEIGHT * (1.0 - exp(-d / BEZEL_WIDTH));
+// Height of the rounded edge where the signed distance is 'f'.
+fn bezel(f: f32) -> f32 {
+  return BEZEL_HEIGHT * (1.0 - exp(-max(0.0, -f) / BEZEL_WIDTH));
+}
+
+// Height of the surface without its rounded edge.
+fn waves(p: vec2f) -> f32 {
   let ph = phase(p);
   let fold = pow(sin(ph) * 0.5 + 0.5, 2.4);
-  return edge + (FOLD_HEIGHT * fold + FIBER_HEIGHT * fine(p, ph)) * u.wave.x * u.shape.w
+  return (FOLD_HEIGHT * fold + FIBER_HEIGHT * fine(p, ph)) * u.wave.x * u.shape.w
     - u.look.w * 1.4 * PRESSURE_DEPTH * exp(-dot(p - u.place.xy, p - u.place.xy) / 1400.0);
 }
 
@@ -118,7 +124,7 @@ fn scene(q: vec2f) -> vec4f {
   // Veka only captures what the surface can reach around itself: same limit, so the outermost pixels match.
   let lens = u.look.z * LENS;
   let reach = (abs(u.wave.z) * 1.6 * (1.0 + 0.32 * lens) + REFLECTION_OFFSET * 1.5) * (BEZEL_HEIGHT / 4.8)
-    + 28.5 + 0.12 * max(u.rect.z, u.rect.w) * lens;
+    + 28.5 + 0.12 * max(u.rect.z, u.rect.w) * lens + EDGE_REFRACTION * 1.6;
   let lo = max(floor((u.rect.xy - vec2f(reach)) * u.size.z), vec2f(0.0)) + vec2f(0.5);
   let hi = min(ceil((u.rect.xy + u.rect.zw + vec2f(reach)) * u.size.z), u.size.xy) - vec2f(0.5);
   let px = clamp(q * u.size.z, lo, max(lo, hi)) - vec2f(0.5);
@@ -147,10 +153,11 @@ fn fs_main(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   let ph = phase(p);
   let ridge = pow(sin(ph) * 0.5 + 0.5, 5.0) * u.wave.x * u.shape.w;
   let fiber = pow(fine(p, ph) * 0.5 + 0.5, 13.0) * u.wave.x * u.shape.w;
-  let g = vec2f(
-    relief(p + vec2f(0.55, 0.0)) - relief(p - vec2f(0.55, 0.0)),
-    relief(p + vec2f(0.0, 0.55)) - relief(p - vec2f(0.0, 0.55)),
-  );
+  let dx = vec2f(0.55, 0.0);
+  let dy = vec2f(0.0, 0.55);
+  let around = vec4f(field(p + dx), field(p - dx), field(p + dy), field(p - dy));
+  let g_waves = vec2f(waves(p + dx) - waves(p - dx), waves(p + dy) - waves(p - dy));
+  let g = g_waves + vec2f(bezel(around.x) - bezel(around.y), bezel(around.z) - bezel(around.w));
   let n = normalize(vec3f(-g, 1.0));
   let l = normalize(vec3f(-0.48, -0.72, 1.0));
   let spec = pow(max(0.0, dot(n, normalize(l + vec3f(0.0, 0.0, 1.0)))), SHININESS);
@@ -158,10 +165,21 @@ fn fs_main(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   let center = u.rect.xy + u.rect.zw * 0.5;
   // The steep bezel bends light very far at the very edge; a bend past W_RIM_REACH shows what is right
   // outside that edge instead.
-  let bend = g * u.wave.z * u.shape.w * (1.0 + lens * 0.32);
-  let shift = w_within(bend, W_RIM_REACH) - (p - center) * lens * 0.24;
+  // The edge lens, the same on every surface: a large one brings in what is outside, a small one bends its
+  // inside. The waves give way to it, and the crests of the folds carry it farther.
+  let half = 0.5 * min(u.rect.z, u.rect.w);
+  let lens_width = min(EDGE_WIDTH, max(0.6 * half, 0.1));
+  let turn = 2.0 * smoothstep(22.0, 32.0, half) - 1.0;
+  let crest = pow(sin(ph) * 0.5 + 0.5, 3.0);
+  let near = clamp(1.0 - max(d, 0.0) / lens_width, 0.0, 1.0);
+  let across = vec2f(around.x - around.y, around.z - around.w);
+  let edge_shift = across / max(length(across), 1e-3) * EDGE_REFRACTION * turn * lens_width / EDGE_WIDTH
+    * (0.45 + 1.1 * crest) * near * near;
+  let g_bend = g_waves * (1.0 - near);
+  let bend = g_bend * u.wave.z * u.shape.w * (1.0 + lens * 0.32);
+  let shift = w_within(bend, W_RIM_REACH) + edge_shift - (p - center) * lens * 0.24;
   let leaves = smoothstep(W_RIM_REACH, 2.0 * W_RIM_REACH, length(bend));
-  let split = w_within(g * u.wave.w * chroma, W_RIM_SPLIT);
+  let split = w_within(g_bend * u.wave.w * chroma, W_RIM_SPLIT) + edge_shift * 0.1;
   let width = select(u.rect.z, u.extra.x, u.extra.x > 0.0);
   let uu = clamp((p.x + u.place.z) / max(width, 1.0) + 0.12 * sin(ph * 0.6), 0.0, 1.0);
   let tint = mix(mix(u.ca.rgb, u.cb.rgb, smoothstep(0.0, 0.55, uu)), u.cc.rgb, smoothstep(0.43, 1.0, uu));
@@ -181,6 +199,13 @@ fn fs_main(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   let neutral = mix(vec3f(0.17, 0.17, 0.20), vec3f(0.91, 0.90, 0.93), u.shape.z);
   col = mix(col, neutral, clamp(VEIL + 0.08 * edge, 0.0, 1.0));
   col = mix(col, tint, clamp(chroma * TINT * (0.03 + 0.13 * edge + 0.10 * ridge + 0.035 * fiber), 0.0, 1.0));
+  // The folds are seen by themselves: lit crests, deeper troughs, and a rim.
+  let force = FOLD_LIGHT * clamp(u.wave.x * u.shape.w / 0.9, 0.0, 1.0) * mix(0.6, 1.0, chroma);
+  let lit = mix(mix(vec3f(0.80, 0.82, 0.90), vec3f(1.0), u.shape.z), tint, chroma);
+  let deep = mix(mix(vec3f(0.05, 0.05, 0.09), vec3f(0.55, 0.57, 0.66), u.shape.z), tint * 0.55, chroma);
+  col = mix(col, deep, clamp(0.20 * sq(0.5 - 0.5 * sin(ph)) * force, 0.0, 1.0));
+  col = mix(col, lit, clamp(0.34 * crest * force, 0.0, 1.0));
+  col = mix(col, lit, clamp(0.45 * rim * force * min(highlight, 1.0), 0.0, 1.0));
   col *= 1.0 - shadow * SHADOW;
   col += mix(vec3f(0.93, 0.92, 0.97), reflection, clamp(0.5 * REFLECTION, 0.0, 1.0)) * spec
     * (0.065 + 0.16 * edge) * highlight * SPECULAR;

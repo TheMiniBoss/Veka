@@ -106,11 +106,11 @@ fn press(s: &mut Surface, p: Point) {
 }
 
 #[test]
-fn at_rest_only_the_buttons_are_matter() {
+fn at_rest_only_the_buttons_and_pickers_are_matter() {
     let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
-    // Cancel, Save, and the picker's menu button: the plain button has no background; toggles,
-    // slider, stepper and segmented picker are flat until touched.
-    assert_eq!(materials(s.draw_list()), 3);
+    // Cancel, Save, the picker's menu button, the segmented picker's bar and its selection: the plain button
+    // has no background; toggles, slider and stepper are flat until touched.
+    assert_eq!(materials(s.draw_list()), 5);
     let classic = surface(ControlStyle::Classic, ColorScheme::Dark);
     assert_eq!(materials(classic.draw_list()), 0);
     // Reduced transparency: flat tones only.
@@ -133,7 +133,7 @@ fn a_held_knob_turns_into_matter_then_back() {
     }
     assert_eq!(
         materials(s.draw_list()),
-        4,
+        6,
         "the knob is a lens of matter while held"
     );
     s.handle(InputEvent::PointerUp {
@@ -143,7 +143,7 @@ fn a_held_knob_turns_into_matter_then_back() {
     for i in 31..=90 {
         s.frame_at(veka::foundation::Instant::from_nanos(i * 16_000_000));
     }
-    assert_eq!(materials(s.draw_list()), 3, "released, it is a knob again");
+    assert_eq!(materials(s.draw_list()), 5, "released, it is a knob again");
 }
 
 #[test]
@@ -184,11 +184,12 @@ fn the_controls_render_in_both_looks() {
         s.frame_at(veka::foundation::Instant::from_nanos(i * 16_000_000));
     }
     render(&gpu, &mut s, "waves-dark-held");
-    // A segment pressed (« Capsule »), light: it turns into matter before the selection comes.
+    // A segment pressed (« Capsule »), light: the selection takes its colors as it leaves (its neutral matter
+    // fades into the colored one).
     let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Light);
     let picker = s.rects_of("Picker")[0];
     press(&mut s, Point::new(picker.max_x() - 30.0, picker.center().y));
-    assert_eq!(materials(s.frame()), 4, "the pressed segment is matter");
+    assert_eq!(materials(s.frame()), 6, "the selection takes its colors");
     render(&gpu, &mut s, "waves-light-segment");
     // Light, the slider's knob held: it stays visible.
     let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Light);
@@ -275,6 +276,14 @@ fn the_menu_button_morphs_into_its_menu_and_back() {
         matter_rects(&list)
             .iter()
             .any(|r| (r.height() - menu.height()).abs() < 0.5),
+        "{:?}",
+        matter_rects(&list)
+    );
+    // The chosen line is under the arrows: a drop of matter inside the menu.
+    assert!(
+        matter_rects(&list).iter().any(|r| r.height() < 40.0
+            && (r.x() - menu.x() - 4.0).abs() < 0.5
+            && (r.width() - menu.width() + 8.0).abs() < 0.5),
         "{:?}",
         matter_rects(&list)
     );
@@ -573,4 +582,89 @@ fn the_rim_of_a_button_does_not_show_what_is_far_from_it() {
             assert_eq!(seen, 0, "{scheme:?}: pixels of the bar seen at the button {r:?}");
         }
     }
+}
+
+/// The chroma of each surface of matter, in drawing order.
+fn chromas(list: &DrawList) -> Vec<f32> {
+    list.commands
+        .iter()
+        .filter_map(|c| match c {
+            DrawCommand::Backdrop {
+                effect: BackdropEffect::Material(m),
+                ..
+            } => match &m.kind {
+                veka_graphics::MaterialKind::AbstractWaves(w) => Some(w.chroma),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_control_is_neutral_at_rest_and_takes_color_when_touched() {
+    let mut s = Surface::new(component(|| Button("Cancel", || {}).padding(40)));
+    s.resize(Size::new(300.0, 160.0), 1.0);
+    assert_eq!(chromas(&s.frame().clone()), [0.0]);
+    let position = s.rects_of("Button")[0].center();
+    let button = PointerButton::Primary;
+    s.handle(InputEvent::PointerMoved { position });
+    s.handle(InputEvent::PointerDown { position, button });
+    for i in 1..40 {
+        s.frame_at(veka_foundation::Instant::from_nanos(i * 16_666_667));
+    }
+    assert!(chromas(&s.frame().clone())[0] > 0.8);
+}
+
+#[test]
+fn a_vivid_panel_is_colored_and_follows_the_tint() {
+    let spectrum = |view: fn() -> Element| {
+        let mut s = Surface::new(component(view));
+        s.resize(Size::new(300.0, 160.0), 1.0);
+        let list = s.frame().clone();
+        let found = list.commands.iter().find_map(|c| match c {
+            DrawCommand::Backdrop {
+                effect: BackdropEffect::Material(m),
+                ..
+            } => match &m.kind {
+                veka_graphics::MaterialKind::AbstractWaves(w) => Some((w.chroma, w.spectrum[1])),
+                _ => None,
+            },
+            _ => None,
+        });
+        found.expect("matter")
+    };
+    let (chroma, veka) = spectrum(|| GroupBox(Text("Card")));
+    assert_eq!(chroma, 0.0);
+    let (chroma, tinted) = spectrum(|| {
+        GroupBox(Text("Card"))
+            .tint(Color::hex(0xffcc00))
+            .vibrance(veka::ui::Vibrance::Vivid)
+    });
+    assert!(chroma > 0.0);
+    assert_ne!(veka, tinted);
+    assert!(tinted.r > tinted.b);
+}
+
+#[test]
+fn a_light_tint_gets_a_dark_title() {
+    let title = |tint: Option<u32>| {
+        let mut s = Surface::new(component(move || {
+            let b = Button("Save", || {}).button_style(ButtonStyle::Prominent);
+            match tint {
+                Some(c) => b.tint(Color::hex(c)),
+                None => b,
+            }
+        }));
+        s.resize(Size::new(300.0, 160.0), 1.0);
+        let list = s.frame().clone();
+        let color = list.commands.iter().find_map(|c| match c {
+            DrawCommand::Glyphs(run) => Some(run.paint.average()),
+            _ => None,
+        });
+        color.expect("a title").r
+    };
+    assert!(title(None) > 0.9);
+    assert!(title(Some(0x007aff)) > 0.9);
+    assert!(title(Some(0xffcc00)) < 0.1);
 }

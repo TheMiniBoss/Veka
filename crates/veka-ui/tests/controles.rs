@@ -358,6 +358,7 @@ fn segmented_selection_is_dragged_to_the_nearest_segment() {
         run(&mut s, 1.0, 0.5);
         // A press on another segment that slides to a third chooses the third.
         drag(&mut s, small.center(), medium.center());
+        assert_eq!(t.get(), "L", "chosen only when released");
         up(&mut s, medium.center());
         assert_eq!(t.get(), "M", "{style:?}");
     }

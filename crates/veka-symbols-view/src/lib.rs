@@ -403,7 +403,7 @@ fn cell(name: &str, selected: State<String>, is_selected: bool) -> Element {
     .frame(CELL - 8.0, 84);
     let tile = if is_selected {
         tile.foreground(Color::White)
-            .background_shape(Color::Blue, Shape::RoundedRectangle(CornerRadii::all(10.0)))
+            .background_shape(Color::Blue, Shape::RoundedRectangle(CornerRadii::all(8.0)))
     } else {
         tile
     };

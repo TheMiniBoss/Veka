@@ -732,7 +732,7 @@ impl Primitive for RichEditorPrim {
             list.fill(Shape::Rectangle, line.translate(origin), env.text_style().color);
         }
         if focused && !env.text_read_only {
-            let accent = env.color(&Token::TextFieldAccent.into());
+            let accent = env.accent_for(Token::TextFieldAccent);
             list.fill(Shape::Rectangle, view.caret.translate(origin), accent);
         }
         list.push(DrawCommand::PopClip);

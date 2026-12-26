@@ -25,7 +25,6 @@ const ROW_MIN: f32 = 32.0;
 const HEADER_PADDING: Insets = Insets::new(14.0, 12.0, 6.0, 12.0);
 /// `.inset` : la marge autour des groupes.
 const INSET_MARGIN: f32 = 16.0;
-const INSET_RADIUS: f32 = 10.0;
 
 /// Le style d'une liste, comme `.listStyle` de SwiftUI.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -337,7 +336,7 @@ impl Primitive for ListRowPrim {
         if self.kind == RowKind::Row {
             // Le fond du groupe (`.inset`) : coins arrondis en haut de la première ligne, en bas de la dernière.
             if inset {
-                let r = INSET_RADIUS;
+                let r = super::corners::card(&env);
                 let radii = CornerRadii {
                     top_left: if self.first { r } else { 0.0 },
                     top_right: if self.first { r } else { 0.0 },
@@ -358,17 +357,21 @@ impl Primitive for ListRowPrim {
                 } else {
                     body.inset(Insets::new(1.0, 4.0, 1.0, 4.0))
                 };
+                let card = super::corners::card(&env);
                 let shape = if inset {
                     Shape::RoundedRectangle(CornerRadii {
-                        top_left: if self.first { INSET_RADIUS } else { 0.0 },
-                        top_right: if self.first { INSET_RADIUS } else { 0.0 },
-                        bottom_left: if self.last { INSET_RADIUS } else { 0.0 },
-                        bottom_right: if self.last { INSET_RADIUS } else { 0.0 },
+                        top_left: if self.first { card } else { 0.0 },
+                        top_right: if self.first { card } else { 0.0 },
+                        bottom_left: if self.last { card } else { 0.0 },
+                        bottom_right: if self.last { card } else { 0.0 },
                     })
                 } else if env.list_style == ListStyle::Sidebar {
-                    Shape::Capsule
+                    // It follows the corners of the sidebar's panel, which it sits 4 points inside of.
+                    let corner = super::corners::nested(super::PANEL_RADIUS, 4.0, sel);
+                    Shape::RoundedRectangle(CornerRadii::all(corner))
                 } else {
-                    Shape::RoundedRectangle(CornerRadii::all(6.0))
+                    let corner = super::corners::fit(super::corners::SMALL, sel);
+                    Shape::RoundedRectangle(CornerRadii::all(corner))
                 };
                 cx.list().fill(shape, sel, accent);
             } else if !self.last && !env.list_alternating && env.list_style != ListStyle::Sidebar {

@@ -2,6 +2,36 @@
 
 Le plus récent en premier.
 
+## 0.123.0: Abstract Waves, the same matter on every component
+### Added
+- Every Abstract Waves surface refracts at its edge, with the same strength: buttons, knobs, fields, menus, popovers,
+  panels and cards. A sheet does not: over the dimmed window, its edge drew a second frame. The edge had almost disappeared: it was half a point wide, its strength changed from
+  one component to the next, and panels had none.
+- `.abstractWaves` takes `edgeRefraction`, `edgeWidth` and `foldLight` (Rust `WavesTuning`), also in the studio.
+### Changed
+- The waves are visible on every component, at its size: a button shows whole folds. They are neutral at rest and
+  take the colors of the accent while a control is pressed, dragged or focused. `.vibrance(.vivid)` colors them at rest.
+- One scale for the corners of every component, by size: 8 points (rows, tooltips, tall fields), 12 (menus, popovers,
+  suggestions) and 16 (panels, sidebars, sheets, cards). One-line controls stay capsules. Veka Guidelines:
+  VG-RADIUS-02.
+- The line under the pointer (or the arrows) in a menu or in the menu of a picker is a drop of Abstract Waves in the
+  colors of the app, instead of a flat fill. So is, more softly, the segment under the pointer in a segmented picker.
+- Segmented picker (and the tabs of a `TabView`): the bar and the selection are neutral waves at rest. The selection takes
+  the colors of the app while it is held or travels. Both were flat.
+- Segmented picker: a press on another segment takes the selection there, one drop that follows the pointer, and the
+  choice applies on release. The selection used to stay in place, with a second drop under the pointer.
+- The row under the pointer in the menu of a picker follows the corners of the menu. It was a capsule. The focus ring
+  of a one-line control is a capsule, as the control.
+- The shadow of menus, popovers, sheets and tooltips fades out. It was a larger flat rectangle, which read as a second
+  frame.
+- No more broken pixels around buttons and knobs, nor a stain in the knob of a slider.
+- Panels, cards, `.abstractWaves` without a palette, menu highlights and the text caret follow the app's `.tint`.
+  They stayed blue.
+- A yellow or orange tint no longer turns green in gradients, and a filled button of a light tint has a black title.
+- The Figma shader of the waves has the same edge: give the new `figma/shader/waves-refraction.ts` to Figma's agent.
+### Known issues
+- The C API does not have the three new settings: its surfaces use the defaults.
+
 ## 0.122.1: Veka opens on its animation, the editor on a loading screen
 ### Added
 - Veka: the opening plays in Veka's own window, over the projects, and fades after a second. A click or Escape skips

@@ -705,7 +705,7 @@ impl Primitive for TextFieldPrim {
             && !env.text_read_only
             && let Some(c) = view.cursor
         {
-            let accent = env.color(&Token::TextFieldAccent.into());
+            let accent = env.accent_for(Token::TextFieldAccent);
             list.fill(
                 Shape::Rectangle,
                 c.translate(veka_foundation::Vector::new(origin.x, origin.y)),
@@ -1395,7 +1395,11 @@ impl Primitive for EditorFrame {
         let env = cx.env().clone();
         let plain = env.text_field_plain;
         let waves = env.waves_controls();
-        let shape = Shape::RoundedRectangle(CornerRadii::all(if waves { 10.0 } else { 6.0 }));
+        let shape = Shape::RoundedRectangle(CornerRadii::all(if waves {
+            super::waves_controls::field_radius(&env, rect)
+        } else {
+            6.0
+        }));
         if !plain && waves {
             let focused = cx.contains_focus();
             super::waves_controls::field(cx, rect, focused, f32::from(u8::from(focused)), None);

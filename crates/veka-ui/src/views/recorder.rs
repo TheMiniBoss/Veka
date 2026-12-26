@@ -12,7 +12,7 @@
 
 use veka_colora::Token;
 use veka_foundation::{Key, Modifiers, shortcut_label};
-use veka_graphics::{CornerRadii, Shape};
+use veka_graphics::Shape;
 
 use crate::element::{Element, component};
 use crate::state::State;
@@ -39,7 +39,7 @@ pub fn ShortcutRecorder(shortcut: impl Into<Bind<Shortcut>>) -> Element {
         label
             .padding_hv(10, 4)
             .frame_width(160)
-            .background_shape(Token::Fill, Shape::RoundedRectangle(CornerRadii::all(6.0)))
+            .background_shape(Token::Fill, Shape::Capsule)
             .focusable()
             .focused(focused)
             .on_any_key_press(move |press| {

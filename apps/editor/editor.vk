@@ -2701,7 +2701,7 @@ if root != "" && library.restartNeeded {
                 .cornerRadius(.medium)
                 // Its edge shows on the grey of the preview.
                 .overlay {
-                    RoundedRectangle(cornerRadius: 10).stroke(.Separator).allowsHitTesting(false)
+                    RoundedRectangle(cornerRadius: .medium).stroke(.Separator).allowsHitTesting(false)
                 }
                 .simultaneousGesture(DragGesture(minimumDistance: 0)
                     .onChanged { v in listPressed = true }

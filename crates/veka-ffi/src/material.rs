@@ -116,6 +116,8 @@ impl From<VekaWavesTuning> for WavesTuning {
             veil: t.veil,
             clarity: t.clarity,
             lens: t.lens,
+            // The edge lens and the folds' light stay Veka's: a longer struct would break compiled plugins.
+            ..WavesTuning::default()
         }
     }
 }

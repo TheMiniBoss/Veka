@@ -794,7 +794,7 @@ impl Primitive for MenuBarPrim {
         if let Some(r) = open.or(hovered).and_then(|i| titles.get(i)) {
             let fill = cx.env().color(&Paint::from(Token::Fill));
             cx.list().fill(
-                Shape::RoundedRectangle(veka_graphics::CornerRadii::all(5.0)),
+                Shape::RoundedRectangle(veka_graphics::CornerRadii::all(super::corners::SMALL)),
                 r.inset(Insets {
                     top: 4.0,
                     leading: 0.0,

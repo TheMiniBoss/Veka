@@ -857,7 +857,7 @@ fn every_tuning_value_reaches_the_shader() {
     };
     let base = render(veka_graphics::WavesTuning::V6);
     type Set = fn(&mut veka_graphics::WavesTuning);
-    let changes: [(&str, Set); 22] = [
+    let changes: [(&str, Set); 24] = [
         ("frequency", |t| t.frequency = 1.6),
         ("bend", |t| t.bend = 2.5),
         ("fold_height", |t| t.fold_height = 4.0),
@@ -880,6 +880,8 @@ fn every_tuning_value_reaches_the_shader() {
         ("veil", |t| t.veil = 0.5),
         ("clarity", |t| t.clarity = 1.0),
         ("lens", |t| t.lens = 3.0),
+        ("edge_refraction", |t| t.edge_refraction = 9.0),
+        ("fold_light", |t| t.fold_light = 1.0),
     ];
     for (name, set) in changes {
         let mut t = veka_graphics::WavesTuning::V6;
@@ -888,4 +890,54 @@ fn every_tuning_value_reaches_the_shader() {
         let differ = img.chunks(4).zip(base.chunks(4)).filter(|(a, b)| a != b).count();
         assert!(differ > 50, "{name}: {differ} pixels changed");
     }
+}
+
+/// How many pixels of an opaque surface of `size` show the red that is only around it.
+fn red_inside(gpu: &Gpu, size: (f32, f32), edge_refraction: f32) -> usize {
+    let (w, h) = (300u32, 200u32);
+    let mut l = DrawList::new();
+    l.fill(
+        Shape::Rectangle,
+        Rect::new(0.0, 0.0, w as f32, h as f32),
+        Color::rgb(1.0, 0.0, 0.0),
+    );
+    let rect = Rect::new(150.0 - size.0 / 2.0, 100.0 - size.1 / 2.0, size.0, size.1);
+    let shape = Shape::RoundedRectangle(CornerRadii::all(14.0));
+    l.fill(shape, rect, Color::rgb(0.0, 0.0, 1.0));
+    let mut material = AbstractWavesMaterial {
+        chroma: 0.0,
+        ..AbstractWavesMaterial::default()
+    };
+    material.tuning.edge_refraction = edge_refraction;
+    // The bezel and the waves alone would bend nothing here.
+    material.refraction = 0.0;
+    l.backdrop(
+        shape,
+        rect,
+        BackdropEffect::Material(Box::new(MaterialEffect::new(MaterialKind::AbstractWaves(
+            material,
+        )))),
+    );
+    let img = render_to_rgba_with_stats(gpu, &l, frame(w, h)).0;
+    let inside = rect.inset(veka_foundation::Insets::all(2.0));
+    let mut n = 0;
+    for y in inside.y() as u32..inside.max_y() as u32 {
+        for x in (inside.x() + 14.0) as u32..(inside.max_x() - 14.0) as u32 {
+            let [r, _, b, _] = px(&img, w, x, y);
+            n += usize::from(r > b);
+        }
+    }
+    n
+}
+
+#[test]
+fn the_edge_brings_in_what_is_outside_a_large_surface_only() {
+    let Some(gpu) = gpu() else { return };
+    // Even an opaque panel refracts at its edge.
+    let edge = AbstractWavesMaterial::default().tuning.edge_refraction;
+    assert!(edge > 0.0);
+    assert!(red_inside(&gpu, (200.0, 120.0), edge) > 200);
+    assert_eq!(red_inside(&gpu, (200.0, 120.0), 0.0), 0);
+    // A button keeps its color up to its rim.
+    assert_eq!(red_inside(&gpu, (90.0, 32.0), edge), 0);
 }

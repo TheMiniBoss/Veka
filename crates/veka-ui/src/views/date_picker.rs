@@ -620,7 +620,7 @@ impl Primitive for DateFieldPrim {
             let ring = st.ring.shown(&env, st.focused);
             super::waves_controls::field(cx, rect, st.focused, ring, None);
         } else {
-            let field = Shape::RoundedRectangle(CornerRadii::all(5.0));
+            let field = Shape::RoundedRectangle(CornerRadii::all(6.0));
             cx.list()
                 .fill(field, rect, env.color(&Paint::from(Token::TextFieldBackground)));
             let border = if st.focused {
@@ -636,7 +636,7 @@ impl Primitive for DateFieldPrim {
         {
             let sel = Rect::new(r.x() - 2.0, r.y() - 1.0, r.width() + 4.0, r.height() + 2.0);
             cx.list().fill(
-                Shape::RoundedRectangle(CornerRadii::all(5.0)),
+                Shape::RoundedRectangle(CornerRadii::all(super::corners::fit(5.0, sel))),
                 sel,
                 env.color(&Paint::from(Token::Selection)),
             );

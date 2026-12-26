@@ -165,6 +165,8 @@ impl Primitive for ButtonPrim {
             // A destructive button of neutral matter: its title in red.
             (ButtonStyle::Automatic, true) if env.destructive => veka_colora::Token::Red.into(),
             (ButtonStyle::Automatic, true) => veka_colora::Token::Foreground.into(),
+            // On a light tint, white would not read.
+            _ if super::waves_controls::light_fill(env) => veka_foundation::Color::Black.into(),
             _ => veka_colora::Token::ButtonText.into(),
         };
         if env.font_weight.is_none() {

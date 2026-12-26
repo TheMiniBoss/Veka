@@ -345,7 +345,7 @@ impl Surface {
         let size = Size::new(layout.size.width + 2.0 * pad.0, layout.size.height + 2.0 * pad.1);
         let window = Rect::from_origin_size(Point::ZERO, self.size);
         let rect = crate::views::help_rect(at, size, window);
-        let shape = Shape::RoundedRectangle(CornerRadii::all(6.0));
+        let shape = Shape::RoundedRectangle(CornerRadii::all(crate::views::corners::SMALL));
         let bg = env.color(&veka_colora::Paint::from(veka_colora::Token::WindowBackground));
         let line = env.color(&veka_colora::Paint::from(veka_colora::Token::Separator));
         self.list.fill(shape, rect, bg);
@@ -454,7 +454,7 @@ impl Surface {
         let env = self.tree.nodes[node].env.clone();
         let pad = (8.0, 5.0);
         let window = Rect::from_origin_size(Point::ZERO, self.size);
-        let shape = Shape::RoundedRectangle(CornerRadii::all(6.0));
+        let shape = Shape::RoundedRectangle(CornerRadii::all(crate::views::corners::SMALL));
         let bg = env.color(&veka_colora::Paint::from(veka_colora::Token::WindowBackground));
         let line = env.color(&veka_colora::Paint::from(veka_colora::Token::Separator));
         match content {

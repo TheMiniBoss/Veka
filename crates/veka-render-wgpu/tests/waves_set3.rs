@@ -124,12 +124,15 @@ fn render(gpu: &Gpu, s: &mut Surface, name: &str, frame: u64) {
 }
 
 #[test]
-fn at_rest_only_the_button_is_matter_and_the_tabs_are_a_capsule() {
+fn at_rest_only_the_button_and_the_tabs_are_matter() {
     let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
     let list = at(&mut s, 1);
-    // The sheet's button; nothing else at rest (the fields are flat wells).
+    // The sheet's button, the bar of the tabs and the chosen one; nothing else at rest (the fields are flat
+    // wells).
     let button = s.rects_of("Button")[0];
-    assert_eq!(matter_rects(&list), vec![button], "{:?}", matter_rects(&list));
+    let matter = matter_rects(&list);
+    assert_eq!(matter.len(), 3, "{matter:?}");
+    assert_eq!(matter[0], button, "{matter:?}");
     // The tabs are a segmented picker, centered over the content.
     let tabs: Vec<_> = s
         .rects_of("Picker")
@@ -191,7 +194,7 @@ fn a_focused_field_turns_into_matter_with_a_ring() {
 fn a_sheet_grows_out_of_its_button_and_back() {
     let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
     let button = s.rects_of("Button")[0];
-    at(&mut s, 1);
+    let rest = matter_rects(&at(&mut s, 1));
     SHEET.with(|c| c.take()).unwrap().set(true);
     at(&mut s, 2);
     let early = at(&mut s, 5);
@@ -232,14 +235,15 @@ fn a_sheet_grows_out_of_its_button_and_back() {
     assert!(
         matter_rects(&closing)
             .iter()
-            .any(|r| r.width() > button.width() + 2.0),
+            .any(|r| r.width() > button.width() + 2.0 && r.height() > button.height() + 2.0),
         "the surface shrinks back: {:?}",
         matter_rects(&closing)
     );
     for f in 84..160 {
         at(&mut s, f);
     }
-    assert_eq!(matter_rects(&at(&mut s, 160)), vec![button]);
+    // The button and the tabs, as before.
+    assert_eq!(matter_rects(&at(&mut s, 160)), rest);
 }
 
 #[test]

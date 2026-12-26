@@ -17,6 +17,7 @@ mod commands;
 mod control_group;
 mod control_styles;
 mod controls;
+pub(crate) mod corners;
 mod cursor;
 mod custom_layout;
 pub(crate) mod data_flow;
