@@ -10,6 +10,8 @@ Le plus récent en premier.
 - `App::while_launching(step)`: does the work of a launch between two frames, once the window is on screen.
 - Veka Guidelines: VG-LAUNCH-01, how a window opens.
 ### Changed
+- macOS: a project double-clicked in the Finder opens in its editor when Veka was closed. Veka showed its window and
+  did nothing with it.
 - The waves of the opening no longer show their cut ends beside the mark in a large window.
 ### Removed
 - The splash window of the editor and of Veka Setup. It stayed above the other apps, showed after the plugins had

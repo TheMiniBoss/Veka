@@ -1432,34 +1432,65 @@ fn with_reduced_motion_the_opening_does_not_play() {
     assert!(!plays(&s), "{:?}", s.texts());
 }
 
-/// On macOS the project double-clicked in the Finder arrives once Veka runs.
+/// On macOS the project double-clicked in the Finder arrives once Veka runs, before its window or after.
 #[test]
-fn a_project_from_the_finder_stops_the_opening() {
-    let f = fixture("finder");
+fn a_project_from_the_finder_opens_without_the_opening() {
+    for before in [true, false] {
+        let f = fixture(if before { "finder-before" } else { "finder-after" });
+        install(&f, "0.93.0-261220.1");
+        f.hub.create(&f.work, "Meteo", "").unwrap();
+        let project = f.launches.borrow_mut().pop().unwrap().1;
+        clear_string_catalogs();
+        set_system_locale(Locale::new("en-US"));
+        let files = veka_system::LaunchFiles::default();
+        let program = Program::new(&[AURORA_VK, OPENING_VK, HUB_VK].join("\n"));
+        program.set_system(Rc::new(Running(f.hub.clone(), files.clone())));
+        program.set_model(veka_hub::model("projects", "", ""));
+        let arrives = || {
+            files
+                .borrow_mut()
+                .push(project.to_string_lossy().replace('\\', "/"));
+            program.set_model(program.model());
+        };
+        if before {
+            arrives();
+        }
+        let mut s = Surface::new(program.view(LAUNCH_VIEW));
+        s.resize(Size::new(1040.0, 680.0), 1.0);
+        let at = |s: &mut Surface, millis: u64| {
+            s.frame_at(veka::foundation::Instant::from_nanos(millis * 1_000_000));
+            assert_eq!(Program::take_runtime_error(), None);
+        };
+        at(&mut s, 0);
+        assert_eq!(plays(&s), !before);
+        if !before {
+            arrives();
+        }
+        for i in 1..=50 {
+            at(&mut s, i * 10);
+        }
+        assert!(!plays(&s), "{:?}", s.texts());
+        assert_eq!(f.launches.borrow().len(), 1, "it opens in its editor, once");
+    }
+}
+
+/// `run` already opened, or failed to open, what the arguments gave: the window does not do it again.
+#[test]
+fn a_project_that_did_not_open_is_not_opened_again() {
+    let f = fixture("not-again");
     install(&f, "0.93.0-261220.1");
     f.hub.create(&f.work, "Meteo", "").unwrap();
     let project = f.launches.borrow_mut().pop().unwrap().1;
-    clear_string_catalogs();
-    set_system_locale(Locale::new("en-US"));
     let files = veka_system::LaunchFiles::default();
-    let program = Program::new(&[AURORA_VK, OPENING_VK, HUB_VK].join("\n"));
-    program.set_system(Rc::new(Running(f.hub.clone(), files.clone())));
-    program.set_model(veka_hub::model("projects", "", ""));
-    let mut s = Surface::new(program.view(LAUNCH_VIEW));
-    s.resize(Size::new(1040.0, 680.0), 1.0);
-    let at = |s: &mut Surface, millis: u64| {
-        s.frame_at(veka::foundation::Instant::from_nanos(millis * 1_000_000));
-        assert_eq!(Program::take_runtime_error(), None);
-    };
-    at(&mut s, 0);
-    assert!(plays(&s));
     files
         .borrow_mut()
         .push(project.to_string_lossy().replace('\\', "/"));
-    program.set_model(program.model());
-    for i in 1..=50 {
-        at(&mut s, i * 10);
-    }
-    assert!(!plays(&s), "{:?}", s.texts());
-    assert_eq!(f.launches.borrow().len(), 1, "it opens in its editor, once");
+    let program = Program::new(&[AURORA_VK, OPENING_VK, HUB_VK].join("\n"));
+    program.set_system(Rc::new(Running(f.hub.clone(), files)));
+    program.set_model(veka_hub::model("projects", "It can't be opened.", ""));
+    let mut s = Surface::new(program.view(LAUNCH_VIEW));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    s.frame();
+    s.frame();
+    assert!(f.launches.borrow().is_empty());
 }

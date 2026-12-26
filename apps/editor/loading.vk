@@ -27,9 +27,18 @@ view Loading {
             Image("veka:mark").resizable().frame(width: 56, height: 65).accessibilityHidden()
             Text(name == "" ? "Veka Editor" : name).font(.title2).fontWeight(600)
             ProgressView(value: opening ? 0.4 : 0.85).frame(width: 220)
-            Text(!opening ? "Preparing the editor…" : plugins ? "Loading plugins…" : "Opening…")
-                .font(.footnote)
-                .foregroundStyle(.Foreground.secondary)
+            // One `Text` each: a text chosen by `? :` is not translated.
+            ZStack {
+                if !opening {
+                    Text("Preparing the editor…")
+                } else if plugins {
+                    Text("Loading plugins…")
+                } else {
+                    Text("Opening…")
+                }
+            }
+            .font(.footnote)
+            .foregroundStyle(.Foreground.secondary)
         }
         .allowsHitTesting(false)
     }

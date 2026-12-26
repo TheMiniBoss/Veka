@@ -142,6 +142,28 @@ fn the_editor_opens_on_a_loading_screen() {
 }
 
 #[test]
+fn the_loading_screen_speaks_french() {
+    veka_editor::load_strings();
+    veka::ui::set_system_locale(veka::ui::Locale::new("fr-FR"));
+    let launch = Launch::new(&[]);
+    let p = Program::new(&[LOADING_VK, EDITOR_VK].join("\n"));
+    p.set_system(Rc::new(Opening(launch.clone(), veka_system::FsSystem::new())));
+    p.set_model(Val::from("macos"));
+    let mut s = Surface::new(p.view(LAUNCH_VIEW));
+    s.resize(Size::new(760., 480.), 1.);
+    s.frame();
+    assert_eq!(s.texts(), ["Veka Editor", "Ouverture…"]);
+    launch.advance(&Library::new());
+    p.set_model(p.model());
+    s.frame();
+    assert!(
+        s.texts().iter().any(|t| t == "Préparation de l'éditeur…"),
+        "{:?}",
+        s.texts()
+    );
+}
+
+#[test]
 fn without_a_project_the_loading_screen_names_the_editor() {
     let launch = Launch::new(&[]);
     let p = Program::new(&[LOADING_VK, EDITOR_VK].join("\n"));
