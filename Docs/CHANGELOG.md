@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.124.1: Fixes from the first trial of the simpler editor
+### Changed
+- Editor: the actions of a view appear beside it at once, instead of coming down from the top of the canvas.
+- Editor: Undo and Redo also give the selection back, so the view you moved stays the selected one.
+- Editor: **Stop** is exactly where **Run** was, whatever the toolbar shows.
+- `TextEditor`: Undo selects again what was selected, and tells `.textSelection` with `.windowUndo()` too.
+
 ## 0.124.0: A simpler hub
 ### Added
 - Veka: at first launch, **Get started** installs the editor, then asks for the name of the first project.

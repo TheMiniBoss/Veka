@@ -265,6 +265,74 @@ fn design_mode_undoes_the_canvas_edits() {
     fs::remove_dir_all(project.root()).unwrap();
 }
 
+/// Undo gives the selection back with the code: the view that was moved stays the selected one.
+#[test]
+fn undoing_a_move_keeps_the_view_selected() {
+    let src = "view App {\n    VStack {\n        Text(\"first\")\n        Text(\"second\")\n    }\n}\n";
+    let z = KeyEquivalent::Character('z');
+    let command_shift = Modifiers::COMMAND | Modifiers::SHIFT;
+    for (tag, keys) in [
+        ("undo-move", vec![Modifiers::COMMAND]),
+        ("redo-move", vec![Modifiers::COMMAND, command_shift]),
+    ] {
+        let (project, file, mut s) = design_project(tag, src);
+        click_label(&mut s, "first");
+        press(&mut s, KeyEquivalent::ArrowDown, Modifiers::COMMAND);
+        for modifiers in keys {
+            press(&mut s, z, modifiers);
+        }
+        press(&mut s, KeyEquivalent::Character('d'), Modifiers::COMMAND);
+        press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+        let saved = fs::read_to_string(&file).unwrap();
+        assert_eq!(saved.matches("Text(\"first\")").count(), 2, "{tag}: {saved}");
+        fs::remove_dir_all(project.root()).unwrap();
+    }
+}
+
+/// The actions of a view appear beside it at once: they don't cross the canvas from elsewhere.
+#[test]
+fn the_actions_appear_beside_the_view() {
+    let src = "view App {\n    VStack {\n        Text(\"first\")\n        Text(\"second\")\n    }\n}\n";
+    let (project, _, mut s) = design_project("bar-place", src);
+    click_label(&mut s, "first");
+    s.frame();
+    let i = s.texts().iter().position(|t| t == "first").unwrap();
+    let view = s.rects_of("Text")[i];
+    let bar = s
+        .rects_of("Capsule")
+        .into_iter()
+        .find(|r| r.width() == 152.0)
+        .unwrap();
+    assert!(
+        (bar.center().y - view.center().y).abs() < 60.0,
+        "{bar:?} {view:?}"
+    );
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+/// Stop is where Run was, whatever the toolbar shows around it.
+#[test]
+fn stop_takes_the_place_of_run() {
+    // A distance a token writes exactly is a finding of the Design Check: its count is in the toolbar.
+    let src = "view App {\n    VStack {\n        Text(\"first\")\n    }\n    .padding(16)\n}\n";
+    let (project, _, mut s) = design_project("run-place", src);
+    let place = |s: &Surface, title: &str| {
+        let i = s
+            .texts()
+            .iter()
+            .position(|t| t == title)
+            .unwrap_or_else(|| panic!("{title}: {:?}", s.texts()));
+        s.rects_of("Text")[i].center()
+    };
+    assert!(s.texts().iter().any(|t| t == "1 warning"), "{:?}", s.texts());
+    let run = place(&s, "Run");
+    click_label(&mut s, "Run");
+    s.frame();
+    let stop = place(&s, "Stop");
+    assert!((run.x - stop.x).abs() < 4.0, "{run:?} {stop:?}");
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
 #[test]
 fn design_mode_edits_the_view_picked_on_the_canvas() {
     let src = "view App {\n    VStack {\n        Text(\"first\")\n        Text(\"second\")\n    }\n}\n";

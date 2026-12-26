@@ -71,6 +71,6 @@ window's smallest size: `ViewThatFits` can put a button under its field when a l
 
 ### VG-TOOLBAR-01 (should) Keep frequent commands visible and move occasional commands into a menu.
 
-Keep navigation controls at the leading edge and commands for the current page near its content. Group related actions with `ToolbarItemGroup`. When space runs out, preserve the task's main action and move lower-priority commands to an overflow menu. Keep the same names and shortcuts there. The menu of a row's other actions is a round button: `Menu("More", systemImage: "ellipsis")` with `.labelStyle(.iconOnly)`.
+Keep navigation controls at the leading edge and commands for the current page near its content. Group related actions with `ToolbarItemGroup`. When space runs out, preserve the task's main action and move lower-priority commands to an overflow menu. Keep the same names and shortcuts there. A button that starts something and then stops it stays in place: what goes away around it meanwhile keeps its room. The menu of a row's other actions is a round button: `Menu("More", systemImage: "ellipsis")` with `.labelStyle(.iconOnly)`.
 
 Use a context menu for actions on the item under the pointer. Make frequent commands available from a visible toolbar or the app menu as well. See [platform conventions](platforms.md).

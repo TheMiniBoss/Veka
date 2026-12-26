@@ -698,6 +698,7 @@ view Editor {
     // The actions of the selected view: after it, or above or under it in a row and where there is no room. Always
     // whole on the canvas.
     let framed = selectionFrame.count == 4 ? [selectionFrame[0] - canvasFrame[0], selectionFrame[1] - canvasFrame[1], selectionFrame[2], selectionFrame[3]] : [canvasFrame[2] / 2, 0, 0, 0]
+    let barPlaced = selectionFrame.count == 4
     let inRow = outline.filter { d in d.id == selected.parent && (d.name == "HStack" || d.name == "LazyHStack") }.count > 0
     let barAfter = !inRow && selectionFrame.count == 4 && framed[0] + framed[2] + 200 < canvasFrame[2]
     let barX = barAfter ? framed[0] + framed[2] + 104 : max(96, min(framed[0] + framed[2] / 2, canvasFrame[2] - 96))
@@ -796,6 +797,8 @@ view Editor {
                         }
                     }
                 }
+                // Always as wide: what it says never moves Run.
+                .frame(width: 220, alignment: .leading)
                 .overflowPriority(.never)
                 Spacer()
                 RunButton(running: running)
@@ -803,9 +806,11 @@ view Editor {
                     .on(stop) { stopRequest = stopRequest + 1 }
                     .overflowPriority(.never)
                 Spacer()
-                // Only when there is something to fix.
-                if issueCount > 0 && !running {
+                // Only when there is something to fix. While the app runs, what goes away keeps its room: Stop is where
+                // Run was, for a second click.
+                if issueCount > 0 {
                     Button(issueCount == 1 ? String(localized: "1 warning") : "\(issueCount) warnings", systemImage: "exclamationmark.triangle") { issuesOpen = !issuesOpen }
+                        .lineLimit(1)
                         .buttonStyle(.borderless)
                         .tint(.Warning)
                         .accessibilityLabel("Issues")
@@ -860,15 +865,21 @@ view Editor {
                             .padding(.medium)
                             .frame(width: 360)
                         }
+                        .opacity(running ? 0 : 1)
+                        .disabled(running)
+                        .accessibilityHidden(running)
                         .transition(.scale(0.9).combined(with: .opacity))
                 }
-                if mode != "design" && !running {
+                if mode != "design" {
                     // The app stays beside the code; without it, the code has all the room.
                     Button(mode == "split" ? String(localized: "Hide preview") : String(localized: "Show preview"), systemImage: "sidebar.right") { mode = mode == "split" ? "code" : "split" }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
                         .tint(mode == "split" ? .Tint : .Foreground)
                         .help(mode == "split" ? String(localized: "Hide the preview beside the code (⌘3)") : String(localized: "Show the preview beside the code (⌘2)"))
+                        .opacity(running ? 0 : 1)
+                        .disabled(running)
+                        .accessibilityHidden(running)
                         .transition(.opacity)
                 }
                 Picker("", selection: $modeTab) {
@@ -1795,6 +1806,11 @@ GeometryReader { area in
             }
             .position(x: barX, y: barY)
             .animation(.snappy, value: "\(barX) \(barY)")
+            // Seen once the view's place is known, and there at once: it never comes from elsewhere. A view that isn't
+            // on the canvas keeps the shortcuts.
+            .opacity(barPlaced ? 1 : 0)
+            .allowsHitTesting(barPlaced)
+            .id(barPlaced)
             .transition(.scale(0.9).combined(with: .opacity))
         }
     }
