@@ -153,6 +153,7 @@ qui s'appuie sur `veka-project`.
 - Window preview (0.66.0): in every mode the preview shows the app in its window (`VkPreview(window: true,
   platform:, size: $previewSize)`): title bar and buttons of this computer, Windows or macOS (Platform picker), or
   the app's own chrome; the Size picker (Window, Phone, Tablet) and the window's resize handle set its size.
+  A window that gives no size is no larger than the canvas (`fit:`, 0.124.3); any other scrolls.
 - Preview state (0.113.12): the previewed app keeps its values while the editor's layout changes. The canvas
   column and the preview carry an `.id`, and `VkPreview(document: file)` starts another file fresh. Run and Stop
   start the app again. In Code the canvas is only hidden (a pane of width 0, which `HSplitView` hides with its

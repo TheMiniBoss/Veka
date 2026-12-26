@@ -390,6 +390,9 @@ view Editor {
     // The view of the file on the canvas, picked in its menu ("": the file's own).
     @State var canvasView = ""
     @State var previewSize = []
+    // Where the status and Run start in the toolbar.
+    @State var statusX = 0.0
+    @State var runX = 0.0
     // Where the canvas and the selected view are in the window: its actions are beside it.
     @State var canvasFrame = [0, 0, 0, 0]
     @State var selectionFrame = []
@@ -645,6 +648,7 @@ view Editor {
     let insertParent = selected.name == "" ? (outline.count > 0 && containers.contains(outline.first.name) ? outline.first.id : "") : insertInside ? selected.id : selected.parent
     let insertIndex = selected.name == "" || insertInside ? 999 : selected.index + 1
     let insertOwner = selected.name == "" ? (outline.count > 0 ? outline.first.view : "") : selected.view
+    let statusRoom = max(220, runX - statusX - 16)
     let previewSizeText = previewSize.count == 2 ? "\(previewSize[0]) × \(previewSize[1])" : ""
     let review = isSource ? designCheck(file, code, autocomplete ? selection : [], wrapLines ? viewportWidth : 0, scrollY, viewportHeight, suggestForce) : { issues: [], ranges: [], error: "" }
     // A size, a color or a distance chosen freely is not a mistake: the editor only speaks of a value a token
@@ -800,13 +804,16 @@ view Editor {
                         }
                     }
                 }
-                // Always as wide: what it says never moves Run.
+                // Up to Run when what it says is long, but always as wide in the bar: it never moves Run.
+                .frame(width: statusRoom, alignment: .leading)
                 .frame(width: 220, alignment: .leading)
+                .onGeometryChange { r in statusX = r.x }
                 .overflowPriority(.never)
                 Spacer()
                 RunButton(running: running)
                     .on(run) { runRequest = runRequest + 1 }
                     .on(stop) { stopRequest = stopRequest + 1 }
+                    .onGeometryChange { r in runX = r.x }
                     .overflowPriority(.never)
                 Spacer()
                 // Only when there is something to fix. While the app runs, what goes away keeps its room: Stop is where
@@ -1686,7 +1693,7 @@ if file != "" {
 // A window wider or taller than the canvas scrolls instead of being cut.
 GeometryReader { area in
     ScrollView(axes: [.horizontal, .vertical]) {
-        VkPreview(source: code, view: shownView, folder: parentPath(file), document: file, window: true, platform: previewPlatform == "windows" ? .windows : previewPlatform == "macos" ? .macos : .current, size: $previewSize)
+        VkPreview(source: code, view: shownView, folder: parentPath(file), document: file, window: true, platform: previewPlatform == "windows" ? .windows : previewPlatform == "macos" ? .macos : .current, size: $previewSize, fit: [area.size.width - 8, area.size.height - 8])
             .id(runSerial)
             .sourcePicker(picking: !tryApp, selected: tryApp ? { line: 0, column: 0 } : selected, flagged: flagged, frame: $selectionFrame) { place in
                 let d = vkDeclarationAt(code, place.line, place.column)

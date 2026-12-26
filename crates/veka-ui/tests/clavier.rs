@@ -248,3 +248,141 @@ fn a_closed_sheet_keeps_no_shortcut() {
         }
     }
 }
+
+/// A field behind a sheet that holds another, their texts, and what opens the sheet.
+struct BehindASheet {
+    surface: Surface,
+    open: State<bool>,
+    behind: State<String>,
+    inside: State<String>,
+    /// How many times the button behind ran from its shortcut.
+    ran: Rc<Cell<u32>>,
+}
+
+fn behind_a_sheet() -> BehindASheet {
+    type Kept = (State<bool>, State<String>, State<String>);
+    let handle: Rc<Cell<Option<Kept>>> = Rc::default();
+    let keep = handle.clone();
+    let ran = Rc::new(Cell::new(0));
+    let ran2 = ran.clone();
+    let mut surface = surface(component(move || {
+        let open = State::new(false);
+        let behind = State::new(String::new());
+        let inside = State::new(String::new());
+        keep.set(Some((open, behind, inside)));
+        let ran3 = ran2.clone();
+        VStack![
+            TextField("Behind", behind),
+            Button("Save", move || ran3.set(ran3.get() + 1))
+                .keyboard_shortcut(KeyEquivalent::Enter, Modifiers::NONE)
+        ]
+        .sheet(
+            open,
+            VStack![
+                TextField("Inside", inside),
+                Button("Done", move || open.set(false))
+            ]
+            .frame(200, 120),
+        )
+    }));
+    surface.frame();
+    let (open, behind, inside) = handle.get().unwrap();
+    BehindASheet {
+        surface,
+        open,
+        behind,
+        inside,
+        ran,
+    }
+}
+
+fn typed(s: &mut Surface, text: &str) {
+    for c in text.chars() {
+        s.handle(InputEvent::Char(c));
+    }
+    s.frame();
+}
+
+#[test]
+fn an_open_sheet_keeps_the_keyboard() {
+    let BehindASheet {
+        surface: mut s,
+        open,
+        behind,
+        inside,
+        ran,
+    } = behind_a_sheet();
+    press(&mut s, KeyEquivalent::Tab, Modifiers::NONE);
+    typed(&mut s, "a");
+    let field = s.focused_rect();
+    assert_eq!(behind.get(), "a");
+
+    open.set(true);
+    s.frame();
+    // The field behind no longer takes what is typed, nor its button its shortcut.
+    typed(&mut s, "b");
+    press(&mut s, KeyEquivalent::Enter, Modifiers::NONE);
+    assert_eq!((behind.get().as_str(), ran.get()), ("a", 0));
+    // Tab goes round in the sheet, both ways.
+    let sheet = s.rects_of("Sheet")[0];
+    for back in [false, true] {
+        let modifiers = if back { Modifiers::SHIFT } else { Modifiers::NONE };
+        for _ in 0..5 {
+            press(&mut s, KeyEquivalent::Tab, modifiers);
+            let focused = s.focused_rect().unwrap();
+            assert_ne!(Some(focused), field);
+            assert!(sheet.contains(focused.center()));
+            typed(&mut s, "c");
+        }
+    }
+    assert_eq!(behind.get(), "a");
+    assert!(inside.get().contains('c'), "{:?}", inside.get());
+
+    // Closed, the field that had the keyboard has it again.
+    open.set(false);
+    s.frame();
+    s.frame();
+    assert_eq!(s.focused_rect(), field);
+    typed(&mut s, "d");
+    assert!(behind.get().contains('d'), "{:?}", behind.get());
+}
+
+#[test]
+fn a_sheet_over_a_sheet_gives_the_keyboard_back_in_turn() {
+    type Kept = (State<bool>, State<bool>);
+    let handle: Rc<Cell<Option<Kept>>> = Rc::default();
+    let keep = handle.clone();
+    let mut s = surface(component(move || {
+        let first = State::new(false);
+        let second = State::new(false);
+        keep.set(Some((first, second)));
+        VStack![case(1), Text("Window")].sheet(
+            first,
+            VStack![case(2), Text("First"), Text("sheet")].sheet(second, HStack![case(3), Text("Second")]),
+        )
+    }));
+    s.frame();
+    let (first, second) = handle.get().unwrap();
+    let tab = |s: &mut Surface| {
+        press(s, KeyEquivalent::Tab, Modifiers::NONE);
+        s.focused_rect().unwrap()
+    };
+    let one = tab(&mut s);
+    first.set(true);
+    s.frame();
+    let two = tab(&mut s);
+    second.set(true);
+    s.frame();
+    let three = tab(&mut s);
+    assert!(one != two && two != three && one != three);
+    second.set(false);
+    s.frame();
+    assert_eq!(s.focused_rect(), Some(two));
+    // Both at once: back to the view of the window.
+    second.set(true);
+    s.frame();
+    first.set(false);
+    second.set(false);
+    s.frame();
+    assert_eq!(s.focused_rect(), Some(one));
+}

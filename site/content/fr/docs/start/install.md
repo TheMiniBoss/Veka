@@ -35,7 +35,7 @@ veka --version
 
 ## Avec Rust
 
-Il n'y a rien à installer à part Rust (et, sur Windows, les outils C++ de Visual Studio avec « C++ ATL »). Ajoutez Veka à votre `Cargo.toml`, sur le tag d'une version publiée ; la page **Installations** de Veka affiche cette ligne avec un bouton **Copier** :
+Il n'y a rien à installer à part Rust (et, sur Windows, les outils C++ de Visual Studio avec « C++ ATL »). Dans les réglages de Veka, **Installer…** à côté de Rust ajoute Veka à l'app que vous choisissez. À la main, ajoutez cette ligne à votre `Cargo.toml`, sur le tag d'une version publiée :
 
 ```toml
 veka = { git = "https://github.com/TheMiniBoss/Veka", tag = "v0.108.0-AAMMJJ.N" }

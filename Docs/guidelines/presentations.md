@@ -18,7 +18,7 @@ In a menu, give a line that removes something `.role(.destructive)`: it is red. 
 
 ### VG-SHEET-01 (must) Give every sheet a visible way to leave.
 
-Use Done when changes already apply. Use Cancel and a named commit action when the sheet holds a draft. Support Escape for cancellation. If outside dismissal is disabled, leave a visible exit that explains any pending decision. Restore focus to the trigger or to the newly created item.
+Use Done when changes already apply. Use Cancel and a named commit action when the sheet holds a draft. Support Escape for cancellation. If outside dismissal is disabled, leave a visible exit that explains any pending decision. Restore focus to the trigger or to the newly created item. Veka keeps Tab, typing and shortcuts inside the sheet while it is open, and gives the focus back to the view that had it.
 
 ### VG-BUTTON-03 (must) Put Cancel on the left and the main action on the right.
 

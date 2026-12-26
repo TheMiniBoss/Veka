@@ -437,6 +437,27 @@ fn rust_takes_a_line_for_cargo_on_the_release() {
         line,
         r#"veka = { git = "https://github.com/TheMiniBoss/Veka", tag = "v0.108.0-261223.1" }"#
     );
+
+    // Install writes that line in the app picked, as the page asks for it.
+    let app = f.work.join("radio");
+    fs::create_dir_all(&app).unwrap();
+    fs::write(app.join("Cargo.toml"), "[package]\nname = \"radio\"\n").unwrap();
+    let source = format!(
+        "view App {{ Text(hubAddRust({:?}).name) }}",
+        app.to_string_lossy()
+    );
+    let program = Program::new(&source);
+    program.set_system(Rc::new(Host(f.hub.clone())));
+    let mut page = Surface::new(program.view("App"));
+    page.frame();
+    assert_eq!(Program::take_runtime_error(), None);
+    assert!(page.texts().iter().any(|t| t == "radio"), "{:?}", page.texts());
+    let written = fs::read_to_string(app.join("Cargo.toml")).unwrap();
+    assert!(
+        written.ends_with(&format!("[dependencies]\n{line}\n")),
+        "{written}"
+    );
+    assert!(f.hub.add_to_rust(&f.work).is_err());
 }
 
 #[test]
@@ -586,7 +607,7 @@ fn the_pages_show_projects_and_versions() {
         "C and C++ SDK",
         "Rust",
         "Update",
-        "Copy",
+        "Install…",
     ] {
         assert!(installs.iter().any(|t| t == expected), "{expected}: {installs:?}");
     }
@@ -621,7 +642,7 @@ fn the_pages_are_in_french_on_a_french_system() {
         "Versions installées",
         "Commande veka",
         "SDK C et C++",
-        "Copier",
+        "Installer…",
     ] {
         assert!(installs.iter().any(|t| t == expected), "{expected}: {installs:?}");
     }

@@ -6,6 +6,9 @@ use std::ops::RangeInclusive;
 
 use veka::prelude::*;
 
+/// The width of the field of a value: "198.4" shows whole.
+pub const FIELD: f32 = 76.0;
+
 /// A number: a slider to try it, and a field for its exact value, `scale` times as large (100 for a percentage)
 /// and followed by `unit`. The field takes more than the slider shows, within `range` times `scale`.
 pub fn number_row(
@@ -49,7 +52,7 @@ pub fn number_row(
             HStack![spacing: Spacing::Xs;
                 Text(label.clone()),
                 Spacer(),
-                TextField("", text).accessibility_label(label.clone()).frame_width(60),
+                TextField("", text).accessibility_label(label.clone()).frame_width(FIELD),
                 Text(unit).foreground(Token::Foreground.secondary()).frame_width(16),
             ],
             Slider(bind.clone(), range).accessibility_label(label.clone()),
