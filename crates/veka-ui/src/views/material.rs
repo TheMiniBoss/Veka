@@ -34,10 +34,11 @@ impl Material {
         AbstractWaves::default()
     }
 
-    /// The matter of a panel (`.material(.panel)`): a sidebar, a card, the capsule of a toolbar. Neutral
-    /// and still at rest, so a window showing it draws no new frame. Its folds hardly bend what is behind,
-    /// and are few, broad and barely seen, so that a panel stays calm under small text. Its edge refracts as
-    /// that of every surface. A press dents it.
+    /// The matter of a panel (`.material(.panel)`): a sidebar, a card, a menu, a sheet, the capsule of a toolbar.
+    /// Every surface that holds text starts from it, so that all look the same. Neutral and still at rest, so a
+    /// window showing it draws no new frame. Its folds hardly bend what is behind, and are few, broad and barely
+    /// seen, so that a panel stays calm under small text. Its edge refracts as that of every surface. A press
+    /// dents it.
     pub fn panel() -> AbstractWaves {
         let waves = AbstractWaves::default();
         let (amplitude, wave_size) = (waves.amplitude * 0.22, waves.wave_size * 3.0);

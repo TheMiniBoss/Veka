@@ -216,6 +216,7 @@ impl Renderer {
         let tuning = veka::ui::WavesTuning {
             edge_refraction: 0.0,
             fold_light: 0.0,
+            edge_light: 0.0,
             ..veka.tuning
         };
         let matter = Material::abstract_waves()

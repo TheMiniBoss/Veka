@@ -48,6 +48,7 @@ pub const KNOBS: &[Knob] = &[
     knob("Edge", "edgeWidth", 1.0, 30.0, 11.0, 11.0),
     knob("Edge", "rim", 0.0, 3.0, 0.799, 1.0),
     knob("Light", "foldLight", 0.0, 2.0, 1.0, 0.0),
+    knob("Light", "edgeLight", 0.0, 2.0, 1.0, 0.0),
     knob("Light", "specular", 0.0, 3.0, 0.387, 1.0),
     knob("Light", "shininess", 1.0, 120.0, 58.865, 29.0),
     knob("Light", "reflection", 0.0, 2.0, 2.0, 1.0),
@@ -241,6 +242,7 @@ impl Settings {
             edge_refraction: g("edgeRefraction"),
             edge_width: g("edgeWidth"),
             fold_light: g("foldLight"),
+            edge_light: g("edgeLight"),
         }
     }
 

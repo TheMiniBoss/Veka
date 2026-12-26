@@ -586,12 +586,13 @@ pub fn to_animation(v: &Val) -> Result<Animation, String> {
     Ok(anim)
 }
 
-/// A material of the Veka Material System: `.abstractWaves(amplitude: 2, waveSize: 81, …)`.
+/// A material of the Veka Material System: `.abstractWaves(amplitude: 2, waveSize: 81, …)`, or `.panel(…)`, the
+/// matter of panels with the settings given.
 pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
     use veka_ui::{CornerRadii, Shape};
     let s = v.sym().ok_or_else(|| {
         format!(
-            "material expected (`.abstractWaves(...)`), found {}",
+            "material expected (`.panel` or `.abstractWaves(...)`), found {}",
             v.type_name()
         )
     })?;
@@ -600,7 +601,7 @@ pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
         return Err(format!("`.{m}`: unknown on a material"));
     }
     match s.name.as_str() {
-        "abstractWaves" => {
+        name @ ("abstractWaves" | "panel") => {
             const KNOWN: &[&str] = &[
                 "amplitude",
                 "waveSize",
@@ -644,20 +645,22 @@ pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
                 "edgeRefraction",
                 "edgeWidth",
                 "foldLight",
+                "edgeLight",
             ];
             for x in a.iter() {
                 match x.0.as_deref() {
                     Some(l) if KNOWN.contains(&l) => {}
                     Some(l) => {
-                        return Err(format!(
-                            "`.abstractWaves`: unknown setting `{l}` ({})",
-                            KNOWN.join(", ")
-                        ));
+                        return Err(format!("`.{name}`: unknown setting `{l}` ({})", KNOWN.join(", ")));
                     }
-                    None => return Err("`.abstractWaves`: settings are named (`amplitude: 0.65`)".into()),
+                    None => return Err(format!("`.{name}`: settings are named (`amplitude: 0.65`)")),
                 }
             }
-            let mut w = veka_ui::views::Material::abstract_waves();
+            let mut w = if name == "panel" {
+                veka_ui::views::Material::panel()
+            } else {
+                veka_ui::views::Material::abstract_waves()
+            };
             let set = |label: &str, f: &mut f32| {
                 if let Some(v) = num(a, usize::MAX, label) {
                     *f = v;
@@ -700,6 +703,7 @@ pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
                 ("edgeRefraction", &mut t.edge_refraction),
                 ("edgeWidth", &mut t.edge_width),
                 ("foldLight", &mut t.fold_light),
+                ("edgeLight", &mut t.edge_light),
             ] {
                 set(label, f);
             }
@@ -746,7 +750,7 @@ pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
             }
             Ok(w.into())
         }
-        n => Err(format!("unknown material `.{n}` (.abstractWaves)")),
+        n => Err(format!("unknown material `.{n}` (.panel, .abstractWaves)")),
     }
 }
 
@@ -1094,7 +1098,7 @@ fn type_label(ty: ValueType) -> &'static str {
         ValueType::Action => "une action",
         ValueType::Animation => "une animation",
         ValueType::Transition => "une transition",
-        ValueType::Material => "a material (`.abstractWaves(...)`)",
+        ValueType::Material => "a material (`.panel` or `.abstractWaves(...)`)",
         ValueType::Weight => "a weight (`.bold` or a number from 1 to 1000)",
         ValueType::Binding => "un état (`$nom`)",
         ValueType::Any => "une valeur",

@@ -383,7 +383,7 @@ view ProjectCard {
         .padding(.medium)
     }
     .cornerRadius(.large)
-    .material(.abstractWaves(chroma: .monochrome, speed: 0, refraction: 0, cornerRadius: 16, elastic: true))
+    .material(.panel(elastic: true))
     .help(project.path)
     .scaleEffect(project.opening ? 1.03 : 1)
     .animation(.bouncy, value: project.opening)
@@ -496,7 +496,7 @@ view LibraryRow {
         Slot(action)
     }
     .padding(.medium)
-    .material(.abstractWaves(chroma: .monochrome, speed: 0, refraction: 0, cornerRadius: 16, elastic: true))
+    .material(.panel(elastic: true))
     .onTapGesture { emit open }
 }
 

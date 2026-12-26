@@ -857,7 +857,7 @@ fn every_tuning_value_reaches_the_shader() {
     };
     let base = render(veka_graphics::WavesTuning::V6);
     type Set = fn(&mut veka_graphics::WavesTuning);
-    let changes: [(&str, Set); 24] = [
+    let changes: [(&str, Set); 25] = [
         ("frequency", |t| t.frequency = 1.6),
         ("bend", |t| t.bend = 2.5),
         ("fold_height", |t| t.fold_height = 4.0),
@@ -882,6 +882,7 @@ fn every_tuning_value_reaches_the_shader() {
         ("lens", |t| t.lens = 3.0),
         ("edge_refraction", |t| t.edge_refraction = 9.0),
         ("fold_light", |t| t.fold_light = 1.0),
+        ("edge_light", |t| t.edge_light = 1.0),
     ];
     for (name, set) in changes {
         let mut t = veka_graphics::WavesTuning::V6;
@@ -940,4 +941,52 @@ fn the_edge_brings_in_what_is_outside_a_large_surface_only() {
     assert_eq!(red_inside(&gpu, (200.0, 120.0), 0.0), 0);
     // A button keeps its color up to its rim.
     assert_eq!(red_inside(&gpu, (90.0, 32.0), edge), 0);
+}
+
+/// Without color, on a window of one gray: how much each row of the left edge gains with the edge light.
+fn side_gain(gpu: &Gpu, gray: f32, light: bool) -> Vec<(i32, i32)> {
+    let (w, h) = (240u32, 200u32);
+    let rect = Rect::new(20.0, 20.0, 200.0, 160.0);
+    let shape = Shape::RoundedRectangle(CornerRadii::all(24.0));
+    let render = |edge_light: f32| {
+        let mut l = DrawList::new();
+        l.fill(
+            Shape::Rectangle,
+            Rect::new(0.0, 0.0, w as f32, h as f32),
+            Color::rgb(gray, gray, gray),
+        );
+        let mut material = AbstractWavesMaterial {
+            chroma: 0.0,
+            light: f32::from(u8::from(light)),
+            ..AbstractWavesMaterial::default()
+        };
+        material.tuning.edge_light = edge_light;
+        // The rim of the folds gives way to the light: left out, only the light differs.
+        material.tuning.fold_light = 0.0;
+        let kind = MaterialKind::AbstractWaves(material);
+        l.backdrop(
+            shape,
+            rect,
+            BackdropEffect::Material(Box::new(MaterialEffect::new(kind))),
+        );
+        render_to_rgba_with_stats(gpu, &l, frame(w, h)).0
+    };
+    let (without, with) = (render(0.0), render(1.0));
+    (50..150)
+        .map(|y| {
+            let gains =
+                (20..26).map(|x| i32::from(px(&with, w, x, y)[1]) - i32::from(px(&without, w, x, y)[1]));
+            (gains.clone().min().unwrap(), gains.max().unwrap())
+        })
+        .collect()
+}
+
+#[test]
+fn the_edge_light_is_whole_along_the_sides_in_light_and_dark() {
+    let Some(gpu) = gpu() else { return };
+    // Dark: a light line on every row. Light, where white does not show: a darker hairline on every row.
+    let dark = side_gain(&gpu, 0.11, false);
+    assert!(dark.iter().all(|(_, up)| *up >= 8), "{dark:?}");
+    let light = side_gain(&gpu, 0.95, true);
+    assert!(light.iter().all(|(down, _)| *down <= -30), "{light:?}");
 }
