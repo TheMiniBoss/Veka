@@ -4530,6 +4530,12 @@ const BUILTINS: &[&str] = &[
     "vkStep",
     "vkArgument",
     "vkSetArgument",
+    "vkPart",
+    "vkWithPart",
+    "vkNumberOf",
+    "vkNumberCode",
+    "vkPaint",
+    "vkGradientCode",
     "vkInsertChild",
     "vkRemove",
     "vkDuplicate",
@@ -5013,53 +5019,73 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
             let Some((_, Val::Color(c))) = args.first() else {
                 return Err("`vkColorCode(color)`: a color".into());
             };
-            let n = |x: f32| {
-                let t = format!("{:.3}", x.clamp(0.0, 1.0));
-                let t = t.trim_end_matches('0').trim_end_matches('.');
-                if t.is_empty() {
-                    "0".to_string()
-                } else {
-                    t.to_string()
-                }
-            };
-            let code = if c.a < 0.999 {
-                format!("rgba({}, {}, {}, {})", n(c.r), n(c.g), n(c.b), n(c.a))
-            } else {
-                format!("rgb({}, {}, {})", n(c.r), n(c.g), n(c.b))
-            };
-            Val::from(code.as_str())
+            Val::from(color_code(*c))
         }
-        // `vkColorOf(code)`: the color that `rgb(…)` or `rgba(…)` with numbers writes; black otherwise.
+        // `vkColorOf(code)`: the color that `rgb(…)` or `rgba(…)` with numbers, or `#2A7FFF`, writes; black
+        // otherwise.
         "vkColorOf" => {
             let code = text_arg(0)?;
-            let number = |e: &Expr| match &e.kind {
-                ExprKind::Int(i) => Some(*i as f32),
-                ExprKind::Float(x) => Some(*x as f32),
-                _ => None,
+            Val::Color(written_color(&code).unwrap_or(veka_foundation::Color::Black))
+        }
+        // `vkPart(arguments, label)`: the value `label` in the arguments of a modifier (`width: 20, height: 8`;
+        // `""`: the first one without a label), or an empty text.
+        "vkPart" => Val::from(crate::decls::part(&text_arg(0)?, &text_arg(1)?).unwrap_or_default()),
+        // `vkWithPart(arguments, label, value)`: the same arguments with `label` set to `value`, or without it
+        // when `value` is empty.
+        "vkWithPart" => {
+            let written = text_arg(0)?;
+            let changed = crate::decls::with_part(&written, &text_arg(1)?, &text_arg(2)?);
+            Val::from(changed.unwrap_or_else(|| written.to_string()))
+        }
+        // `vkNumberOf(code, family)`: the number a value stands for, for a slider: `12`, `.medium` in "spacing"
+        // or "radius", `.title` in "font", `.bold` in "weight"; `0` for anything else.
+        "vkNumberOf" => {
+            let (code, family) = (text_arg(0)?, text_arg(1)?);
+            Val::Float(f64::from(written_number(&code, &family).unwrap_or(0.0)))
+        }
+        // `vkNumberCode(x)`: a number as people write it: `28`, `0.5`.
+        "vkNumberCode" => Val::from(short(n(0).unwrap_or(0.0) as f32)),
+        // `vkPaint(code)`: what a color setting shows: `{ kind, first, second, angle }` with kind "none", "token",
+        // "color", "gradient" (two colors along a line, `angle` in degrees, 0 upward) or "other".
+        "vkPaint" => {
+            let code = text_arg(0)?;
+            let black = veka_foundation::Color::Black;
+            let (kind, first, second, angle) = if code.trim().is_empty() {
+                ("none", black, black, 180.0)
+            } else if let Some(c) = written_color(&code) {
+                ("color", c, c, 180.0)
+            } else if let Some((a, b, angle)) = written_gradient(&code) {
+                ("gradient", a, b, angle)
+            } else if matches!(
+                crate::parser::parse_expr(code.trim()).map(|e| e.kind),
+                Ok(ExprKind::Symbol(_) | ExprKind::Member { .. })
+            ) {
+                ("token", black, black, 180.0)
+            } else {
+                ("other", black, black, 180.0)
             };
-            let color = match crate::parser::parse_expr(code.trim()).map(|e| e.kind) {
-                Ok(ExprKind::Call {
-                    callee,
-                    args,
-                    trailing: None,
-                }) => {
-                    let values: Option<Vec<f32>> = args
-                        .iter()
-                        .map(|a| if a.label.is_none() { number(&a.value) } else { None })
-                        .collect();
-                    match (&callee.kind, values.as_deref()) {
-                        (ExprKind::Ident(f), Some(&[r, g, b])) if f == "rgb" => {
-                            Some(veka_foundation::Color::rgb(r, g, b))
-                        }
-                        (ExprKind::Ident(f), Some(&[r, g, b, a])) if f == "rgba" => {
-                            Some(veka_foundation::Color::rgba(r, g, b, a))
-                        }
-                        _ => None,
-                    }
-                }
-                _ => None,
+            Val::record([
+                ("kind", Val::from(kind)),
+                ("first", Val::Color(first)),
+                ("second", Val::Color(second)),
+                ("angle", Val::Float(f64::from(angle))),
+            ])
+        }
+        // `vkGradientCode(first, second, angle)`: the code of a gradient between two colors, along `angle`
+        // (degrees, 0 upward, clockwise).
+        "vkGradientCode" => {
+            let (Some((_, Val::Color(a))), Some((_, Val::Color(b)))) = (args.first(), args.get(1)) else {
+                return Err("`vkGradientCode(first, second, angle)`: two colors and an angle".into());
             };
-            Val::Color(color.unwrap_or(veka_foundation::Color::Black))
+            let (dx, dy) = (n(2).unwrap_or(180.0) as f32).to_radians().sin_cos();
+            let at = |x: f32, y: f32| format!("[{}, {}]", short(0.5 + x / 2.0), short(0.5 - y / 2.0));
+            Val::from(format!(
+                "LinearGradient(colors: [{}, {}], from: {}, to: {})",
+                color_code(*a),
+                color_code(*b),
+                at(-dx, -dy),
+                at(dx, dy)
+            ))
         }
         "vkComponent" => {
             let name = text_arg(0)?;
@@ -6045,6 +6071,157 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
             check_view_expr(els, module, schema, out);
         }
         _ => {}
+    }
+}
+
+/// A number of at most three decimals, as people write it.
+fn short(x: f32) -> String {
+    let t = format!("{x:.3}");
+    let t = t.trim_end_matches('0').trim_end_matches('.');
+    if t.is_empty() || t == "-0" {
+        "0".into()
+    } else {
+        t.into()
+    }
+}
+
+/// The code of a color: `rgb(0.2, 0.5, 1)`, or `rgba(…)` when it is see-through.
+fn color_code(c: veka_foundation::Color) -> String {
+    let n = |x: f32| short(x.clamp(0.0, 1.0));
+    if c.a < 0.999 {
+        format!("rgba({}, {}, {}, {})", n(c.r), n(c.g), n(c.b), n(c.a))
+    } else {
+        format!("rgb({}, {}, {})", n(c.r), n(c.g), n(c.b))
+    }
+}
+
+/// A number written in the code (`-2.5`).
+fn literal_number(e: &Expr) -> Option<f32> {
+    match &e.kind {
+        ExprKind::Int(i) => Some(*i as f32),
+        ExprKind::Float(x) => Some(*x as f32),
+        ExprKind::Unary { expr, .. } => match expr.kind {
+            ExprKind::Int(_) | ExprKind::Float(_) => literal_number(expr).map(|x| -x),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// The color an expression writes with numbers only (`rgb(…)`, `rgba(…)`, `#2A7FFF`).
+fn color_literal(e: &Expr) -> Option<veka_foundation::Color> {
+    match &e.kind {
+        ExprKind::Color(c) => Some(*c),
+        ExprKind::Call {
+            callee,
+            args,
+            trailing: None,
+        } => {
+            let values: Option<Vec<f32>> = args
+                .iter()
+                .map(|a| {
+                    if a.label.is_none() {
+                        literal_number(&a.value)
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            match (&callee.kind, values.as_deref()) {
+                (ExprKind::Ident(f), Some(&[r, g, b])) if f == "rgb" => {
+                    Some(veka_foundation::Color::rgb(r, g, b))
+                }
+                (ExprKind::Ident(f), Some(&[r, g, b, a])) if f == "rgba" => {
+                    Some(veka_foundation::Color::rgba(r, g, b, a))
+                }
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+fn written_color(code: &str) -> Option<veka_foundation::Color> {
+    color_literal(&crate::parser::parse_expr(code.trim()).ok()?)
+}
+
+/// The two colors and the angle (degrees, 0 upward) of `LinearGradient(colors: [a, b], from: …, to: …)`.
+fn written_gradient(code: &str) -> Option<(veka_foundation::Color, veka_foundation::Color, f32)> {
+    let ExprKind::Call {
+        callee,
+        args,
+        trailing: None,
+    } = crate::parser::parse_expr(code.trim()).ok()?.kind
+    else {
+        return None;
+    };
+    if !matches!(&callee.kind, ExprKind::Ident(f) if f == "LinearGradient") {
+        return None;
+    }
+    let named = |label: &str| {
+        args.iter()
+            .find(|a| a.label.as_deref() == Some(label))
+            .map(|a| &a.value)
+    };
+    let list = named("colors").or_else(|| args.first().filter(|a| a.label.is_none()).map(|a| &a.value))?;
+    let ExprKind::Array(colors) = &list.kind else {
+        return None;
+    };
+    let [a, b] = colors.as_slice() else { return None };
+    let point = |label: &str, or: [f32; 2]| match named(label).map(|e| &e.kind) {
+        None => Some(or),
+        Some(ExprKind::Array(p)) => match p.as_slice() {
+            [x, y] => Some([literal_number(x)?, literal_number(y)?]),
+            _ => None,
+        },
+        Some(ExprKind::Symbol(s)) => {
+            let p = crate::value::unit_point(s)?;
+            Some([p.x, p.y])
+        }
+        _ => None,
+    };
+    let (from, to) = (point("from", [0.5, 0.0])?, point("to", [0.5, 1.0])?);
+    let angle = (to[0] - from[0]).atan2(from[1] - to[1]).to_degrees();
+    Some((
+        color_literal(a)?,
+        color_literal(b)?,
+        angle.rem_euclid(360.0).round(),
+    ))
+}
+
+/// The number a written value stands for in its family of tokens ("spacing", "radius", "font", "weight").
+fn written_number(code: &str, family: &str) -> Option<f32> {
+    let e = crate::parser::parse_expr(code.trim()).ok()?;
+    if let Some(x) = literal_number(&e) {
+        return Some(x);
+    }
+    let ExprKind::Symbol(name) = &e.kind else {
+        return None;
+    };
+    let is = |key: &str| key.rsplit('.').next() == Some(name.as_str());
+    match family {
+        "spacing" => veka_ui::Spacing::ALL
+            .iter()
+            .find(|t| is(t.key()))
+            .map(|t| t.fallback()),
+        "radius" => veka_ui::Radius::ALL
+            .iter()
+            .find(|t| is(t.key()))
+            .map(|t| t.fallback()),
+        "font" => veka_ui::Font::from_name(name).map(|f| f.size()),
+        "weight" => Some(match name.as_str() {
+            "thin" => 100.0,
+            "ultraLight" => 200.0,
+            "light" => 300.0,
+            "regular" => 400.0,
+            "medium" => 500.0,
+            "semibold" => 600.0,
+            "bold" => 700.0,
+            "heavy" => 800.0,
+            "black" => 900.0,
+            _ => return None,
+        }),
+        _ => None,
     }
 }
 

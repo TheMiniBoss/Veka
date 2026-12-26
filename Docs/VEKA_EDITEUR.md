@@ -165,3 +165,10 @@ qui s'appuie sur `veka-project`.
   of the name there. The card is in an overlay of the TextEditor, above the place when there's no room below.
   The inspector's Quick Help tab shows the same summary for the selected view, and `showDocumentation(id)` turns
   the Documentation window to its page.
+- Free values (0.122.0): each number of the Inspector has a slider, a field and its tokens as shortcuts
+  (`NumberSetting`), each color a picker, a gradient and its tokens (`ColorSetting`). They write a part of a modifier:
+  `vkPart(arguments, label)`, `vkWithPart(arguments, label, value)`, `vkNumberOf(code, family)` (the number a token
+  stands for), `vkNumberCode(x)`, `vkPaint(code)` (`{ kind, first, second, angle }`) and
+  `vkGradientCode(first, second, angle)`. The rows the view has when it is picked come first, and none moves while it
+  is changed. The editor leaves out the findings on a distance, a radius, a size or a color that no token writes;
+  `veka check --design` still lists them.

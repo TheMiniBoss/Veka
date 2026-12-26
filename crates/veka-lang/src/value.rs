@@ -494,9 +494,23 @@ pub fn to_paint(v: &Val) -> Result<Paint, String> {
     }
 }
 
+/// A point by its name (`.topLeading`) or by its place in the view (`[0.2, 1]`, from its top left corner).
 pub fn to_unit_point(v: &Val) -> Result<UnitPoint, String> {
-    let name = v.enum_name().ok_or("point attendu (`.topLeading`, `.center`…)")?;
-    Ok(match name {
+    if let Val::Array(p) = v
+        && let [x, y] = p.as_ref().as_slice()
+        && let (Some(x), Some(y)) = (x.as_f64(), y.as_f64())
+    {
+        return Ok(UnitPoint::new(x as f32, y as f32));
+    }
+    let name = v
+        .enum_name()
+        .ok_or("point attendu (`.topLeading`, `.center`, `[0.2, 1]`…)")?;
+    unit_point(name).ok_or_else(|| format!("point inconnu `.{name}`"))
+}
+
+/// The point of a name (`topLeading`).
+pub fn unit_point(name: &str) -> Option<UnitPoint> {
+    Some(match name {
         "topLeading" => UnitPoint::TOP_LEADING,
         "top" => UnitPoint::TOP,
         "topTrailing" => UnitPoint::TOP_TRAILING,
@@ -506,7 +520,7 @@ pub fn to_unit_point(v: &Val) -> Result<UnitPoint, String> {
         "bottomLeading" => UnitPoint::BOTTOM_LEADING,
         "bottom" => UnitPoint::BOTTOM,
         "bottomTrailing" => UnitPoint::BOTTOM_TRAILING,
-        _ => return Err(format!("point inconnu `.{name}`")),
+        _ => return None,
     })
 }
 
