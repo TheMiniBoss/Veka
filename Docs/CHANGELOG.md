@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## 0.125.5: The editor fits its smallest window
+### Added
+- `.vk`: `prefix(n)` gives the first characters of a text (`name.prefix(12)`).
+### Changed
+- Editor: at 760 × 480 on a Mac, nothing passes the edges of the window any more, in Design or in Code. The toolbar gives
+  up words when it is short of room: the warnings become their count and a long project name is cut before Run.
+- Editor: each mark of a chart (`BarMark`, `LineMark`, `SectorMark`…) has its own symbol.
+
 ## 0.125.3: Veka opens sooner on Windows
 ### Added
 - `veka::app::warm_up(transparent)`: opens the GPU on another thread, for the first window to find it ready. `App::run`

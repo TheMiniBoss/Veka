@@ -397,6 +397,7 @@ view Editor {
     @State var previewSize = []
     // Where the status and Run start in the toolbar.
     @State var statusX = 0.0
+    @State var barWidth = 1280.0
     @State var runX = 0.0
     // Where the canvas and the selected view are in the window: its actions are beside it.
     @State var canvasFrame = [0, 0, 0, 0]
@@ -653,7 +654,10 @@ view Editor {
     let insertParent = selected.name == "" ? (outline.count > 0 && containers.contains(outline.first.name) ? outline.first.id : "") : insertInside ? selected.id : selected.parent
     let insertIndex = selected.name == "" || insertInside ? 999 : selected.index + 1
     let insertOwner = selected.name == "" ? (outline.count > 0 ? outline.first.view : "") : selected.view
-    let statusRoom = max(220, runX - statusX - 16)
+    // In a small window the toolbar gives up words, so that it is never wider than the window.
+    let narrow = barWidth < 860
+    let statusWidth = narrow ? 160 : 220
+    let statusRoom = max(statusWidth, runX - statusX - 16)
     let previewSizeText = previewSize.count == 2 ? "\(previewSize[0]) × \(previewSize[1])" : ""
     let review = isSource ? designCheck(file, code, autocomplete ? selection : [], wrapLines ? viewportWidth : 0, scrollY, viewportHeight, suggestForce) : { issues: [], ranges: [], error: "" }
     // A size, a color or a distance chosen freely is not a mistake: the editor only speaks of a value a token
@@ -777,7 +781,7 @@ view Editor {
                 .matchedTransitionSource(id: "navigator")
                 .overflowPriority(.never)
                 VStack(alignment: .leading, spacing: 0) {
-                    Menu(name) {
+                    Menu(narrow && name.count > 18 ? name.prefix(17) + "…" : name) {
                         Button("All projects") {
                             let said = openHub()
                             if said != "" {
@@ -811,7 +815,7 @@ view Editor {
                 }
                 // Up to Run when what it says is long, but always as wide in the bar: it never moves Run.
                 .frame(width: statusRoom, alignment: .leading)
-                .frame(width: 220, alignment: .leading)
+                .frame(width: statusWidth, alignment: .leading)
                 .onGeometryChange { r in statusX = r.x }
                 .overflowPriority(.never)
                 Spacer()
@@ -824,7 +828,7 @@ view Editor {
                 // Only when there is something to fix. While the app runs, what goes away keeps its room: Stop is where
                 // Run was, for a second click.
                 if issueCount > 0 {
-                    Button(issueCount == 1 ? String(localized: "1 warning") : "\(issueCount) warnings", systemImage: "exclamationmark.triangle") { issuesOpen = !issuesOpen }
+                    Button(narrow ? "\(issueCount)" : issueCount == 1 ? String(localized: "1 warning") : "\(issueCount) warnings", systemImage: "exclamationmark.triangle") { issuesOpen = !issuesOpen }
                         .lineLimit(1)
                         .buttonStyle(.borderless)
                         .tint(.Warning)
@@ -921,6 +925,7 @@ view Editor {
             .animation(.snappy, value: "\(running) \(issueCount > 0)")
             .padding(horizontal: .small, vertical: .xs)
             .frame(height: 52)
+            .onGeometryChange { r in barWidth = r.width }
             .windowDragArea()
             Divider()
             HSplitView {
@@ -1243,6 +1248,7 @@ HStack(spacing: .small) {
                                 .buttonStyle(.borderless)
                                 .tint(.Foreground)
                                 .help("A new screen from a template, in its own file")
+                                .fixedSize()
                             Spacer()
                             Menu("More", systemImage: "ellipsis") {
                                 Button("New file or folder…") {
@@ -1634,7 +1640,7 @@ if file != "" {
 }
                                         }
                                         .padding(.xs)
-                                        .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)
+                                        .frame(minWidth: 240, maxWidth: .infinity, maxHeight: .infinity)
                                     }
                                     // The canvas: the live preview (recompiled on every keystroke, still clickable).
                                     // In Code, it only hides: the previewed app keeps its values.
@@ -1883,7 +1889,7 @@ GeometryReader { area in
                                         .allowsHitTesting(mode != "code")
                                         .accessibilityHidden(mode == "code")
                                         .opacity(mode == "code" ? 0 : 1)
-                                        .frame(minWidth: mode == "code" ? 0 : mode == "design" ? 240 : 270, idealWidth: mode == "code" ? 0 : 420, maxWidth: mode == "code" ? 0 : .infinity, maxHeight: .infinity)
+                                        .frame(minWidth: mode == "code" ? 0 : 264, idealWidth: mode == "code" ? 0 : 420, maxWidth: mode == "code" ? 0 : .infinity, maxHeight: .infinity)
                                         .id("canvas")
                                     } else if mode != "code" && file == "" {
                                         VStack {
@@ -1976,8 +1982,9 @@ GeometryReader { area in
                             }
                         }
                         .animation(.snappy, value: "\(debugVisible) \(debugOpen)")
-                        // In Design, the smallest window holds it between the navigator and the Inspector.
-                        .frame(minWidth: mode == "design" ? 240 : 320, maxWidth: .infinity, maxHeight: .infinity)
+                        // The smallest window holds it beside the navigator: with the Inspector in Design, the code and the
+                        // canvas together otherwise.
+                        .frame(minWidth: mode == "design" ? 264 : mode == "split" ? 506 : 320, maxWidth: .infinity, maxHeight: .infinity)
                         // The Inspector: the properties of the selected view, on the trailing side (VG-NAV-01).
                         if inspectorVisible {
                             Panel(selected.name != "" && inspectorTab == "attributes" ? selected.name : String(localized: "Inspector"), isPresented: $picked, fullBleed: true) {
@@ -2654,7 +2661,8 @@ if !libraryAllShown {
                         .animation(.snappy, value: "\(libraryOpen && !showSymbols) \(libraryAllShown)")
                     }
                 }
-                .frame(minWidth: 500, maxWidth: .infinity, maxHeight: .infinity)
+                // The canvas and the Inspector, whole beside the narrowest navigator in the smallest window (760).
+                .frame(minWidth: 522, maxWidth: .infinity, maxHeight: .infinity)
                 .id("center")
             }
             .animation(.snappy, value: navVisible)

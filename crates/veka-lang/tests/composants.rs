@@ -1102,3 +1102,14 @@ view Hub {
     s.frame();
     assert!(s.texts().contains(&"count 1".to_string()), "{:?}", s.texts());
 }
+
+/// `prefix` cuts a text between characters, and keeps a short one whole.
+#[test]
+fn a_text_gives_its_first_characters() {
+    let p = Program::new("view App { Text(\"été\".prefix(2) + \"|\" + \"ab\".prefix(9)) }");
+    let mut s = Surface::new(p.view("App"));
+    s.resize(Size::new(200.0, 100.0), 1.0);
+    s.frame();
+    assert_eq!(Program::take_runtime_error(), None);
+    assert_eq!(s.texts(), ["ét|ab"]);
+}
