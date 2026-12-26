@@ -191,6 +191,16 @@
         }
       }
     },
+    "Adds Veka to the Rust app you choose.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoute Veka à l'app Rust que tu choisis."
+          }
+        }
+      }
+    },
     "Allow and add": {
       "localizations": {
         "fr": {
@@ -311,12 +321,12 @@
         }
       }
     },
-    "Copy": {
+    "Copy the line for Cargo.toml": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copier"
+            "value": "Copier la ligne pour Cargo.toml"
           }
         }
       }
@@ -691,6 +701,16 @@
         }
       }
     },
+    "Install…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installer…"
+          }
+        }
+      }
+    },
     "Its files are deleted from your library. Projects that use it will ask for it again.": {
       "localizations": {
         "fr": {
@@ -907,16 +927,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pas encore disponible"
-          }
-        }
-      }
-    },
-    "Nothing to install: add this line to Cargo.toml.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rien à installer : ajoute cette ligne à Cargo.toml."
           }
         }
       }
@@ -1261,6 +1271,16 @@
         }
       }
     },
+    "There is no Cargo.toml here. Choose the folder of a Rust app.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il n'y a pas de Cargo.toml ici. Choisis le dossier d'une app Rust."
+          }
+        }
+      }
+    },
     "There is nothing to download yet.": {
       "localizations": {
         "fr": {
@@ -1271,12 +1291,42 @@
         }
       }
     },
+    "This Cargo.toml can't be read.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce Cargo.toml est illisible."
+          }
+        }
+      }
+    },
     "This add-on asks to use: %@.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Ce module demande à utiliser : %@."
+          }
+        }
+      }
+    },
+    "This app already gets Veka from another place. Its Cargo.toml hasn't changed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette app prend déjà Veka ailleurs. Son Cargo.toml n'a pas changé."
+          }
+        }
+      }
+    },
+    "This folder is a workspace. Choose the folder of one of its apps.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce dossier est un workspace. Choisis le dossier d'une de ses apps."
           }
         }
       }
@@ -1421,6 +1471,16 @@
         }
       }
     },
+    "Veka was added to %@.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veka a été ajouté à %@."
+          }
+        }
+      }
+    },
     "Welcome to Veka": {
       "localizations": {
         "fr": {
@@ -1447,6 +1507,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Où créer le projet ?"
+          }
+        }
+      }
+    },
+    "Which Rust app should use Veka?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quelle app Rust doit utiliser Veka ?"
           }
         }
       }

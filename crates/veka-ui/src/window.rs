@@ -1124,6 +1124,21 @@ impl PreviewWindow {
         }
     }
 
+    /// This window, no larger than `room` with its title bar, down to its minimum size.
+    #[must_use]
+    pub fn fitting(mut self, room: Size) -> Self {
+        let bar = match (self.chrome, self.style) {
+            (PreviewChrome::System, TitleBarStyle::Windows) => WIN_BUTTON.height,
+            (PreviewChrome::System, TitleBarStyle::Mac) => MAC_BAR,
+            _ => 0.0,
+        };
+        self.size = self.clamp(Size::new(
+            self.size.width.min(room.width),
+            self.size.height.min(room.height - bar),
+        ));
+        self
+    }
+
     /// `size` within the minimum size (and at least 1 point).
     pub fn clamp(&self, size: Size) -> Size {
         Size::new(
@@ -1169,6 +1184,9 @@ impl Primitive for PreviewGrip {
         true
     }
 }
+
+/// The height of the title bar of macOS, in points.
+const MAC_BAR: f32 = 28.0;
 
 /// The side of the resize handle at the bottom right corner of a previewed window, in points.
 const PREVIEW_GRIP: f32 = 14.0;
@@ -1226,7 +1244,7 @@ fn window_preview(
     };
     let bar_height = match style {
         TitleBarStyle::Windows => WIN_BUTTON.height,
-        TitleBarStyle::Mac => 28.0,
+        TitleBarStyle::Mac => MAC_BAR,
     };
     let framed = match (window.chrome, style) {
         (PreviewChrome::System, _) => {

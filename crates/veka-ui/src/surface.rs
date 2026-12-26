@@ -164,6 +164,8 @@ pub struct Surface {
     appeared: std::collections::HashSet<NodeId>,
     /// A `.focused` state asks for a view that cannot take the focus yet (see `apply_focus_requests`).
     focus_waiting: bool,
+    /// The open sheets that took the keyboard, the last one in front, each with the view that had it before.
+    modals: Vec<(NodeId, Option<NodeId>)>,
     change_keys: std::collections::HashMap<NodeId, u64>,
     /// Vrai une fois que l'hôte a donné l'heure (`frame_at`) : avant, les timelines n'avancent pas.
     clock: bool,
@@ -266,6 +268,7 @@ impl Surface {
             animating_watchers: Vec::new(),
             appeared: Default::default(),
             focus_waiting: false,
+            modals: Vec::new(),
             change_keys: Default::default(),
             clock: false,
             pointer: None,
@@ -632,6 +635,9 @@ impl Surface {
             self.update_preferred_scheme();
         }
         self.tree.pressed = None;
+        if tree_changed {
+            self.update_modals();
+        }
         // A view of a sheet just opened has no size before the layout: it takes its focus now.
         if tree_changed && std::mem::take(&mut self.focus_waiting) {
             self.apply_focus_requests();
@@ -821,6 +827,7 @@ impl Surface {
             !self.tree.nodes[n].env.disabled
                 && self.tree.nodes[n].prim.keyboard_shortcut() == Some((key, modifiers))
                 && !self.in_closed_presentation(n)
+                && !self.behind_modal(n)
         })
     }
 
@@ -1804,8 +1811,59 @@ impl Surface {
             && !node.leaving
             && !node.env.disabled
             && !self.in_closed_layer(id)
+            && !self.behind_modal(id)
             && !std::iter::successors(Some(id), |&n| self.tree.nodes[n].parent)
                 .any(|n| self.tree.unshown_variant(n))
+    }
+
+    /// The sheet or alert in front, which has the keyboard to itself.
+    fn modal(&self) -> Option<NodeId> {
+        self.modals
+            .last()
+            .map(|&(m, _)| m)
+            .filter(|&m| self.tree.nodes.contains_key(m))
+    }
+
+    /// `id` is behind the open sheet, which keeps the focus, the keys and the shortcuts.
+    fn behind_modal(&self, id: NodeId) -> bool {
+        self.modal().is_some_and(|m| !self.is_within(id, m))
+    }
+
+    /// A sheet that opens takes the focus from what is behind; closed, it gives it back.
+    fn update_modals(&mut self) {
+        let mut open = self.open_overlays();
+        open.retain(|&id| {
+            let prim = self.tree.nodes[id].prim.as_ref() as &dyn std::any::Any;
+            prim.downcast_ref::<crate::views::PresentationLayer>()
+                .is_some_and(|l| l.kind == crate::views::Presentation::Sheet)
+        });
+        let mut before = None;
+        let kept = self
+            .modals
+            .iter()
+            .position(|(m, _)| !open.contains(m))
+            .unwrap_or(self.modals.len());
+        for (_, focus) in self.modals.drain(kept..).rev() {
+            before = focus;
+        }
+        // What the code already gave the focus to keeps it.
+        let lost = self
+            .tree
+            .focused
+            .is_none_or(|f| !self.tree.nodes.contains_key(f) || !self.can_focus(f));
+        if lost && before.is_some_and(|f| self.tree.nodes.contains_key(f) && self.can_focus(f)) {
+            self.set_focus(before);
+        }
+        for m in open {
+            if self.modals.iter().any(|&(o, _)| o == m) {
+                continue;
+            }
+            let behind = self.tree.focused.filter(|&f| !self.is_within(f, m));
+            self.modals.push((m, behind));
+            if behind.is_some() {
+                self.set_focus(None);
+            }
+        }
     }
 
     /// `id` is inside a closed sheet or popover, whose shortcuts wait until it opens. Those of a closed
@@ -1994,8 +2052,10 @@ impl Surface {
             all.reverse();
             chain.extend(all.into_iter().filter(|n| !chain.contains(n)).collect::<Vec<_>>());
         }
-        // A disabled view takes no keys.
-        chain.retain(|&n| !self.tree.nodes[n].env.disabled);
+        // A disabled view takes no keys, nor one behind an open sheet.
+        chain.retain(|&n| {
+            !self.tree.nodes[n].env.disabled && (overlays.contains(&n) || !self.behind_modal(n))
+        });
         for id in chain {
             let focused = self.tree.focused == Some(id);
             let node = &mut self.tree.nodes[id];
@@ -2060,6 +2120,7 @@ impl Surface {
             !self.tree.nodes[n].env.disabled
                 && self.tree.nodes[n].prim.keyboard_shortcut() == Some((event.key, event.modifiers))
                 && !self.in_closed_presentation(n)
+                && !self.behind_modal(n)
         });
         if let Some(&s) = found
             && let Some(a) = self

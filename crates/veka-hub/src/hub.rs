@@ -11,6 +11,7 @@
 //! hubReveal(path)                 // shows it in the file manager
 //! hubCheck()                      // looks for the latest Release again
 //! hubInstall(part)                // downloads and installs it: "editor", "cli" or "sdk"
+//! hubAddRust(path)                // adds Veka to the Cargo.toml of a Rust app: `{ name, problem }`
 //! hubRemove(part, id)             // removes an installed version; id "": every version of the part
 //! hubUpdate()                     // installs the newer Veka, which reopens
 //! libraryState()                  // the catalogue and what is installed (`Library::state`)
@@ -386,6 +387,15 @@ impl Hub {
             .unwrap_or_else(default_folder)
     }
 
+    /// Adds Veka to the Rust app of `folder`, on the tag of the latest Release, and answers its name.
+    pub fn add_to_rust(&self, folder: &Path) -> Result<String, String> {
+        let tag = match &self.shared.net().check {
+            Check::Ready(found) => newest(found).map(|r| r.tag.clone()),
+            _ => None,
+        };
+        crate::rust_app::add_veka(folder, &repository(), tag.as_deref())
+    }
+
     /// Creates the next projects in `folder`.
     pub fn set_new_folder(&self, folder: &Path) -> Result<(), String> {
         let file = self.shared.data.join(NEW_FOLDER);
@@ -724,6 +734,16 @@ impl System for Hub {
             "hubNewFolder" => changed(self.set_new_folder(Path::new(&text(0)))),
             "hubReveal" => said(reveal(Path::new(&text(0)))),
             "hubWiki" => said(self.wiki(Path::new(&text(0)))),
+            "hubAddRust" => {
+                let (name, problem) = match self.add_to_rust(Path::new(&text(0))) {
+                    Ok(name) => (name, String::new()),
+                    Err(e) => (String::new(), e),
+                };
+                Val::record([
+                    ("name", Val::from(name.as_str())),
+                    ("problem", Val::from(problem.as_str())),
+                ])
+            }
             "hubRemove" => match Part::from_id(&text(0)) {
                 Some(part) if text(1).is_empty() => changed(self.remove_all(part)),
                 Some(part) => changed(self.remove(part, &text(1))),
@@ -919,10 +939,15 @@ fn newest(parts: &[(Part, Release)]) -> Option<&Release> {
     parts.iter().map(|(_, r)| r).max_by_key(|r| r.version)
 }
 
+/// Where Cargo gets Veka.
+fn repository() -> String {
+    format!("https://github.com/{REPO}")
+}
+
 /// What a Rust app writes in its `Cargo.toml` to use Veka, on the tag of a Release when one is known.
 fn cargo_line(tag: Option<&str>) -> String {
     let tag = tag.map_or_else(String::new, |t| format!(", tag = \"{t}\""));
-    format!("veka = {{ git = \"https://github.com/{REPO}\"{tag} }}")
+    format!("veka = {{ git = \"{}\"{tag} }}", repository())
 }
 
 /// One installed version, for the Settings page.

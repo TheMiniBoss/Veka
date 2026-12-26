@@ -820,6 +820,8 @@ view Settings {
     @State var showNotes = false
     @State var showVersions = false
     @State var noteKind = ""
+    // The Rust app Veka was just added to.
+    @State var rustApp = ""
 
     let hub = hubState()
     let release = hub.release
@@ -924,17 +926,33 @@ view Settings {
                     }
                     .id(p.id)
             }
-            // Rust needs no download: Cargo gets Veka from this line.
+            // Rust needs no download: Cargo gets Veka from a line, added here to the app picked.
             GroupBox {
                 HStack(spacing: .medium) {
                     SystemImage("shippingbox").font(.title2)
                     VStack(alignment: .leading, spacing: .xxs) {
                         Text("Rust").font(.headline)
-                        Text("Nothing to install: add this line to Cargo.toml.").font(.footnote).foregroundStyle(.Foreground.secondary)
+                        if rustApp == "" {
+                            Text("Adds Veka to the Rust app you choose.").font(.footnote).foregroundStyle(.Foreground.secondary)
+                        } else {
+                            Text("Veka was added to \(rustApp).").font(.footnote).foregroundStyle(.Foreground.secondary)
+                        }
                     }
                     Spacer()
-                    Button("Copy") { setClipboardText(hub.rust) }
-                        .help(hub.rust)
+                    Button("Copy the line for Cargo.toml", systemImage: "doc.on.doc") { setClipboardText(hub.rust) }
+                        .labelStyle(.iconOnly)
+                        .help("Copy the line for Cargo.toml")
+                    Button("Install…") {
+                        let folder = chooseFolderDialog(String(localized: "Which Rust app should use Veka?"))
+                        if folder != "" {
+                            let added = hubAddRust(folder)
+                            problem = added.problem
+                            showProblem = problem != ""
+                            if problem == "" {
+                                rustApp = added.name
+                            }
+                        }
+                    }
                 }
             }
             if hub.installed.count > 0 {
