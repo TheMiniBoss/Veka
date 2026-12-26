@@ -30,6 +30,9 @@ Complete the export using only the keyboard. Check that a missing destination is
 
 Give a screen one thing to do, with one prominent button. Bring the properties of an object when it is picked, and put them away with it. Put first what most people change, two to five settings, and the rest under **More options**, closed at first. A counter with nothing to count, an empty panel and a disabled group take room for nothing: leave them out until they have something to say.
 
+Never stop at a list of choices for something that can take any value: a size, a color, an angle, a place. Give a
+slider to try, a field for the exact number, a picker for any color, and put the tokens beside them as shortcuts.
+
 Simple does not mean less. Whatever leaves the screen stays in a menu with its name and its shortcut, so that people who know it lose nothing.
 
 ### VG-PRINCIPLE-08 (should) Let people act on the object itself.

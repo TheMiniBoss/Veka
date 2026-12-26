@@ -533,12 +533,42 @@
         }
       }
     },
+    "Angle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Angle"
+          }
+        }
+      }
+    },
     "Animals": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Animaux"
+          }
+        }
+      }
+    },
+    "Any color…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autre couleur…"
+          }
+        }
+      }
+    },
+    "Any size": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taille libre"
           }
         }
       }
@@ -609,6 +639,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Attributs"
+          }
+        }
+      }
+    },
+    "Auto": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
           }
         }
       }
@@ -1023,16 +1063,6 @@
         }
       }
     },
-    "Code (⌘3)": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Code (⌘3)"
-          }
-        }
-      }
-    },
     "Code and canvas": {
       "localizations": {
         "fr": {
@@ -1043,12 +1073,32 @@
         }
       }
     },
+    "Code and preview": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code et aperçu"
+          }
+        }
+      }
+    },
     "Code only": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Code seul"
+          }
+        }
+      }
+    },
+    "Code, with the app beside it (⌘2)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le code, avec l'app à côté (⌘2)"
           }
         }
       }
@@ -1293,32 +1343,22 @@
         }
       }
     },
+    "Custom": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Au choix"
+          }
+        }
+      }
+    },
     "Custom code": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Code personnalisé"
-          }
-        }
-      }
-    },
-    "Custom color": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couleur personnalisée"
-          }
-        }
-      }
-    },
-    "Custom color…": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couleur personnalisée…"
           }
         }
       }
@@ -2104,16 +2144,6 @@
         }
       }
     },
-    "Font": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Police"
-          }
-        }
-      }
-    },
     "Food": {
       "localizations": {
         "fr": {
@@ -2224,12 +2254,42 @@
         }
       }
     },
+    "Gradient…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dégradé…"
+          }
+        }
+      }
+    },
     "Health": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Santé"
+          }
+        }
+      }
+    },
+    "Height": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hauteur"
+          }
+        }
+      }
+    },
+    "Height of the preview": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hauteur de l'aperçu"
           }
         }
       }
@@ -2274,6 +2334,16 @@
         }
       }
     },
+    "Hide preview": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer l'aperçu"
+          }
+        }
+      }
+    },
     "Hide the navigator (⌘0)": {
       "localizations": {
         "fr": {
@@ -2284,12 +2354,32 @@
         }
       }
     },
+    "Hide the preview beside the code (⌘3)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer l'aperçu à côté du code (⌘3)"
+          }
+        }
+      }
+    },
     "Hint": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Indication"
+          }
+        }
+      }
+    },
+    "Horizontal padding": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marge horizontale"
           }
         }
       }
@@ -2674,6 +2764,16 @@
         }
       }
     },
+    "Letter spacing": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Espacement des lettres"
+          }
+        }
+      }
+    },
     "Letters": {
       "localizations": {
         "fr": {
@@ -2720,6 +2820,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ligne %@ du code"
+          }
+        }
+      }
+    },
+    "Line spacing": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interligne"
           }
         }
       }
@@ -2937,6 +3047,16 @@
         }
       }
     },
+    "Move horizontally": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Décaler à l’horizontale"
+          }
+        }
+      }
+    },
     "Move occasional commands into an overflow menu.": {
       "localizations": {
         "fr": {
@@ -2963,6 +3083,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Monter (⌘↑)"
+          }
+        }
+      }
+    },
+    "Move vertically": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Décaler à la verticale"
           }
         }
       }
@@ -3647,16 +3777,6 @@
         }
       }
     },
-    "Prefer a semantic color: it follows light and dark.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Préfère une couleur sémantique : elle suit le mode clair et le mode sombre."
-          }
-        }
-      }
-    },
     "Preview": {
       "localizations": {
         "fr": {
@@ -4220,6 +4340,16 @@
         }
       }
     },
+    "Second color": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deuxième couleur"
+          }
+        }
+      }
+    },
     "See all views and symbols": {
       "localizations": {
         "fr": {
@@ -4330,6 +4460,16 @@
         }
       }
     },
+    "Shortcuts for %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raccourcis : %@"
+          }
+        }
+      }
+    },
     "Show": {
       "localizations": {
         "fr": {
@@ -4390,6 +4530,16 @@
         }
       }
     },
+    "Show preview": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher l'aperçu"
+          }
+        }
+      }
+    },
     "Show suggestions": {
       "localizations": {
         "fr": {
@@ -4410,32 +4560,22 @@
         }
       }
     },
+    "Show the preview beside the code (⌘2)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher l'aperçu à côté du code (⌘2)"
+          }
+        }
+      }
+    },
     "Shows that something is running": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Montre que quelque chose est en cours"
-          }
-        }
-      }
-    },
-    "Side by side": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Côte à côte"
-          }
-        }
-      }
-    },
-    "Side by side: code and canvas (⌘2)": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Côte à côte : code et canevas (⌘2)"
           }
         }
       }
@@ -5396,6 +5536,16 @@
         }
       }
     },
+    "Vertical padding": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marge verticale"
+          }
+        }
+      }
+    },
     "Vertical stack": {
       "localizations": {
         "fr": {
@@ -5486,6 +5636,16 @@
         }
       }
     },
+    "Weight": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Graisse"
+          }
+        }
+      }
+    },
     "What the Design Check found": {
       "localizations": {
         "fr": {
@@ -5512,6 +5672,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Où exporter « %@ » ?"
+          }
+        }
+      }
+    },
+    "Width": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Largeur"
+          }
+        }
+      }
+    },
+    "Width of the preview": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Largeur de l'aperçu"
           }
         }
       }
