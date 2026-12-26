@@ -36,15 +36,27 @@ impl Material {
 
     /// The matter of a panel (`.material(.panel)`): a sidebar, a card, the capsule of a toolbar. Neutral
     /// and still at rest, so a window showing it draws no new frame. Its folds hardly bend what is behind,
-    /// so that text stays readable; its edge refracts as that of every surface. A press dents it.
+    /// and are few, broad and barely seen, so that a panel stays calm under small text. Its edge refracts as
+    /// that of every surface. A press dents it.
     pub fn panel() -> AbstractWaves {
-        AbstractWaves::default()
+        let waves = AbstractWaves::default();
+        let (amplitude, wave_size) = (waves.amplitude * 0.22, waves.wave_size * 3.0);
+        let highlight = waves.highlight * 0.4;
+        let waves = AbstractWaves {
+            light_boost: 2.4,
+            ..waves
+        };
+        waves
+            .amplitude(amplitude)
             .chroma(Chroma::Monochrome)
             .speed(0.0)
+            .wave_size(wave_size)
+            .highlight(highlight)
             .refraction(2.2)
             .dispersion(2.4)
             .tuning(WavesTuning {
-                fiber_height: 0.05,
+                fiber_height: 0.0,
+                fold_light: 0.18,
                 ..WavesTuning::default()
             })
     }
@@ -55,6 +67,18 @@ impl Material {
             touched: soft_color(env),
             ..Material::panel()
         }
+    }
+
+    /// [`Material::panel_in`] for a panel docked beside other views: its edge refracts no farther than its margin.
+    /// Past it, it would bring in a fragment of what is beside, such as the line under a toolbar.
+    pub(crate) fn docked_panel_in(env: &Environment) -> AbstractWaves {
+        let mut w = Material::panel_in(env);
+        // The shader takes the edge up to 1.55 times this far, and splits its colors by a tenth of that.
+        w.tuning.edge_refraction = w
+            .tuning
+            .edge_refraction
+            .min(super::PANEL_MARGIN / (1.55 * 1.1) - 0.1);
+        w
     }
 
     /// Still, neutral matter: what Veka lays under sidebars, cards and capsules ([`Material::panel`]).
@@ -318,6 +342,10 @@ pub struct AbstractWaves {
     /// while they are touched.
     #[doc(hidden)]
     pub touched: f32,
+    /// How much higher the waves are in light mode (1: the same). White folds show less on a light window
+    /// than on a dark one.
+    #[doc(hidden)]
+    pub light_boost: f32,
     /// The finer constants of the shader; the prototype's by default.
     pub tuning: WavesTuning,
 }
@@ -343,6 +371,7 @@ impl Default for AbstractWaves {
             interactive: true,
             elastic: false,
             touched: 0.0,
+            light_boost: 1.0,
             tuning: m.tuning,
         }
     }
@@ -430,8 +459,13 @@ impl AbstractWaves {
     }
 
     fn settings(&self, env: &Environment) -> AbstractWavesMaterial {
+        let boost = if env.color_scheme == ColorScheme::Light {
+            self.light_boost
+        } else {
+            1.0
+        };
         AbstractWavesMaterial {
-            amplitude: self.amplitude.max(0.0),
+            amplitude: (self.amplitude * boost).max(0.0),
             wave_size: self.wave_size.max(1.0),
             speed: if env.reduces_motion() {
                 0.0

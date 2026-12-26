@@ -366,8 +366,8 @@ impl Primitive for ListRowPrim {
                         bottom_right: if self.last { card } else { 0.0 },
                     })
                 } else if env.list_style == ListStyle::Sidebar {
-                    // It follows the corners of the sidebar's panel, which it sits 4 points inside of.
-                    let corner = super::corners::nested(super::PANEL_RADIUS, 4.0, sel);
+                    // It follows the corners of the sidebar's panel, which it sits 8 points inside of.
+                    let corner = super::corners::nested(super::PANEL_RADIUS, 8.0, sel);
                     Shape::RoundedRectangle(CornerRadii::all(corner))
                 } else {
                     let corner = super::corners::fit(super::corners::SMALL, sel);

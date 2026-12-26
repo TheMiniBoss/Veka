@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.124.5: Quieter waves under text
+### Changed
+- Sidebars, panels and cards (`.material(.panel)`): their neutral waves are a few broad folds, barely seen, instead of
+  many bright ones, so a panel is calm and small text reads on it. They had become too strong in 0.123.0, above all in dark
+  mode. Buttons and the other controls keep theirs.
+- Panels and sidebars have rounder corners, 24 points: a search field or a button in their corner follows the same
+  curve, with the same gap all around.
+- The edge of a docked panel no longer refracts what is past its margin, such as the line under a toolbar, which
+  showed as a small colored dash.
+
 ## 0.124.3: Veka adds itself to a Rust app
 ### Changed
 - In the settings of Veka, **Install…** beside Rust asks for the folder of an app and adds Veka to its `Cargo.toml`,

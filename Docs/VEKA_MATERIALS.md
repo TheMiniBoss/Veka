@@ -66,8 +66,8 @@ By default the three colors are the gradient of the Veka logo, as on the website
 `.accent` draws them from the app's accent instead: the prototype's spread (in OkLch) moved around the
 accent, so the original accent #B34BDD gives the original palette back.
 
-`.material(.panel)` (Rust `Material::panel()`) is the preset for panels: `chroma: .monochrome`, `speed: 0`
-and `refraction: 2.2`, so that text stays readable through it; its edge refracts as every edge. The sidebar of a `NavigationSplitView`, `Panel` and `GroupBox` are made of it, the lists on it
+`.material(.panel)` (Rust `Material::panel()`) is the preset for panels: `chroma: .monochrome`, `speed: 0`,
+`refraction: 2.2`, waves 3 times larger, `amplitude` at 22 % and `highlight` at 40 % of their defaults, no fibers and `foldLight: 0.18`: a few broad folds, barely seen (2.4 times higher in light mode, where white shows less), so that small text reads on it; its edge refracts as every edge. The sidebar of a `NavigationSplitView`, `Panel` and `GroupBox` are made of it, the lists on it
 paint no background of their own, and a window showing it draws no new frame at rest.
 
 #### Finer constants
