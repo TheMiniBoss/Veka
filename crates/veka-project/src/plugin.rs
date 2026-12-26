@@ -134,6 +134,8 @@ pub struct Signature {
     /// `Camera` (a view) or `greet` (a function).
     pub name: String,
     pub doc: String,
+    /// The arguments written first, without a label (`Camera("main")`), as in `params`.
+    pub unlabeled: Vec<(String, String)>,
     /// Each argument, with what it accepts in a few words (`("position", "[x, y, z]")`).
     pub params: Vec<(String, String)>,
 }
@@ -144,7 +146,7 @@ impl Signature {
     }
 }
 
-/// `signatures: { Camera: { doc: "…", params: { position: "[x, y, z]" } } }`.
+/// `signatures: { Camera: { doc: "…", unlabeled: { name: "text" }, params: { position: "[x, y, z]" } } }`.
 fn signatures(e: &Expr, errs: &mut Vec<Diagnostic>) -> Vec<Signature> {
     let shape =
         "`signatures` is `{ Camera: { doc: \"The point of view\", params: { position: \"[x, y, z]\" } } }`";
@@ -165,15 +167,20 @@ fn signatures(e: &Expr, errs: &mut Vec<Diagnostic>) -> Vec<Signature> {
         for (k, v) in parts {
             match (k.as_str(), &v.kind) {
                 ("doc", _) if string(v).is_some() => s.doc = string(v).unwrap_or_default(),
-                ("params", ExprKind::Record(params)) => {
+                ("params" | "unlabeled", ExprKind::Record(params)) => {
+                    let list = if k == "params" {
+                        &mut s.params
+                    } else {
+                        &mut s.unlabeled
+                    };
                     for (p, v) in params {
                         match string(v) {
-                            Some(accepts) => s.params.push((p.clone(), accepts)),
+                            Some(accepts) => list.push((p.clone(), accepts)),
                             None => errs.push(Diagnostic::error(v.span, shape)),
                         }
                     }
                 }
-                ("doc" | "params", _) => errs.push(Diagnostic::error(v.span, shape)),
+                ("doc" | "params" | "unlabeled", _) => errs.push(Diagnostic::error(v.span, shape)),
                 _ => errs.push(Diagnostic::warning(
                     v.span,
                     format!("unknown field `signatures.{name}.{k}`"),
@@ -801,7 +808,7 @@ mod tests {
             ))
         };
         let m = manifest(
-            r#"views: ["Mesh"], signatures: { Lens: { doc: "Sees", params: { angle: "degrees" } }, area: { doc: "Its size" } }"#,
+            r#"views: ["Mesh"], signatures: { Lens: { doc: "Sees", unlabeled: { name: "text" }, params: { angle: "degrees" } }, area: { doc: "Its size" } }"#,
         )
         .unwrap();
         // A view with a signature is one of the views.
@@ -811,11 +818,16 @@ mod tests {
             [("angle".to_string(), "degrees".to_string())]
         );
         assert_eq!(
+            m.signatures[0].unlabeled,
+            [("name".to_string(), "text".to_string())]
+        );
+        assert_eq!(
             (m.signatures[0].doc.as_str(), m.signatures[1].is_view()),
             ("Sees", false)
         );
         assert!(manifest("signatures: [1]").is_err());
         assert!(manifest("signatures: { Lens: { params: { angle: 3 } } }").is_err());
+        assert!(manifest("signatures: { Lens: { unlabeled: [\"name\"] } }").is_err());
         // Those of the repository read.
         for source in [
             include_str!("../../../plugins/dock/plugin.vk"),

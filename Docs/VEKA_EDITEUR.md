@@ -147,6 +147,9 @@ qui s'appuie sur `veka-project`.
   `signatures` of `plugin.vk`, and the functions a loaded one registered) and add-ons (the views of their entry)
   bring; `complete_in` suggests it. `Assistance` reads it once per file, and again when the manifest or
   `veka.lock` changes. A `Completion` with `import` (a view of an add-on not imported yet) writes the import too.
+- The list and the pointer (0.119.3): a press on the list takes the focus from the code, so `listPressed` keeps the
+  list until the release. The caret is kept from the corner of the whole code (`caret`), and the code is 40 points
+  wider than its longest line, so that a new letter never wraps before the next frame.
 - Window preview (0.66.0): in every mode the preview shows the app in its window (`VkPreview(window: true,
   platform:, size: $previewSize)`): title bar and buttons of this computer, Windows or macOS (Platform picker), or
   the app's own chrome; the Size picker (Window, Phone, Tablet) and the window's resize handle set its size.

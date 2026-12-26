@@ -2,6 +2,15 @@
 
 Le plus récent en premier.
 
+## 0.119.3: Suggestions by click and on long lines
+### Added
+- `plugin.vk`: `unlabeled` in `signatures` says what a view or a function takes first, without a label. The
+  suggestions show it (`Camera("name", position, …)`) and write it (`Docs/PLUGINS.md`).
+### Changed
+- Editor: a click on a suggestion accepts it. It closed the list and wrote nothing.
+- Editor: the list also opens on a line long enough to scroll the code, and lines up with the caret there.
+- Editor: the line number follows at once when a suggestion adds an import.
+
 ## 0.119.2: The findings of the Design Check in French, and off the app while it runs
 ### Changed
 - Editor: the orange outlines of the findings leave the canvas while the app runs, and come back with
