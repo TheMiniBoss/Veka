@@ -167,15 +167,7 @@ impl WindowRenderer {
             && let Some(slot) = shared.as_deref_mut()
             && slot.is_none()
         {
-            let lost = Arc::new(AtomicBool::new(false));
-            let flag = lost.clone();
-            gpu.device
-                .set_device_lost_callback(move |_, _| flag.store(true, Ordering::Release));
-            *slot = Some(Shared {
-                gpu: gpu.clone(),
-                pipelines: Vec::new(),
-                lost,
-            });
+            *slot = Some(Shared::new(gpu.clone()));
         }
         let caps = surface.get_capabilities(&gpu.adapter);
         let format = caps
@@ -301,12 +293,64 @@ struct Shared {
     lost: Arc<AtomicBool>,
 }
 
+impl Shared {
+    fn new(gpu: Gpu) -> Self {
+        let lost = Arc::new(AtomicBool::new(false));
+        let flag = lost.clone();
+        gpu.device
+            .set_device_lost_callback(move |_, _| flag.store(true, Ordering::Release));
+        Self {
+            gpu,
+            pipelines: Vec::new(),
+            lost,
+        }
+    }
+}
+
 /// The shared GPU of a presentation kind. On Windows, a see-through window presents through
 /// DirectComposition, which takes its own instance; elsewhere every window shares the same one.
 #[cfg(not(target_arch = "wasm32"))]
 fn shared_slot(options: SurfaceOptions) -> &'static Mutex<Option<Shared>> {
     static SLOTS: [Mutex<Option<Shared>>; 2] = [Mutex::new(None), Mutex::new(None)];
     &SLOTS[usize::from(cfg!(windows) && options.transparent)]
+}
+
+/// Opens the GPU of the coming windows of this kind and compiles their pipelines on another thread. Called as
+/// an app starts: its first window finds them ready, or waits only for the rest. A failure is left to that
+/// window, which tries again and reports it.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn warm_up(options: SurfaceOptions) {
+    // Without a thread, the first window does it all.
+    let _ = std::thread::Builder::new()
+        .name("Veka GPU".into())
+        .spawn(move || {
+            let mut slot = shared_slot(options).lock().unwrap_or_else(|e| e.into_inner());
+            if slot.is_some() {
+                return;
+            }
+            let instance = open_instance(backend_attempts()[0], options);
+            if let Ok(gpu) = pollster::block_on(Gpu::new(instance, None)) {
+                let mut shared = Shared::new(gpu);
+                // The format D3D12 and Metal list first for a window.
+                let format = wgpu::TextureFormat::Bgra8UnormSrgb;
+                shared
+                    .pipelines
+                    .push(Pipelines::compile(&shared.gpu.device, format));
+                *slot = Some(shared);
+                mark("gpu warmed up");
+            }
+        });
+}
+
+fn open_instance(backends: wgpu::Backends, options: SurfaceOptions) -> wgpu::Instance {
+    let mut desc = wgpu::InstanceDescriptor {
+        backends,
+        ..wgpu::InstanceDescriptor::new_without_display_handle()
+    };
+    if options.transparent {
+        desc.backend_options.dx12.presentation_system = wgpu::Dx12SwapchainKind::DxgiFromVisual;
+    }
+    wgpu::Instance::new(desc)
 }
 
 /// # Safety
@@ -361,14 +405,7 @@ async unsafe fn open_gpu<W: HasWindowHandle + HasDisplayHandle + ?Sized>(
     let attempts = backend_attempts();
     let mut error = None;
     for (i, backends) in attempts.iter().enumerate() {
-        let mut desc = wgpu::InstanceDescriptor {
-            backends: *backends,
-            ..wgpu::InstanceDescriptor::new_without_display_handle()
-        };
-        if options.transparent {
-            desc.backend_options.dx12.presentation_system = wgpu::Dx12SwapchainKind::DxgiFromVisual;
-        }
-        let instance = wgpu::Instance::new(desc);
+        let instance = open_instance(*backends, options);
         mark("gpu instance");
         // SAFETY: guaranteed by the caller.
         let surface = unsafe { create_surface(&instance, window) }?;

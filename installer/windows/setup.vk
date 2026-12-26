@@ -2,7 +2,8 @@
 view Setup {
     @Event install
     @Event finish(Bool)
-    @State var french = false
+    // The language of Windows, until the button changes it.
+    @State var french = model.french
     @State var desktop = false
     @State var path = true
     @State var folder = ""
@@ -21,7 +22,7 @@ view Setup {
     let pulse = sin(tide.angle * 6)
 
     ZStack {
-        AuroraField(phase: intro.crest, centreX: 192, lift: 47, diameter: 158, lens: intro.lens * (busy ? 1.04 + 0.048 * pulse : 1))
+        AuroraField(phase: intro.crest, centreX: 192, lift: 47, diameter: 158, square: true, lens: intro.lens * (busy ? 1.04 + 0.048 * pulse : 1))
         // Stable drag regions, independent of the animated content and controls.
         VStack(spacing: .xs) {
             Rectangle().fill(.clear).frame(height: 48).windowDragArea()
@@ -164,7 +165,6 @@ view Setup {
         }
         .padding(.xl)
     }
-    .padding(.small)
     .theme(Aurora)
     .onChange(of: task.state) { state in
         // After an update, the engine reopens Veka.

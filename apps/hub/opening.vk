@@ -1,7 +1,8 @@
 // The opening of Veka: the scene plays over the window, already open and ready behind it, then fades.
 // A click or Escape skips it.
 timeline Opening(length: 1.6) {
-    track veil { 0: 1 ; 1.15: 1 .easeInOut ; 1.55: 0 }
+    // Never quite opaque: the layer it fades in is ready from the first picture, not in the middle of the fade.
+    track veil { 0: 0.999 ; 1.15: 0.999 .easeInOut ; 1.55: 0 }
     track zoom { 0: 1 ; 1.15: 1 .easeIn ; 1.55: 1.05 }
     event 1.55 closed
 }

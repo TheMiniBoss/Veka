@@ -25,6 +25,8 @@ pub use external::{HostFormat, HostTextureUse};
 pub use offscreen::OffscreenRenderer;
 pub use painter::{FrameStats, Painter, Pipelines};
 pub use veka_render::{FrameInfo, RenderError, Renderer};
+#[cfg(not(target_arch = "wasm32"))]
+pub use window::warm_up;
 pub use window::{SurfaceOptions, WindowRenderer};
 
 /// Instance, adaptateur, appareil et file du GPU.

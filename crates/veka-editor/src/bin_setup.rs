@@ -197,6 +197,11 @@ mod setup {
         if !cli.is_empty() && !preview && (!update || ENGINE.is_empty()) {
             return Ok(engine(&cli, false)?.0);
         }
+        veka::app::warm_up(false);
+        // Setup speaks the language of Windows, as Veka does (`VEKA_LOCALE`: another one, to try it).
+        let french = std::env::var("VEKA_LOCALE")
+            .unwrap_or_else(|_| veka_platform_windows::read_locale().identifier)
+            .starts_with("fr");
         let host = Rc::new(Host(Arc::default(), update));
         let mut app = App::new().hot_reload(false).host_system(host.clone());
         let wake = app.refresher();
@@ -205,7 +210,9 @@ mod setup {
         } else {
             "Veka Setup"
         };
-        let window = veka_editor::floating_window(title, 896., 600.);
+        let window = veka_editor::floating_window(title, 880., 584.)
+            // The color of the scene, before its first frame.
+            .first_color(Color::hex(0x0C1736));
         let source = [
             veka_editor::AURORA_VK,
             include_str!("../../../installer/windows/setup.vk"),
@@ -215,6 +222,7 @@ mod setup {
         if program.errors().iter().any(|e| e.is_error()) {
             return Err(format!("{:?}", program.errors()).into());
         }
+        program.set_model(Val::record([("french", Val::Bool(french))]));
         let launch = Rc::new(Cell::new(false));
         let choice = launch.clone();
         let result = host.0.clone();
@@ -233,7 +241,7 @@ mod setup {
         };
         // An update starts at once: there is nothing to choose.
         if update {
-            start(update_arguments(&cli), false, false);
+            start(update_arguments(&cli), french, false);
         }
         program.on_event(move |_, event, request| {
             if event == "finish" {

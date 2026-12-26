@@ -101,6 +101,7 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), AppError> {
             return Ok(());
         }
     }
+    veka::app::warm_up(false);
     hub.check();
     hub.library().refresh();
     let mut app = app.host_system(Rc::new(hub));

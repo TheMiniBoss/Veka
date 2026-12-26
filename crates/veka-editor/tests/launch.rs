@@ -41,6 +41,7 @@ fn surface_in(
     assert!(p.errors().is_empty(), "{:?}", p.errors());
     let host = Rc::new(Host(Cell::new(state), Cell::new(mode)));
     p.set_system(host.clone());
+    p.set_model(Val::record([("french", Val::Bool(false))]));
     let mut s = Surface::new(p.view(view));
     let mut env = s.environment().clone();
     env.background = Color::Clear.into();
@@ -205,8 +206,8 @@ fn click(s: &mut Surface, label: &str) {
 #[test]
 fn setup_states_and_localization() {
     let source = [AURORA_VK, SETUP].join("\n");
-    let (p, mut s, host) = surface(&source, "Setup", Size::new(896., 600.));
-    snapshot(&s, "setup", 896, 600);
+    let (p, mut s, host) = surface(&source, "Setup", Size::new(880., 584.));
+    snapshot(&s, "setup", 880, 584);
     let requested = Rc::new(Cell::new(false));
     let signal = requested.clone();
     p.on_event(move |_, event, request| {
@@ -218,7 +219,7 @@ fn setup_states_and_localization() {
     click(&mut s, "Français");
     assert!(!s.texts().iter().any(|t| t == "Ouvrir Veka"));
     s.frame_at(Instant::from_nanos(2_100_000_000));
-    snapshot(&s, "setup-fr", 896, 600);
+    snapshot(&s, "setup-fr", 880, 584);
     click(&mut s, "Installer");
     assert!(requested.get());
     for (state, label) in [
@@ -240,7 +241,7 @@ fn setup_states_and_localization() {
         choice.set(value.as_bool());
     });
     s.frame_at(Instant::from_nanos(3_100_000_000));
-    snapshot(&s, "setup-done", 896, 600);
+    snapshot(&s, "setup-done", 880, 584);
     assert_eq!(finished.get(), None);
     click(&mut s, "Ouvrir Veka");
     click(&mut s, "Terminer");
@@ -248,10 +249,28 @@ fn setup_states_and_localization() {
 }
 
 #[test]
+fn setup_starts_in_the_language_of_windows() {
+    let p = Program::new(&[AURORA_VK, SETUP].join("\n"));
+    p.set_system(Rc::new(Host(Cell::new("ready"), Cell::new("install"))));
+    p.set_model(Val::record([("french", Val::Bool(true))]));
+    let mut s = Surface::new(p.view("Setup"));
+    s.resize(Size::new(880., 584.), 1.);
+    for i in 0..=14 {
+        s.frame_at(Instant::from_nanos(i * 100_000_000));
+    }
+    assert_eq!(Program::take_runtime_error(), None);
+    let texts = s.texts();
+    assert!(texts.iter().any(|t| t == "Installer"), "{texts:?}");
+    click(&mut s, "English");
+    s.frame_at(Instant::from_nanos(2_100_000_000));
+    assert!(s.texts().iter().any(|t| t == "Install"));
+}
+
+#[test]
 fn update_from_the_editor_shows_progress_without_choices() {
     let source = [AURORA_VK, SETUP].join("\n");
-    let (p, mut s, host) = surface_in(&source, "Setup", Size::new(896., 600.), "update", "working");
-    snapshot(&s, "setup-update", 896, 600);
+    let (p, mut s, host) = surface_in(&source, "Setup", Size::new(880., 584.), "update", "working");
+    snapshot(&s, "setup-update", 880, 584);
     let texts = s.texts();
     assert!(texts.iter().any(|t| t == "Updating Veka…"), "{texts:?}");
     assert!(
