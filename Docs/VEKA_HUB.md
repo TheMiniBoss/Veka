@@ -86,7 +86,9 @@ whose version was removed opens with the newest one, and says so.
 - **Installed versions**, closed at first, lists each version, with Remove.
 - Editors before 0.108 held the SDK. Once, Veka copies the SDK of the newest of them to `SDK/`, so that
   whoever had it keeps it. An SDK removed afterwards stays removed.
-- For Rust, the page copies the line to add to `Cargo.toml`, on the tag of the latest Release.
+- For Rust, **Install…** asks for the folder of an app and adds the line to its `Cargo.toml`, on the tag of the latest
+  Release. A line already there moves to that tag and keeps its features; a path, a branch or a workspace's version is
+  left alone, and Veka says so. The button beside it copies the line instead.
 - A stable Veka only installs stable Releases.
 - Veka offers a newer Veka with **Update**, in the top bar of every page. It downloads the setup (or disk
   image), checks its sum and installs it over Veka, which reopens.

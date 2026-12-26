@@ -12,6 +12,7 @@ use veka::prelude::{Color, Size};
 
 mod hub;
 mod library;
+mod rust_app;
 pub use hub::{Check, Hub, Launcher, launch_editor};
 pub use library::{Fetcher, INDEX_URL, Library};
 

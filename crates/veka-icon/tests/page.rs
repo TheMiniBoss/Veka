@@ -590,7 +590,10 @@ fn any_value_is_typed() {
         let field = s
             .accessibility_elements()
             .into_iter()
-            .find(|e| e.label.as_deref() == Some(label) && (e.rect.width() - 60.0).abs() < 1.0)
+            .find(|e| {
+                e.label.as_deref() == Some(label)
+                    && (e.rect.width() - veka_symbols_view::controls::FIELD).abs() < 1.0
+            })
             .unwrap_or_else(|| panic!("no field {label}"));
         press(s, field.rect.center());
         settle(s, clock);

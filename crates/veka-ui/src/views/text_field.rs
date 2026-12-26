@@ -395,6 +395,8 @@ impl TextFieldPrim {
                 end: sel.end.min(old.len()),
             },
         );
+        // Told even when it is the one last seen: the code may have cleared it since (a view deleted).
+        st.synced = None;
         if redo {
             st.undo.push(current);
         } else {

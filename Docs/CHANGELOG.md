@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.124.1: Veka opens sooner on Windows
+## 0.124.4: Veka opens sooner on Windows
 ### Added
 - `veka::app::warm_up(transparent)`: opens the GPU on another thread, for the first window to find it ready. `App::run`
   calls it; an app with work to do before calls it first.
@@ -13,6 +13,18 @@ Le plus récent en premier.
 - Veka: the layer of the opening is ready from its first frame, not in the middle of the fade.
 - Veka Setup starts in the language of Windows. It was always in English. Its window is opaque, with the corners and
   the shadow of the system: it can be seen from the start.
+
+## 0.124.3: Veka adds itself to a Rust app
+### Changed
+- In the settings of Veka, **Install…** beside Rust asks for the folder of an app and adds Veka to its `Cargo.toml`,
+  on the latest Release. An app that has Veka already moves to that Release. The line can still be copied.
+- An open sheet or alert keeps the keyboard: Tab goes round inside it, and what is behind takes neither the keys nor
+  their shortcuts. Closed, the view that had the focus has it again.
+- Editor: undoing a deletion selects the view again, with its Inspector.
+- Editor: what the toolbar says under the project's name shows whole again when there is room.
+- Editor: in a small canvas, an app whose `window` gives no size is previewed whole instead of cut on the right
+  (`VkPreview(fit: [width, height])`).
+- Symbols: the field of a value shows it whole ("198.4"), and the weight picked no longer changes the names in the grid.
 
 ## 0.124.0: A simpler hub, Icon Creator and Symbols
 ### Added

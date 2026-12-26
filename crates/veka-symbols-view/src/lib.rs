@@ -501,8 +501,10 @@ fn cell(name: &str, selected: State<String>, is_selected: bool) -> Element {
     let shown = name.clone();
     let tile = VStack![spacing: Spacing::Small;
         SystemImage(name.clone()).font(Font::Title),
+        // The weight picked is for the symbols, not their names.
         Text(Verbatim(shown))
             .font(Font::Caption2)
+            .font_weight(Weight::Regular)
             .foreground(if is_selected { Paint::from(Color::White) } else { Token::Foreground.secondary().into() }),
     ]
     .frame(CELL - 8.0, 84);
