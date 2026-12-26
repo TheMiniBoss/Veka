@@ -252,6 +252,60 @@ fn code_uses_a_plugin_by_use_or_by_its_views() {
     assert!(!code_uses("view A {\n    lyoka.scene()\n}\n", "lyoka"));
 }
 
+/// Like Lyoka 0.2.2: a view that makes its state only once its children are valid.
+#[cfg(test)]
+#[test]
+fn a_view_that_fails_before_its_states_shows_its_error() {
+    use std::cell::Cell;
+    thread_local! {
+        static VALID: Cell<bool> = const { Cell::new(true) };
+        static KEPT: Cell<Option<veka_ui::State<i64>>> = const { Cell::new(None) };
+    }
+    unsafe extern "C" fn build(_: *mut c_void, call: *mut VekaPluginCall) {
+        if !VALID.get() {
+            // SAFETY: the call of this view; a C string.
+            unsafe { api_set_error(call, c"incomplete".as_ptr()) };
+            return;
+        }
+        let kept = veka_ui::State::new(1_i64);
+        KEPT.set(Some(kept));
+        let shown = veka_ui::views::Text(format!("kept {kept}"));
+        // SAFETY: see above.
+        let call = unsafe { call_ref(call) }.unwrap();
+        *call.view.borrow_mut() = Some(veka_ui::View::into_element(shown));
+    }
+    fn to_c(_: Element) -> *mut c_void {
+        std::ptr::null_mut()
+    }
+    unsafe fn from_c(_: *mut c_void) -> Option<Element> {
+        None
+    }
+    let f = Function {
+        call: build,
+        user: std::ptr::null_mut(),
+    };
+    let bridge = ViewBridge {
+        table: std::ptr::null(),
+        to_c,
+        from_c,
+    };
+    let mut s = veka_ui::Surface::new(veka_ui::component_tagged(1, "plugin view", move || {
+        build_view(f, bridge, "test.Scene", &[], &[], None).unwrap_or_else(|m| error_view(&m))
+    }));
+    s.resize(veka_ui::Size::new(300.0, 100.0), 1.0);
+    s.frame();
+    assert_eq!(s.texts(), vec!["kept 1"]);
+    let kept = KEPT.get().unwrap();
+    VALID.set(false);
+    kept.set(2);
+    s.frame();
+    assert!(s.texts()[0].contains("incomplete"), "{:?}", s.texts());
+    VALID.set(true);
+    kept.set(3);
+    s.frame();
+    assert_eq!(s.texts(), vec!["kept 3"]);
+}
+
 /// The panels of the loaded plugins that `code` uses, for Veka Editor.
 pub fn panels_for(code: &str) -> Vec<(LoadedPlugin, veka_project::EditorPanel)> {
     loaded()
@@ -517,6 +571,8 @@ fn build_view(
 ) -> Result<Element, String> {
     let mut call = Call::with_args(args.iter().cloned());
     call.source_dir = source_dir.map(Into::into);
+    // A plugin that fails early makes fewer states than the last time: that is its error, not Veka's.
+    veka_ui::match_states_by_type();
     // The GPU views of this view (interface 1.4), kept by its component from one evaluation to the next.
     // Always the first state of the component, before the plugin makes its own.
     let gpu = veka_ui::State::new_with(|| Rc::new(GpuViews::default())).with(Rc::clone);

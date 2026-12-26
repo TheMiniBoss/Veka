@@ -49,6 +49,8 @@ pub(crate) struct HookFrame {
     pub owner: Owner,
     pub hooks: Vec<StateKey>,
     pub index: usize,
+    /// How many states of each type the view asked for so far ([`match_states_by_type`]).
+    pub by_type: Option<HashMap<TypeId, usize>>,
 }
 
 thread_local! {
@@ -124,6 +126,7 @@ pub(crate) fn begin_frame(owner: Owner, hooks: Vec<StateKey>) {
             owner,
             hooks,
             index: 0,
+            by_type: None,
         });
         assert!(
             prev.is_none(),
@@ -132,12 +135,25 @@ pub(crate) fn begin_frame(owner: Owner, hooks: Vec<StateKey>) {
     });
 }
 
+/// For a view whose code Veka does not control (a plugin's): its `State::new` of a type finds the state of
+/// that type made in the same order, and it may make fewer or more of them than the last time (a plugin that
+/// reports an error stops before it made them all). The states it does not ask for are kept. To call while
+/// the view is evaluated, before its first state.
+#[doc(hidden)]
+pub fn match_states_by_type() {
+    FRAME.with(|f| {
+        if let Some(frame) = f.borrow_mut().as_mut() {
+            frame.by_type = Some(HashMap::new());
+        }
+    });
+}
+
 /// Termine l'évaluation ; renvoie les états de la vue.
 pub(crate) fn end_frame() -> Vec<StateKey> {
     let frame = FRAME
         .with(|f| f.borrow_mut().take())
         .expect("évaluation en cours");
-    if frame.index < frame.hooks.len() {
+    if frame.by_type.is_none() && frame.index < frame.hooks.len() {
         // Moins de `State::new` que la dernière fois : un état a été créé dans une condition.
         debug_assert!(
             false,
@@ -255,7 +271,20 @@ impl<T: 'static> State<T> {
             );
             let i = frame.index;
             frame.index += 1;
-            (frame.hooks.get(i).copied(), frame.owner, i)
+            let existing = match &mut frame.by_type {
+                None => frame.hooks.get(i).copied(),
+                Some(seen) => {
+                    let nth = seen.entry(TypeId::of::<T>()).or_default();
+                    *nth += 1;
+                    STATES.with(|s| {
+                        let s = s.borrow();
+                        let of_type =
+                            |k: &&StateKey| s.get(**k).is_some_and(|x| x.type_id == TypeId::of::<T>());
+                        frame.hooks.iter().filter(of_type).nth(*nth - 1).copied()
+                    })
+                }
+            };
+            (existing, frame.owner, i)
         });
         let key = if let Some(key) = existing {
             let ok = STATES.with(|s| {

@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.119.7: A plugin's view may stop before it made all its states
+### Changed
+- A view of a plugin that makes fewer or more states than the last time no longer stops a build with debug
+  assertions (typing `Camera` in a `Scene` of Lyoka 0.2.2). The states it skips are kept, and a state is never given
+  back as one of another type, which replaced the view by an error (`Docs/PLUGINS.md`).
+
 ## 0.119.4: The editor offers to restart for the plugins of an opened project
 ### Changed
 - Editor: a project opened with **Open…** whose file uses a plugin that is not loaded shows **Restart to see the

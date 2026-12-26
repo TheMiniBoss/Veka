@@ -113,6 +113,8 @@ pub use spell::{
     SpellChecker, SpellMenu, SpellTarget, WordListChecker, ignore_spelling, learn_spelling, misspelled,
     set_spell_checker, spell_checker, suggestions as spelling_suggestions,
 };
+#[doc(hidden)]
+pub use state::match_states_by_type;
 pub use state::{State, with_animation};
 pub use storage::{
     AppStorage, DefaultAppStorageKey, SceneStorage, Storable, StorageBackend, StorageValue, UserDefaults,
