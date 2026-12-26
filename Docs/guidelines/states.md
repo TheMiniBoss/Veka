@@ -29,6 +29,12 @@ When refreshing, leave existing results in place if they are still useful and id
 
 When the work belongs to one Abstract Waves surface, such as a card being rendered, mark the surface instead of adding a spinner beside it: `.working(isRendering)` makes its waves flow and take their color until the work ends. Keep a label such as “Rendering, 64 %” on the surface.
 
+### VG-LAUNCH-01 (should) Open the window at once, and load inside it.
+
+Do not put a splash screen in a window of its own: it hides other apps, and it can stay behind. Show the app's window at its final size on the first frame, with the name of what is opening, a progress bar and the step in progress, such as “Loading plugins…”. Fade to the content as soon as it is drawn. Never hold the content back to let an animation finish.
+
+In Rust, `App::while_launching(step)` runs the work that must stay on the main thread between two frames, once the loading screen is visible. Only the front door of a product, such as Veka's own hub, may play a short opening over its window. Keep it under two seconds with the content ready behind it, let a click or Escape skip it, and leave it out when the person opens a file, follows a link, has to read an error or reduces motion.
+
 ### VG-ERROR-01 (must) Explain what happened and preserve a path to recovery.
 
 Identify the failed operation, say what was preserved and provide a next action. “Couldn’t upload 2 files. The other 8 are online.” pairs naturally with “Retry 2 files”. A retry should leave the eight completed uploads alone.

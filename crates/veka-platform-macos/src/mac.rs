@@ -1611,6 +1611,11 @@ impl PlatformWindow for MacWindow {
         self.view.keep_buttons_in_place();
     }
 
+    fn end_first_color(&self) {
+        self.window
+            .setBackgroundColor(Some(&NSColor::windowBackgroundColor()));
+    }
+
     fn start_drag(&self, items: Vec<DragData>) -> bool {
         self.view.start_drag(&items)
     }
@@ -1725,6 +1730,14 @@ impl PlatformContext for Ctx {
             window.setContentMinSize(NSSize::new(min.width as f64, min.height as f64));
         }
         decorate(&window, desc.chrome);
+        if let Some(c) = desc.first_color {
+            window.setBackgroundColor(Some(&NSColor::colorWithSRGBRed_green_blue_alpha(
+                c.r.into(),
+                c.g.into(),
+                c.b.into(),
+                1.0,
+            )));
+        }
         // A window owned by another one (a floating panel) stays a window of its own: never a tab of its
         // owner, which macOS does by default when « prefer tabs » is on.
         if desc.owner.is_some() {

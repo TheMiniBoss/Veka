@@ -2867,6 +2867,16 @@
         }
       }
     },
+    "Loading plugins…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chargement des plugins…"
+          }
+        }
+      }
+    },
     "Location": {
       "localizations": {
         "fr": {
@@ -3547,6 +3557,16 @@
         }
       }
     },
+    "Opening…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouverture…"
+          }
+        }
+      }
+    },
     "Opens": {
       "localizations": {
         "fr": {
@@ -3773,6 +3793,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Position"
+          }
+        }
+      }
+    },
+    "Preparing the editor…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Préparation de l'éditeur…"
           }
         }
       }

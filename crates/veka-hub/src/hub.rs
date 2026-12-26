@@ -627,6 +627,10 @@ impl System for Hub {
         };
         Some(Ok(match name {
             "appVersion" => Val::from(veka::version::display()),
+            // The mark of the opening, in the executable.
+            "loadImage" if text(0) == "veka:mark" => {
+                return Some(mark().map(Val::Image));
+            }
             "hubState" => self.state(),
             "hubOpen" => changed(self.open(Path::new(&text(0)), &text(1))),
             "hubNew" => changed(self.create(Path::new(&text(0)), &text(1), &text(2))),
@@ -829,6 +833,15 @@ fn megabytes(bytes: u64) -> String {
     } else {
         format!("{} MB", bytes.div_ceil(1_000_000))
     }
+}
+
+/// Veka's mark, decoded once.
+fn mark() -> Result<veka::graphics::Image, String> {
+    static MARK: std::sync::OnceLock<Result<veka::graphics::Image, String>> = std::sync::OnceLock::new();
+    MARK.get_or_init(|| {
+        veka::graphics::Image::decode(include_bytes!("../../../site/assets/img/mark-color.png"))
+    })
+    .clone()
 }
 
 /// Starts the editor `exe` on `project`, in its own process.

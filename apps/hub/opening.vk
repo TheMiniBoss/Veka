@@ -1,0 +1,55 @@
+// The opening of Veka: the scene plays over the window, already open and ready behind it, then fades.
+// A click or Escape skips it.
+timeline Opening(length: 1.6) {
+    track veil { 0: 1 ; 1.15: 1 .easeInOut ; 1.55: 0 }
+    track zoom { 0: 1 ; 1.15: 1 .easeIn ; 1.55: 1.05 }
+    event 1.55 closed
+}
+
+view Launch {
+    // A project double-clicked in the Finder arrives while the window opens (macOS): no opening then.
+    let launched = launchFiles().count
+    // Its end removes it at once, already faded: with reduced motion, that is before the first picture. Only a
+    // skip animates.
+    @State var opening = model.opening && launchFiles().count == 0
+    ZStack {
+        if opening {
+            // Escape, and the name of a click for a screen reader. Before the window's own Cancel buttons,
+            // which would take the key.
+            Button("Skip the opening") { withAnimation(.smooth) { opening = false } }
+                .keyboardShortcut(.cancelAction)
+                .opacity(0)
+        }
+        App().accessibilityHidden(opening)
+        if opening {
+            Splash()
+                .on(finished) { opening = false }
+                .on(skipped) { withAnimation(.smooth) { opening = false } }
+                .transition(.opacity)
+        }
+    }
+    .onChange(of: launched) { withAnimation(.smooth) { opening = false } }
+}
+
+view Splash {
+    @Event finished
+    @Event skipped
+    @Timeline var scene = Opening(autoplay: true)
+    @Timeline var intro = Unfold(autoplay: true)
+    ZStack {
+        AuroraField(phase: intro.crest, lift: 40, lens: intro.lens, diameter: 150, square: true)
+            .scaleEffect(scene.zoom)
+        VStack(spacing: .xs) {
+            Text("Veka").font(.largeTitle).fontWeight(700)
+            Text(appVersion()).font(.footnote).foregroundStyle(.Aurora.Mist)
+        }
+        .offset(y: 132 + 12 * (1 - intro.reveal))
+        .opacity(intro.reveal)
+    }
+    .opacity(scene.veil)
+    .onTapGesture { emit skipped }
+    .foregroundStyle(.Aurora.Pearl)
+    .theme(Aurora)
+    .colorScheme(.dark)
+    .onTimelineEvent(scene, closed) { emit finished }
+}

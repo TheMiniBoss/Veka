@@ -34,9 +34,9 @@ script stops there.
   Without one, the panel is cancelled. `panel` alone says what was asked.
 - **Held controls.** `press "Save"`, `shot held.png --now`, `release "Save"`.
 - **Several apps.** `--session NAME` before the command.
-- **The editor** shows its opening window first: `wait 4000` after `start editor`.
+- **Launch.** The hub plays its opening first, and the editor its loading screen: `settle` after `start`.
 - **Linux.** Same commands, with windows drawn in memory (a software GPU is enough). The hub, the examples and
-  `.vk` files open; the editor does not, it needs Windows or macOS.
+  `.vk` files open. The editor opens too, without the keys of its suggestion list (Tab, Return).
 
 ## What it cannot test
 

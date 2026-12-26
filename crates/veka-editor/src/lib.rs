@@ -13,9 +13,8 @@ pub mod hub;
 #[cfg(any(windows, target_os = "macos", test))]
 mod input;
 #[cfg(any(windows, target_os = "macos"))]
-mod launch;
-#[cfg(any(windows, target_os = "macos"))]
-pub use launch::Launch;
+mod keys;
+pub mod launch;
 pub mod library;
 pub mod player;
 pub mod symbols;
@@ -42,8 +41,12 @@ pub fn load_strings() {
         Err(e) => eprintln!("Veka Editor's translations: {e}"),
     }
 }
-pub const AURORA_VK: &str = include_str!("../../../apps/editor/aurora.vk");
-pub const STARTUP_VK: &str = include_str!("../../../apps/editor/startup.vk");
+/// The scene of Veka's opening, for the window of Veka Setup.
+pub const AURORA_VK: &str = include_str!("../../../apps/hub/aurora.vk");
+/// The editor's window while it opens, around [`EDITOR_VIEW`].
+pub const LOADING_VK: &str = include_str!("../../../apps/editor/loading.vk");
+/// The view of [`LOADING_VK`] the window shows.
+pub const LAUNCH_VIEW: &str = "Launch";
 
 /// Let Veka paint the whole window, including its translucent edges.
 pub fn floating_window(title: &str, width: f32, height: f32) -> veka::app::Window {
@@ -134,19 +137,21 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     {
         return Ok(());
     }
-    #[cfg(any(windows, target_os = "macos"))]
-    let launch = Launch::start(TITLE);
-    // The plugins of the project it opens, before the window (its previews call them). They run in the
-    // editor: they register their panels.
+    // The plugins run in the editor: they register their panels.
     veka::app::plugins::set_editor(true);
-    let library = library::Library::new();
-    library.load_launch_project(&files);
-    veka::foundation::startup::mark("project and plugins loaded");
+    let library = std::rc::Rc::new(library::Library::new());
+    let launch = launch::Launch::new(&files);
     load_strings();
     // Help > Veka Documentation opens the window that `veka-docs` declares.
     let documentation = veka_docs::Documentation::new();
     let app = documentation.install(App::new().hot_reload(false).launch_files(files));
     let refresher = app.refresher();
+    let (step, plugins, shown) = (launch.clone(), library.clone(), app.refresher());
+    let app = app.while_launching(move || {
+        let more = step.advance(&plugins);
+        shown.refresh();
+        more
+    });
     let mut updater = update::Updater::new(move || refresher.refresh());
     if let Some(data) = data.clone().filter(|_| managed) {
         updater = updater.with_hub(move || {
@@ -157,6 +162,7 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     }
     let mut app = app.host_system(std::rc::Rc::new(EditorSystem {
         assistance: Default::default(),
+        launch,
         updater: updater.clone(),
         library,
         data,
@@ -172,20 +178,22 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     let window = window
         .chrome(veka::app::Chrome::Hidden)
         .window_buttons(Point::new(20.0, 21.0));
-    let program = app.window_vk_source(window, EDITOR_VK, EDITOR_VIEW);
+    let source = [LOADING_VK, EDITOR_VK].join("\n");
+    let program = app.window_vk_source(window, &source, LAUNCH_VIEW);
     veka::foundation::startup::mark("editor.vk read");
     program.set_model(veka::lang::Val::from(std::env::consts::OS));
     #[cfg(any(windows, target_os = "macos"))]
-    return launch.run(app, Some(&program));
+    return keys::run(app, &program);
     #[cfg(not(any(windows, target_os = "macos")))]
     app.run()
 }
 
 /// The editor's own system functions: updates, then the Library.
 struct EditorSystem {
+    launch: launch::Launch,
     assistance: assistance::Assistance,
     updater: update::Updater,
-    library: library::Library,
+    library: std::rc::Rc<library::Library>,
     /// Veka's data folder.
     data: Option<PathBuf>,
     documentation: veka_docs::Documentation,
@@ -195,6 +203,9 @@ impl veka::lang::System for EditorSystem {
     fn call(&self, name: &str, args: &[veka::lang::Val]) -> Option<Result<veka::lang::Val, String>> {
         if let Some(result) = launch_art(name, args) {
             return Some(result);
+        }
+        if name == "editorLaunch" {
+            return Some(Ok(self.launch.state()));
         }
         if name == "designCheck" {
             return Some(self.assistance.check(args));

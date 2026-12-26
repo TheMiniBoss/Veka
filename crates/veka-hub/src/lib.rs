@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use veka::app::{App, AppError, Window};
 use veka::lang::Val;
-use veka::prelude::Size;
+use veka::prelude::{Color, Size};
 
 mod hub;
 mod library;
@@ -16,6 +16,12 @@ pub use hub::{Check, Hub, Launcher, launch_editor};
 pub use library::{Fetcher, INDEX_URL, Library};
 
 pub const HUB_VK: &str = include_str!("../../../apps/hub/hub.vk");
+/// The opening that plays over the window at launch ([`LAUNCH_VIEW`]), and its scene.
+pub const OPENING_VK: &str = include_str!("../../../apps/hub/opening.vk");
+pub const AURORA_VK: &str = include_str!("../../../apps/hub/aurora.vk");
+/// Its background, for the window until the first frame.
+const OPENING_COLOR: u32 = 0x0C1736;
+pub const LAUNCH_VIEW: &str = "Launch";
 /// The translations of its interface (`veka strings apps/hub` lists its texts).
 pub const STRINGS: &str = include_str!("../../../apps/hub/Localizable.vktrad");
 pub const HUB_VIEW: &str = "App";
@@ -26,12 +32,14 @@ pub const SIZE: (f32, f32) = (1040.0, 680.0);
 pub const MIN_SIZE: (f32, f32) = (760.0, 480.0);
 
 /// What `hub.vk` starts with: the page shown, why a project given to Veka didn't open (or `""`), and the
-/// package a link asks to show (or `""`).
+/// package a link asks to show (or `""`). The opening plays when there is neither a problem nor a link: they
+/// are to be seen at once.
 pub fn model(page: &str, problem: &str, package: &str) -> Val {
     Val::record([
         ("page", Val::from(page)),
         ("problem", Val::from(problem)),
         ("package", Val::from(package)),
+        ("opening", Val::Bool(problem.is_empty() && page != "library")),
     ])
 }
 
@@ -96,10 +104,6 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), AppError> {
     hub.check();
     hub.library().refresh();
     let mut app = app.host_system(Rc::new(hub));
-    let window = Window::new(TITLE)
-        .size(Size::new(SIZE.0, SIZE.1))
-        .min_size(Size::new(MIN_SIZE.0, MIN_SIZE.1));
-    let program = app.window_vk_source(window, HUB_VK, HUB_VIEW);
     // With nothing installed, or no editor for the project asked, the Installs page is where to go.
     let page = if link.is_some() {
         "library"
@@ -109,6 +113,18 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), AppError> {
         "projects"
     };
     let package = link.and_then(linked_package).unwrap_or_default();
-    program.set_model(model(page, &problem, &package));
+    let model = model(page, &problem, &package);
+    let window = Window::new(TITLE)
+        .size(Size::new(SIZE.0, SIZE.1))
+        .min_size(Size::new(MIN_SIZE.0, MIN_SIZE.1));
+    // Dark from the start, not white and then dark.
+    let window = if model.get("opening") == Some(Val::Bool(true)) {
+        window.first_color(Color::hex(OPENING_COLOR))
+    } else {
+        window
+    };
+    let source = [AURORA_VK, OPENING_VK, HUB_VK].join("\n");
+    let program = app.window_vk_source(window, &source, LAUNCH_VIEW);
+    program.set_model(model);
     app.run()
 }

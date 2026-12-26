@@ -29,8 +29,8 @@ use windows::Win32::Graphics::Dwm::{
     DWMWCP_ROUNDSMALL, DwmExtendFrameIntoClientArea, DwmSetWindowAttribute,
 };
 use windows::Win32::Graphics::Gdi::{
-    ClientToScreen, CombineRgn, CreateRectRgn, DeleteObject, InvalidateRect, RGN_OR, ScreenToClient,
-    SetWindowRgn, ValidateRect,
+    ClientToScreen, CombineRgn, CreateRectRgn, CreateSolidBrush, DeleteObject, FillRect, GetDC,
+    InvalidateRect, RGN_OR, ReleaseDC, ScreenToClient, SetWindowRgn, ValidateRect,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Ole::{OleInitialize, RevokeDragDrop};
@@ -436,6 +436,17 @@ impl PlatformContext for Ctx {
                     .set(((rect.right - rect.left) as u32, (rect.bottom - rect.top) as u32));
             }
             let _ = ShowWindow(hwnd, SW_SHOW);
+            // The swap chain covers it with the first frame.
+            if let Some(c) = desc.first_color {
+                let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u32;
+                let brush = CreateSolidBrush(windows::Win32::Foundation::COLORREF(
+                    byte(c.r) | byte(c.g) << 8 | byte(c.b) << 16,
+                ));
+                let dc = GetDC(Some(hwnd));
+                FillRect(dc, &rect, brush);
+                ReleaseDC(Some(hwnd), dc);
+                let _ = DeleteObject(brush.into());
+            }
         }
         let d = data.clone();
         crate::drag::register(
