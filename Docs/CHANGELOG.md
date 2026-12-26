@@ -11,7 +11,8 @@ Le plus récent en premier.
 - The first window no longer waits for the shaders of the effects it does not draw: the editor's loading screen comes
   sooner. The GPU opens while the app reads its views.
 - Veka: the layer of the opening is ready from its first frame, not in the middle of the fade.
-- Veka Setup starts in the language of Windows. It was always in English.
+- Veka Setup starts in the language of Windows. It was always in English. Its window is opaque, with the corners and
+  the shadow of the system: it can be seen from the start.
 
 ## 0.124.0: A simpler hub, Icon Creator and Symbols
 ### Added

@@ -48,14 +48,15 @@ pub const LOADING_VK: &str = include_str!("../../../apps/editor/loading.vk");
 /// The view of [`LOADING_VK`] the window shows.
 pub const LAUNCH_VIEW: &str = "Launch";
 
-/// Let Veka paint the whole window, including its translucent edges.
+/// A window that Veka paints whole, with the corners and the shadow of the system. Opaque, so that it is seen
+/// before its first frame.
 pub fn floating_window(title: &str, width: f32, height: f32) -> veka::app::Window {
     use veka::app::{Chrome, Size, Window};
     let window = Window::new(title)
         .size(Size::new(width, height))
         .resizable(false)
         .resize_margin(0.)
-        .chrome(Chrome::transparent());
+        .chrome(Chrome::custom());
     #[cfg(windows)]
     {
         use windows::Win32::UI::{

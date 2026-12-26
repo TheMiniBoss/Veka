@@ -197,7 +197,7 @@ mod setup {
         if !cli.is_empty() && !preview && (!update || ENGINE.is_empty()) {
             return Ok(engine(&cli, false)?.0);
         }
-        veka::app::warm_up(true);
+        veka::app::warm_up(false);
         // Setup speaks the language of Windows, as Veka does (`VEKA_LOCALE`: another one, to try it).
         let french = std::env::var("VEKA_LOCALE")
             .unwrap_or_else(|_| veka_platform_windows::read_locale().identifier)
@@ -210,7 +210,9 @@ mod setup {
         } else {
             "Veka Setup"
         };
-        let window = veka_editor::floating_window(title, 896., 600.);
+        let window = veka_editor::floating_window(title, 880., 584.)
+            // The color of the scene, before its first frame.
+            .first_color(Color::hex(0x0C1736));
         let source = [
             veka_editor::AURORA_VK,
             include_str!("../../../installer/windows/setup.vk"),
