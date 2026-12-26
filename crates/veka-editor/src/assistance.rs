@@ -701,18 +701,23 @@ mod tests {
             )
             .is_empty()
         );
-        let start = std::time::Instant::now();
-        for _ in 0..10 {
-            suggestions(
-                &src,
-                &caret,
-                false,
-                &HashMap::new(),
-                &|_| Err(String::new()),
-                &Default::default(),
-            );
-        }
-        let each = start.elapsed() / 10;
+        // The fastest of ten: the other tests run at the same time, and an average counts the moments when
+        // the machine was running them instead.
+        let each = (0..10)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                suggestions(
+                    &src,
+                    &caret,
+                    false,
+                    &HashMap::new(),
+                    &|_| Err(String::new()),
+                    &Default::default(),
+                );
+                start.elapsed()
+            })
+            .min()
+            .unwrap();
         eprintln!("suggestions: {each:?} each");
         // Unoptimized test builds are several times slower than the app: a keystroke stays well under a frame there.
         assert!(
