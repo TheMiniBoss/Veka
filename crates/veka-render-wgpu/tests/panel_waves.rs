@@ -70,11 +70,11 @@ fn small_text_reads_over_the_waves_of_a_panel() {
         let (low, high) = (at(0.02), at(0.98));
         let spread = high - low;
         assert!(
-            spread >= 11.0,
+            spread >= 8.0,
             "{name}: the waves of a panel are gone ({low} to {high})"
         );
         assert!(
-            spread <= 26.0,
+            spread <= 16.0,
             "{name}: the waves of a panel are too strong ({low} to {high})"
         );
     }

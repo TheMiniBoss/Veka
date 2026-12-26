@@ -4,9 +4,9 @@ Le plus récent en premier.
 
 ## 0.124.2: Quieter waves under text
 ### Changed
-- Sidebars, panels and cards (`.material(.panel)`): their neutral waves are softer, about half as strong in dark mode,
-  so small text such as a section title or a caption reads over them. They had become too strong in 0.123.0. Buttons
-  and the other controls keep theirs.
+- Sidebars, panels and cards (`.material(.panel)`): their neutral waves are a few broad, faint folds, instead of many
+  bright ones, so a panel is calm and small text reads on it. They had become too strong in 0.123.0, above all in dark
+  mode. Buttons and the other controls keep theirs.
 
 ## 0.124.0: A simpler hub, Icon Creator and Symbols
 ### Added
