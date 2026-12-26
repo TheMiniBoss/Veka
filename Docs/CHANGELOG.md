@@ -2,6 +2,19 @@
 
 Le plus récent en premier.
 
+## 0.119.9: Veka opens on its animation, the editor on a loading screen
+### Added
+- Veka: the opening plays in Veka's own window, over the projects, and fades after a second. A click or Escape skips
+  it. It does not play for a link, a project that didn't open, or with reduced motion.
+- Editor: the window opens at once on a loading screen, with the name of the project and the step in progress.
+- `App::while_launching(step)`: does the work of a launch between two frames, once the window is on screen.
+- Veka Guidelines: VG-LAUNCH-01, how a window opens.
+### Changed
+- The waves of the opening no longer show their cut ends beside the mark in a large window.
+### Removed
+- The splash window of the editor and of Veka Setup. It stayed above the other apps, showed after the plugins had
+  loaded on macOS, with the editor already visible behind it, and added about two seconds to each launch.
+
 ## 0.119.8: A new step with several values keeps the Inspector whole
 ### Changed
 - Editor: the value and the screen of a new step are chosen in a menu, under their name. With several values, the row

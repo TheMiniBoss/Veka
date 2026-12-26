@@ -120,7 +120,12 @@ pub struct App {
     doc_kinds: Vec<Rc<dyn DocKind>>,
     /// [`App::drivable`].
     drivable: bool,
+    /// [`App::while_launching`].
+    launching: Option<LaunchStep>,
 }
+
+/// What [`App::while_launching`] calls after a frame.
+type LaunchStep = Box<dyn FnMut() -> bool>;
 
 /// Re-evaluates the `.vk` views from any thread: background work (network, computation) changed what
 /// the host's system functions return. See [`App::refresher`].
@@ -174,6 +179,7 @@ impl Default for App {
             activation: ActivationPolicy::Regular,
             doc_kinds: Vec::new(),
             drivable: true,
+            launching: None,
         }
     }
 }
@@ -866,6 +872,15 @@ impl App {
         self
     }
 
+    /// Work of the launch that must stay on the main thread, done with a window already on screen: `step`
+    /// is called after each frame shown, until it returns `false`. The window opens at once on a loading
+    /// screen, `step` does one part of the work, changes what the views show
+    /// ([`Refresher::refresh`]) and comes back after the next frame.
+    pub fn while_launching(mut self, step: impl FnMut() -> bool + 'static) -> Self {
+        self.launching = Some(Box::new(step));
+        self
+    }
+
     /// Comme [`run`](Self::run), avec une plateforme donnée.
     pub fn run_on(self, platform: impl Platform) -> Result<(), AppError> {
         startup::mark("platform run");
@@ -921,6 +936,7 @@ impl App {
             docs: HashMap::new(),
             backup_due: Arc::new(AtomicBool::new(false)),
             drift_timer: Arc::new(AtomicBool::new(false)),
+            launching: self.launching,
             #[cfg(debug_assertions)]
             drivable,
             #[cfg(debug_assertions)]
@@ -1363,6 +1379,8 @@ struct Host {
     backup_due: Arc<AtomicBool>,
     /// A timer runs for the next frame of a slow drift ([`Host::schedule_drift`]).
     drift_timer: Arc<AtomicBool>,
+    /// [`App::while_launching`], until it is done.
+    launching: Option<LaunchStep>,
     #[cfg(debug_assertions)]
     drivable: bool,
     /// The jobs of the test driver (`VEKA_DRIVE`).
@@ -2366,7 +2384,11 @@ impl Host {
                                 t1.elapsed().as_secs_f64() * 1000.0
                             ));
                         }
-                        if self.exit_after_first_frame {
+                        // The next step of the launch, now that this frame is on screen.
+                        if self.launching.as_mut().is_some_and(|step| !step()) {
+                            self.launching = None;
+                        }
+                        if self.exit_after_first_frame && self.launching.is_none() {
                             ctx.exit();
                         }
                     }

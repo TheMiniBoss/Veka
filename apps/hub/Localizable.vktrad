@@ -1241,6 +1241,16 @@
         }
       }
     },
+    "Skip the opening": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passer l'ouverture"
+          }
+        }
+      }
+    },
     "Stable release": {
       "localizations": {
         "fr": {

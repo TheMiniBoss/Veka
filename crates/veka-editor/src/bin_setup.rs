@@ -197,7 +197,6 @@ mod setup {
         if !cli.is_empty() && !preview && (!update || ENGINE.is_empty()) {
             return Ok(engine(&cli, false)?.0);
         }
-        let startup = veka_editor::Launch::start("Veka Setup");
         let host = Rc::new(Host(Arc::default(), update));
         let mut app = App::new().hot_reload(false).host_system(host.clone());
         let wake = app.refresher();
@@ -250,7 +249,7 @@ mod setup {
                 start(arguments(request), flag(request, "french"), true);
             }
         });
-        startup.run(app, None)?;
+        app.run()?;
         if launch.get()
             && !preview
             && !update

@@ -1,0 +1,36 @@
+// The editor's window while it opens: it is on screen at once, the editor comes in when it is ready.
+// `editorLaunch()`: `{ step, name, plugins }`, the step being "project", "editor" or "ready".
+view Launch {
+    @AppStorage("editorLanguage") var language = ""
+    let launch = editorLaunch()
+    ZStack {
+        if launch.step != "project" {
+            App()
+        }
+        if launch.step != "ready" {
+            Loading(name: launch.name, plugins: launch.plugins, opening: launch.step == "project")
+                .stringTable("editor")
+                .locale(language)
+                .transition(.opacity)
+        }
+    }
+    .animation(.standard, value: launch.step == "ready")
+}
+
+view Loading {
+    @Param var name = ""
+    @Param var plugins = false
+    @Param var opening = true
+    ZStack {
+        Rectangle().fill(.WindowBackground).windowDragArea()
+        VStack(spacing: .medium) {
+            Image("veka:mark").resizable().frame(width: 56, height: 65).accessibilityHidden()
+            Text(name == "" ? "Veka Editor" : name).font(.title2).fontWeight(600)
+            ProgressView(value: opening ? 0.4 : 0.85).frame(width: 220)
+            Text(!opening ? "Preparing the editor…" : plugins ? "Loading plugins…" : "Opening…")
+                .font(.footnote)
+                .foregroundStyle(.Foreground.secondary)
+        }
+        .allowsHitTesting(false)
+    }
+}

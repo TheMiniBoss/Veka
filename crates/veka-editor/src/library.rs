@@ -20,7 +20,7 @@
 //!   `excluded` (ids): `{ app, error }` (the app's path, or why it failed). The player is `VekaPlayer` next to the editor
 //!   ([`player_path`]).
 //!
-//! Plugins are loaded when the editor starts, for the project it opens ([`Library::load_launch_project`]):
+//! Plugins are loaded when the editor starts, for the project it opens ([`Library::load_plugins`]):
 //! activating one asks for a restart, as in Unreal.
 
 use std::cell::RefCell;
@@ -65,23 +65,25 @@ impl Library {
         Self::default()
     }
 
-    /// Loads the plugins of the project among the editor's launch files (the first `.veka` or folder of a
-    /// project): before the window opens, so its previews can call them.
-    pub fn load_launch_project(&self, files: &[PathBuf]) {
-        let Some(project) = files.iter().find_map(|f| {
+    /// The project among the editor's launch files: the first `.veka` or folder of a project.
+    pub fn launch_project(files: &[PathBuf]) -> Option<Project> {
+        files.iter().find_map(|f| {
             if f.extension().is_some_and(|e| e == "veka") || f.is_dir() {
                 Project::open(f).ok()
             } else {
                 None
             }
-        }) else {
-            return;
-        };
+        })
+    }
+
+    /// Loads the plugins of the project the editor starts on, before the editor shows it: its previews
+    /// call them.
+    pub fn load_plugins(&self, project: &Project) {
         packages::clean_removed(project.root());
-        let report = veka::app::plugins::load_for_project(&project);
+        let report = veka::app::plugins::load_for_project(project);
         *self.launched.borrow_mut() = Some(Launched {
             root: canonical(project.root()),
-            plugins: runtime_plugins(&project),
+            plugins: runtime_plugins(project),
             active: project.manifest.plugins.iter().map(|p| p.id.clone()).collect(),
             errors: report.errors,
         });
