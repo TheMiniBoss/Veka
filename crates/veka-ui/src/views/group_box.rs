@@ -37,7 +37,7 @@ impl Primitive for GroupBoxPrim {
         let env = cx.env().clone();
         let shape = Shape::RoundedRectangle(CornerRadii::all(Radius::Large.resolve(env.palette().theme)));
         if env.waves_controls() {
-            super::material::paint_matter(cx, shape, rect, &Material::panel());
+            super::material::paint_matter(cx, shape, rect, &Material::panel_in(&cx.env().clone()));
         } else {
             cx.list().fill(shape, rect, env.color(&Paint::from(Token::Fill)));
         }

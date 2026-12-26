@@ -2,6 +2,23 @@
 
 Le plus récent en premier.
 
+## 0.120.0: Abstract Waves, the same matter on every component
+### Added
+- Every Abstract Waves surface refracts at its edge, with the same strength: buttons, knobs, fields, menus, popovers,
+  sheets, panels and cards. The edge had almost disappeared: it was half a point wide, its strength changed from
+  one component to the next, and panels had none.
+- `.abstractWaves` takes `edgeRefraction`, `edgeWidth` and `foldLight` (Rust `WavesTuning`), also in the studio.
+### Changed
+- The waves are visible on every component, at its size: a button shows whole folds. They are neutral at rest and
+  take the colors of the accent while a control is pressed, dragged or focused. `.vibrance(.vivid)` colors them at rest.
+- No more broken pixels around buttons and knobs, nor a stain in the knob of a slider.
+- Panels, cards, `.abstractWaves` without a palette, menu highlights and the text caret follow the app's `.tint`.
+  They stayed blue.
+- A yellow or orange tint no longer turns green in gradients, and a filled button of a light tint has a black title.
+- The Figma shader of the waves has the same edge: give the new `figma/shader/waves-refraction.ts` to Figma's agent.
+### Known issues
+- The C API does not have the three new settings: its surfaces use the defaults.
+
 ## 0.119.8: A new step with several values keeps the Inspector whole
 ### Changed
 - Editor: the value and the screen of a new step are chosen in a menu, under their name. With several values, the row

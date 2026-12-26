@@ -705,7 +705,7 @@ impl Primitive for TextFieldPrim {
             && !env.text_read_only
             && let Some(c) = view.cursor
         {
-            let accent = env.color(&Token::TextFieldAccent.into());
+            let accent = env.accent_for(Token::TextFieldAccent);
             list.fill(
                 Shape::Rectangle,
                 c.translate(veka_foundation::Vector::new(origin.x, origin.y)),

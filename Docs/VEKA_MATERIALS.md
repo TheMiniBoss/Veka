@@ -58,7 +58,7 @@ prototype; the V6.0 column gives the prototype's values (Rust `AbstractWavesMate
 | `opacity` | 1 | 1 | Opacity of the matter (animatable: a selection that fades in). |
 | `shape`, `cornerRadius` | rounded, 16 | rounded, 16 | `.capsule`, `.circle`, `.ellipse`, `.rectangle` or rounded corners. |
 | `spectrum` | the Veka palette | the original palette | A color (two neighbours are drawn from it) or a gradient (its start, middle and end). |
-| `palette` | `.veka` | `.original` | A preset: `.veka`, `.accent`, `.original`, `.amethyst`, `.ocean`, `.aurora`, `.sunset`, `.silver`. |
+| `palette` | `.veka`, or `.accent` under a `.tint` | `.original` | A preset: `.veka`, `.accent`, `.original`, `.amethyst`, `.ocean`, `.aurora`, `.sunset`, `.silver`. |
 | `chroma` | `.always` | `.always` | `.focus`: colored when the surface holds the keyboard focus or the last press, eased in and out; `.monochrome`: never colored. |
 | `interactive` | true | true | A press dents the field under the pointer and sends a pulse ring through it. |
 
@@ -67,7 +67,7 @@ By default the three colors are the gradient of the Veka logo, as on the website
 accent, so the original accent #B34BDD gives the original palette back.
 
 `.material(.panel)` (Rust `Material::panel()`) is the preset for panels: `chroma: .monochrome`, `speed: 0`
-and `refraction: 0`. The sidebar of a `NavigationSplitView`, `Panel` and `GroupBox` are made of it, the lists on it
+and `refraction: 2.2`, so that text stays readable through it; its edge refracts as every edge. The sidebar of a `NavigationSplitView`, `Panel` and `GroupBox` are made of it, the lists on it
 paint no background of their own, and a window showing it draws no new frame at rest.
 
 #### Finer constants
@@ -81,6 +81,8 @@ The shader's constants, as the Flow studio names them, are settings too (Rust `W
 | `foldHeight` | 2.423 | 1.45 | Height of the folds. |
 | `fiberHeight`, `fiberFrequency` | 0.173, 2.335 | 0.12, 3.5 | Height and frequency of the fine fibers. |
 | `bezelHeight`, `bezelWidth` | 16, 0.5 | 4.8, 5.8 | Height and width (points) of the rounded edge. |
+| `edgeRefraction`, `edgeWidth` | 9, 11 | 0, 11 | The edge lens: how far it reads at the very edge and its width, in points. |
+| `foldLight` | 1 | 0 | How much the folds are seen by themselves, and not only by what they bend. |
 | `pressure` | 0.714 | 1 | Depth of the dent under a press. |
 | `pulse`, `pulseSpeed`, `pulseWidth`, `pulseDecay` | 1.571, 190.11, 39.929, 10 | 1, 175, 36, 1.95 | Strength, speed (pt/s), width (pt) and decay (1/s) of the pulse ring. |
 | `reflection`, `reflectionOffset` | 2, 17.802 | 1, 29 | Strength of the reflection and how far it is taken. |
@@ -89,6 +91,14 @@ The shader's constants, as the Flow studio names them, are settings too (Rust `W
 | `tint`, `veil` | 1.442, 0.094 | 1, 0.10 | Strength of the spectrum's tint and of the neutral veil. |
 | `clarity` | 0 | 0 | 0 the full matter, 1 only what is seen through, refracted. |
 | `lens` | 4 | 1 | Strength of the lens of a magnifying surface. |
+
+#### The edge
+
+Every surface refracts at its edge in the same way, whatever its relief, its `refraction` and its opacity. A
+large surface (a panel, a menu, a sheet) brings in what is right outside it, so an opaque one refracts too. A
+small one (less than about 50 points high: a button, a knob) bends its own inside, so that it keeps its shape and
+its color up to the rim. The crests of the waves carry the lens farther: the edge undulates with them. The C API
+does not have `edgeRefraction`, `edgeWidth` and `foldLight`: its surfaces use the defaults.
 
 `.backdropQuality(.low)` on a subtree lowers the quality of its effects.
 
@@ -164,19 +174,22 @@ Button("Save") { save() }.buttonStyle(.prominent)
 | Control | At rest | While touched |
 | --- | --- | --- |
 | `Button` | A capsule of neutral matter (`.prominent`: over the spectrum's gradient, white label; `.plain`: no background) | Swells with a spring; the press dents the matter and sends a pulse |
-| `Toggle` | Flat track, the spectrum's gradient when on; white knob | The knob turns into matter and stretches |
-| `Slider` | Flat rail, filled with the spectrum's gradient; white knob | The knob becomes a magnifying lens of matter and swells |
+| `Toggle` | Flat track, the spectrum's gradient when on; white knob | The knob turns into colored matter and stretches |
+| `Slider` | Flat rail, filled with the spectrum's gradient; white knob | The knob becomes colored matter and swells |
 | `Stepper` | Flat capsule | The held half turns into colored matter |
 | `Picker` (segmented) | Flat capsule, the selection under its label | The selection turns into matter while it slides, stretched toward the chosen segment |
 | `Picker` (menu) | A capsule of matter | More relief |
-| `TextField`, `SecureField`, `TextEditor` | A flat, rounded well, a hairline around it | With the focus: a thin pane of calm matter over the field's color, a ring of the spectrum around it |
+| `TextField`, `SecureField`, `TextEditor` | A flat, rounded well, a hairline around it | With the focus: a thin pane of calm, colored matter over the field's color, a ring of the spectrum around it |
 | `TabView` | The tabs are a segmented capsule, centered over the content | As the segmented `Picker` |
 | `ColorPicker` | Round swatches; its panel is a popover of matter | The panel grows out of the picker |
 | Scroll bars | A thin flat capsule | The dragged thumb turns into matter |
 | `.sheet` | A surface of matter over the window's color; the window dims | Grows out of the button that presented it (or zooms in when it was put on a whole window), and back |
 
-The matter of controls is calm (`speed` 0: no permanent loop, `intensity` 0.4 to 0.8), and the spectrum is
-Veka's, or the app's tint when it set one (`.tint`). Only buttons are matter at rest, so a form stays within
+The matter of controls is calm (`speed` 0: no permanent loop, `intensity` 0.4 to 0.8). Its waves are 46 points,
+so that a button shows whole folds. At rest they are neutral; a control takes its colors while it is pressed,
+dragged or focused (`.vibrance(.vivid)` colors everything at rest, large surfaces softly). The spectrum is Veka's,
+or the app's tint when it set one (`.tint`), for panels, menus and the text caret too. The title of a filled button
+is black on a light tint, such as a yellow. Only buttons are matter at rest, so a form stays within
 the guidelines' few surfaces at once. The focus ring is a ring of the spectrum.
 
 #### Tuning the controls (`ControlTuning`)

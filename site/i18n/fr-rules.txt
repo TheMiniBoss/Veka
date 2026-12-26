@@ -48,6 +48,7 @@ VG-MATERIAL-03 = Garder le texte lisible quand le fond change.
 VG-MATERIAL-04 = Regrouper les surfaces qui se comportent comme un seul objet.
 VG-MATERIAL-05 = Poser barres latérales, cartes et capsules d'outils sur une matière neutre et immobile.
 VG-MATERIAL-06 = Unir et transformer seulement les formes qui agissent comme un seul outil.
+VG-MATERIAL-07 = Garder le même bord et des vagues visibles sur chaque surface.
 VG-MOTION-03 = Respecter la réduction des animations.
 VG-MOTION-01 = Garder immobile le contenu au repos.
 VG-MOTION-02 = Une célébration au plus par action réussie.

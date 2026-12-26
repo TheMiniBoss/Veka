@@ -574,3 +574,88 @@ fn the_rim_of_a_button_does_not_show_what_is_far_from_it() {
         }
     }
 }
+
+/// The chroma of each surface of matter, in drawing order.
+fn chromas(list: &DrawList) -> Vec<f32> {
+    list.commands
+        .iter()
+        .filter_map(|c| match c {
+            DrawCommand::Backdrop {
+                effect: BackdropEffect::Material(m),
+                ..
+            } => match &m.kind {
+                veka_graphics::MaterialKind::AbstractWaves(w) => Some(w.chroma),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_control_is_neutral_at_rest_and_takes_color_when_touched() {
+    let mut s = Surface::new(component(|| Button("Cancel", || {}).padding(40)));
+    s.resize(Size::new(300.0, 160.0), 1.0);
+    assert_eq!(chromas(&s.frame().clone()), [0.0]);
+    let position = s.rects_of("Button")[0].center();
+    let button = PointerButton::Primary;
+    s.handle(InputEvent::PointerMoved { position });
+    s.handle(InputEvent::PointerDown { position, button });
+    for i in 1..40 {
+        s.frame_at(veka_foundation::Instant::from_nanos(i * 16_666_667));
+    }
+    assert!(chromas(&s.frame().clone())[0] > 0.8);
+}
+
+#[test]
+fn a_vivid_panel_is_colored_and_follows_the_tint() {
+    let spectrum = |view: fn() -> Element| {
+        let mut s = Surface::new(component(view));
+        s.resize(Size::new(300.0, 160.0), 1.0);
+        let list = s.frame().clone();
+        let found = list.commands.iter().find_map(|c| match c {
+            DrawCommand::Backdrop {
+                effect: BackdropEffect::Material(m),
+                ..
+            } => match &m.kind {
+                veka_graphics::MaterialKind::AbstractWaves(w) => Some((w.chroma, w.spectrum[1])),
+                _ => None,
+            },
+            _ => None,
+        });
+        found.expect("matter")
+    };
+    let (chroma, veka) = spectrum(|| GroupBox(Text("Card")));
+    assert_eq!(chroma, 0.0);
+    let (chroma, tinted) = spectrum(|| {
+        GroupBox(Text("Card"))
+            .tint(Color::hex(0xffcc00))
+            .vibrance(veka::ui::Vibrance::Vivid)
+    });
+    assert!(chroma > 0.0);
+    assert_ne!(veka, tinted);
+    assert!(tinted.r > tinted.b);
+}
+
+#[test]
+fn a_light_tint_gets_a_dark_title() {
+    let title = |tint: Option<u32>| {
+        let mut s = Surface::new(component(move || {
+            let b = Button("Save", || {}).button_style(ButtonStyle::Prominent);
+            match tint {
+                Some(c) => b.tint(Color::hex(c)),
+                None => b,
+            }
+        }));
+        s.resize(Size::new(300.0, 160.0), 1.0);
+        let list = s.frame().clone();
+        let color = list.commands.iter().find_map(|c| match c {
+            DrawCommand::Glyphs(run) => Some(run.paint.average()),
+            _ => None,
+        });
+        color.expect("a title").r
+    };
+    assert!(title(None) > 0.9);
+    assert!(title(Some(0x007aff)) > 0.9);
+    assert!(title(Some(0xffcc00)) < 0.1);
+}

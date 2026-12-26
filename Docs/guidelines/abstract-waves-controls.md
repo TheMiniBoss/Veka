@@ -14,6 +14,8 @@ A control should make three things clear in a still image. What can I do? What i
 | Segmented picker | Selected segment remains distinct | The destination segment responds to selection |
 | Scroll bar | Thumb indicates position | The thumb gains relief while dragged |
 
+At rest, the waves of a control are neutral. They take the colors of the app's accent while the control is pressed, dragged or focused, so color shows what is being manipulated and the main action stays the only colored button. Use `.vibrance(.vivid)` for an app that wants color everywhere. Try a light accent such as yellow: titles, caret and panels follow it.
+
 A mixed toggle summarizes conflicting values. For example, two selected layers have different visibility settings. Make the next action predictable and apply it to the whole selection. Veka exposes the mixed state through `.toggle_mixed(true)` in Rust and `veka_toggle_mixed` in C.
 
 ### VG-WAVES-02 (should) Keep the origin of a panel recognizable.

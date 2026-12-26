@@ -197,6 +197,12 @@ impl Renderer {
             ColorScheme::Dark
         };
         let veka = veka::ui::views::AbstractWaves::default();
+        // An icon has no control's edge: its waves fill it, as they always did.
+        let tuning = veka::ui::WavesTuning {
+            edge_refraction: 0.0,
+            fold_light: 0.0,
+            ..veka.tuning
+        };
         let matter = Material::abstract_waves()
             .wave_size(veka.wave_size * style.size)
             .amplitude(veka.amplitude * style.relief)
@@ -204,6 +210,7 @@ impl Renderer {
             // The field keeps one moment, its speed times the time of the drawing (one second, below).
             .speed(style.variation * VARIATION_SECONDS)
             .chroma(Chroma::Always)
+            .tuning(tuning)
             .shape(Shape::RoundedRectangle(CornerRadii::all(WAVES_POINTS * 0.22)));
         let matter = match palette(style.colors) {
             Some(palette) => matter.palette(palette),

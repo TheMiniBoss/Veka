@@ -22,9 +22,17 @@ use crate::primitive::PaintCx;
 use crate::tree::NodeId;
 use crate::views::material::{AbstractWaves, Chroma, paint_matter};
 
-/// The matter of controls: the material's look, still at rest, with the spectrum of the app's tint when
-/// it set one (`.tint`), Veka's otherwise.
+/// The matter of controls: the material's look at their size, still at rest, with the spectrum of the app's
+/// tint when it set one (`.tint`), Veka's otherwise. Its waves are smaller, so that a button shows whole
+/// folds, and they bend what is behind gently, so that its label reads.
 pub(crate) fn control_matter(env: &Environment) -> AbstractWaves {
+    let mut w = large_matter(env).wave_size(46.0).refraction(3.5).dispersion(2.4);
+    w.tuning.fiber_height = 0.05;
+    w
+}
+
+/// The matter of what opens over the window (menus, popovers, sheets): the material's own waves.
+fn large_matter(env: &Environment) -> AbstractWaves {
     let mut w = AbstractWaves::default().speed(0.0).intensity(0.55);
     if env.accent != Paint::from(Token::ButtonAccent) {
         w = w.spectrum(env.accent.clone());
@@ -133,12 +141,12 @@ fn knob(cx: &mut PaintCx<'_>, rect: Rect, rest_color: Color, matter: f32, waves:
     }
 }
 
-/// The matter of a knob being held: neutral, magnifying what is under it.
+/// The matter of a knob being held: in the colors of the spectrum, hardly magnifying what is under it.
 fn knob_matter(env: &Environment) -> AbstractWaves {
     control_matter(env)
-        .chroma(Chroma::Monochrome)
+        .chroma(Chroma::Always)
         .intensity(0.7)
-        .magnification(0.8)
+        .magnification(0.08)
 }
 
 /// A button's background in Abstract Waves. `press`: 0 at rest, 1 pressed, `hover`: the same
@@ -175,6 +183,8 @@ pub(crate) fn button(
         }
         _ => w.chroma(rest_chroma(&env)),
     };
+    // Neutral at rest, it takes its colors under the press.
+    w.touched = press.clamp(0.0, 1.0);
     w.intensity += 0.12 * hover + 0.35 * press;
     // The pressed button swells, as a drop being pushed.
     let r = grown(rect, 4.0 * press * t.grow);
@@ -196,6 +206,22 @@ pub(crate) fn button(
     if style != super::ButtonStyle::Prominent {
         edge(cx, shape, r, hover);
     }
+}
+
+/// Is the filled button of this environment too light for a white title (a yellow tint)? Only for the app's own
+/// tint: a theme chooses the color of its titles itself.
+pub(crate) fn light_fill(env: &Environment) -> bool {
+    if env.accent == Paint::from(Token::ButtonAccent) {
+        return false;
+    }
+    let fill = if env.waves_controls() {
+        let [a, b, _] = control_matter(env).resolve_spectrum(env);
+        a.mix(b, 0.5).mix(Color::Black, 0.12)
+    } else {
+        env.color(&env.accent)
+    };
+    let [r, g, b, _] = Color { a: 1.0, ..fill }.to_linear_premultiplied();
+    0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4
 }
 
 /// The light tone and the thin edge of a secondary button. Its matter is clear: on a plain window, only they
@@ -263,7 +289,7 @@ pub(crate) fn slider(cx: &mut PaintCx<'_>, track: Rect, x: f32, grow: f32, scale
         k,
         Color::White,
         grow.clamp(0.0, 1.0),
-        &knob_matter(&env).magnification(1.0),
+        &knob_matter(&env).magnification(0.1),
         &tu,
     );
 }
@@ -356,7 +382,7 @@ pub(crate) fn segmented(
     // A segment being pressed turns into matter under the pointer, before the selection comes to it.
     if let Some(i) = pressed.filter(|&i| Some(i) != target) {
         let cell = Rect::new(bar.x() + w * i as f32, bar.y(), w, bar.height()).inset(Insets::all(2.0));
-        let lens = knob_matter(&env).magnification(0.4).intensity(0.6);
+        let lens = knob_matter(&env).magnification(0.04).intensity(0.6);
         let r = grown(cell, tu.grow);
         paint_matter(cx, capsule(&tu, r), r, &tuned(lens, &tu));
     }
@@ -377,7 +403,14 @@ pub(crate) fn segmented(
     let lens = Rect::new(lx - lw * 0.5, c.y - lh * 0.5, lw, lh);
     // Under a label: the window's background, as the classic look (white text stays readable in dark mode).
     let rest = env.color(&Paint::from(Token::Background));
-    knob(cx, lens, rest, matter, &knob_matter(&env).magnification(0.6), &tu);
+    knob(
+        cx,
+        lens,
+        rest,
+        matter,
+        &knob_matter(&env).magnification(0.06),
+        &tu,
+    );
 }
 
 /// The button of a picker in menu style, in Abstract Waves: a capsule of matter, like a button.
@@ -385,6 +418,7 @@ pub(crate) fn menu_button(cx: &mut PaintCx<'_>, bar: Rect, active: bool, hovered
     let env = cx.env().clone();
     let tu = tune(&env, ControlKind::MenuButton);
     let mut w = control_matter(&env).chroma(rest_chroma(&env));
+    w.touched = f32::from(u8::from(active));
     w.intensity += if active {
         0.35
     } else if hovered {
@@ -433,7 +467,11 @@ fn morph_look(
     // At the start: the control's look, as `menu_button` draws it.
     let from = tune(env, ControlKind::MenuButton);
     let base = based(track_fill(env), &from);
-    let w = control_matter(env)
+    // The waves of the menu all along: waves that change size would sweep across it.
+    let calm = control_matter(env);
+    let mut w = large_matter(env)
+        .refraction(lerp(calm.refraction, menu.refraction))
+        .dispersion(lerp(calm.dispersion, menu.dispersion))
         .chroma(Chroma::Monochrome)
         .intensity(lerp(0.5 * from.intensity, menu.intensity))
         .highlight(lerp(from.highlight, menu.highlight))
@@ -443,6 +481,7 @@ fn morph_look(
             menu.blur,
         ))
         .interactive(false);
+    w.touched = menu.touched;
     (base.mix(veil, look), w, look)
 }
 
@@ -456,12 +495,16 @@ const READ_MIN_OPACITY: f32 = 0.94;
 /// The matter of menus and popovers: calm, and it blurs what it shows through, so what is behind does not
 /// read as a ghost under the rows (over a nearly opaque veil of the menu's color).
 fn menu_matter(env: &Environment) -> AbstractWaves {
-    control_matter(env)
+    let w = large_matter(env)
         .chroma(Chroma::Monochrome)
         .intensity(0.45)
         .highlight(0.6)
         .blur(10.0)
-        .interactive(false)
+        .interactive(false);
+    AbstractWaves {
+        touched: super::material::soft_color(env),
+        ..w
+    }
 }
 
 /// A drawn chevron (⌄) centered on `c`: crisp at any size, whatever the font has.
@@ -556,7 +599,7 @@ fn surface(cx: &mut PaintCx<'_>, kind: ControlKind, rect: Rect, to_radius: f32, 
         }
         let inside = cx.list().commands.len();
         if let Some(h) = highlight {
-            let mut a = env.color(&Paint::from(Token::MenuAccent));
+            let mut a = env.accent_for(Token::MenuAccent);
             if a.a == 0.0 {
                 a = env.color(&env.accent);
             }
@@ -765,6 +808,11 @@ pub(crate) fn field(cx: &mut PaintCx<'_>, rect: Rect, focused: bool, ring: f32, 
             .magnification(0.0)
             .highlight(0.45)
             .interactive(false);
+        // The colors come with the ring.
+        let w = AbstractWaves {
+            touched: ring.clamp(0.0, 1.0),
+            ..w
+        };
         paint_matter(cx, shape, rect, &tuned(w, &tu));
     } else {
         cx.list().fill(shape, rect, fill);
@@ -834,7 +882,7 @@ pub(crate) fn scroll_thumb(cx: &mut PaintCx<'_>, thumb: Rect, color: Color, grab
         let env = cx.env().clone();
         let tu = tune(&env, ControlKind::ScrollBar);
         let r = grown(thumb, 1.5 * tu.grow);
-        knob(cx, r, color, 1.0, &knob_matter(&env).magnification(0.3), &tu);
+        knob(cx, r, color, 1.0, &knob_matter(&env).magnification(0.03), &tu);
         cx.list()
             .fill(capsule(&tu, r), r, spectrum_fill(&env, (0.55 * tu.base).min(1.0)));
     } else {
@@ -984,7 +1032,7 @@ pub(crate) fn window_caption(cx: &mut PaintCx<'_>, rect: Rect, close: bool, hove
                 .spectrum(red)
                 .intensity(0.6)
         } else {
-            control_matter(&env).chroma(Chroma::Monochrome).intensity(0.6)
+            control_matter(&env).chroma(Chroma::Always).intensity(0.6)
         };
         let w = AbstractWaves {
             opacity: press.min(1.0),
