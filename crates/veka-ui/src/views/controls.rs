@@ -1392,10 +1392,13 @@ pub struct PickerState {
     bar: Rect,
     count: usize,
     open: bool,
-    /// A press on the chosen segment: the pointer's offset from the selection. Moving drags it.
+    /// A press on a segment: where the pointer was, and its offset from the selection, which comes under it when
+    /// it is on another segment. Moving drags the selection.
     grab: Option<(f32, f32)>,
     /// The selection follows the pointer (`shown`); released, it goes to the nearest segment.
     dragging: bool,
+    /// How far the selection still is from the pointer that drags it, in segments, when it was elsewhere.
+    behind: f32,
     /// Abstract Waves: the selection as a drop of matter (where it is from the bar's start, in points, its
     /// stretch and its swell).
     jelly: super::jelly::Jelly,
@@ -1405,6 +1408,13 @@ pub struct PickerState {
     /// Abstract Waves: the button growing into its menu and back, and where the menu was last.
     morph: super::morph::Morph,
     menu_rect: Rect,
+}
+
+impl PickerState {
+    /// The segment being held, before it is dragged: the selection is on it until the release.
+    fn held(&self) -> Option<usize> {
+        self.pressed.filter(|_| self.grab.is_some())
+    }
 }
 
 /// Les messages d'un menu à son `Picker`.
@@ -1468,11 +1478,17 @@ impl PickerPrim {
         let cur = (self.index.get)();
         let dragging = st.dragging;
         let shown = if st.animating || st.dragging {
-            Some(st.shown)
+            Some(st.shown + st.behind)
         } else {
-            cur.map(|i| i as f32)
+            st.held().or(cur).map(|i| i as f32)
         };
-        let (bar, w, hovered, pressed, open) = (st.bar, st.segment, st.hovered, st.pressed, st.open);
+        let (bar, w, open) = (st.bar, st.segment, st.open);
+        // The selection is under the pointer that holds it: nothing else is drawn there.
+        let (hovered, pressed) = if st.grab.is_some() {
+            (None, None)
+        } else {
+            (st.hovered, st.pressed)
+        };
         let screen_bar = on_screen(&env, rect, bar);
         let bg = env.color(&Paint::from(Token::PickerBackground));
         let bg = if bg.a == 0.0 {
@@ -1640,7 +1656,7 @@ impl PickerPrim {
                 let cell = Rect::new(bar.x() + w * i as f32, bar.y(), w, bar.height());
                 let a = if pressed == Some(i) { 0.1 } else { 0.05 };
                 cx.list().fill(
-                    Shape::RoundedRectangle(CornerRadii::all(6.0)),
+                    Shape::RoundedRectangle(CornerRadii::all(5.0)),
                     cell.inset(veka_foundation::Insets::all(2.0)),
                     Color::Black.with_alpha(a),
                 );
@@ -1650,13 +1666,13 @@ impl PickerPrim {
             let cell =
                 Rect::new(bar.x() + w * t, bar.y(), w, bar.height()).inset(veka_foundation::Insets::all(2.0));
             cx.list().fill(
-                Shape::RoundedRectangle(CornerRadii::all(6.0)),
+                Shape::RoundedRectangle(CornerRadii::all(5.5)),
                 cell.inset(veka_foundation::Insets::all(-0.5)),
                 Color::Black.with_alpha(0.1),
             );
             let sel = env.color(&Paint::from(Token::Background));
             cx.list()
-                .fill(Shape::RoundedRectangle(CornerRadii::all(6.0)), cell, sel);
+                .fill(Shape::RoundedRectangle(CornerRadii::all(5.0)), cell, sel);
         }
         rtl_unmirror(cx, mirrored);
         // Sans le chevron ni le menu.
@@ -1912,10 +1928,16 @@ impl Primitive for PickerPrim {
                     && (st.dragging || (position.x - x0).abs() >= 3.0)
                 {
                     // The selection is dragged, as a slider's knob, and stays in the bar.
+                    let last = st.count.saturating_sub(1) as f32;
+                    let to = ((position.x - grab - st.bar.x()) / st.segment.max(1.0)).clamp(0.0, last);
+                    if !st.dragging {
+                        st.behind = if reduce { 0.0 } else { st.shown - to };
+                        st.animating = !reduce;
+                        r.animate = st.animating;
+                    }
                     st.dragging = true;
                     st.pressed = None;
-                    let last = st.count.saturating_sub(1) as f32;
-                    st.shown = ((position.x - grab - st.bar.x()) / st.segment.max(1.0)).clamp(0.0, last);
+                    st.shown = to;
                 } else if st.pressed.is_some() && !menu {
                     // A press on another segment follows the pointer: released, it chooses where it is.
                     st.pressed = at(st, position).or(st.pressed);
@@ -1930,20 +1952,26 @@ impl Primitive for PickerPrim {
                     r.animate = true;
                 }
                 st.dragging = false;
+                st.behind = 0.0;
                 st.grab = match (menu, st.pressed, cur) {
-                    (false, Some(i), Some(c)) if i == c && st.count > 1 => {
-                        let from = if st.animating { st.shown } else { c as f32 };
-                        Some((position.x, position.x - st.bar.x() - st.segment * from))
+                    (false, Some(i), Some(c)) if st.count > 1 => {
+                        if !st.animating {
+                            st.shown = c as f32;
+                            st.jelly.place(st.shown * st.segment);
+                            st.jelly.set_lift(0.0);
+                        }
+                        let offset = if i == c {
+                            position.x - st.bar.x() - st.segment * st.shown
+                        } else {
+                            // The selection leaves its segment and comes under the pointer.
+                            st.segment * 0.5
+                        };
+                        Some((position.x, offset))
                     }
                     _ => None,
                 };
-                if waves && !reduce && st.grab.is_some() {
-                    // Abstract Waves: the selection being touched swells into a lens.
-                    if !st.animating {
-                        st.shown = cur.unwrap_or(0) as f32;
-                        st.jelly.place(st.shown * st.segment);
-                        st.jelly.set_lift(0.0);
-                    }
+                if !reduce && st.grab.is_some() {
+                    // In Abstract Waves, the selection being touched swells into a lens.
                     st.animating = true;
                     st.last = None;
                     r.animate = true;
@@ -1955,6 +1983,7 @@ impl Primitive for PickerPrim {
                 st.grab = None;
                 st.pressed = None;
                 let i = st.shown.round() as usize;
+                st.shown += std::mem::take(&mut st.behind);
                 st.animating = !reduce;
                 st.last = None;
                 r.animate = st.animating;
@@ -2031,19 +2060,29 @@ impl Primitive for PickerPrim {
             let t = super::waves_controls::tune(cx.env(), crate::ControlKind::Menu);
             (t.response, t.damping)
         };
-        let target = (self.index.get)().unwrap_or(0) as f32;
+        let chosen = (self.index.get)().unwrap_or(0);
         let waves = cx.env().waves_controls();
         let reduce = cx.env().reduces_motion();
         let st = cx.state::<PickerState>();
+        let target = st.held().unwrap_or(chosen) as f32;
         let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
         st.last = Some(now);
+        // The dragged selection catches up with the pointer.
+        st.behind *= (-dt / 0.06).exp();
+        if st.behind.abs() < 0.002 {
+            st.behind = 0.0;
+        }
         let sliding = if waves && !reduce {
             // Abstract Waves: the selection is a drop that lifts into a lens, travels on a spring,
             // stretched by its speed, wobbles as it lands, then sinks back flat.
             let w = st.segment.max(1.0);
             let style = super::jelly::JellyStyle::SELECTION;
             let held = st.dragging || st.grab.is_some();
-            let to = if st.dragging { st.shown * w } else { target * w };
+            let to = if st.dragging {
+                (st.shown + st.behind) * w
+            } else {
+                target * w
+            };
             if !st.jelly.placed() {
                 st.jelly.place(st.shown * w);
             }
@@ -2054,7 +2093,7 @@ impl Primitive for PickerPrim {
             }
             st.animating && (moving || held)
         } else {
-            st.animating && !st.dragging && approach(&mut st.shown, target, dt)
+            st.animating && (st.behind != 0.0 || (!st.dragging && approach(&mut st.shown, target, dt)))
         };
         st.animating = sliding;
         let morphing = st.morph.moving() && st.morph.step_with(now, response, damping);
@@ -2244,7 +2283,7 @@ impl Primitive for MenuPrim {
                 a = env.color(&env.accent);
             }
             cx.list().fill(
-                Shape::RoundedRectangle(CornerRadii::all(5.0)),
+                Shape::RoundedRectangle(CornerRadii::all(8.0 - MENU_PADDING)),
                 r,
                 a.with_alpha(a.a * 0.22),
             );

@@ -32,7 +32,6 @@ const HEADER_GAP: f32 = 6.0;
 // Insets follow the theme's spacing tokens (medium and small).
 /// `Grouped`: the least height of a row's content (a row of text is as tall as a row with a switch).
 const ROW_MIN: f32 = 22.0;
-const RADIUS: f32 = 10.0;
 
 /// A form: rows of settings, as `Form` of SwiftUI. Its children are rows and [`FormSection`]s.
 ///
@@ -423,8 +422,11 @@ impl Primitive for FormPrim {
             let fill = fill.with_alpha(fill.a * 0.6);
             let line = env.color(&Paint::from(Token::Separator));
             for g in &st.groups {
-                cx.list()
-                    .fill(Shape::RoundedRectangle(CornerRadii::all(RADIUS)), *g, fill);
+                cx.list().fill(
+                    Shape::RoundedRectangle(CornerRadii::all(super::corners::card(&env))),
+                    *g,
+                    fill,
+                );
             }
             for s in &st.separators {
                 cx.list().fill(Shape::Rectangle, *s, line);

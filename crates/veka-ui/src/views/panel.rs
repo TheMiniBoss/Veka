@@ -16,7 +16,7 @@ use crate::tree::{NodeId, Tree};
 /// Points between a panel and the edges of the place it is given.
 pub const PANEL_MARGIN: f32 = 8.0;
 /// The radius of its corners.
-pub const PANEL_RADIUS: f32 = 18.0;
+pub const PANEL_RADIUS: f32 = super::corners::LARGE;
 /// The least height of its header, so that panels side by side start their content on one line.
 const HEADER_HEIGHT: f32 = 28.0;
 
@@ -58,9 +58,9 @@ impl Primitive for PanelPrim {
             if self.floating {
                 // Over content: a body and a shadow, so that what is under it never disturbs its text.
                 super::waves_controls::drop_body(cx, shape, rect, 1.0);
-                paint_matter(cx, shape, rect, &Material::panel().blur(10.0));
+                paint_matter(cx, shape, rect, &Material::panel_in(&env).blur(10.0));
             } else {
-                paint_matter(cx, shape, rect, &Material::panel());
+                paint_matter(cx, shape, rect, &Material::panel_in(&env));
             }
         } else {
             let list = cx.list();

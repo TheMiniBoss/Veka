@@ -35,13 +35,26 @@ impl Material {
     }
 
     /// The matter of a panel (`.material(.panel)`): a sidebar, a card, the capsule of a toolbar. Neutral
-    /// and still at rest, so a window showing it draws no new frame. It does not refract: the text around a
-    /// panel would smear into its edges. A press still dents it.
+    /// and still at rest, so a window showing it draws no new frame. Its folds hardly bend what is behind,
+    /// so that text stays readable; its edge refracts as that of every surface. A press dents it.
     pub fn panel() -> AbstractWaves {
         AbstractWaves::default()
             .chroma(Chroma::Monochrome)
             .speed(0.0)
-            .refraction(0.0)
+            .refraction(2.2)
+            .dispersion(2.4)
+            .tuning(WavesTuning {
+                fiber_height: 0.05,
+                ..WavesTuning::default()
+            })
+    }
+
+    /// [`Material::panel`] for the views that lay it themselves: in a vivid subtree, softly colored.
+    pub(crate) fn panel_in(env: &Environment) -> AbstractWaves {
+        AbstractWaves {
+            touched: soft_color(env),
+            ..Material::panel()
+        }
     }
 
     /// Still, neutral matter: what Veka lays under sidebars, cards and capsules ([`Material::panel`]).
@@ -135,6 +148,15 @@ impl From<AbstractWaves> for Material {
     }
 }
 
+/// How colored a large surface (a panel, a menu, a sheet) is at rest: only in a vivid subtree, and softly.
+pub(crate) fn soft_color(env: &Environment) -> f32 {
+    if env.vibrance == crate::env::Vibrance::Vivid {
+        0.45
+    } else {
+        0.0
+    }
+}
+
 /// When an Abstract Waves surface takes the colors of its spectrum.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Chroma {
@@ -213,7 +235,8 @@ impl WavesPalette {
 
 /// The three colors of a spectrum around `accent`: the historical palette's spread (lightness, chroma and
 /// hue offsets in OkLch, measured around its middle color), moved onto the accent. The original accent
-/// (#B34BDD) gives the original palette back.
+/// (#B34BDD) gives the original palette back. Around a yellow or an orange the hues are closer together:
+/// the same spread would turn a yellow app green.
 pub fn spectrum_from_accent(accent: Color) -> [Color; 3] {
     use veka_colora::{ColorSpace, from_space, to_space};
     let accent = Color { a: 1.0, ..accent };
@@ -221,10 +244,15 @@ pub fn spectrum_from_accent(accent: Color) -> [Color; 3] {
         .colors()
         .map(|c| to_space(c, ColorSpace::OkLch));
     let a = to_space(accent, ColorSpace::OkLch);
+    // 1 away from the warm hues, down to 0.2 around yellow (92°).
+    let from_yellow = (a[2] - 92.0 + 180.0).rem_euclid(360.0) - 180.0;
+    let t = ((from_yellow.abs() - 25.0) / 40.0).clamp(0.0, 1.0);
+    let spread = 0.2 + 0.8 * t * t * (3.0 - 2.0 * t);
     let around = |k: usize| {
         let l = (a[0] + o[k][0] - o[1][0]).clamp(0.0, 1.0);
         let c = a[1] * o[k][1] / o[1][1].max(1e-4);
-        let h = (a[2] + o[k][2] - o[1][2]).rem_euclid(360.0);
+        let apart = (o[k][2] - o[1][2] + 180.0).rem_euclid(360.0) - 180.0;
+        let h = (a[2] + apart * spread).rem_euclid(360.0);
         let c = from_space([l, c, h, 1.0], ColorSpace::OkLch);
         Color {
             r: c.r.clamp(0.0, 1.0),
@@ -277,7 +305,8 @@ pub struct AbstractWaves {
     /// The spectrum: a gradient (sampled at its start, middle and end), or one color around which the
     /// three are built. Wins over `palette`.
     pub spectrum: Option<Paint>,
-    /// One of the palettes. Neither this nor `spectrum`: Veka's ([`WavesPalette::Veka`]).
+    /// One of the palettes. Neither this nor `spectrum`: Veka's ([`WavesPalette::Veka`]), or the colors
+    /// around the app's tint where it set one (`.tint`).
     pub palette: Option<WavesPalette>,
     /// When the surface takes its colors.
     pub chroma: Chroma,
@@ -285,6 +314,10 @@ pub struct AbstractWaves {
     pub interactive: bool,
     /// Experimental: pressed, the surface swells and stretches toward the pointer.
     pub elastic: bool,
+    /// How much a neutral surface (`chroma`) shows its spectrum now, from 0 to 1: the controls take color
+    /// while they are touched.
+    #[doc(hidden)]
+    pub touched: f32,
     /// The finer constants of the shader; the prototype's by default.
     pub tuning: WavesTuning,
 }
@@ -309,6 +342,7 @@ impl Default for AbstractWaves {
             chroma: Chroma::Always,
             interactive: true,
             elastic: false,
+            touched: 0.0,
             tuning: m.tuning,
         }
     }
@@ -383,7 +417,13 @@ impl AbstractWaves {
             let p = env.resolve(p);
             return gradient_colors(&p).unwrap_or_else(|| spectrum_from_accent(p.average()));
         }
-        match self.palette.unwrap_or(WavesPalette::Veka) {
+        // Without a palette, Veka's colors, or those of the app's tint where it set one.
+        let own = if env.accent == Paint::from(Token::ButtonAccent) {
+            WavesPalette::Veka
+        } else {
+            WavesPalette::Accent
+        };
+        match self.palette.unwrap_or(own) {
             WavesPalette::Accent => spectrum_from_accent(env.resolve(&env.accent).average()),
             p => p.colors(),
         }
@@ -416,7 +456,7 @@ impl AbstractWaves {
             chroma: if self.chroma == Chroma::Always || env.working {
                 env.chroma_scale()
             } else {
-                0.0
+                env.chroma_scale() * self.touched.clamp(0.0, 1.0)
             },
             interactive: self.interactive,
             tuning: self.tuning,
@@ -1041,7 +1081,14 @@ mod tests {
             accent: Paint::Solid(Color::hex(0x30a6fa)),
             ..Default::default()
         };
-        let d = Material::abstract_waves().settings(&env);
+        let veka = Material::abstract_waves().settings(&Environment::default());
+        assert_eq!(veka.spectrum, WavesPalette::Veka.colors());
+        // A tint colors every surface, but one that asks for Veka's palette.
+        let tinted = Material::abstract_waves().settings(&env);
+        assert!(close(tinted.spectrum[1], Color::hex(0x30a6fa)));
+        let d = Material::abstract_waves()
+            .palette(WavesPalette::Veka)
+            .settings(&env);
         assert_eq!(d.spectrum, WavesPalette::Veka.colors());
         let s = Material::abstract_waves()
             .palette(WavesPalette::Accent)
@@ -1050,6 +1097,15 @@ mod tests {
         // The spread keeps the original's direction: a warmer and a cooler neighbour.
         assert_ne!(s.spectrum[0], s.spectrum[2]);
         assert_eq!(s.chroma, 1.0);
+    }
+
+    #[test]
+    fn a_yellow_accent_does_not_turn_green() {
+        for accent in [0xffcc00, 0xffd60a, 0xff9500] {
+            for c in spectrum_from_accent(Color::hex(accent)) {
+                assert!(c.r > c.g - 0.02, "{accent:06x}: {c:?}");
+            }
+        }
     }
 
     #[test]

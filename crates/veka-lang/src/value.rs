@@ -641,6 +641,9 @@ pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
                 "veil",
                 "clarity",
                 "lens",
+                "edgeRefraction",
+                "edgeWidth",
+                "foldLight",
             ];
             for x in a.iter() {
                 match x.0.as_deref() {
@@ -694,6 +697,9 @@ pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
                 ("veil", &mut t.veil),
                 ("clarity", &mut t.clarity),
                 ("lens", &mut t.lens),
+                ("edgeRefraction", &mut t.edge_refraction),
+                ("edgeWidth", &mut t.edge_width),
+                ("foldLight", &mut t.fold_light),
             ] {
                 set(label, f);
             }

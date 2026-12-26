@@ -601,6 +601,16 @@ impl Environment {
             .map(|t| p.color(&Paint::Token(t, veka_colora::Hierarchy::Primary)))
     }
 
+    /// The accent of a control's part (`TextFieldAccent`, `MenuAccent`…): the app's tint where it set one
+    /// (`.tint`), the theme's color otherwise.
+    pub fn accent_for(&self, token: Token) -> veka_foundation::Color {
+        if self.accent == Paint::from(Token::ButtonAccent) {
+            self.color(&token.into())
+        } else {
+            self.color(&self.accent)
+        }
+    }
+
     /// Whether the theme sets `token` itself.
     pub fn theme_sets(&self, token: &Token) -> bool {
         self.palette().sets(token)

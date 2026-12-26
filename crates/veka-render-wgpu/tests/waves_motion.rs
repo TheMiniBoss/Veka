@@ -138,6 +138,19 @@ fn lens_near(rects: &[veka::foundation::Rect], y: f32) -> Option<veka::foundatio
         .max_by(|a, b| a.width().total_cmp(&b.width()))
 }
 
+/// The selection of a segmented picker: the matter over its bar.
+fn selection(rects: &[veka::foundation::Rect], bar: veka::foundation::Rect) -> veka::foundation::Rect {
+    let over: Vec<_> = rects
+        .iter()
+        .copied()
+        .filter(|r| (r.center().y - bar.center().y).abs() < 14.0 && (r.width() - bar.width()).abs() > 0.5)
+        .collect();
+    let lens = lens_near(&over, bar.center().y).expect("a selection");
+    // Neutral and colored matter cross-fade in one place: never a second drop.
+    assert!(over.iter().all(|r| *r == lens), "{over:?}");
+    lens
+}
+
 #[test]
 fn a_dragged_knob_stretches_with_its_speed_then_squashes_and_settles() {
     let mut f = Film::new("slider", ColorScheme::Light);
@@ -205,13 +218,11 @@ fn a_chosen_segment_draws_the_selection_as_a_lens_that_travels_and_lands() {
     loop {
         let r = f.step(None);
         frames += 1;
-        match lens_near(&r, y) {
-            Some(l) => {
-                widest = widest.max(l.width());
-                tallest = tallest.max(l.height());
-            }
-            None if frames > 5 => break,
-            None => {}
+        let l = selection(&r, picker);
+        widest = widest.max(l.width());
+        tallest = tallest.max(l.height());
+        if frames > 5 && l.width() < seg && l.height() < picker.height() {
+            break;
         }
         assert!(frames < 200, "it lands and sinks back");
     }
@@ -232,6 +243,29 @@ fn a_chosen_segment_draws_the_selection_as_a_lens_that_travels_and_lands() {
     }
     f.up(Point::new(at(2.0).x - 140.0, y));
     f.idle(70);
+}
+
+#[test]
+fn the_selection_leaves_its_segment_for_the_one_that_is_held() {
+    let mut f = Film::new("tabs-held", ColorScheme::Light);
+    let picker = f.s.rects_of("Picker")[0];
+    let y = picker.center().y;
+    let seg = picker.width() / 3.0;
+    let at = |i: f32| Point::new(picker.x() + seg * (i + 0.5), y);
+    f.idle(8);
+    f.down(at(2.0));
+    // One drop, that comes under the pointer and waits there.
+    let held = selection(&f.idle(90), picker);
+    assert!((held.center().x - at(2.0).x).abs() < 2.0, "{held:?}");
+    // Dragged, it follows; it does not jump.
+    let mut last = held.center().x;
+    for i in 1..=20 {
+        let l = selection(&f.moved(Point::new(at(2.0).x - i as f32 * 4.0, y)), picker);
+        assert!((l.center().x - last).abs() < 16.0, "{l:?} after {last}");
+        last = l.center().x;
+    }
+    f.up(Point::new(at(2.0).x - 80.0, y));
+    f.idle(90);
 }
 
 fn buttons() -> impl View {

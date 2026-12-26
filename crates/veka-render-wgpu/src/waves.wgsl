@@ -115,13 +115,14 @@ var<private> s_pointer: vec2f;
 var<private> s_pressure: f32;
 var<private> s_pulse_origin: vec2f;
 var<private> s_pulse_age: f32;
-// The finer constants (`WavesTuning`): two records of the shapes buffer.
+// The finer constants (`WavesTuning`): three records of the shapes buffer.
 var<private> k_wave: vec4f;     // frequency, bend, fold height, fiber height
 var<private> k_relief: vec4f;   // fiber frequency, bezel height, bezel width, pressure
 var<private> k_pulse: vec4f;    // pulse strength, speed (pt/s), width (pt), decay (1/s)
 var<private> k_light: vec4f;    // reflection, reflection offset, shininess, specular
 var<private> k_paint: vec4f;    // rim, shadow, tint, veil
-var<private> k_more: vec4f;     // clarity, lens
+var<private> k_more: vec4f;     // clarity, lens, edge lens: reach (signed, pt), width (pt)
+var<private> k_fold: vec4f;     // fold light, edge lens on (1)
 
 // Signed distance to the surface's shapes, in points (`field` of the prototype; fusion included).
 fn w_field(p: vec2f) -> f32 {
@@ -150,14 +151,17 @@ fn w_fine(p: vec2f, ph: f32) -> f32 {
     return sin(ph * k_relief.x + 0.8 * sin((p.x * 0.055 - p.y * 0.035) * k));
 }
 
-// Height of the surface (`relief`).
-fn w_relief(p: vec2f) -> f32 {
-    let d = max(0.0, -w_field(p));
-    let edge = k_relief.y * (1.0 - exp(-d / k_relief.z));
+// Height of the rounded edge where the signed distance is `f`.
+fn w_bezel(f: f32) -> f32 {
+    return k_relief.y * (1.0 - exp(-max(0.0, -f) / k_relief.z));
+}
+
+// Height of the surface without its rounded edge (`relief` is the sum of the two).
+fn w_waves(p: vec2f) -> f32 {
     let ph = w_phase(p);
     let fold = pow(sin(ph) * 0.5 + 0.5, 2.4);
     let fine = w_fine(p, ph);
-    return edge + (k_wave.z * fold + k_wave.w * fine) * s_amplitude * s_intensity
+    return (k_wave.z * fold + k_wave.w * fine) * s_amplitude * s_intensity
         - s_pressure * 1.4 * k_relief.w * exp(-dot(p - s_pointer, p - s_pointer) / 1400.0);
 }
 
@@ -207,6 +211,7 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
     k_light = glass_shapes[tk + 1u].rect;
     k_paint = glass_shapes[tk + 1u].radii;
     k_more = glass_shapes[tk + 1u].kind;
+    k_fold = glass_shapes[tk + 2u].rect;
     let flags = u32(i.f2.w + 0.5);
     let interactive = (flags & 1u) != 0u;
     let focus_mode = (flags & 2u) != 0u;
@@ -252,10 +257,11 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
     if (!low) {
         fiber = pow(w_fine(p, ph) * 0.5 + 0.5, 13.0) * s_amplitude * s_intensity;
     }
-    let g = vec2f(
-        w_relief(p + vec2f(0.55, 0.0)) - w_relief(p - vec2f(0.55, 0.0)),
-        w_relief(p + vec2f(0.0, 0.55)) - w_relief(p - vec2f(0.0, 0.55)),
-    );
+    let dx = vec2f(0.55, 0.0);
+    let dy = vec2f(0.0, 0.55);
+    let around = vec4f(w_field(p + dx), w_field(p - dx), w_field(p + dy), w_field(p - dy));
+    let g_waves = vec2f(w_waves(p + dx) - w_waves(p - dx), w_waves(p + dy) - w_waves(p - dy));
+    let g = g_waves + vec2f(w_bezel(around.x) - w_bezel(around.y), w_bezel(around.z) - w_bezel(around.w));
     let n = normalize(vec3f(-g, 1.0));
     let l = normalize(vec3f(-0.48, -0.72, 1.0));
     let spec = pow(max(0.0, dot(n, normalize(l + vec3f(0.0, 0.0, 1.0)))), k_light.z);
@@ -266,10 +272,19 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
     // The steep bezel bends light very far at the very edge (a hundred points and more), and what it reads
     // from far around (the text of another row) shows as fragments along the rim. A bend past
     // `W_RIM_REACH` shows what is right outside that edge instead.
-    let bend = g * i.m2.x * s_intensity * (1.0 + lens * 0.32);
-    let shift = w_within(bend, W_RIM_REACH) - (p - center) * lens * 0.24;
+    // With an edge lens, the bezel only catches the light: the lens bends instead, the same on every surface,
+    // and the waves give way to it. The crests of the folds carry it farther, so the edge undulates too.
+    let lens_on = k_fold.y > 0.5;
+    let crest = pow(sin(ph) * 0.5 + 0.5, 3.0);
+    let near = clamp(1.0 - max(d, 0.0) / max(k_more.w, 1e-3), 0.0, 1.0);
+    let across = vec2f(around.x - around.y, around.z - around.w);
+    let outward = across / max(length(across), 1e-3);
+    let edge_shift = select(vec2f(0.0), outward * k_more.z * (0.45 + 1.1 * crest) * near * near, lens_on);
+    let g_bend = select(g, g_waves * (1.0 - near), lens_on);
+    let bend = g_bend * i.m2.x * s_intensity * (1.0 + lens * 0.32);
+    let shift = w_within(bend, W_RIM_REACH) + edge_shift - (p - center) * lens * 0.24;
     let leaves = smoothstep(W_RIM_REACH, 2.0 * W_RIM_REACH, length(bend));
-    let split = w_within(g * i.m2.y * chroma, W_RIM_SPLIT);
+    let split = w_within(g_bend * i.m2.y * chroma, W_RIM_SPLIT) + edge_shift * 0.1;
     let uu = clamp(p.x / max(i.f1.w, 1.0) + 0.12 * sin(ph * 0.6), 0.0, 1.0);
     let tint = mix(mix(i.ca.rgb, i.cb.rgb, smoothstep(0.0, 0.55, uu)), i.cc.rgb, smoothstep(0.43, 1.0, uu));
     let reflection = w_scene(p - w_within(g * k_light.y, W_RIM_REACH) + vec2f(-18.0, -22.0), s_scale, lf, i.region).rgb;
@@ -293,6 +308,16 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
     let seen = col;
     col = mix(col, neutral, clamp(k_paint.w + 0.08 * edge, 0.0, 1.0));
     col = mix(col, tint, clamp(chroma * k_paint.z * (0.03 + 0.13 * edge + 0.10 * ridge + 0.035 * fiber), 0.0, 1.0));
+    if (k_fold.x > 0.0) {
+        // The folds are seen by themselves: lit crests, deeper troughs, and a rim, in the color of the
+        // spectrum or in a neutral light. A flat surface has none.
+        let force = k_fold.x * clamp(s_amplitude * s_intensity / 0.9, 0.0, 1.0) * mix(0.6, 1.0, chroma);
+        let lit = mix(mix(vec3f(0.80, 0.82, 0.90), vec3f(1.0), light_mode), tint, chroma);
+        let deep = mix(mix(vec3f(0.05, 0.05, 0.09), vec3f(0.55, 0.57, 0.66), light_mode), tint * 0.55, chroma);
+        col = mix(col, deep, clamp(0.20 * sq(0.5 - 0.5 * sin(ph)) * force, 0.0, 1.0));
+        col = mix(col, lit, clamp(0.34 * crest * force, 0.0, 1.0));
+        col = mix(col, lit, clamp(0.45 * rim * force * min(highlight, 1.0), 0.0, 1.0));
+    }
     col *= 1.0 - shadow * k_paint.y;
     col += mix(vec3f(0.93, 0.92, 0.97), reflection, clamp(0.5 * k_light.x, 0.0, 1.0)) * spec
         * (0.065 + 0.16 * edge) * highlight * k_light.w;

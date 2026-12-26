@@ -22,9 +22,17 @@ use crate::primitive::PaintCx;
 use crate::tree::NodeId;
 use crate::views::material::{AbstractWaves, Chroma, paint_matter};
 
-/// The matter of controls: the material's look, still at rest, with the spectrum of the app's tint when
-/// it set one (`.tint`), Veka's otherwise.
+/// The matter of controls: the material's look at their size, still at rest, with the spectrum of the app's
+/// tint when it set one (`.tint`), Veka's otherwise. Its waves are smaller, so that a button shows whole
+/// folds, and they bend what is behind gently, so that its label reads.
 pub(crate) fn control_matter(env: &Environment) -> AbstractWaves {
+    let mut w = large_matter(env).wave_size(46.0).refraction(3.5).dispersion(2.4);
+    w.tuning.fiber_height = 0.05;
+    w
+}
+
+/// The matter of what opens over the window (menus, popovers, sheets): the material's own waves.
+fn large_matter(env: &Environment) -> AbstractWaves {
     let mut w = AbstractWaves::default().speed(0.0).intensity(0.55);
     if env.accent != Paint::from(Token::ButtonAccent) {
         w = w.spectrum(env.accent.clone());
@@ -81,6 +89,22 @@ pub(crate) fn grown(r: Rect, by: f32) -> Rect {
     r.inset(Insets::all(-by))
 }
 
+/// The shadow of a surface over the window: it fades out over `reach` points, with corners that open as it goes.
+/// A single larger rectangle would read as a second frame around the surface.
+fn soft_shadow(list: &mut veka_graphics::DrawList, r: Rect, radius: f32, reach: f32, opacity: f32) {
+    const STEPS: u8 = 8;
+    for i in 0..STEPS {
+        // Closer together near the surface, where the shadow is the darkest.
+        let t = f32::from(i + 1) / f32::from(STEPS);
+        let out = 0.5 + (reach - 0.5) * t * t;
+        list.fill(
+            Shape::RoundedRectangle(veka_graphics::CornerRadii::all(radius + out)),
+            grown(r, out),
+            Color::Black.with_alpha(0.022 * opacity),
+        );
+    }
+}
+
 /// The flat fill of a control's track.
 fn track_fill(env: &Environment) -> Color {
     let c = env.color(&Paint::from(Token::Fill));
@@ -133,12 +157,12 @@ fn knob(cx: &mut PaintCx<'_>, rect: Rect, rest_color: Color, matter: f32, waves:
     }
 }
 
-/// The matter of a knob being held: neutral, magnifying what is under it.
+/// The matter of a knob being held: in the colors of the spectrum, hardly magnifying what is under it.
 fn knob_matter(env: &Environment) -> AbstractWaves {
     control_matter(env)
-        .chroma(Chroma::Monochrome)
+        .chroma(Chroma::Always)
         .intensity(0.7)
-        .magnification(0.8)
+        .magnification(0.08)
 }
 
 /// A button's background in Abstract Waves. `press`: 0 at rest, 1 pressed, `hover`: the same
@@ -175,6 +199,8 @@ pub(crate) fn button(
         }
         _ => w.chroma(rest_chroma(&env)),
     };
+    // Neutral at rest, it takes its colors under the press.
+    w.touched = press.clamp(0.0, 1.0);
     w.intensity += 0.12 * hover + 0.35 * press;
     // The pressed button swells, as a drop being pushed.
     let r = grown(rect, 4.0 * press * t.grow);
@@ -196,6 +222,22 @@ pub(crate) fn button(
     if style != super::ButtonStyle::Prominent {
         edge(cx, shape, r, hover);
     }
+}
+
+/// Is the filled button of this environment too light for a white title (a yellow tint)? Only for the app's own
+/// tint: a theme chooses the color of its titles itself.
+pub(crate) fn light_fill(env: &Environment) -> bool {
+    if env.accent == Paint::from(Token::ButtonAccent) {
+        return false;
+    }
+    let fill = if env.waves_controls() {
+        let [a, b, _] = control_matter(env).resolve_spectrum(env);
+        a.mix(b, 0.5).mix(Color::Black, 0.12)
+    } else {
+        env.color(&env.accent)
+    };
+    let [r, g, b, _] = Color { a: 1.0, ..fill }.to_linear_premultiplied();
+    0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4
 }
 
 /// The light tone and the thin edge of a secondary button. Its matter is clear: on a plain window, only they
@@ -273,7 +315,7 @@ pub(crate) fn slider(cx: &mut PaintCx<'_>, track: Rect, x: f32, grow: f32, scale
         k,
         Color::White,
         grow.clamp(0.0, 1.0),
-        &knob_matter(&env).magnification(1.0),
+        &knob_matter(&env).magnification(0.1),
         &tu,
     );
 }
@@ -334,9 +376,23 @@ pub(crate) fn group_button(cx: &mut PaintCx<'_>, rect: Rect, press: f32) {
     paint_matter(cx, shape, r, &tuned(w, &tu));
 }
 
-/// A segmented picker in Abstract Waves: a flat capsule; the selection, white at rest, swells into a lens
-/// of matter bigger than the bar while it is touched or travels to the chosen segment, stretched by its
-/// speed and wobbling as it lands (see [`super::jelly`]), then sinks back flat.
+/// A choice of a picker or a line of a menu, under the pointer or the arrows: a drop of matter in the colors of
+/// the app over a light `tone`, whose waves stay gentle (`intensity`) so that the label reads.
+fn hover_matter(cx: &mut PaintCx<'_>, shape: Shape, r: Rect, tone: Color, intensity: f32, t: &Tune) {
+    let env = cx.env().clone();
+    cx.list().fill(shape, r, tone);
+    let w = control_matter(&env)
+        .chroma(Chroma::Always)
+        .intensity(intensity)
+        .highlight(0.8 * intensity)
+        .interactive(false);
+    paint_matter(cx, shape, r, &tuned(w, t));
+}
+
+/// A segmented picker in Abstract Waves: a capsule of neutral waves; the selection, a lighter drop, neutral at
+/// rest too, takes the colors of the app and swells into a lens bigger than the bar while it is touched or
+/// travels to the chosen segment, stretched by its speed and wobbling as it lands (see [`super::jelly`]), then
+/// sinks back in the bar.
 /// `shown`: where the selection is drawn (in segments), `target`: the chosen segment, `lift`: how much it
 /// is a lens (0 to 1, a little more during its bounce), `scale`: its stretch along the bar and across it.
 #[allow(clippy::too_many_arguments)]
@@ -355,18 +411,26 @@ pub(crate) fn segmented(
 ) {
     let env = cx.env().clone();
     let tu = tune(&env, ControlKind::SegmentedPicker);
-    cx.list()
-        .fill(capsule(&tu, bar), bar, based(track_fill(&env), &tu));
+    // The bar, as a button: neutral waves that bend what is behind.
+    let shape = capsule(&tu, bar);
+    cx.list().fill(shape, bar, based(track_fill(&env), &tu));
+    let ground = control_matter(&env).chroma(rest_chroma(&env));
+    paint_matter(
+        cx,
+        shape,
+        bar,
+        &tuned(ground, &tune(&env, ControlKind::MenuButton)),
+    );
+    edge(cx, shape, bar, 0.0);
     let fg = env.color(&env.foreground);
     if let Some(i) = hovered.filter(|&i| Some(i) != target && Some(i) != pressed) {
         let cell = Rect::new(bar.x() + w * i as f32, bar.y(), w, bar.height()).inset(Insets::all(2.0));
-        cx.list()
-            .fill(capsule(&tu, cell), cell, fg.with_alpha(fg.a * 0.05));
+        hover_matter(cx, capsule(&tu, cell), cell, fg.with_alpha(fg.a * 0.03), 0.3, &tu);
     }
     // A segment being pressed turns into matter under the pointer, before the selection comes to it.
     if let Some(i) = pressed.filter(|&i| Some(i) != target) {
         let cell = Rect::new(bar.x() + w * i as f32, bar.y(), w, bar.height()).inset(Insets::all(2.0));
-        let lens = knob_matter(&env).magnification(0.4).intensity(0.6);
+        let lens = knob_matter(&env).magnification(0.04).intensity(0.6);
         let r = grown(cell, tu.grow);
         paint_matter(cx, capsule(&tu, r), r, &tuned(lens, &tu));
     }
@@ -385,9 +449,23 @@ pub(crate) fn segmented(
     // The stretch turns around the pivot (see `jelly`): the lens trails behind and wobbles on that side.
     let (lx, lw) = super::jelly::deform(c.x, w0, sx, pivot);
     let lens = Rect::new(lx - lw * 0.5, c.y - lh * 0.5, lw, lh);
-    // Under a label: the window's background, as the classic look (white text stays readable in dark mode).
-    let rest = env.color(&Paint::from(Token::Background));
-    knob(cx, lens, rest, matter, &knob_matter(&env).magnification(0.6), &tu);
+    // Lighter than the bar in both appearances, and clear enough to show what its matter bends.
+    let light = env.color_scheme == veka_colora::ColorScheme::Light;
+    let rest = Color::White.with_alpha(if light { 0.72 } else { 0.26 });
+    knob(
+        cx,
+        lens,
+        rest,
+        matter,
+        &knob_matter(&env).magnification(0.06),
+        &tu,
+    );
+    // At rest it is the same matter, neutral: the colors come as it is touched.
+    if matter < 1.0 {
+        let mut still = control_matter(&env).chroma(rest_chroma(&env)).interactive(false);
+        still.opacity = 1.0 - matter;
+        paint_matter(cx, capsule(&tu, lens), lens, &tuned(still, &tu));
+    }
 }
 
 /// The button of a picker in menu style, in Abstract Waves: a capsule of matter, like a button.
@@ -395,6 +473,7 @@ pub(crate) fn menu_button(cx: &mut PaintCx<'_>, bar: Rect, active: bool, hovered
     let env = cx.env().clone();
     let tu = tune(&env, ControlKind::MenuButton);
     let mut w = control_matter(&env).chroma(rest_chroma(&env));
+    w.touched = f32::from(u8::from(active));
     w.intensity += if active {
         0.35
     } else if hovered {
@@ -431,7 +510,11 @@ fn morph_look(
         _ => 0.0,
     };
     veil = veil.with_alpha(veil.a.max(least));
-    let menu = tuned(menu_matter(env), &tu);
+    let mut menu = tuned(menu_matter(env), &tu);
+    if kind == ControlKind::Sheet {
+        // Bent at the edge, the dimmed window draws a second frame inside the sheet.
+        menu.tuning.edge_refraction = 0.0;
+    }
     let look = match morph {
         Some(m) if !m.fade_only => {
             let t = (m.progress / 0.6).clamp(0.0, 1.0);
@@ -443,7 +526,11 @@ fn morph_look(
     // At the start: the control's look, as `menu_button` draws it.
     let from = tune(env, ControlKind::MenuButton);
     let base = based(track_fill(env), &from);
-    let w = control_matter(env)
+    // The waves of the menu all along: waves that change size would sweep across it.
+    let calm = control_matter(env);
+    let mut w = large_matter(env)
+        .refraction(lerp(calm.refraction, menu.refraction))
+        .dispersion(lerp(calm.dispersion, menu.dispersion))
         .chroma(Chroma::Monochrome)
         .intensity(lerp(0.5 * from.intensity, menu.intensity))
         .highlight(lerp(from.highlight, menu.highlight))
@@ -453,6 +540,8 @@ fn morph_look(
             menu.blur,
         ))
         .interactive(false);
+    w.touched = menu.touched;
+    w.tuning.edge_refraction = menu.tuning.edge_refraction;
     (base.mix(veil, look), w, look)
 }
 
@@ -466,12 +555,16 @@ const READ_MIN_OPACITY: f32 = 0.94;
 /// The matter of menus and popovers: calm, and it blurs what it shows through, so what is behind does not
 /// read as a ghost under the rows (over a nearly opaque veil of the menu's color).
 fn menu_matter(env: &Environment) -> AbstractWaves {
-    control_matter(env)
+    let w = large_matter(env)
         .chroma(Chroma::Monochrome)
         .intensity(0.45)
         .highlight(0.6)
         .blur(10.0)
-        .interactive(false)
+        .interactive(false);
+    AbstractWaves {
+        touched: super::material::soft_color(env),
+        ..w
+    }
 }
 
 /// A drawn chevron (⌄) centered on `c`: crisp at any size, whatever the font has.
@@ -490,7 +583,7 @@ pub(crate) fn chevron(cx: &mut PaintCx<'_>, c: veka_foundation::Point, color: Co
 }
 
 /// The radius of a menu's corners in Abstract Waves.
-pub(crate) const MENU_RADIUS: f32 = 14.0;
+pub(crate) const MENU_RADIUS: f32 = super::corners::MEDIUM;
 
 /// A menu in Abstract Waves: a translucent surface of matter over a veil of the menu's color, so its rows
 /// stay readable on any window. When its control announced a morph, the surface grows out of the control
@@ -522,7 +615,6 @@ fn carried(kind: ControlKind, to: Rect, r: Rect) -> Option<veka_foundation::Tran
 
 /// A surface over the window (a menu, a popover, a sheet) with corners of `to_radius`: see [`menu`].
 fn surface(cx: &mut PaintCx<'_>, kind: ControlKind, rect: Rect, to_radius: f32, highlight: Option<Rect>) {
-    use veka_foundation::Color;
     use veka_graphics::{CornerRadii, DrawCommand};
     let env = cx.env().clone();
     let time = cx.list().waves.time;
@@ -548,11 +640,7 @@ fn surface(cx: &mut PaintCx<'_>, kind: ControlKind, rect: Rect, to_radius: f32, 
     }
     let shape = Shape::RoundedRectangle(CornerRadii::all(radius));
     let (veil, w, shadow) = morph_look(&env, kind, morph.as_ref());
-    // A soft shadow under the surface.
-    cx.list()
-        .fill(shape, grown(r, 6.0), Color::Black.with_alpha(0.06 * shadow));
-    cx.list()
-        .fill(shape, grown(r, 1.0), Color::Black.with_alpha(0.10 * shadow));
+    soft_shadow(cx.list(), r, radius, 12.0, shadow);
     cx.list().fill(shape, r, veil);
     paint_matter(cx, shape, r, &w);
     if content > 0.0 {
@@ -566,11 +654,14 @@ fn surface(cx: &mut PaintCx<'_>, kind: ControlKind, rect: Rect, to_radius: f32, 
         }
         let inside = cx.list().commands.len();
         if let Some(h) = highlight {
-            let mut a = env.color(&Paint::from(Token::MenuAccent));
+            let mut a = env.accent_for(Token::MenuAccent);
             if a.a == 0.0 {
                 a = env.color(&env.accent);
             }
-            cx.list().fill(Shape::Capsule, h, a.with_alpha(a.a * 0.22));
+            // As far from the menu's corners as from its sides.
+            let corner = super::corners::nested(to_radius, h.x() - rect.x(), h);
+            let row = Shape::RoundedRectangle(CornerRadii::all(corner));
+            hover_matter(cx, row, h, a.with_alpha(a.a * 0.24), 0.75, &tune(&env, kind));
         }
         cx.paint_children();
         // Kept for the way back, when the layer is gone.
@@ -662,10 +753,9 @@ fn ghost(
 pub(crate) fn tooltip(list: &mut veka_graphics::DrawList, env: &Environment, rect: Rect) {
     use veka_graphics::CornerRadii;
     let tu = tune(env, ControlKind::Tooltip);
-    let radius = ((rect.height() * 0.5).min(10.0) * tu.radius).min(rect.height() * 0.5);
+    let radius = (super::corners::SMALL * tu.radius).min(rect.height() * 0.5);
     let shape = Shape::RoundedRectangle(CornerRadii::all(radius));
-    list.fill(shape, grown(rect, 3.0), Color::Black.with_alpha(0.06));
-    list.fill(shape, grown(rect, 0.75), Color::Black.with_alpha(0.14));
+    soft_shadow(list, rect, radius, 6.0, 1.0);
     // However clear its matter is tuned, the text under it must not show through its own.
     let veil = env.color(&Paint::from(Token::WindowBackground));
     list.fill(shape, rect, veil.with_alpha(1.0));
@@ -745,7 +835,7 @@ pub(crate) fn by_control_style(
 pub(crate) fn field_radius(env: &Environment, rect: Rect) -> f32 {
     let half = rect.height() * 0.5;
     let one_line = rect.height() <= env.control_size.height() * 1.5;
-    let radius = if one_line { half } else { 10.0 };
+    let radius = if one_line { half } else { super::corners::SMALL };
     (radius * tune(env, ControlKind::TextField).radius).min(half)
 }
 
@@ -775,6 +865,11 @@ pub(crate) fn field(cx: &mut PaintCx<'_>, rect: Rect, focused: bool, ring: f32, 
             .magnification(0.0)
             .highlight(0.45)
             .interactive(false);
+        // The colors come with the ring.
+        let w = AbstractWaves {
+            touched: ring.clamp(0.0, 1.0),
+            ..w
+        };
         paint_matter(cx, shape, rect, &tuned(w, &tu));
     } else {
         cx.list().fill(shape, rect, fill);
@@ -844,7 +939,7 @@ pub(crate) fn scroll_thumb(cx: &mut PaintCx<'_>, thumb: Rect, color: Color, grab
         let env = cx.env().clone();
         let tu = tune(&env, ControlKind::ScrollBar);
         let r = grown(thumb, 1.5 * tu.grow);
-        knob(cx, r, color, 1.0, &knob_matter(&env).magnification(0.3), &tu);
+        knob(cx, r, color, 1.0, &knob_matter(&env).magnification(0.03), &tu);
         cx.list()
             .fill(capsule(&tu, r), r, spectrum_fill(&env, (0.55 * tu.base).min(1.0)));
     } else {
@@ -857,7 +952,7 @@ pub(crate) fn scroll_thumb(cx: &mut PaintCx<'_>, thumb: Rect, color: Color, grab
 }
 
 /// The radius of a sheet's corners in Abstract Waves.
-pub(crate) const SHEET_RADIUS: f32 = 18.0;
+pub(crate) const SHEET_RADIUS: f32 = super::corners::LARGE;
 
 /// A sheet in Abstract Waves: the window dims, and the sheet, a surface of matter over the window's
 /// color, grows out of the view that presented it (see [`super::morph`]); its content comes once it is
@@ -874,8 +969,11 @@ pub(crate) fn sheet(cx: &mut PaintCx<'_>, window: Rect, panel: Rect) {
 pub(crate) fn drop_body(cx: &mut PaintCx<'_>, shape: Shape, r: Rect, opacity: f32) {
     let veil = cx.env().color(&Paint::from(Token::WindowBackground));
     let list = cx.list();
-    list.fill(shape, grown(r, 6.0), Color::Black.with_alpha(0.06 * opacity));
-    list.fill(shape, grown(r, 1.0), Color::Black.with_alpha(0.10 * opacity));
+    let radius = match shape {
+        Shape::RoundedRectangle(c) => c.top_left,
+        _ => super::corners::fit(f32::INFINITY, r),
+    };
+    soft_shadow(list, r, radius, 12.0, opacity);
     list.fill(shape, r, veil.with_alpha(veil.a * 0.85 * opacity));
 }
 
@@ -994,7 +1092,7 @@ pub(crate) fn window_caption(cx: &mut PaintCx<'_>, rect: Rect, close: bool, hove
                 .spectrum(red)
                 .intensity(0.6)
         } else {
-            control_matter(&env).chroma(Chroma::Monochrome).intensity(0.6)
+            control_matter(&env).chroma(Chroma::Always).intensity(0.6)
         };
         let w = AbstractWaves {
             opacity: press.min(1.0),

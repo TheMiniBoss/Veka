@@ -448,7 +448,7 @@ fn view(block: &Block) -> Element {
                 .frame_alignment(Alignment2D::LEADING)
                 .padding(12)
                 .background(Token::Fill)
-                .corner_radius(10.0)
+                .corner_radius(super::corners::SMALL)
         }
         Block::Quote {
             callout: None,
@@ -517,7 +517,7 @@ fn code(samples: Rc<Vec<Sample>>) -> Element {
         )
         .padding(12)
         .background(Token::Fill)
-        .corner_radius(10.0)
+        .corner_radius(super::corners::SMALL)
     })
 }
 

@@ -159,9 +159,34 @@ pub struct WavesTuning {
     pub clarity: f32,
     /// Strength of the lens of a magnifying surface (1).
     pub lens: f32,
+    /// How far the edge bends what is beside it, in points, the same for every surface whatever its relief,
+    /// its refraction or its opacity (0: no lens of its own). A large surface brings in what is right
+    /// outside it; a small one (a button, a knob) bends its own inside, so that it keeps its shape.
+    pub edge_refraction: f32,
+    /// Width of that lens, in points (11; narrower on a small surface).
+    pub edge_width: f32,
+    /// How much the folds are seen by themselves, and not only by what they bend (0).
+    pub fold_light: f32,
 }
 
+/// Under this half-height (points) a surface is small: its edge bends its inside. Above the second, it
+/// brings in what is outside. In between (a menu growing out of its button) the lens turns over.
+const EDGE_TURNS: (f32, f32) = (22.0, 32.0);
+
 impl WavesTuning {
+    /// The edge lens of a surface whose smallest shape is `half` points from edge to center: how far it
+    /// reads at the very edge (outward when positive) and its width, in points.
+    pub fn edge_lens(&self, half: f32) -> (f32, f32) {
+        let width = self.edge_width.max(0.1).min((0.6 * half).max(0.1));
+        let (from, to) = EDGE_TURNS;
+        let t = ((half - from) / (to - from)).clamp(0.0, 1.0);
+        let turn = 2.0 * t * t * (3.0 - 2.0 * t) - 1.0;
+        (
+            self.edge_refraction * turn * width / self.edge_width.max(0.1),
+            width,
+        )
+    }
+
     /// The constants of the Flow 6.0 prototype.
     pub const V6: Self = Self {
         frequency: 1.0,
@@ -186,6 +211,9 @@ impl WavesTuning {
         veil: 0.10,
         clarity: 0.0,
         lens: 1.0,
+        edge_refraction: 0.0,
+        edge_width: 11.0,
+        fold_light: 0.0,
     };
 }
 
@@ -215,6 +243,9 @@ impl Default for WavesTuning {
             veil: 0.094,
             clarity: 0.0,
             lens: 4.0,
+            edge_refraction: 9.0,
+            edge_width: 11.0,
+            fold_light: 1.0,
         }
     }
 }
@@ -264,6 +295,7 @@ impl AbstractWavesMaterial {
             + 28.5
             + 0.12 * size * lens
             + self.blur.max(0.0) * 2.0
+            + t.edge_refraction.abs() * 1.6
     }
 }
 

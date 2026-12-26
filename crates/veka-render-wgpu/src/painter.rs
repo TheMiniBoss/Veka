@@ -1769,9 +1769,16 @@ impl Painter {
                             let veka_graphics::MaterialKind::AbstractWaves(w) = &m.kind else {
                                 continue;
                             };
-                            // The finer constants follow the shapes, in two records of the same buffer.
+                            // The finer constants follow the shapes, in three records of the same buffer.
                             let tuning = self.glass_shapes.len();
                             let k = &w.tuning;
+                            // The edge lens follows the smallest shape, in window points.
+                            let half = glass_shapes
+                                .iter()
+                                .map(|g| 0.5 * g.rect.width().min(g.rect.height()))
+                                .fold(f32::MAX, f32::min);
+                            let per_point = (t.a * t.d - t.b * t.c).abs().sqrt();
+                            let (edge_reach, edge_width) = k.edge_lens(half * per_point);
                             self.glass_shapes.push(GlassShapeGpu {
                                 rect: [k.frequency, k.bend, k.fold_height, k.fiber_height],
                                 radii: [
@@ -1790,7 +1797,17 @@ impl Painter {
                                     k.specular,
                                 ],
                                 radii: [k.rim, k.shadow, k.tint, k.veil],
-                                kind: [k.clarity.clamp(0.0, 1.0), k.lens, 0.0, 0.0],
+                                kind: [k.clarity.clamp(0.0, 1.0), k.lens, edge_reach, edge_width],
+                            });
+                            self.glass_shapes.push(GlassShapeGpu {
+                                rect: [
+                                    k.fold_light.max(0.0),
+                                    if k.edge_refraction != 0.0 { 1.0 } else { 0.0 },
+                                    0.0,
+                                    0.0,
+                                ],
+                                radii: [0.0; 4],
+                                kind: [0.0; 4],
                             });
                             let field = &list.waves;
                             let pointer = list.pointer.unwrap_or(veka_foundation::Point::new(-1e5, -1e5));

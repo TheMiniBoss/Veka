@@ -4,10 +4,6 @@
       "dark": "#0A84FFFF",
       "light": "#007AFFFF"
     },
-    "Background": {
-      "dark": "#000000FF",
-      "light": "#FFFFFFFF"
-    },
     "Control/Field": {
       "dark": "#78788037",
       "light": "#78788019"
@@ -24,17 +20,17 @@
       "dark": "#00000014",
       "light": "#0000000E"
     },
-    "Control/Menu background": {
-      "dark": "#1C1C1EFB",
-      "light": "#F2F2F72F"
-    },
-    "Control/Menu edge": {
-      "dark": "#00000010",
-      "light": "#0000000C"
-    },
     "Control/Menu shadow": {
-      "dark": "#0000000A",
-      "light": "#00000007"
+      "dark": "#00000004",
+      "light": "#00000002"
+    },
+    "Control/Off edge": {
+      "dark": "#FFFFFF8A",
+      "light": "#0000002C"
+    },
+    "Control/Off tone": {
+      "dark": "#FFFFFF35",
+      "light": "#0000000C"
     },
     "Control/Shape 2": {
       "dark": "#FFFFFF24",
@@ -47,6 +43,14 @@
     "Control/Shape 4": {
       "dark": "#FFFFFFD6",
       "light": "#0000006A"
+    },
+    "Control/Shape 6": {
+      "dark": "#FFFFFF7F",
+      "light": "#FFFFFFB9"
+    },
+    "Control/Shape 9": {
+      "dark": "#1C1C1EFB",
+      "light": "#F2F2F72F"
     },
     "Control/Tint": {
       "dark": "#096AE0FF",
@@ -122,7 +126,7 @@
             16.0,
             16.0
           ],
-          "settings": "0d2f530c1082dc02",
+          "settings": "6bc41ad58064279c",
           "type": "material",
           "w": 78.49,
           "x": 0.0,
@@ -237,7 +241,7 @@
             16.0,
             16.0
           ],
-          "settings": "e88863da86339a9c",
+          "settings": "6c20dea9137e7232",
           "type": "material",
           "w": 78.49,
           "x": 0.0,
@@ -301,6 +305,41 @@
             12.0,
             12.0
           ],
+          "type": "rect",
+          "w": 48.0,
+          "x": 212.0,
+          "y": 0.0
+        },
+        {
+          "fill": {
+            "color": "Control/Off tone"
+          },
+          "h": 24.0,
+          "name": "Off tone",
+          "radius": [
+            12.0,
+            12.0,
+            12.0,
+            12.0
+          ],
+          "type": "rect",
+          "w": 48.0,
+          "x": 212.0,
+          "y": 0.0
+        },
+        {
+          "h": 24.0,
+          "name": "Off edge",
+          "radius": [
+            12.0,
+            12.0,
+            12.0,
+            12.0
+          ],
+          "stroke": {
+            "color": "Control/Off edge"
+          },
+          "strokeWidth": 1.0,
           "type": "rect",
           "w": 48.0,
           "x": 212.0,
@@ -766,11 +805,65 @@
           "y": 0.0
         },
         {
+          "h": 32.0,
+          "image": {
+            "dark": "segmented-picker-waves-dark.png",
+            "light": "segmented-picker-waves-light.png"
+          },
+          "name": "Waves",
+          "radius": [
+            16.0,
+            16.0,
+            16.0,
+            16.0
+          ],
+          "settings": "6bc41ad58064279c",
+          "type": "material",
+          "w": 201.54,
+          "x": 118.46,
+          "y": 0.0
+        },
+        {
+          "fill": {
+            "color": "Control/Shape 2"
+          },
+          "h": 32.0,
+          "name": "Selection shadow",
+          "radius": [
+            16.0,
+            16.0,
+            16.0,
+            16.0
+          ],
+          "type": "rect",
+          "w": 201.54,
+          "x": 118.46,
+          "y": 0.0
+        },
+        {
+          "h": 32.0,
+          "name": "Selection edge",
+          "radius": [
+            16.0,
+            16.0,
+            16.0,
+            16.0
+          ],
+          "stroke": {
+            "color": "Control/Shape 3"
+          },
+          "strokeWidth": 1.0,
+          "type": "rect",
+          "w": 201.54,
+          "x": 118.46,
+          "y": 0.0
+        },
+        {
           "fill": {
             "color": "Control/Knob shadow"
           },
           "h": 30.0,
-          "name": "Selection shadow",
+          "name": "Selection",
           "radius": [
             15.0,
             15.0,
@@ -787,7 +880,7 @@
             "color": "Control/Knob edge"
           },
           "h": 29.5,
-          "name": "Selection edge",
+          "name": "Shape 5",
           "radius": [
             14.75,
             14.75,
@@ -801,10 +894,10 @@
         },
         {
           "fill": {
-            "color": "Background"
+            "color": "Control/Shape 6"
           },
           "h": 28.0,
-          "name": "Selection",
+          "name": "Shape 6",
           "radius": [
             14.0,
             14.0,
@@ -812,6 +905,25 @@
             14.0
           ],
           "type": "rect",
+          "w": 63.18,
+          "x": 120.46,
+          "y": 2.0
+        },
+        {
+          "h": 28.0,
+          "image": {
+            "dark": "segmented-picker-waves-2-dark.png",
+            "light": "segmented-picker-waves-2-light.png"
+          },
+          "name": "Waves 2",
+          "radius": [
+            14.0,
+            14.0,
+            14.0,
+            14.0
+          ],
+          "settings": "dbddf2f23ef68610",
+          "type": "material",
           "w": 63.18,
           "x": 120.46,
           "y": 2.0
@@ -952,7 +1064,7 @@
             16.0,
             16.0
           ],
-          "settings": "0d2f530c1082dc02",
+          "settings": "6bc41ad58064279c",
           "type": "material",
           "w": 94.01,
           "x": 0.0,
@@ -1033,47 +1145,149 @@
           "fill": {
             "color": "Control/Menu shadow"
           },
-          "h": 112.2,
+          "h": 101.56,
           "name": "Menu shadow",
           "radius": [
-            14.0,
-            14.0,
-            14.0,
-            14.0
+            12.68,
+            12.68,
+            12.68,
+            12.68
           ],
           "type": "rect",
-          "w": 106.01,
-          "x": -6.0,
-          "y": -6.0
+          "w": 95.37,
+          "x": -0.68,
+          "y": -0.68
         },
         {
           "fill": {
-            "color": "Control/Menu edge"
+            "color": "Control/Menu shadow"
           },
-          "h": 102.2,
+          "h": 102.64,
           "name": "Menu edge",
           "radius": [
-            14.0,
-            14.0,
-            14.0,
-            14.0
+            13.22,
+            13.22,
+            13.22,
+            13.22
           ],
           "type": "rect",
-          "w": 96.01,
-          "x": -1.0,
-          "y": -1.0
+          "w": 96.45,
+          "x": -1.22,
+          "y": -1.22
         },
         {
           "fill": {
-            "color": "Control/Menu background"
+            "color": "Control/Menu shadow"
           },
-          "h": 100.2,
+          "h": 104.43,
           "name": "Menu background",
           "radius": [
-            14.0,
-            14.0,
-            14.0,
-            14.0
+            14.12,
+            14.12,
+            14.12,
+            14.12
+          ],
+          "type": "rect",
+          "w": 98.24,
+          "x": -2.12,
+          "y": -2.12
+        },
+        {
+          "fill": {
+            "color": "Control/Menu shadow"
+          },
+          "h": 106.95,
+          "name": "Divider",
+          "radius": [
+            15.38,
+            15.38,
+            15.38,
+            15.38
+          ],
+          "type": "rect",
+          "w": 100.76,
+          "x": -3.38,
+          "y": -3.38
+        },
+        {
+          "fill": {
+            "color": "Control/Menu shadow"
+          },
+          "h": 110.18,
+          "name": "Shape 5",
+          "radius": [
+            16.99,
+            16.99,
+            16.99,
+            16.99
+          ],
+          "type": "rect",
+          "w": 103.99,
+          "x": -4.99,
+          "y": -4.99
+        },
+        {
+          "fill": {
+            "color": "Control/Menu shadow"
+          },
+          "h": 114.14,
+          "name": "Shape 6",
+          "radius": [
+            18.97,
+            18.97,
+            18.97,
+            18.97
+          ],
+          "type": "rect",
+          "w": 107.95,
+          "x": -6.97,
+          "y": -6.97
+        },
+        {
+          "fill": {
+            "color": "Control/Menu shadow"
+          },
+          "h": 118.81,
+          "name": "Shape 7",
+          "radius": [
+            21.3,
+            21.3,
+            21.3,
+            21.3
+          ],
+          "type": "rect",
+          "w": 112.62,
+          "x": -9.3,
+          "y": -9.3
+        },
+        {
+          "fill": {
+            "color": "Control/Menu shadow"
+          },
+          "h": 124.2,
+          "name": "Shape 8",
+          "radius": [
+            24.0,
+            24.0,
+            24.0,
+            24.0
+          ],
+          "type": "rect",
+          "w": 118.01,
+          "x": -12.0,
+          "y": -12.0
+        },
+        {
+          "fill": {
+            "color": "Control/Shape 9"
+          },
+          "h": 100.2,
+          "name": "Shape 9",
+          "radius": [
+            12.0,
+            12.0,
+            12.0,
+            12.0
           ],
           "type": "rect",
           "w": 94.01,
@@ -1088,12 +1302,12 @@
           },
           "name": "Waves",
           "radius": [
-            14.0,
-            14.0,
-            14.0,
-            14.0
+            12.0,
+            12.0,
+            12.0,
+            12.0
           ],
-          "settings": "81742030e14f1764",
+          "settings": "a39e80cc28587a02",
           "type": "material",
           "w": 94.01,
           "x": 0.0,
@@ -1132,7 +1346,7 @@
             "color": "Separator"
           },
           "h": 1.0,
-          "name": "Divider",
+          "name": "Shape 10",
           "radius": [
             0.0,
             0.0,
@@ -1180,7 +1394,7 @@
             16.0,
             16.0
           ],
-          "settings": "6a882fccbe6e501c",
+          "settings": "8028a2cfd431d582",
           "type": "material",
           "w": 240.0,
           "x": 0.0,
@@ -1243,6 +1457,6 @@
     "spacing/xxs": 2.0
   },
   "schema": 1,
-  "shader": "30070a73b7fd459b",
-  "shaderPort": "30070a73b7fd459b"
+  "shader": "cb4df1fac980e8ce",
+  "shaderPort": "cb4df1fac980e8ce"
 }

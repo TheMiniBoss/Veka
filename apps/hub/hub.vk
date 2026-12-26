@@ -382,8 +382,8 @@ view ProjectCard {
         }
         .padding(.medium)
     }
-    .cornerRadius(18)
-    .material(.abstractWaves(chroma: .monochrome, speed: 0, refraction: 0, cornerRadius: 18, elastic: true))
+    .cornerRadius(.large)
+    .material(.abstractWaves(chroma: .monochrome, speed: 0, refraction: 0, cornerRadius: 16, elastic: true))
     .help(project.path)
     .scaleEffect(project.opening ? 1.03 : 1)
     .animation(.bouncy, value: project.opening)
