@@ -29,9 +29,9 @@ func isPicture(path: String) -> Bool {
     type == "png" || type == "jpg" || type == "jpeg" || type == "gif" || type == "webp" || type == "svg" || type == "bmp"
 }
 
-// The accent as a symbol on the selection of a picker: lighter in dark mode, where the selection is gray.
+// The accent as a symbol on the selection of a picker: lighter in dark mode.
 theme EditorColors {
-    Editor.Chosen: #007AFF / #7CD0FF;
+    Editor.Chosen: #007AFF / #5AB8FF;
 }
 
 // A capsule of the toolbar: a few controls that belong together.

@@ -388,7 +388,7 @@ fn a_screen_reader_chooses_a_row_of_a_selectable_list() {
 }
 
 /// A picker of symbols, as the tabs of a toolbar: each one is named by its `Label`, the whole segment is its
-/// button, and the bar is as tight as buttons that hold only an icon.
+/// button, wider than high: the selection keeps clear space on both sides of the symbol.
 #[test]
 fn a_picker_of_symbols_names_its_choices() {
     let mut s = surface(component(|| {
@@ -405,7 +405,7 @@ fn a_picker_of_symbols_names_its_choices() {
         (Role::RadioButton, Some(Toggled::False))
     );
     let b = node.bounds().unwrap();
-    assert_eq!((b.x1 - b.x0, b.y1 - b.y0), (32.0, 32.0));
+    assert_eq!((b.x1 - b.x0, b.y1 - b.y0), (46.0, 32.0));
     ask(&mut s, code, Action::Click, None);
     assert_eq!(find(&s, "Code").1.toggled(), Some(Toggled::True));
 }

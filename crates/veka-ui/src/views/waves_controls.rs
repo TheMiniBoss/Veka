@@ -406,6 +406,8 @@ fn hover_matter(cx: &mut PaintCx<'_>, shape: Shape, r: Rect, tone: Color, intens
 /// sinks back in the bar.
 /// `shown`: where the selection is drawn (in segments), `target`: the chosen segment, `lift`: how much it
 /// is a lens (0 to 1, a little more during its bounce), `scale`: its stretch along the bar and across it.
+/// `icons`: the segments hold only symbols; in dark mode the selection is then darker than the bar, not
+/// lighter, so that a symbol in color stands out on it.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn segmented(
     cx: &mut PaintCx<'_>,
@@ -419,6 +421,7 @@ pub(crate) fn segmented(
     lift: f32,
     scale: (f32, f32),
     pivot: f32,
+    icons: bool,
 ) {
     let env = cx.env().clone();
     let tu = tune(&env, ControlKind::SegmentedPicker);
@@ -460,9 +463,15 @@ pub(crate) fn segmented(
     // The stretch turns around the pivot (see `jelly`): the lens trails behind and wobbles on that side.
     let (lx, lw) = super::jelly::deform(c.x, w0, sx, pivot);
     let lens = Rect::new(lx - lw * 0.5, c.y - lh * 0.5, lw, lh);
-    // Lighter than the bar in both appearances, and clear enough to show what its matter bends.
+    // Lighter than the bar, and clear enough to show what its matter bends. Under a symbol in dark mode, dark:
+    // on a gray selection, no accent has enough contrast.
     let light = env.color_scheme == veka_colora::ColorScheme::Light;
-    let rest = Color::White.with_alpha(if light { 0.72 } else { 0.26 });
+    let deep = icons && !light;
+    let rest = if deep {
+        Color::Black.with_alpha(0.6)
+    } else {
+        Color::White.with_alpha(if light { 0.72 } else { 0.26 })
+    };
     knob(
         cx,
         lens,
@@ -474,7 +483,7 @@ pub(crate) fn segmented(
     // At rest it is the same matter, neutral: the colors come as it is touched.
     if matter < 1.0 {
         let mut still = control_matter(&env).chroma(rest_chroma(&env)).interactive(false);
-        still.opacity = 1.0 - matter;
+        still.opacity = (1.0 - matter) * if deep { 0.7 } else { 1.0 };
         paint_matter(cx, capsule(&tu, lens), lens, &tuned(still, &tu));
     }
 }

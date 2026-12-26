@@ -1468,6 +1468,9 @@ impl Primitive for SegmentPrim {
     }
 }
 
+/// The width of a segment that holds only a symbol, for a height of 1.
+const ICON_SEGMENT: f32 = 1.45;
+
 impl PickerPrim {
     fn paint_now(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         // Right to left, the matter is drawn mirrored (the texts are already placed so); `bar` is the
@@ -1614,9 +1617,11 @@ impl PickerPrim {
                     (0.0, (1.0, 1.0), 0.0)
                 }
             };
+            let choices = &cx.children()[1..cx.children().len() - 2];
+            let icons = !choices.is_empty() && choices.iter().all(|&c| super::button::is_icon(cx.tree, c));
             let mirrored = rtl_mirror(cx, rect);
             super::waves_controls::segmented(
-                cx, bar, w, shown, cur, hovered, pressed, dragging, lift, scale, pivot,
+                cx, bar, w, shown, cur, hovered, pressed, dragging, lift, scale, pivot, icons,
             );
             rtl_unmirror(cx, mirrored);
             let ch = cx.children();
@@ -1716,7 +1721,12 @@ impl PickerPrim {
         match self.style {
             PickerStyle::Segmented => {
                 let segment = w + 2.0 * margin;
-                let segment = if icons { segment.max(height) } else { segment };
+                // Wider than high: the selection keeps clear space on both sides of a symbol.
+                let segment = if icons {
+                    segment.max((height * ICON_SEGMENT).round())
+                } else {
+                    segment
+                };
                 Size::new(segment * choices.len() as f32, height)
             }
             PickerStyle::Menu => {
