@@ -14,7 +14,7 @@ the editor still brings everything the editor needs.
 | Veka Editor | `VekaEditor`, `VekaPlayer`, the `veka` command, the plugins shipped with Veka | `Editors/<version>/` |
 | Veka command | the `veka` command (`.vk` apps, checks, translations, MCP server) and the plugins shipped with Veka | `CLI/<version>/` |
 | C and C++ SDK | `include/`, `lib/`, `cmake/`, `examples/` (also what C#, Unreal and Unity use) | `SDK/<version>/` |
-| Rust | nothing to download: one line in `Cargo.toml`, on the tag of a Release | Cargo's own folders |
+| Rust | nothing to download: **Install…** adds one line to the app's `Cargo.toml`, on the tag of a Release | Cargo's own folders |
 
 Each part keeps its versions side by side, like the editor, and `current` points to the newest one.
 

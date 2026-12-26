@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.124.1: Veka adds itself to a Rust app
+### Changed
+- In the settings of Veka, **Install…** beside Rust asks for the folder of an app and adds Veka to its `Cargo.toml`,
+  on the latest Release. An app that has Veka already moves to that Release. The line can still be copied.
+- An open sheet or alert keeps the keyboard: Tab goes round inside it, and what is behind takes neither the keys nor
+  their shortcuts. Closed, the view that had the focus has it again.
+
 ## 0.124.0: A simpler hub, Icon Creator and Symbols
 ### Added
 - Veka: at first launch, the editor is offered and never required: **Install Veka Editor**, or **Continue without the
