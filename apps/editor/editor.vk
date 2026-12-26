@@ -2161,11 +2161,17 @@ if codeErrors.count > 0 {
                                 .font(.footnote)
                                 .foregroundStyle(.Foreground.secondary)
                         } else {
-                            Picker("Screen", selection: $stepTarget) {
-                                Text("Choose…").tag("")
-                                ForEach(screens) { sc in
-                                    Text(sc.name).tag(sc.name)
+                            // Under its name, and a menu whatever the number of choices: a row of them is wider than the panel.
+                            VStack(alignment: .leading, spacing: .xxs) {
+                                Text("Screen").font(.caption).foregroundStyle(.Foreground.secondary)
+                                Picker("", selection: $stepTarget) {
+                                    Text("Choose…").tag("")
+                                    ForEach(screens) { sc in
+                                        Text(sc.name).tag(sc.name)
+                                    }
                                 }
+                                .pickerStyle(.menu)
+                                .accessibilityLabel("Screen")
                             }
                         }
                     } else if stepKind != "link" {
@@ -2174,16 +2180,21 @@ if codeErrors.count > 0 {
                                 .font(.footnote)
                                 .foregroundStyle(.Foreground.secondary)
                         } else {
-                            Picker("Value", selection: $stepTarget) {
-                                Text("Choose…").tag("")
-                                ForEach(stepTargets) { v in
-                                    Text(v.name).tag(v.name)
+                            VStack(alignment: .leading, spacing: .xxs) {
+                                Text("Value").font(.caption).foregroundStyle(.Foreground.secondary)
+                                Picker("", selection: $stepTarget) {
+                                    Text("Choose…").tag("")
+                                    ForEach(stepTargets) { v in
+                                        Text(v.name).tag(v.name)
+                                    }
                                 }
+                                .pickerStyle(.menu)
+                                .accessibilityLabel("Value")
                             }
                         }
                     }
                     if stepKind == "set" || stepKind == "add" || stepKind == "push" || stepKind == "link" {
-                        TextField(stepKind == "push" ? "Page" : stepKind == "link" ? "https://example.com" : stepKind == "add" ? "Amount" : stepTargetKind == "bool" ? "true or false" : "New value", text: $stepValue)
+                        TextField(stepKind == "push" ? String(localized: "Page") : stepKind == "link" ? "https://example.com" : stepKind == "add" ? String(localized: "Amount") : stepTargetKind == "bool" ? "true or false" : String(localized: "New value"), text: $stepValue)
                     }
                     if stepError != "" {
                         Text(stepError).font(.footnote).foregroundStyle(.Danger)
@@ -2312,6 +2323,8 @@ if codeErrors.count > 0 {
                 }
             }
         }
+        // A row too wide, such as a very long name, goes past the end: centered, it would cut both sides.
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.medium)
     }
 }
