@@ -177,7 +177,7 @@ Button("Save") { save() }.buttonStyle(.prominent)
 | `Toggle` | Flat track, the spectrum's gradient when on; white knob | The knob turns into colored matter and stretches |
 | `Slider` | Flat rail, filled with the spectrum's gradient; white knob | The knob becomes colored matter and swells |
 | `Stepper` | Flat capsule | The held half turns into colored matter |
-| `Picker` (segmented) | Flat capsule, the selection under its label | The selection turns into matter while it slides, stretched toward the chosen segment |
+| `Picker` (segmented) | A capsule of neutral waves, the selection a lighter drop under its label | The selection takes the colors of the app and swells while it is held or slides, stretched toward the chosen segment |
 | `Picker` (menu) | A capsule of matter | More relief |
 | `TextField`, `SecureField`, `TextEditor` | A flat, rounded well, a hairline around it | With the focus: a thin pane of calm, colored matter over the field's color, a ring of the spectrum around it |
 | `TabView` | The tabs are a segmented capsule, centered over the content | As the segmented `Picker` |

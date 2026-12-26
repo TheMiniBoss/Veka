@@ -379,9 +379,10 @@ fn hover_matter(cx: &mut PaintCx<'_>, shape: Shape, r: Rect, tone: Color, intens
     paint_matter(cx, shape, r, &tuned(w, t));
 }
 
-/// A segmented picker in Abstract Waves: a flat capsule; the selection, white at rest, swells into a lens
-/// of matter bigger than the bar while it is touched or travels to the chosen segment, stretched by its
-/// speed and wobbling as it lands (see [`super::jelly`]), then sinks back flat.
+/// A segmented picker in Abstract Waves: a capsule of neutral waves; the selection, a lighter drop, neutral at
+/// rest too, takes the colors of the app and swells into a lens bigger than the bar while it is touched or
+/// travels to the chosen segment, stretched by its speed and wobbling as it lands (see [`super::jelly`]), then
+/// sinks back in the bar.
 /// `shown`: where the selection is drawn (in segments), `target`: the chosen segment, `lift`: how much it
 /// is a lens (0 to 1, a little more during its bounce), `scale`: its stretch along the bar and across it.
 #[allow(clippy::too_many_arguments)]
@@ -400,8 +401,17 @@ pub(crate) fn segmented(
 ) {
     let env = cx.env().clone();
     let tu = tune(&env, ControlKind::SegmentedPicker);
-    cx.list()
-        .fill(capsule(&tu, bar), bar, based(track_fill(&env), &tu));
+    // The bar, as a button: neutral waves that bend what is behind.
+    let shape = capsule(&tu, bar);
+    cx.list().fill(shape, bar, based(track_fill(&env), &tu));
+    let ground = control_matter(&env).chroma(rest_chroma(&env));
+    paint_matter(
+        cx,
+        shape,
+        bar,
+        &tuned(ground, &tune(&env, ControlKind::MenuButton)),
+    );
+    edge(cx, shape, bar, 0.0);
     let fg = env.color(&env.foreground);
     if let Some(i) = hovered.filter(|&i| Some(i) != target && Some(i) != pressed) {
         let cell = Rect::new(bar.x() + w * i as f32, bar.y(), w, bar.height()).inset(Insets::all(2.0));
@@ -429,8 +439,9 @@ pub(crate) fn segmented(
     // The stretch turns around the pivot (see `jelly`): the lens trails behind and wobbles on that side.
     let (lx, lw) = super::jelly::deform(c.x, w0, sx, pivot);
     let lens = Rect::new(lx - lw * 0.5, c.y - lh * 0.5, lw, lh);
-    // Under a label: the window's background, as the classic look (white text stays readable in dark mode).
-    let rest = env.color(&Paint::from(Token::Background));
+    // Lighter than the bar in both appearances, and clear enough to show what its matter bends.
+    let light = env.color_scheme == veka_colora::ColorScheme::Light;
+    let rest = Color::White.with_alpha(if light { 0.72 } else { 0.26 });
     knob(
         cx,
         lens,
@@ -439,6 +450,12 @@ pub(crate) fn segmented(
         &knob_matter(&env).magnification(0.06),
         &tu,
     );
+    // At rest it is the same matter, neutral: the colors come as it is touched.
+    if matter < 1.0 {
+        let mut still = control_matter(&env).chroma(rest_chroma(&env)).interactive(false);
+        still.opacity = 1.0 - matter;
+        paint_matter(cx, capsule(&tu, lens), lens, &tuned(still, &tu));
+    }
 }
 
 /// The button of a picker in menu style, in Abstract Waves: a capsule of matter, like a button.

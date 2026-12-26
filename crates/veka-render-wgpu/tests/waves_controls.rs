@@ -106,11 +106,11 @@ fn press(s: &mut Surface, p: Point) {
 }
 
 #[test]
-fn at_rest_only_the_buttons_are_matter() {
+fn at_rest_only_the_buttons_and_pickers_are_matter() {
     let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
-    // Cancel, Save, and the picker's menu button: the plain button has no background; toggles,
-    // slider, stepper and segmented picker are flat until touched.
-    assert_eq!(materials(s.draw_list()), 3);
+    // Cancel, Save, the picker's menu button, the segmented picker's bar and its selection: the plain button
+    // has no background; toggles, slider and stepper are flat until touched.
+    assert_eq!(materials(s.draw_list()), 5);
     let classic = surface(ControlStyle::Classic, ColorScheme::Dark);
     assert_eq!(materials(classic.draw_list()), 0);
     // Reduced transparency: flat tones only.
@@ -133,7 +133,7 @@ fn a_held_knob_turns_into_matter_then_back() {
     }
     assert_eq!(
         materials(s.draw_list()),
-        4,
+        6,
         "the knob is a lens of matter while held"
     );
     s.handle(InputEvent::PointerUp {
@@ -143,7 +143,7 @@ fn a_held_knob_turns_into_matter_then_back() {
     for i in 31..=90 {
         s.frame_at(veka::foundation::Instant::from_nanos(i * 16_000_000));
     }
-    assert_eq!(materials(s.draw_list()), 3, "released, it is a knob again");
+    assert_eq!(materials(s.draw_list()), 5, "released, it is a knob again");
 }
 
 #[test]
@@ -184,11 +184,12 @@ fn the_controls_render_in_both_looks() {
         s.frame_at(veka::foundation::Instant::from_nanos(i * 16_000_000));
     }
     render(&gpu, &mut s, "waves-dark-held");
-    // A segment pressed (« Capsule »), light: it turns into matter before the selection comes.
+    // A segment pressed (« Capsule »), light: the selection takes its colors as it leaves (its neutral matter
+    // fades into the colored one).
     let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Light);
     let picker = s.rects_of("Picker")[0];
     press(&mut s, Point::new(picker.max_x() - 30.0, picker.center().y));
-    assert_eq!(materials(s.frame()), 4, "the pressed segment is matter");
+    assert_eq!(materials(s.frame()), 6, "the selection takes its colors");
     render(&gpu, &mut s, "waves-light-segment");
     // Light, the slider's knob held: it stays visible.
     let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Light);

@@ -136,8 +136,9 @@ fn the_studio_draws_its_preview_and_inspector() {
         })
         .count();
     // The bell, the active item, the panel fused with its orb, the slider's track and thumb; then the
-    // inspector's four buttons (Copy, Paste, Reset, V6.0), made of matter.
-    assert_eq!(materials, 9);
+    // inspector's four buttons (Copy, Paste, Reset, V6.0), made of matter, and its two
+    // segmented pickers (a bar and a selection each).
+    assert_eq!(materials, 13);
     let texts = s.texts();
     for t in [
         "Copy",
@@ -161,7 +162,7 @@ fn the_studio_draws_its_preview_and_inspector() {
             scale: 1.0,
         };
         let (img, stats) = veka_render_wgpu::render_to_rgba_with_stats(&gpu, &list, frame);
-        assert_eq!(stats.effects, 9);
+        assert_eq!(stats.effects, 13);
         if let Ok(dir) = std::env::var("VEKA_DUMP_DIR") {
             std::fs::write(format!("{dir}/studio.rgba"), &img).unwrap();
         }
