@@ -204,6 +204,16 @@ fn design_project(tag: &str, src: &str) -> (Project, std::path::PathBuf, Surface
 
 /// [`design_project`] with other `screens` beside its first one, each showing its name.
 fn design_project_with(tag: &str, src: &str, screens: &[&str]) -> (Project, std::path::PathBuf, Surface) {
+    design_project_in(EDITOR_VK, tag, src, screens)
+}
+
+/// [`design_project_with`] in another `editor` than Veka's own.
+fn design_project_in(
+    editor: &str,
+    tag: &str,
+    src: &str,
+    screens: &[&str],
+) -> (Project, std::path::PathBuf, Surface) {
     let name = format!("veka-design-mode-{tag}-{}", std::process::id());
     let project = Project::create(&std::env::temp_dir(), &name, Layout::Folder).unwrap();
     let file = project.resolve(&project.manifest.entree);
@@ -216,7 +226,7 @@ fn design_project_with(tag: &str, src: &str, screens: &[&str]) -> (Project, std:
     let files = Rc::new(RefCell::new(vec![
         project.manifest_path().to_string_lossy().into_owned(),
     ]));
-    let program = Program::new(EDITOR_VK);
+    let program = Program::new(editor);
     program.set_system(Rc::new(veka_system::FsSystem::new().with_launch_files(files)));
     let mut s = Surface::new(program.view(EDITOR_VIEW));
     s.resize(Size::new(1280., 780.), 1.);
@@ -1910,6 +1920,60 @@ fn the_inspector_keeps_its_margins_in_french() {
                 }
             }
         }
+    }
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+/// The panel of a plugin adds a tab with a long name: the Inspector stays closed until a view is picked, and its
+/// rows then keep their margins.
+#[test]
+fn a_plugin_panel_leaves_the_inspector_in_place() {
+    veka_editor::load_strings();
+    let found = "let panels = isSource && root != \"\" ? pluginPanels(code, root) : []";
+    assert!(EDITOR_VK.contains(found));
+    let editor = EDITOR_VK.replace(
+        found,
+        "let panels = isSource && root != \"\" ? [{ plugin: \"veka/lyoka\", id: \"veka/lyoka/properties\", title: \"Propriétés Lyoka\", place: \"right\", view: \"lyoka.Properties\" }] : []",
+    );
+    let src = "view App {\n    @State var on = false\n    VStack(spacing: 12) {\n        Text(\"Hello\")\n            .padding(13)\n        Toggle(\"Wifi\", isOn: $on)\n    }\n}\n";
+    let (project, _, mut s) = design_project_in(&editor, "plugin-inspector", src, &[]);
+    veka::ui::UserDefaults::standard().set("editorLanguage", &"fr".to_string());
+    let open = |s: &Surface| {
+        s.texts()
+            .iter()
+            .any(|t| t == "Propriétés Lyoka" || t == "Propriétés")
+    };
+    let mut clock = 0;
+    for frame in 0..30 {
+        clock += 100_000_000;
+        s.frame_at(veka::foundation::Instant::from_nanos(clock));
+        assert!(!open(&s), "frame {frame}: {:?}", s.texts());
+    }
+    for view in ["Hello", "Wifi"] {
+        click_label(&mut s, view);
+        for _ in 0..20 {
+            clock += 100_000_000;
+            s.frame_at(veka::foundation::Instant::from_nanos(clock));
+        }
+        dump(&s, &format!("inspector-plugin-{view}"));
+        assert!(open(&s), "{:?}", s.texts());
+        let panel = s
+            .rects_of("Panel")
+            .into_iter()
+            .max_by(|a, b| a.max_x().total_cmp(&b.max_x()))
+            .unwrap();
+        assert!(panel.max_x() <= 1280.0, "{panel:?}");
+        let mut seen = 0;
+        for (t, r) in s.texts().iter().zip(s.rects_of("Text")) {
+            if r.width() > 0.0 && r.center().x > panel.x() && r.y() > panel.y() {
+                seen += 1;
+                assert!(
+                    r.x() >= panel.x() + 8.0 && r.max_x() <= panel.max_x() - 8.0,
+                    "{view}: {t} {r:?} in {panel:?}"
+                );
+            }
+        }
+        assert!(seen > 8, "{view}: {:?}", s.texts());
     }
     fs::remove_dir_all(project.root()).unwrap();
 }
