@@ -788,7 +788,8 @@ impl crate::System for PluginsOnly {
 /// `window: true` or `window: "Main"`: the view in its window, as the app opens it (the first `window` of
 /// the file, the one named, or a default window when the file has none), drawn by `WindowPreview` with the
 /// title bar of `platform: .windows / .macos / .current`. `size: [l, h]` or `size: $taille` sets the size
-/// of the content; the handle of the window gives the new size back to `$taille`.
+/// of the content; the handle of the window gives the new size back to `$taille`. `fit: [l, h]`: the room there
+/// is. A window whose size nothing says (neither the file nor `size:`) is no larger, bar included.
 pub(crate) fn preview(
     shared: &Shared,
     system: Option<Rc<dyn crate::System>>,
@@ -804,11 +805,13 @@ pub(crate) fn preview(
     if let Some((Some(l), _)) = args.iter().find(|(l, _)| {
         !matches!(
             l.as_deref(),
-            Some("source" | "view" | "params" | "folder" | "document" | "window" | "platform" | "size")
+            Some(
+                "source" | "view" | "params" | "folder" | "document" | "window" | "platform" | "size" | "fit"
+            )
         )
     }) {
         return Err(format!(
-            "`VkPreview` n'a pas de paramètre `{l}` (source, view, params, folder, document, window, platform, size)"
+            "`VkPreview` n'a pas de paramètre `{l}` (source, view, params, folder, document, window, platform, size, fit)"
         ));
     }
     let Some(Val::Str(source)) = arg("source") else {
@@ -947,9 +950,14 @@ pub(crate) fn preview(
                 // The window of the view shown: the first one declared.
                 None => windows.first().cloned(),
             };
+            // Neither the file nor the user says the size of the window.
+            let mut unsized_window = true;
             let mut settings = match &declared {
                 Some(w) => match p.program.window_args(w) {
                     Some(Ok(args)) => {
+                        unsized_window = !args
+                            .iter()
+                            .any(|(l, _)| matches!(l.as_deref(), Some("width" | "height")));
                         crate::window_settings(w, &args).map_err(|e| format!("`window {w}` : {e}"))?
                     }
                     Some(Err(d)) => return Err(d.to_string()),
@@ -977,13 +985,20 @@ pub(crate) fn preview(
                 Some(Val::Binding(b)) => {
                     if let Some(s) = crate::window::size_val(&Val::from_binding(&(b.get)())) {
                         settings.size = s;
+                        unsized_window = false;
                     }
                     binding = Some(b.clone());
                 }
                 Some(v) => {
                     settings.size = crate::window::size_val(v)
                         .ok_or("`VkPreview` : `size` attend `[largeur, hauteur]` ou `$taille`")?;
+                    unsized_window = false;
                 }
+            }
+            if let Some(room) = arg("fit").and_then(crate::window::size_val)
+                && unsized_window
+            {
+                settings = settings.fitting(room);
             }
             // The content of the window: the view asked, else the window's own.
             let content = match &declared {

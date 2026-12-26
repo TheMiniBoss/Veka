@@ -299,6 +299,80 @@ fn undoing_a_move_keeps_the_view_selected() {
     }
 }
 
+/// A view deleted then brought back is selected again, with its Inspector.
+#[test]
+fn undoing_a_deletion_selects_the_view_again() {
+    let src = "view App {\n    VStack {\n        Text(\"first\")\n        Text(\"second\")\n    }\n}\n";
+    let (project, file, mut s) = design_project("undo-delete", src);
+    click_label(&mut s, "first");
+    let open = |s: &Surface| s.texts().iter().any(|t| t == "More options");
+    assert!(open(&s), "{:?}", s.texts());
+    press(&mut s, KeyEquivalent::Backspace, Modifiers::NONE);
+    s.frame();
+    assert!(!open(&s));
+    press(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
+    s.frame();
+    assert!(open(&s), "{:?}", s.texts());
+    press(&mut s, KeyEquivalent::Character('d'), Modifiers::COMMAND);
+    press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
+    let saved = fs::read_to_string(&file).unwrap();
+    assert_eq!(saved.matches("Text(\"first\")").count(), 2, "{saved}");
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+/// What the toolbar says after a deletion shows whole, and Run stays where it is.
+#[test]
+fn a_long_status_shows_whole_and_leaves_run_in_place() {
+    veka_editor::load_strings();
+    let src = "view App {\n    VStack {\n        Text(\"first\")\n        Text(\"second\")\n    }\n}\n";
+    let (project, _, mut s) = design_project("status", src);
+    veka::ui::UserDefaults::standard().set("editorLanguage", &"fr".to_string());
+    s.frame();
+    s.frame();
+    let run = |s: &Surface| button(s, "Lancer");
+    let before = run(&s);
+    click_label(&mut s, "first");
+    press(&mut s, KeyEquivalent::Backspace, Modifiers::NONE);
+    for i in 1..20 {
+        s.frame_at(veka::foundation::Instant::from_nanos(i * 100_000_000));
+    }
+    dump(&s, "status-french");
+    let room = |s: &Surface, text: &str| {
+        let i = s.texts().iter().position(|t| t == text).unwrap();
+        s.rects_of("Text")[i]
+    };
+    let unsaved = room(&s, "Modifications non enregistrées");
+    let said = room(&s, "Text supprimé. Annuler le fait revenir.");
+    // In the 220 points it had, both were cut.
+    assert!(unsaved.max_x() - said.x() > 300.0, "{said:?} {unsaved:?}");
+    assert!(unsaved.max_x() < before.x(), "{unsaved:?} {before:?}");
+    assert_eq!(run(&s), before);
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+/// In a small window with the Inspector, an app that doesn't say its size is previewed whole.
+#[test]
+fn the_preview_fits_a_small_canvas() {
+    let src = "view App {\n    Text(\"first\")\n}\n";
+    let (project, _, mut s) = design_project("small-canvas", src);
+    s.resize(Size::new(1040., 680.), 1.);
+    s.frame();
+    click_label(&mut s, "first");
+    for i in 1..20 {
+        s.frame_at(veka::foundation::Instant::from_nanos(i * 100_000_000));
+    }
+    dump(&s, "small-canvas");
+    let window = s.rects_of("windowPreview")[0];
+    let inspector = s
+        .rects_of("Panel")
+        .into_iter()
+        .max_by(|a, b| a.max_x().total_cmp(&b.max_x()))
+        .unwrap();
+    assert!(inspector.width() > 200.0 && window.width() > 300.0, "{window:?}");
+    assert!(window.max_x() <= inspector.x(), "{window:?} {inspector:?}");
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
 /// The actions of a view appear beside it at once: they don't cross the canvas from elsewhere.
 #[test]
 fn the_actions_appear_beside_the_view() {

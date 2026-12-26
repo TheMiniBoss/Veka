@@ -8,6 +8,11 @@ Le plus récent en premier.
   on the latest Release. An app that has Veka already moves to that Release. The line can still be copied.
 - An open sheet or alert keeps the keyboard: Tab goes round inside it, and what is behind takes neither the keys nor
   their shortcuts. Closed, the view that had the focus has it again.
+- Editor: undoing a deletion selects the view again, with its Inspector.
+- Editor: what the toolbar says under the project's name shows whole again when there is room.
+- Editor: in a small canvas, an app whose `window` gives no size is previewed whole instead of cut on the right
+  (`VkPreview(fit: [width, height])`).
+- Symbols: the field of a value shows it whole ("198.4"), and the weight picked no longer changes the names in the grid.
 
 ## 0.124.0: A simpler hub, Icon Creator and Symbols
 ### Added
