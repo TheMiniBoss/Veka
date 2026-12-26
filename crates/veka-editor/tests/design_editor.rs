@@ -1,4 +1,5 @@
 use std::{cell::RefCell, fs, rc::Rc};
+use veka::graphics::DrawCommand;
 use veka::lang::Program;
 use veka::ui::{InputEvent, PointerButton, prelude::*};
 use veka_editor::{EDITOR_VIEW, EDITOR_VK};
@@ -556,6 +557,38 @@ fn a_custom_color_and_any_modifier_from_the_inspector() {
     fs::remove_dir_all(project.root()).unwrap();
 }
 
+/// Every advice the Design Check gives has its French text, the ones that name a token included.
+#[test]
+fn design_check_findings_speak_french() {
+    let rules = include_str!("../../veka-lang/src/design.rs");
+    let mut advice: Vec<String> = rules
+        .split('"')
+        .filter(|t| t.ends_with('.') && t.contains(' ') && t.starts_with(char::is_uppercase))
+        .filter(|t| !t.contains('{') && !t.contains('\n'))
+        .map(str::to_string)
+        .collect();
+    assert!(advice.len() > 15, "{advice:?}");
+    let tokens = |family: &str, keys: Vec<&str>| {
+        let names = keys.into_iter().filter_map(|k| k.split_once('.'));
+        let uses = names.map(|(_, token)| format!("Use .{token} for this {family}."));
+        uses.chain([format!("Choose a {family} token for this distance.")])
+            .collect::<Vec<_>>()
+    };
+    advice.extend(tokens("spacing", Spacing::ALL.iter().map(|t| t.key()).collect()));
+    advice.extend(tokens("radius", Radius::ALL.iter().map(|t| t.key()).collect()));
+    let catalog: serde_json::Value =
+        serde_json::from_str(include_str!("../../../apps/editor/Localizable.vktrad")).unwrap();
+    let missing: Vec<_> = advice
+        .iter()
+        .filter(|a| {
+            catalog["strings"][a.as_str()]["localizations"]["fr"]["stringUnit"]["value"]
+                .as_str()
+                .is_none_or(str::is_empty)
+        })
+        .collect();
+    assert!(missing.is_empty(), "{missing:#?}");
+}
+
 #[test]
 fn design_check_findings_show_on_the_canvas_and_in_the_inspector() {
     let src = "view App {\n    VStack {\n        Text(\"Hello\")\n            .padding(12)\n        Text(\"Fine\")\n    }\n}\n";
@@ -574,6 +607,13 @@ fn design_check_findings_show_on_the_canvas_and_in_the_inspector() {
             })
             .count()
     };
+    assert_eq!(dots(&s), 1);
+    // Nothing is drawn over the app while it runs.
+    click_label(&mut s, "Run");
+    s.frame();
+    assert_eq!(dots(&s), 0);
+    click_label(&mut s, "Stop");
+    s.frame();
     assert_eq!(dots(&s), 1);
     // The other view has nothing to say; the flagged one lists its finding, and its fix applies.
     click_label(&mut s, "Fine");
@@ -1118,7 +1158,7 @@ fn a_page_goes_to_another_page_and_back_from_its_steps() {
 #[test]
 fn the_interface_speaks_french_from_the_view_menu() {
     veka_editor::load_strings();
-    let src = "view App {\n    VStack {\n        Button(\"Cancel\") {\n        }\n    }\n}\n";
+    let src = "view App {\n    VStack(spacing: 12) {\n        Button(\"Cancel\") {\n        }\n    }\n}\n";
     let (project, _, mut s) = design_project("language", src);
     assert!(s.texts().iter().any(|t| t == "No selection"), "{:?}", s.texts());
     // View > Language offers each language in its own words; Français is kept as the editor's setting.
@@ -1155,6 +1195,11 @@ fn the_interface_speaks_french_from_the_view_menu() {
             "{expected} in {texts:?}"
         );
     }
+    // The findings of the Design Check too, after their place and their rule.
+    click_label(&mut s, "Problèmes");
+    let texts = s.texts();
+    let advice = "VG-SPACING-01 Utiliser .medium pour cet espacement.";
+    assert!(texts.iter().any(|t| t.ends_with(advice)), "{texts:?}");
     // The previewed app keeps its own texts, and so does the Inspector's copy of them.
     click_label(&mut s, "Cancel");
     let texts = s.texts();
@@ -1548,4 +1593,116 @@ fn dump(s: &Surface, name: &str) {
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
     encoder.write_header().unwrap().write_image_data(&bytes).unwrap();
+}
+
+/// Side by side, the window previewed is wider than its column: what is cut off no longer takes the clicks of
+/// the panel's handle beside it.
+#[test]
+fn the_inspector_is_resized_beside_a_preview_wider_than_its_column() {
+    let src = "window Main(title: \"Wide\", width: 1400, height: 500) {\n    App()\n}\n\nview App {\n    Rectangle().fill(.Tint)\n}\n";
+    let (project, _, mut s) = design_project("wide", src);
+    if !s.texts().iter().any(|t| t == "Inspector") {
+        let show = button(&s, "Show Inspector");
+        click(&mut s, show);
+    }
+    let inspector = |s: &Surface| {
+        let panels = s.rects_of("Panel");
+        panels
+            .into_iter()
+            .max_by(|a, b| a.max_x().total_cmp(&b.max_x()))
+            .unwrap()
+    };
+    let before = inspector(&s);
+    let cut = s
+        .rects_of("Rectangle")
+        .into_iter()
+        .any(|r| r.max_x() > before.x());
+    assert!(cut, "the preview goes on under the Inspector");
+    let button = PointerButton::Primary;
+    let grab = Point::new(before.x() - 8.0, before.center().y);
+    let to = Point::new(grab.x - 40.0, grab.y);
+    s.handle(InputEvent::PointerMoved { position: grab });
+    s.handle(InputEvent::PointerDown {
+        position: grab,
+        button,
+    });
+    s.handle(InputEvent::PointerMoved { position: to });
+    s.handle(InputEvent::PointerUp { position: to, button });
+    s.frame();
+    s.frame();
+    let after = inspector(&s);
+    assert!(
+        (after.width() - before.width() - 40.0).abs() < 1.0,
+        "{before:?} {after:?}"
+    );
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+/// The navigator closes: Run and Stop, then in the toolbar, never pass over the arrows that slide to them.
+#[test]
+fn run_never_passes_over_the_arrows_when_the_navigator_closes() {
+    let (project, _, mut s) = design_project("navigator-closes", "view App {\n    Text(\"hello\")\n}\n");
+    let mut clock = 20_000u64;
+    let mut step = |s: &mut Surface| {
+        clock += 16;
+        s.frame_at(veka::foundation::Instant::from_nanos(clock * 1_000_000));
+    };
+    for _ in 0..90 {
+        step(&mut s);
+    }
+    let hide = button(&s, "Navigator");
+    let position = hide.center();
+    let pointer = PointerButton::Primary;
+    s.handle(InputEvent::PointerDown {
+        position,
+        button: pointer,
+    });
+    s.handle(InputEvent::PointerUp {
+        position,
+        button: pointer,
+    });
+    // Where the icons of the toolbar are drawn, in the order of its views: the navigator, Run, Stop, then the
+    // two arrows. The matter of a menu is moved the same way, off the line of the icons.
+    let drawn = |s: &Surface| {
+        let mut at = vec![(0.0, 0.0)];
+        let mut icons = Vec::new();
+        for c in &s.draw_list().commands {
+            match c {
+                DrawCommand::PushTransform(t) => {
+                    let (x, y) = at[at.len() - 1];
+                    at.push((x + t.tx, y + t.ty));
+                    if t.ty > 0.0 {
+                        icons.push(x + t.tx);
+                    }
+                }
+                DrawCommand::PopTransform => {
+                    at.pop();
+                }
+                _ => {}
+            }
+        }
+        icons.truncate(5);
+        icons
+    };
+    let mut arrows = Vec::new();
+    for i in 0..60 {
+        step(&mut s);
+        if i == 5 {
+            dump(&s, "navigator-closes");
+        }
+        let icons = drawn(&s);
+        assert!(icons.is_sorted(), "frame {i}: {icons:?}");
+        arrows.push(icons[3]);
+    }
+    assert!(arrows[0] > arrows[59] + 50.0, "the arrows slide: {arrows:?}");
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
+/// The titles of the questions about a file are in French too: their names go in a translated sentence.
+#[test]
+fn the_questions_about_a_file_are_translated() {
+    let catalog = veka_editor::EDITOR_STRINGS;
+    for key in ["Save changes to “%@”?", "Delete “%@”?", "Uninstall %@?"] {
+        assert!(catalog.contains(&format!("\"{key}\": {{")), "{key}");
+    }
 }

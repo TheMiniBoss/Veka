@@ -141,6 +141,7 @@ bring: `use` prefixes, views, their arguments, and functions. It reads `plugin.v
 signatures: {
     Camera: {
         doc: "The point of view of the scene.",
+        unlabeled: { name: "text" },
         params: { position: "[x, y, z]", fieldOfView: "degrees" },
     },
     greet: { doc: "Says hello.", params: { name: "text" } },
@@ -150,6 +151,8 @@ signatures: {
 - A name with a capital letter is a view (it needs no second mention in `views`), another one a function.
 - Each argument has a few words on what it accepts, shown beside its name. `doc` is a short sentence, shown under
   the list.
+- `unlabeled` holds the arguments written first, without a label: `Camera("main", position: …)`. The list shows
+  them before the others.
 - It is optional. Without it, the views of `views` are suggested by name, and the functions once the plugin is
   loaded. An older Veka ignores the field.
 - With `use lyoka`, a view is suggested as `Scene`, else as `lyoka.Scene`. In a block of the plugin

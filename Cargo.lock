@@ -2227,7 +2227,7 @@ version = "0.119.4"
 
 [[package]]
 name = "veka-plugin-dock"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "veka-plugin",
 ]

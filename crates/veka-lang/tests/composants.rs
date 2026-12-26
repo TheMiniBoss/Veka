@@ -593,6 +593,12 @@ view Hub {
         s.texts()
     );
     assert!(s.texts().contains(&"b".to_string()));
+    // The outline of the picked view is drawn in the accent of the theme, its token already resolved.
+    let outline = s.draw_list().commands.iter().find_map(|c| match c {
+        veka_graphics::DrawCommand::StrokeShape { paint, width, .. } if *width == 2.0 => Some(paint.clone()),
+        _ => None,
+    });
+    assert!(matches!(outline, Some(veka_ui::Paint::Solid(_))), "{outline:?}");
     // The declaration under a byte of the code.
     assert!(s.texts().contains(&"Text".to_string()), "{:?}", s.texts());
 }

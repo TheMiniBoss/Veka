@@ -1058,7 +1058,7 @@ impl Builder<'_> {
             let tab_user = self.target(Target::GroupTab(key.clone(), i));
             let id = info.id.as_bytes();
             let active = info.id == shown.id;
-            let mut tab = Element::hstack(6.0, parts).wrap(|e| unsafe {
+            let mut tab = Element::hstack(8.0, parts).wrap(|e| unsafe {
                 let e = modifier(e, c"padding", &[(c"horizontal", 8.0), (c"vertical", 5.0)]);
                 let e = (api.on_tap)(e, Some(on_group_tab), tab_user);
                 (api.on_geometry_change)(e, Some(on_zone_size), tab_user)
@@ -1220,7 +1220,7 @@ impl Builder<'_> {
         let user = self.target(Target::Tab(path.clone(), index));
         let twice = self.target(Target::Float(info.id.clone(), path.clone()));
         let id = info.id.as_bytes();
-        let tab = Element::hstack(6.0, items).wrap(|e| unsafe {
+        let tab = Element::hstack(8.0, items).wrap(|e| unsafe {
             let e = modifier(e, c"padding", &[(c"horizontal", 10.0), (c"vertical", 5.0)]);
             let e = (api.on_tap)(e, Some(on_tab), user);
             (api.spatial_tap_gesture)(e, 2, Some(on_tab_twice), VekaGesturePriority::Simultaneous, twice)
