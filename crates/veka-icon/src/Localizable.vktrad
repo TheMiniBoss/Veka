@@ -54,6 +54,16 @@
         }
       }
     },
+    "Angle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Angle"
+          }
+        }
+      }
+    },
     "Aurora": {
       "localizations": {
         "fr": {
@@ -70,16 +80,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fond"
-          }
-        }
-      }
-    },
-    "Bottom": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bas"
           }
         }
       }
@@ -164,6 +164,16 @@
         }
       }
     },
+    "First color": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Première couleur"
+          }
+        }
+      }
+    },
     "Hide layer": {
       "localizations": {
         "fr": {
@@ -230,6 +240,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Matière"
+          }
+        }
+      }
+    },
+    "More options": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus d’options"
           }
         }
       }
@@ -344,6 +364,16 @@
         }
       }
     },
+    "Rotation": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rotation"
+          }
+        }
+      }
+    },
     "SVG file…": {
       "localizations": {
         "fr": {
@@ -360,6 +390,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chercher un symbole"
+          }
+        }
+      }
+    },
+    "Second color": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deuxième couleur"
           }
         }
       }
@@ -454,22 +494,12 @@
         }
       }
     },
-    "Top": {
+    "Use this icon": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Haut"
-          }
-        }
-      }
-    },
-    "Update icon files": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mettre à jour les icônes"
+            "value": "Utiliser cette icône"
           }
         }
       }

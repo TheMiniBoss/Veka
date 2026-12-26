@@ -1,5 +1,5 @@
-//! The page of Icon Creator: the project and its layers on the left, the icon on a light and a dark
-//! background in the middle, the settings of the background or of the selected layer on the right.
+//! The page of Icon Creator: the icon in the middle, and one panel with its layers and the settings of the
+//! selected one. The project is at the top, with the button that gives it the icon.
 
 use std::cell::RefCell;
 use std::ops::RangeInclusive;
@@ -226,6 +226,7 @@ fn view(projects: &[(String, PathBuf)]) -> Element {
     let query = State::new(String::new());
     let mac = State::new(true);
     let confirm = State::new(false);
+    let more = State::new(false);
     // What writing the icons would replace, found when asked to.
     let other = State::new(String::new());
 
@@ -261,40 +262,41 @@ fn view(projects: &[(String, PathBuf)]) -> Element {
     }
 
     let center = match picking.get() {
-        Some(pick) => picker(session, message, picking, pick, query),
-        None => previews(session, message, mac, confirm, other),
-    };
-    HStack![spacing: 0.0;
-        sidebar(projects, &s, session, message, picking, open()),
-        center.frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY)),
-        Panel::new(vec![ScrollView![inspector(&s, session, message, picking).padding(Spacing::Medium)].into_element()])
-            .full_bleed(true)
+        Some(pick) => picker(session, message, picking, pick, query).id("picker"),
+        None => previews(session, mac).id("previews"),
+    }
+    .transition(Transition::scale(0.96).combined(Transition::opacity()));
+    let whole = || Flex::new().max(f32::INFINITY);
+    VStack![spacing: 0.0;
+        top_bar(projects, &s.name, session, message, confirm, other, open()),
+        HStack![spacing: 0.0;
+            center.frame_flex(whole(), whole()),
+            Panel::new(vec![
+                layers(&s, session, message, picking),
+                Divider(),
+                ScrollView![inspector(&s, session, message, picking, more).padding(Spacing::Medium)]
+                    .frame_flex(Flex::new(), whole()),
+            ])
             .into_element()
-            .frame_width(276),
+            .frame_width(300),
+        ]
+        .frame_flex(whole(), whole()),
     ]
 }
+
+/// The most rows of the list of layers shown at once: more of them scroll.
+const LAYER_ROWS: usize = 5;
 
 /// The row of the background, in the list of the layers (a layer's is its index).
 const BACKGROUND_ROW: i64 = -1;
 
-/// The project, then the layers from the front to the back, and the background.
-fn sidebar(
-    projects: &[(String, PathBuf)],
+/// The layers from the front to the back, the background, and the actions on the selected one.
+fn layers(
     s: &Session,
     session: State<Session>,
     message: State<String>,
     picking: State<Option<Pick>>,
-    open: Element,
 ) -> Element {
-    let mut choices: Vec<Element> = projects
-        .iter()
-        .map(|(name, path)| {
-            let path = path.clone();
-            Button(name.clone(), move || choose(session, message, &path))
-        })
-        .collect();
-    choices.push(open);
-
     let mut rows: Vec<Element> = Vec::new();
     for (i, layer) in s.icon.layers.iter().enumerate().rev() {
         let thumbnail = match layer.kind {
@@ -351,15 +353,41 @@ fn sidebar(
             }),
         ],
     );
-    Panel::new(vec![
-        Menu(s.name.clone(), choices),
+    let shown = (s.icon.layers.len() + 1).min(LAYER_ROWS);
+    VStack![alignment: Alignment::Leading, spacing: Spacing::Small;
         list(selection, list_parts_from_children(rows))
             .list_style(ListStyle::Sidebar)
-            .frame_flex(Flex::new(), Flex::new().max(f32::INFINITY)),
+            .frame_height(shown as f32 * 32.0 + 16.0),
         layer_toolbar(add, s.selected.is_some(), session, message),
-    ])
+    ]
     .into_element()
-    .frame_width(238)
+}
+
+/// The project, and the button that gives it the icon.
+fn top_bar(
+    projects: &[(String, PathBuf)],
+    name: &str,
+    session: State<Session>,
+    message: State<String>,
+    confirm: State<bool>,
+    other: State<String>,
+    open: Element,
+) -> Element {
+    let mut choices: Vec<Element> = projects
+        .iter()
+        .map(|(name, path)| {
+            let path = path.clone();
+            Button(name.clone(), move || choose(session, message, &path))
+        })
+        .collect();
+    choices.push(open);
+    HStack![spacing: Spacing::Small;
+        Menu(name.to_string(), choices).fixed_size(),
+        Spacer(),
+        Text(message.get()).font(Font::Caption).foreground(Token::Foreground.secondary()).line_limit(2),
+        use_button(session, message, confirm, other),
+    ]
+    .padding(Spacing::Medium)
 }
 
 /// The shape of one button of the layer toolbar. `elastic` when the button has no surface of its own, to
@@ -433,14 +461,8 @@ fn select(session: State<Session>, message: State<String>, layer: Option<usize>)
     });
 }
 
-/// The icon on a light and a dark background, its small sizes, and writing it.
-fn previews(
-    session: State<Session>,
-    message: State<String>,
-    mac: State<bool>,
-    confirm: State<bool>,
-    other: State<String>,
-) -> Element {
+/// The icon on a light and a dark background, and its small sizes.
+fn previews(session: State<Session>, mac: State<bool>) -> Element {
     let (icon, root) = session.with(|s| (s.icon.clone(), s.root.clone()));
     let platform = Picker("", mac, [(true, "macOS"), (false, "Windows")]).fixed_size();
     let drawn = preview(&icon, &root, mac.get());
@@ -484,9 +506,33 @@ fn previews(
         }
     };
 
+    // In a window too low for it all, the previews scroll between the platform and the button.
+    let shown = ViewThatFits(
+        Axis::Vertical,
+        vec![
+            shown.clone(),
+            ScrollView![shown.frame_flex(Flex::new().max(f32::INFINITY), Flex::new())].into_element(),
+        ],
+    );
+    VStack![spacing: Spacing::Medium;
+        Spacer(),
+        shown,
+        Spacer(),
+        platform,
+    ]
+    .padding(Spacing::Medium)
+}
+
+/// Writes the icon into the project, asking first when it would replace another one.
+fn use_button(
+    session: State<Session>,
+    message: State<String>,
+    confirm: State<bool>,
+    other: State<String>,
+) -> Element {
     let done = localized_format("The project's icon is up to date.", &[]);
     let done_again = done.clone();
-    let update = Button("Update icon files", move || {
+    let update = Button("Use this icon", move || {
         let path = session.with(|s| s.project.clone());
         let others = path
             .and_then(|p| veka_project::Project::open(&p).ok())
@@ -512,7 +558,7 @@ fn previews(
             &[found.into()],
         )
     };
-    let update = update.confirmation_dialog(
+    update.confirmation_dialog(
         "Replace the project's icon?",
         true,
         confirm,
@@ -521,24 +567,7 @@ fn previews(
             AlertAction::cancel("Cancel"),
         ],
         Some(&warning),
-    );
-    // In a window too low for it all, the previews scroll between the platform and the button.
-    let shown = ViewThatFits(
-        Axis::Vertical,
-        vec![
-            shown.clone(),
-            ScrollView![shown.frame_flex(Flex::new().max(f32::INFINITY), Flex::new())].into_element(),
-        ],
-    );
-    VStack![spacing: Spacing::Medium;
-        platform,
-        Spacer(),
-        shown,
-        Spacer(),
-        Text(message.get()).font(Font::Caption).foreground(Token::Foreground.secondary()),
-        update,
-    ]
-    .padding(Spacing::Medium)
+    )
 }
 
 /// What the picker does with the chosen symbol.
@@ -602,17 +631,70 @@ fn picker(
     .padding(Spacing::Medium)
 }
 
-/// A number with its value beside its name, on a slider.
-fn number_row(label: &str, shown: String, bind: Bind<f64>, range: RangeInclusive<f64>) -> Element {
-    VStack![alignment: Alignment::Leading, spacing: Spacing::Xxs;
-        HStack![
-            Text(label.to_string()),
-            Spacer(),
-            Text(shown).foreground(Token::Foreground.secondary()),
-        ],
-        Slider(bind, range).accessibility_label(label.to_string()),
-    ]
-    .into_element()
+/// A number: a slider to try it, and a field for its exact value, `scale` times as large (100 for a percentage)
+/// and followed by `unit`. The field takes more than the slider shows, within `range` times `scale`.
+fn number_row(
+    label: &str,
+    unit: &'static str,
+    scale: f64,
+    bind: Bind<f64>,
+    range: RangeInclusive<f64>,
+) -> Element {
+    let label = label.to_string();
+    let name = label.clone();
+    component(move || {
+        // What is being typed, with the value it gave: anything else that changes the value replaces it.
+        let typed: State<Option<(String, f64)>> = State::new(None);
+        let written = move |v: f64| {
+            let t = format!("{:.1}", v * scale);
+            t.strip_suffix(".0").map_or(t.clone(), ToString::to_string)
+        };
+        let (value, to, range) = (bind.clone(), bind.clone(), range.clone());
+        let text = Bind::new(
+            move || {
+                let now = (value.get)();
+                typed
+                    .get()
+                    .filter(|(_, at)| *at == now)
+                    .map_or_else(|| written(now), |(t, _)| t)
+            },
+            {
+                let range = range.clone();
+                move |t: String| {
+                    if let Ok(v) = t.trim().replace(',', ".").parse::<f64>()
+                        && v.is_finite()
+                    {
+                        (to.set)((v / scale).clamp(*range.start(), *range.end()));
+                    }
+                    typed.set(Some((t, (to.get)())));
+                }
+            },
+        );
+        VStack![alignment: Alignment::Leading, spacing: Spacing::Xxs;
+            HStack![spacing: Spacing::Xs;
+                Text(label.clone()),
+                Spacer(),
+                TextField("", text).accessibility_label(label.clone()).frame_width(60),
+                Text(unit).foreground(Token::Foreground.secondary()).frame_width(16),
+            ],
+            Slider(bind.clone(), range).accessibility_label(label.clone()),
+        ]
+        .into_element()
+    })
+    .id(name)
+}
+
+/// The button that shows the settings used less often.
+fn more_button(more: State<bool>) -> Element {
+    let open = more.get();
+    ButtonWith(
+        Label(
+            "More options",
+            if open { "chevron.down" } else { "chevron.right" },
+        ),
+        move || with_animation(Animation::snappy(), || more.set(!more.get())),
+    )
+    .button_style(ButtonStyle::Plain)
 }
 
 /// A label and the menu that chooses its value.
@@ -691,8 +773,7 @@ fn waves_settings(session: State<Session>, message: State<String>, s: &Session) 
             move || session.with(|s| f64::from(get(shown_waves(s)))),
             move |v| change(session, message, |s| set(shown_waves_mut(s), v as f32)),
         );
-        let shown = format!("{:.0} %", get(&style) * 100.0);
-        number_row(label, shown, bind, low..=high)
+        number_row(label, "%", 100.0, bind, low..=high)
     };
     rows.extend([
         slider("Wave size", 0.4, 2.5, |w| w.size, |w, v| w.size = v),
@@ -718,6 +799,7 @@ fn inspector(
     session: State<Session>,
     message: State<String>,
     picking: State<Option<Pick>>,
+    more: State<bool>,
 ) -> Element {
     let title = |text: &str| Text(text.to_string()).font(Font::Headline);
     let Some(layer) = s.selected.and_then(|i| s.icon.layers.get(i)) else {
@@ -739,8 +821,24 @@ fn inspector(
         };
         let mut rows: Vec<Element> = vec![
             title("Background").into_element(),
-            color_row("Top", end(false)),
-            color_row("Bottom", end(true)),
+            color_row("First color", end(false)),
+            color_row("Second color", end(true)),
+            number_row(
+                "Angle",
+                "°",
+                1.0,
+                Bind::new(
+                    move || session.with(|s| f64::from(s.icon.background.angle)),
+                    move |v| change(session, message, |s| s.icon.background.angle = v as f32),
+                ),
+                0.0..=360.0,
+            ),
+            more_button(more),
+        ];
+        if !more.get() {
+            return stack_aligned(Axis::Vertical, Alignment::Leading, Spacing::Medium, rows);
+        }
+        rows.push(
             Toggle(
                 "Abstract Waves",
                 Bind::new(
@@ -749,7 +847,7 @@ fn inspector(
                 ),
             )
             .into_element(),
-        ];
+        );
         if s.icon.background.waves {
             rows.extend(waves_settings(session, message, s));
         }
@@ -785,6 +883,30 @@ fn inspector(
         rows.push(color_row("Color", color));
     }
 
+    // A number of the layer, with its value beside its name.
+    type Get = fn(&Layer) -> f32;
+    type Set = fn(&mut Layer, f32);
+    let slider = |label: &str, low: f64, high: f64, unit: &'static str, get: Get, set: Set| {
+        let bind = of_layer(
+            session,
+            message,
+            move |l| f64::from(get(l)),
+            move |l, v| set(l, v as f32),
+            move || low,
+        );
+        number_row(
+            label,
+            unit,
+            if unit == "%" { 100.0 } else { 1.0 },
+            bind,
+            low..=high,
+        )
+    };
+    rows.push(slider("Size", 0.05, 1.5, "%", |l| l.size, |l, v| l.size = v));
+    rows.push(more_button(more));
+    if !more.get() {
+        return stack_aligned(Axis::Vertical, Alignment::Leading, Spacing::Medium, rows);
+    }
     if layer.kind != Kind::Image {
         let made = of_layer(
             session,
@@ -810,42 +932,29 @@ fn inspector(
         }
     }
 
-    // A number of the layer, with its value beside its name.
-    type Get = fn(&Layer) -> f32;
-    type Set = fn(&mut Layer, f32);
-    let slider = |label: &str, low: f64, high: f64, percent: bool, get: Get, set: Set| {
-        let value = get(layer);
-        let shown = if percent {
-            format!("{:.0} %", value * 100.0)
-        } else {
-            format!("{value:.0}")
-        };
-        let bind = of_layer(
-            session,
-            message,
-            move |l| f64::from(get(l)),
-            move |l, v| set(l, v as f32),
-            move || low,
-        );
-        number_row(label, shown, bind, low..=high)
-    };
     if layer.kind == Kind::Symbol {
         rows.push(slider(
             "Weight",
             100.0,
             900.0,
-            false,
+            "",
             |l| f32::from(l.weight),
-            // By steps of 100, as font weights.
-            |l, v| l.weight = ((v / 100.0).round() * 100.0) as u16,
+            |l, v| l.weight = v.round() as u16,
         ));
     }
     rows.extend([
-        slider("Size", 0.05, 1.5, true, |l| l.size, |l, v| l.size = v),
-        slider("Horizontal", -0.5, 0.5, true, |l| l.x, |l, v| l.x = v),
-        slider("Vertical", -0.5, 0.5, true, |l| l.y, |l, v| l.y = v),
-        slider("Opacity", 0.0, 1.0, true, |l| l.opacity, |l, v| l.opacity = v),
-        slider("Shadow", 0.0, 1.0, true, |l| l.shadow, |l, v| l.shadow = v),
+        slider("Horizontal", -0.5, 0.5, "%", |l| l.x, |l, v| l.x = v),
+        slider("Vertical", -0.5, 0.5, "%", |l| l.y, |l, v| l.y = v),
+        slider(
+            "Rotation",
+            -180.0,
+            180.0,
+            "°",
+            |l| l.rotation,
+            |l, v| l.rotation = v,
+        ),
+        slider("Opacity", 0.0, 1.0, "%", |l| l.opacity, |l, v| l.opacity = v),
+        slider("Shadow", 0.0, 1.0, "%", |l| l.shadow, |l, v| l.shadow = v),
     ]);
     stack_aligned(Axis::Vertical, Alignment::Leading, Spacing::Medium, rows)
 }

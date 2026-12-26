@@ -99,9 +99,10 @@ fn an_opened_project_shows_its_layers_and_writes_nothing_yet() {
         "Meteo",
         "Background",
         "star.fill",
-        "Material",
-        "Liquid Glass",
-        "Update icon files",
+        "Color",
+        "Size",
+        "More options",
+        "Use this icon",
     ] {
         assert!(shown.iter().any(|t| t == expected), "{expected}: {shown:?}");
     }
@@ -115,9 +116,10 @@ fn the_page_is_in_french_on_a_french_system() {
     let shown = texts("icon-french", "fr-FR");
     for expected in [
         "Fond",
-        "Matière",
-        "Verre (Liquid Glass)",
-        "Mettre à jour les icônes",
+        "Couleur",
+        "Taille",
+        "Plus d’options",
+        "Utiliser cette icône",
     ] {
         assert!(shown.iter().any(|t| t == expected), "{expected}: {shown:?}");
     }
@@ -193,7 +195,7 @@ fn updating_the_icons_asks_before_replacing_the_project_s_own() {
     let mut s = Surface::new(veka_icon::page(Vec::new()));
     s.resize(Size::new(1040.0, 680.0), 1.0);
     s.frame();
-    click(&mut s, "Update icon files");
+    click(&mut s, "Use this icon");
     snapshot(&mut s, "icon-replace");
     let asked = s.texts();
     assert!(
@@ -221,7 +223,7 @@ fn settle(s: &mut Surface, seconds: &mut f64) {
     }
 }
 
-/// The shapes of the layer toolbar, from left to right: the group's matter at the bottom of the sidebar.
+/// The shapes of the layer toolbar, from left to right: the group's matter under the list of the panel.
 /// It is the first drawn there; a menu button draws its own over it.
 fn toolbar(s: &Surface) -> Vec<Rect> {
     let group = s.draw_list().commands.iter().find_map(|c| match c {
@@ -229,7 +231,9 @@ fn toolbar(s: &Surface) -> Vec<Rect> {
             shape,
             rect,
             effect: BackdropEffect::Material(m),
-        } if rect.center().x < 230.0 && rect.center().y > 600.0 => Some(m.shapes_or(*shape, *rect).to_vec()),
+        } if rect.center().x > 740.0 && rect.y() > 60.0 && rect.height() < 60.0 => {
+            Some(m.shapes_or(*shape, *rect).to_vec())
+        }
         _ => None,
     });
     let mut shapes: Vec<Rect> = group.into_iter().flatten().map(|s| s.rect).collect();
@@ -259,7 +263,7 @@ fn the_layer_actions_grow_out_of_the_add_button() {
     let labels: Vec<String> = s
         .accessibility_elements()
         .into_iter()
-        .filter(|e| e.rect.center().x < 230.0)
+        .filter(|e| e.rect.center().x > 740.0)
         .filter_map(|e| e.label)
         .collect();
     for expected in ["Add layer", "Bring forward", "Send backward", "Delete layer"] {
@@ -396,7 +400,9 @@ fn abstract_waves_are_chosen_for_a_layer_and_for_the_background() {
     let mut clock = 10.0;
     settle(&mut s, &mut clock);
     let saved = || veka_icon::Icon::load(&p.resolve(veka_icon::ICON_FILE)).unwrap();
-    // The layer's material, chosen in its menu.
+    // The layer's material, chosen in its menu, with the settings used less often.
+    click(&mut s, "More options");
+    settle(&mut s, &mut clock);
     click(&mut s, "Liquid Glass");
     settle(&mut s, &mut clock);
     click(&mut s, "Abstract Waves");
@@ -439,6 +445,8 @@ fn abstract_waves_are_chosen_for_a_layer_and_for_the_background() {
     fr.resize(Size::new(1040.0, 680.0), 1.0);
     fr.frame();
     click(&mut fr, "star.fill");
+    settle(&mut fr, &mut clock);
+    click(&mut fr, "Plus d’options");
     settle(&mut fr, &mut clock);
     snapshot_at(&mut fr, "icon-waves-fr");
     for setting in [
@@ -520,31 +528,35 @@ fn the_page_fits_the_smallest_window() {
     veka_icon::open_project(p.document_path()).unwrap();
     clear_string_catalogs();
     veka_icon::load_strings();
-    for (lang, button) in [
-        ("en-US", "Update icon files"),
-        ("fr-FR", "Mettre à jour les icônes"),
-    ] {
+    for (lang, button) in [("en-US", "Use this icon"), ("fr-FR", "Utiliser cette icône")] {
         set_system_locale(Locale::new(lang));
         let mut s = Surface::new(veka_icon::page(Vec::new()));
         s.resize(Size::new(760.0, 480.0), 1.0);
         s.frame();
         s.frame();
         snapshot_at(&mut s, &format!("icon-small-{lang}"));
-        let [sidebar, inspector] = s.rects_of("Panel")[..] else {
-            panic!("two panels")
+        let [inspector] = s.rects_of("Panel")[..] else {
+            panic!("one panel")
         };
-        let inside = |r: &Rect| {
-            r.x() >= sidebar.max_x() && r.max_x() <= inspector.x() && r.y() >= 0.0 && r.max_y() <= 480.0
-        };
+        let inside =
+            |r: &Rect| r.x() >= 0.0 && r.max_x() <= inspector.x() && r.y() >= 0.0 && r.max_y() <= 480.0;
         let texts = s.texts();
         let rects = s.rects_of("Text");
-        for name in ["macOS", "Windows", "64", "32", "16", button] {
+        for name in ["macOS", "Windows", "64", "32", "16"] {
             let shown = texts
                 .iter()
                 .zip(&rects)
                 .any(|(t, r)| t == name && r.width() > 0.0 && inside(r));
             assert!(shown, "{lang}: {name}");
         }
+        // The one main action, over the panel.
+        assert!(
+            texts.iter().zip(&rects).any(|(t, r)| t == button
+                && r.width() > 0.0
+                && r.max_y() <= inspector.y()
+                && r.max_x() <= 760.0),
+            "{lang}: {button}"
+        );
         // The two large previews, whole and side by side.
         let mut large = s.rects_of("Image");
         large.retain(|r| r.width() > 64.0 && inside(r));
@@ -559,4 +571,53 @@ fn the_page_fits_the_smallest_window() {
             );
         }
     }
+}
+
+/// Every number has a field for its exact value, and the background any angle.
+#[test]
+fn any_value_is_typed() {
+    let p = project("typed");
+    veka_icon::open_project(p.document_path()).unwrap();
+    clear_string_catalogs();
+    veka_icon::load_strings();
+    set_system_locale(Locale::new("en-US"));
+    let mut s = Surface::new(veka_icon::page(Vec::new()));
+    s.resize(Size::new(1040.0, 1200.0), 1.0);
+    let mut clock = 10.0;
+    settle(&mut s, &mut clock);
+    let type_in = |s: &mut Surface, clock: &mut f64, label: &str, text: &str| {
+        // The field, over its slider.
+        let field = s
+            .accessibility_elements()
+            .into_iter()
+            .find(|e| e.label.as_deref() == Some(label) && (e.rect.width() - 60.0).abs() < 1.0)
+            .unwrap_or_else(|| panic!("no field {label}"));
+        press(s, field.rect.center());
+        settle(s, clock);
+        s.handle(InputEvent::Key {
+            key: veka::foundation::Key::Character('a'),
+            modifiers: veka::foundation::Modifiers::COMMAND,
+            pressed: true,
+            repeat: false,
+        });
+        for c in text.chars() {
+            s.handle(InputEvent::Char(c));
+            settle(s, clock);
+        }
+    };
+    let saved = || veka_icon::Icon::load(&p.resolve(veka_icon::ICON_FILE)).unwrap();
+    type_in(&mut s, &mut clock, "Size", "73.5");
+    assert!((saved().layers[0].size - 0.735).abs() < 1e-4);
+    click(&mut s, "More options");
+    settle(&mut s, &mut clock);
+    type_in(&mut s, &mut clock, "Rotation", "-12");
+    assert_eq!(saved().layers[0].rotation, -12.0);
+    type_in(&mut s, &mut clock, "Weight", "250");
+    assert_eq!(saved().layers[0].weight, 250);
+    snapshot_at(&mut s, "icon-typed");
+    click(&mut s, "Background");
+    settle(&mut s, &mut clock);
+    type_in(&mut s, &mut clock, "Angle", "45");
+    assert_eq!(saved().background.angle, 45.0);
+    snapshot_at(&mut s, "icon-angle");
 }

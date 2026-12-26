@@ -21,6 +21,43 @@ impl Picture {
         std::array::from_fn(|c| self.rgba[i + c])
     }
 
+    /// The picture turned by `degrees`, clockwise around its center, in the box that holds it whole.
+    pub fn turned(&self, degrees: f32) -> Picture {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        let (w, h) = (self.width as f32, self.height as f32);
+        let width = ((w * cos.abs() + h * sin.abs()).ceil() as u32).max(1);
+        let height = ((w * sin.abs() + h * cos.abs()).ceil() as u32).max(1);
+        let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+        for y in 0..height {
+            for x in 0..width {
+                let dx = x as f32 + 0.5 - width as f32 / 2.0;
+                let dy = y as f32 + 0.5 - height as f32 / 2.0;
+                // Where this pixel comes from, between four pixels.
+                let sx = dx * cos + dy * sin + w / 2.0 - 0.5;
+                let sy = dy * cos - dx * sin + h / 2.0 - 0.5;
+                let (left, top) = (sx.floor(), sy.floor());
+                let mut sum = [0.0f32; 4];
+                for (px, wx) in [(left, 1.0 - (sx - left)), (left + 1.0, sx - left)] {
+                    for (py, wy) in [(top, 1.0 - (sy - top)), (top + 1.0, sy - top)] {
+                        if px < 0.0 || py < 0.0 || px >= w || py >= h {
+                            continue;
+                        }
+                        let [r, g, b, a] = self.pixel(px as u32, py as u32).map(f32::from);
+                        let alpha = a / 255.0 * wx * wy;
+                        sum[0] += r * alpha;
+                        sum[1] += g * alpha;
+                        sum[2] += b * alpha;
+                        sum[3] += alpha;
+                    }
+                }
+                let a = sum[3];
+                let color = |v: f32| if a > 0.0 { byte(v / a) } else { 0 };
+                rgba.extend([color(sum[0]), color(sum[1]), color(sum[2]), byte(a * 255.0)]);
+            }
+        }
+        Picture { width, height, rgba }
+    }
+
     /// The picture at another size: areas are averaged when it shrinks, and interpolated when it grows.
     pub fn resized(&self, width: u32, height: u32) -> Picture {
         let (width, height) = (width.max(1), height.max(1));
@@ -164,10 +201,16 @@ pub fn compose(icon: &Icon, sprites: &[Option<Picture>], matter: &Matter, side: 
         .background
         .as_ref()
         .filter(|p| icon.background.waves && p.width == side);
-    let gradient = |c: usize, y: usize| top[c] + (bottom[c] - top[c]) * (y as f32 + 0.5) / n as f32;
+    let along: Vec<f32> = (0..n * n)
+        .map(|i| {
+            let at = |v: usize| (v as f32 + 0.5) / n as f32;
+            icon.background.along(at(i % n), at(i / n))
+        })
+        .collect();
+    let gradient = |c: usize, i: usize| top[c] + (bottom[c] - top[c]) * along[i];
     for (c, plane) in color.iter_mut().enumerate() {
-        for y in 0..n {
-            plane.v[y * n..(y + 1) * n].fill(gradient(c, y));
+        for (i, v) in plane.v.iter_mut().enumerate() {
+            *v = gradient(c, i);
         }
         if let Some(waves) = waves {
             for (i, v) in plane.v.iter_mut().enumerate() {
@@ -180,12 +223,12 @@ pub fn compose(icon: &Icon, sprites: &[Option<Picture>], matter: &Matter, side: 
     let mut seen = waves.map(|waves| {
         std::array::from_fn::<Plane, 3, _>(|c| {
             let tint = (0..n * n)
-                .map(|i| f32::from(waves.rgba[i * 4 + c]) - gradient(c, i / n))
+                .map(|i| f32::from(waves.rgba[i * 4 + c]) - gradient(c, i))
                 .sum::<f32>()
                 / (n * n) as f32;
             let mut plane = Plane::new(n);
-            for y in 0..n {
-                plane.v[y * n..(y + 1) * n].fill((gradient(c, y) + tint).clamp(0.0, 255.0));
+            for (i, v) in plane.v.iter_mut().enumerate() {
+                *v = (gradient(c, i) + tint).clamp(0.0, 255.0);
             }
             plane
         })
@@ -197,6 +240,8 @@ pub fn compose(icon: &Icon, sprites: &[Option<Picture>], matter: &Matter, side: 
         {
             let waves = matter.layers.get(i).and_then(Option::as_ref);
             let waves = waves.filter(|p| p.width == side);
+            let turned = (layer.rotation != 0.0).then(|| sprite.turned(layer.rotation));
+            let sprite = turned.as_ref().unwrap_or(sprite);
             draw_layer(&mut color, seen.as_mut(), layer, sprite, waves);
         }
     }
@@ -546,6 +591,48 @@ mod tests {
         let (top, bottom) = (p.pixel(50, 0), p.pixel(50, 99));
         assert!(top[0] > 190 && top[2] < 10, "{top:?}");
         assert!(bottom[2] > 190 && bottom[0] < 10, "{bottom:?}");
+    }
+
+    #[test]
+    fn the_background_follows_its_angle() {
+        let mut icon = red();
+        icon.background.top = Rgb::new(0, 0, 0);
+        icon.background.bottom = Rgb::new(255, 255, 255);
+        icon.background.angle = 90.0;
+        let p = compose(&icon, &[], &plain(), 64);
+        assert!(p.pixel(4, 32)[0] < 30 && p.pixel(59, 32)[0] > 225);
+        assert_eq!(p.pixel(20, 20), p.pixel(20, 44), "the same from top to bottom");
+        icon.background.angle = 0.0;
+        let p = compose(&icon, &[], &plain(), 64);
+        assert!(p.pixel(32, 4)[0] > 225 && p.pixel(32, 59)[0] < 30, "upward");
+    }
+
+    #[test]
+    fn a_turned_picture_keeps_its_colors_and_its_center() {
+        // A bar: red on the left, blue on the right.
+        let bar = Picture {
+            width: 40,
+            height: 10,
+            rgba: (0..400)
+                .flat_map(|i| {
+                    if i % 40 < 20 {
+                        [255, 0, 0, 255]
+                    } else {
+                        [0, 0, 255, 255]
+                    }
+                })
+                .collect(),
+        };
+        let up = bar.turned(90.0);
+        assert!(up.height >= 40 && up.width <= 11, "{} x {}", up.width, up.height);
+        assert_eq!(
+            up.pixel(5, 5),
+            [255, 0, 0, 255],
+            "clockwise: the left end goes up"
+        );
+        assert_eq!(up.pixel(5, 35), [0, 0, 255, 255]);
+        let slanted = bar.turned(45.0);
+        assert_eq!(slanted.pixel(0, slanted.height - 1)[3], 0, "clear around it");
     }
 
     #[test]

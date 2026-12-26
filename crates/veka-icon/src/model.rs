@@ -109,13 +109,16 @@ fn within(v: f32, low: f32, high: f32, or: f32) -> f32 {
     if v.is_finite() { v.clamp(low, high) } else { or }
 }
 
-/// What fills the icon behind its layers: a gradient from the top to the bottom, with Abstract Waves over it
+/// What fills the icon behind its layers: a gradient between two colors along an angle, with Abstract Waves over it
 /// or not.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Background {
     pub top: Rgb,
     pub bottom: Rgb,
+    /// Where the gradient goes, in degrees clockwise: 180 from the top to the bottom, 90 to the right.
+    #[serde(skip_serializing_if = "is_down")]
+    pub angle: f32,
     /// Abstract Waves over the colors, still.
     pub waves: bool,
     #[serde(skip_serializing_if = "WavesStyle::is_default")]
@@ -127,9 +130,47 @@ impl Default for Background {
         Background {
             top: Rgb::new(0x5A, 0xC8, 0xFA),
             bottom: Rgb::new(0x00, 0x7A, 0xFF),
+            angle: DOWN,
             waves: false,
             waves_style: WavesStyle::default(),
         }
+    }
+}
+
+/// The angle of a gradient from the top to the bottom.
+const DOWN: f32 = 180.0;
+
+fn is_down(angle: &f32) -> bool {
+    *angle == DOWN
+}
+
+fn is_zero(v: &f32) -> bool {
+    *v == 0.0
+}
+
+impl Background {
+    /// How far along the gradient the point (`x`, `y`) of the icon is, both from 0 to 1: 0 is all `top`, 1 all
+    /// `bottom`, at the corners the angle points from and to.
+    pub fn along(&self, x: f32, y: f32) -> f32 {
+        let (dx, dy) = self.direction();
+        (0.5 + (x - 0.5) * dx + (y - 0.5) * dy).clamp(0.0, 1.0)
+    }
+
+    /// The two ends of the gradient, in the unit square.
+    pub fn ends(&self) -> [[f32; 2]; 2] {
+        let (dx, dy) = self.direction();
+        let n = dx * dx + dy * dy;
+        let half = [dx / n * 0.5, dy / n * 0.5];
+        [[0.5 - half[0], 0.5 - half[1]], [0.5 + half[0], 0.5 + half[1]]]
+    }
+
+    fn direction(&self) -> (f32, f32) {
+        if is_down(&self.angle) {
+            return (0.0, 1.0);
+        }
+        let (x, up) = self.angle.to_radians().sin_cos();
+        let extent = x.abs() + up.abs();
+        (x / extent, -up / extent)
     }
 }
 
@@ -155,6 +196,9 @@ pub struct Layer {
     pub y: f32,
     /// The side of its box, as a fraction of the icon.
     pub size: f32,
+    /// How far it is turned, in degrees clockwise.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub rotation: f32,
     /// Its one color (symbols and SVG); `None`: its own colors.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<Rgb>,
@@ -180,6 +224,7 @@ impl Default for Layer {
             x: 0.0,
             y: 0.0,
             size: 0.6,
+            rotation: 0.0,
             color: None,
             weight: 400,
             opacity: 1.0,
@@ -227,6 +272,7 @@ impl Layer {
         self.x = within(self.x, -1.0, 1.0, 0.0);
         self.y = within(self.y, -1.0, 1.0, 0.0);
         self.size = within(self.size, 0.05, 1.5, 0.6);
+        self.rotation = within(self.rotation, -360.0, 360.0, 0.0);
         self.opacity = within(self.opacity, 0.0, 1.0, 1.0);
         self.shadow = within(self.shadow, 0.0, 1.0, 0.35);
         self.weight = self.weight.clamp(100, 900);
@@ -245,6 +291,7 @@ impl Icon {
     pub fn parse(text: &str) -> Result<Self, String> {
         let mut icon: Icon = toml::from_str(text).map_err(|e| e.to_string())?;
         icon.layers.iter_mut().for_each(Layer::clamp);
+        icon.background.angle = within(icon.background.angle, -360.0, 360.0, DOWN);
         icon.background.waves_style.clamp();
         Ok(icon)
     }
