@@ -187,3 +187,21 @@ fn les_composantes_en_ligne_et_l_alpha_en_deux_moities() {
     });
     assert!(opaque);
 }
+
+/// An opaque swatch is one shape: two halves showed a line where they met.
+#[test]
+fn an_opaque_swatch_is_one_shape() {
+    for (alpha, shapes) in [(1.0, 1), (0.5, 2)] {
+        let mut s = Surface::new(component(move || {
+            let c = State::new(Color::rgba(0.0, 0.25, 0.75, alpha));
+            VStack![ColorPicker("Fond", c), Spacer()].padding(20)
+        }));
+        s.resize(Size::new(500.0, 400.0), 1.0);
+        let list = s.frame();
+        let drawn = list.commands.iter().filter(|c| {
+            matches!(c, veka_graphics::DrawCommand::FillPath { paint, .. }
+                if format!("{paint:?}").contains("g: 0.25, b: 0.75"))
+        });
+        assert_eq!(drawn.count(), shapes, "alpha {alpha}");
+    }
+}

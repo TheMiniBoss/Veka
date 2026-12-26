@@ -743,6 +743,16 @@
         }
       }
     },
+    "Button": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bouton"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "fr": {
@@ -1714,6 +1724,16 @@
         }
       }
     },
+    "Divider": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Séparateur"
+          }
+        }
+      }
+    },
     "Do this step earlier": {
       "localizations": {
         "fr": {
@@ -2154,6 +2174,16 @@
         }
       }
     },
+    "Form": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formulaire"
+          }
+        }
+      }
+    },
     "Frame": {
       "localizations": {
         "fr": {
@@ -2390,6 +2420,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pile horizontale"
+          }
+        }
+      }
+    },
+    "Image": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image"
           }
         }
       }
@@ -2834,8 +2874,25 @@
         }
       }
     },
+    "Link": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lien"
+          }
+        }
+      }
+    },
     "List": {
-      "localizations": {}
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liste"
+          }
+        }
+      }
     },
     "Live": {
       "localizations": {
@@ -4350,6 +4407,16 @@
         }
       }
     },
+    "Section": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Section"
+          }
+        }
+      }
+    },
     "See all views and symbols": {
       "localizations": {
         "fr": {
@@ -4600,6 +4667,16 @@
         }
       }
     },
+    "Slider": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Curseur"
+          }
+        }
+      }
+    },
     "Small": {
       "localizations": {
         "fr": {
@@ -4616,6 +4693,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sources"
+          }
+        }
+      }
+    },
+    "Spacer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Espace"
           }
         }
       }
@@ -4666,6 +4753,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "États"
+          }
+        }
+      }
+    },
+    "Stepper": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compteur"
           }
         }
       }
@@ -4821,7 +4918,14 @@
       }
     },
     "Text": {
-      "localizations": {}
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texte"
+          }
+        }
+      }
     },
     "Text and images": {
       "localizations": {
@@ -5083,6 +5187,16 @@
         }
       }
     },
+    "Toggle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interrupteur"
+          }
+        }
+      }
+    },
     "Tools": {
       "localizations": {
         "fr": {
@@ -5139,16 +5253,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Type"
-          }
-        }
-      }
-    },
-    "Type a number, like 0.5.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tape un nombre, comme 0.5."
           }
         }
       }

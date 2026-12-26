@@ -5,6 +5,11 @@ Le plus récent en premier.
 ## 0.124.1: Fixes from the first trial of the simpler editor
 ### Changed
 - Editor: the actions of a view appear beside it at once, instead of coming down from the top of the canvas.
+- Editor: with no room beside a view, its actions go to the bottom of the canvas and no longer hide the next view.
+- Editor: the Inspector stays closed until a view is picked, with a plugin such as Lyoka too, and its tabs become a
+  menu when their names don't fit.
+- Editor: the names of the Library are translated, and its search finds both languages.
+- `ColorPicker`: no more line in the middle of an opaque color.
 - Editor: Undo and Redo also give the selection back, so the view you moved stays the selected one.
 - Editor: **Stop** is exactly where **Run** was, whatever the toolbar shows.
 - `TextEditor`: Undo selects again what was selected, and tells `.textSelection` with `.windowUndo()` too.

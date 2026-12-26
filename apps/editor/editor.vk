@@ -193,7 +193,7 @@ view NumberSetting {
         Slider(value: $amount, in: low...high, step: step)
             .accessibilityLabel(title)
         if wrong {
-            Text("Type a number, like 0.5.").font(.footnote).foregroundStyle(.Danger)
+            Text("Type a number.").font(.footnote).foregroundStyle(.Danger)
         }
     }
     .onChange(of: amount) { v in
@@ -635,7 +635,7 @@ view Editor {
         { id: 5, names: ["Screen link", "Empty state"] }
     ]
     let librarySearch = libraryQuery.trimmed().lowercased()
-    let libraryItems = librarySearch == "" ? libraryAll : libraryAll.filter { item in item.name.lowercased().contains(librarySearch) || item.detail.lowercased().contains(librarySearch) }
+    let libraryItems = librarySearch == "" ? libraryAll : libraryAll.filter { item in item.name.lowercased().contains(librarySearch) || String(localized: item.name).lowercased().contains(librarySearch) || String(localized: item.detail).lowercased().contains(librarySearch) || item.detail.lowercased().contains(librarySearch) }
     let libraryShown = libraryGroups.filter { group in libraryItems.contains { item in item.group == group } }
     // The symbols of the Library, searched only while they show.
     let symbolHits = libraryOpen && libraryKind == "symbols" ? editorSymbols(symbolQuery) : { items: [], more: 0 }
@@ -695,14 +695,17 @@ view Editor {
     let inspectorVisible = inspectorOpen && picked && !running && (designing || rightPanels.count > 0)
     let debugVisible = debugOpen || bottomPanels.count > 0
     let shownTabs = tabs.filter { t in t.hasPrefix("\(root)/") && fileExists(t) }
-    // The actions of the selected view: after it, or above or under it in a row and where there is no room. Always
-    // whole on the canvas.
-    let framed = selectionFrame.count == 4 ? [selectionFrame[0] - canvasFrame[0], selectionFrame[1] - canvasFrame[1], selectionFrame[2], selectionFrame[3]] : [canvasFrame[2] / 2, 0, 0, 0]
+    // The actions of the selected view: after it, else before it. Where neither side has room (a view as wide as the
+    // window, or in a row), at the bottom of the canvas, or at its top for a view that is down there: they never
+    // hide the views next to it. Always whole on the canvas.
     let barPlaced = selectionFrame.count == 4
+    let framed = barPlaced ? [selectionFrame[0] - canvasFrame[0], selectionFrame[1] - canvasFrame[1], selectionFrame[2], selectionFrame[3]] : [canvasFrame[2] / 2, 0, 0, 0]
     let inRow = outline.filter { d in d.id == selected.parent && (d.name == "HStack" || d.name == "LazyHStack") }.count > 0
-    let barAfter = !inRow && selectionFrame.count == 4 && framed[0] + framed[2] + 200 < canvasFrame[2]
-    let barX = barAfter ? framed[0] + framed[2] + 104 : max(96, min(framed[0] + framed[2] / 2, canvasFrame[2] - 96))
-    let barY = max(24, min(barAfter ? framed[1] + framed[3] / 2 : framed[1] >= 48 ? framed[1] - 28 : framed[1] + framed[3] + 28, canvasFrame[3] - 24))
+    let barAfter = barPlaced && !inRow && framed[0] + framed[2] + 200 < canvasFrame[2]
+    let barBefore = barPlaced && !inRow && !barAfter && framed[0] > 200
+    let barLow = framed[1] + framed[3] < canvasFrame[3] - 56 || framed[1] < 56
+    let barX = barAfter ? framed[0] + framed[2] + 104 : barBefore ? framed[0] - 104 : canvasFrame[2] / 2
+    let barY = max(24, min(barAfter || barBefore ? framed[1] + framed[3] / 2 : barLow ? canvasFrame[3] : 0, canvasFrame[3] - 24))
     let screenFiles = tree.filter { f in !f.isDir && fileExtension(f.path) == "vk" }
     // Editor updates (GitHub Releases), checked at launch by the host.
     let update = updateStatus()
@@ -1966,14 +1969,25 @@ GeometryReader { area in
                             VStack(spacing: 0) {
                                 // A plugin's panels are beside the properties.
                                 if rightPanels.count > 0 {
-                                    Picker("", selection: $inspectorTab) {
-                                        Text("Properties").tag("attributes")
-                                        ForEach(rightPanels) { p in
-                                            Text(String(localized: p.title)).tag(p.id)
+                                    // Side by side when their names fit, else in a menu.
+                                    ViewThatFits(in: .horizontal) {
+                                        Picker("", selection: $inspectorTab) {
+                                            Text("Properties").tag("attributes")
+                                            ForEach(rightPanels) { p in
+                                                Text(String(localized: p.title)).tag(p.id)
+                                            }
                                         }
+                                        .pickerStyle(.segmented)
+                                        .accessibilityLabel("Inspector")
+                                        Picker("", selection: $inspectorTab) {
+                                            Text("Properties").tag("attributes")
+                                            ForEach(rightPanels) { p in
+                                                Text(String(localized: p.title)).tag(p.id)
+                                            }
+                                        }
+                                        .pickerStyle(.menu)
+                                        .accessibilityLabel("Inspector")
                                     }
-                                    .pickerStyle(.segmented)
-                                    .accessibilityLabel("Inspector")
                                     .padding(.small)
                                 }
                                 if inspectorTab != "attributes" {
@@ -2503,7 +2517,7 @@ if !libraryAllShown {
         ForEach(libraryQuick) { line in
             HStack(spacing: .small) {
                 ForEach(libraryAll.filter { i in line.names.contains(i.name) }) { item in
-                    Button(item.name, systemImage: item.symbol) {
+                    Button(String(localized: item.name), systemImage: item.symbol) {
                         libraryRequest = { name: item.name, parent: insertParent, index: insertIndex, owner: insertOwner, serial: libraryRequest.serial + 1 }
                         libraryOpen = false
                     }
@@ -2512,7 +2526,7 @@ if !libraryAllShown {
                     .disabled(codeErrors.count > 0 || tryApp)
                     .help(String(localized: item.detail))
                     .draggable("lib:\(item.name)", kind: "veka.view") {
-                        Label(item.name, systemImage: item.symbol)
+                        Label(String(localized: item.name), systemImage: item.symbol)
                     }
                     .lineLimit(1)
                     .frame(width: 164, alignment: .leading)
@@ -2587,13 +2601,13 @@ if !libraryAllShown {
                                 .foregroundStyle(.Tint)
                                 .frame(width: 20)
                             VStack(alignment: .leading, spacing: .xxs) {
-                                Button(item.name) {
+                                Button(String(localized: item.name)) {
                                     libraryRequest = { name: item.name, parent: insertParent, index: insertIndex, owner: insertOwner, serial: libraryRequest.serial + 1 }
                                 }
                                 .buttonStyle(.borderless)
                                 .tint(.Foreground)
                                 .disabled(codeErrors.count > 0 || tryApp)
-                                .help("Insert \(item.name), or drag it onto the canvas")
+                                .help("Insert \(String(localized: item.name)), or drag it onto the canvas")
                                 Text(String(localized: item.detail))
                                     .font(.footnote)
                                     .foregroundStyle(.Foreground.secondary)
@@ -2601,7 +2615,7 @@ if !libraryAllShown {
                             Spacer()
                         }
                         .draggable("lib:\(item.name)", kind: "veka.view") {
-                            Label(item.name, systemImage: item.symbol)
+                            Label(String(localized: item.name), systemImage: item.symbol)
                         }
                     }
                 }
@@ -2969,7 +2983,7 @@ if root != "" && library.restartNeeded {
         // The code and the app share the window; the Inspector comes back in Design, or with ⌥⌘I.
         if m != "design" {
             codeAlone = m == "code"
-            picked = rightPanels.count > 0
+            picked = inspectorTab != "attributes"
         } else if selected.name != "" {
             picked = true
         }
@@ -2983,10 +2997,6 @@ if root != "" && library.restartNeeded {
             editorFocused = false
         }
     }
-    // The panel a plugin adds to the Inspector shows with the file that uses it.
-    .onChange(of: rightPanels.count > 0) { there in
-        picked = there
-    }
     // What the view has when it is picked shows first. A setting stays where it is while it is changed.
     .onChange(of: "\(file) \(selected.id) \(canEdit)") { v in
         essentials = inspectorRows.filter { r in r.present && r.key != "mod:frame:all" }.map { r in r.key }
@@ -2994,7 +3004,7 @@ if root != "" && library.restartNeeded {
     .onChange(of: selected.id) { id in
         // A view picked shows its properties; the caret moving in the code does not.
         if id == "" {
-            picked = rightPanels.count > 0
+            picked = inspectorTab != "attributes"
         } else if !editorFocused && mode == "design" {
             picked = true
         }
@@ -3054,7 +3064,7 @@ if root != "" && library.restartNeeded {
             inspectorSubmit = false
             let value = inspectorRow.edit == "string" ? vkTemplate(inspectorDraft, dataValues.map { v in v.name }) : inspectorDraft.trimmed()
             if inspectorRow.edit == "number" && value != "" && vkLiteral(value).kind != "number" {
-                inspectorError = "Type a number, like 0.5."
+                inspectorError = "Type a number."
             } else {
                 let e = inspectorRow.target == "arg" ? vkSetArgument(code, selected.id, inspectorRow.label, value) : inspectorDraft.trimmed() == "" ? vkRemoveModifier(code, selected.id, inspectorRow.name) : vkSetModifier(code, selected.id, inspectorRow.name, value)
                 if e.ok {
@@ -3099,9 +3109,9 @@ if root != "" && library.restartNeeded {
             if r.ok && added.count > 0 {
                 code = r.code
                 selection = [added.first.start, added.first.start + added.first.name.count]
-                message = "Added \(item.name)"
+                message = "Added \(String(localized: item.name))"
             } else {
-                message = codeErrors.count > 0 ? String(localized: "Fix the error in the code first.") : "Select a container (a stack, a list…) or a view inside one to add \(item.name)."
+                message = codeErrors.count > 0 ? String(localized: "Fix the error in the code first.") : "Select a container (a stack, a list…) or a view inside one to add \(String(localized: item.name))."
             }
         }
     }

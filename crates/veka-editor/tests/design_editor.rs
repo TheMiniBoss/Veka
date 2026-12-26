@@ -1625,6 +1625,50 @@ fn the_actions_follow_the_selected_view() {
     fs::remove_dir_all(project.root()).unwrap();
 }
 
+/// The Library names its views in the language of the app.
+#[test]
+fn the_library_is_translated() {
+    let catalog: serde_json::Value =
+        serde_json::from_str(include_str!("../../../apps/editor/Localizable.vktrad")).unwrap();
+    let start = EDITOR_VK.find("let libraryAll = [").unwrap();
+    let end = start + EDITOR_VK[start..].find("\n    ]").unwrap();
+    let mut names = 0;
+    for line in EDITOR_VK[start..end].lines().filter(|l| l.contains("group: ")) {
+        for key in ["name: \"", "detail: \""] {
+            let text = line.split_once(key).unwrap().1.split('"').next().unwrap();
+            let french = &catalog["strings"][text]["localizations"]["fr"]["stringUnit"]["value"];
+            assert!(french.is_string(), "{text}");
+            names += 1;
+        }
+    }
+    assert!(names > 30, "{names}");
+}
+
+/// With no room at its sides, a view keeps its actions away from the views next to it.
+#[test]
+fn the_actions_never_hide_the_next_view() {
+    let src = "view App {\n    @State var on = false\n    VStack {\n        Text(\"first\")\n        Button(\"Go\") {\n        }\n        Toggle(\"wide\", isOn: $on)\n        Text(\"last\")\n    }\n}\n";
+    let (project, _, mut s) = design_project("actions-wide", src);
+    s.set_reduce_motion(true);
+    click_label(&mut s, "wide");
+    s.frame();
+    s.frame();
+    let bar = s
+        .rects_of("Capsule")
+        .into_iter()
+        .find(|r| r.width() == 152.0)
+        .unwrap();
+    for view in ["first", "Go", "wide", "last"] {
+        let i = s.texts().iter().rposition(|t| t == view).unwrap();
+        let text = s.rects_of("Text")[i];
+        assert!(
+            bar.y() > text.max_y() || bar.max_y() < text.y(),
+            "{view}: {text:?} {bar:?}"
+        );
+    }
+    fs::remove_dir_all(project.root()).unwrap();
+}
+
 /// Fix all applies every fix at once, and its button goes away with the last finding.
 #[test]
 fn fix_all_applies_every_fix() {
