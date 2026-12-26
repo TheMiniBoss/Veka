@@ -3743,17 +3743,23 @@ fn builtin_entries() -> Vec<Entry> {
                         "size",
                         ValueType::Number,
                         false,
-                        "size of the custom font (17 by default)",
+                        "size in points, alone (`.font(size: 40)`) or of the custom font (17 by default)",
                     ),
                 ]
             },
             build: |p, c| {
                 let font = match p.string("custom") {
                     Some(family) => Font::custom(family, p.number("size").unwrap_or(17.0)),
-                    _ => p
-                        .enumeration("style")
-                        .and_then(Font::from_name)
-                        .unwrap_or(Font::Body),
+                    _ => {
+                        let style = p
+                            .enumeration("style")
+                            .and_then(Font::from_name)
+                            .unwrap_or(Font::Body);
+                        p.number("size").map_or(style, |size| Font::System {
+                            size,
+                            weight: style.weight(),
+                        })
+                    }
                 };
                 one(c).font(font)
             },

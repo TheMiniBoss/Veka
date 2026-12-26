@@ -719,7 +719,7 @@ view Hub {
 
 #[test]
 fn vk_functions_describe_components_and_values() {
-    let src = r#"
+    let src = r##"
 view Hub {
     VStack {
         let button = vkComponent("Button")
@@ -734,11 +734,21 @@ view Hub {
         Text("template \(vkTemplate("{n} {m} \"x\"", ["n"]))")
         Text("quote \(vkQuote("Say \"hi\""))")
         Text("color \(vkColorCode(rgb(1, 0.5, 0))) \(vkColorCode(rgba(0, 0, 1, 0.25))) \(vkColorCode(vkColorOf("rgb(0.2, 0.4, 1)"))) \(vkColorCode(vkColorOf(".Tint")))")
+        Text("code \(vkNumberCode(28.0)) \(vkNumberCode(-0.25))")
+        Text("hex \(vkColorCode(vkColorOf("#FF0000")))")
+        Text("part \(vkPart("width: 20, height: 8", "height")) \(vkWithPart("20", "", "")) \(vkWithPart("", "width", "4"))")
+        Text("number \(vkNumberOf("-2", "")) \(vkNumberOf(".medium", "spacing")) \(vkNumberOf(".title", "font")) \(vkNumberOf(".bold", "weight")) \(vkNumberOf("a + 1", "font"))")
+        Text("paint \(vkPaint("").kind) \(vkPaint(".Foreground.secondary").kind) \(vkPaint("rgb(1, 0, 0)").kind) \(vkPaint("f(1)").kind)")
+        let across = vkGradientCode(rgb(1, 0, 0), rgb(0, 0, 1), 90)
+        Text("gradient \(across) \(vkPaint(across).kind) \(vkPaint(across).angle)")
+        Text("turned \(vkPaint(vkGradientCode(rgb(1, 0, 0), rgb(0, 0, 1), 215)).angle)")
+        Text("named \(vkPaint("LinearGradient(colors: [rgb(1, 0, 0), #0000FF], from: .top, to: .bottom)").angle)")
+        Text("Free").font(size: 40).background(LinearGradient(colors: [rgb(1, 0, 0), rgb(0, 0, 1)], from: [0, 0.5], to: [1, 0.5]))
         Text("modifiers \(vkModifierNames("linel", 0)) \(vkModifierNames("", 2).count) \(vkModifierNames("", 0).count > 50)")
         Text("first \(vkArgument("view P {\n    Text(\"a\")\n}\n", "0", ""))")
     }
 }
-"#;
+"##;
     let p = ok(src);
     let mut s = surface(p.view("Hub"));
     s.frame();
@@ -755,6 +765,14 @@ view Hub {
         "template \"\\(n) {m} \\\"x\\\"\"",
         "quote \"Say \\\"hi\\\"\"",
         "color rgb(1, 0.5, 0) rgba(0, 0, 1, 0.25) rgb(0.2, 0.4, 1) rgb(0, 0, 0)",
+        "code 28 -0.25",
+        "hex rgb(1, 0, 0)",
+        "part 8  width: 4",
+        "number -2.0 12.0 28.0 700.0 0.0",
+        "paint none token color other",
+        "gradient LinearGradient(colors: [rgb(1, 0, 0), rgb(0, 0, 1)], from: [0, 0.5], to: [1, 0.5]) gradient 90.0",
+        "turned 215.0",
+        "named 180.0",
         "modifiers [lineLimit] 2 true",
         "first \"a\"",
     ] {

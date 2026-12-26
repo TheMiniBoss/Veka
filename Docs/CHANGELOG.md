@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.121.0: Abstract Waves, the same matter on every component
+## 0.123.0: Abstract Waves, the same matter on every component
 ### Added
 - Every Abstract Waves surface refracts at its edge, with the same strength: buttons, knobs, fields, menus, popovers,
   panels and cards. A sheet does not: over the dimmed window, its edge drew a second frame. The edge had almost disappeared: it was half a point wide, its strength changed from
@@ -29,6 +29,20 @@ Le plus récent en premier.
 - The Figma shader of the waves has the same edge: give the new `figma/shader/waves-refraction.ts` to Figma's agent.
 ### Known issues
 - The C API does not have the three new settings: its surfaces use the defaults.
+
+## 0.122.0: Any value in the Inspector, and the app beside the code
+### Added
+- Inspector: every number has a slider, a field for the exact value and its tokens as shortcuts: size, weight, letter
+  and line spacing, padding, width, height, corner radius, place, rotation and opacity.
+- Inspector: **Any color…** and **Gradient…** (two colors and an angle) for the color and the background of a view.
+- Editor: **Any size**, under the canvas, for a preview of the width and height you type.
+- `.vk`: `.font(size: 40)`, and a point by its place in `LinearGradient(from: [0, 0.5], to: [1, 0.5])`.
+- `.vk`, for editors: `vkPart`, `vkWithPart`, `vkNumberOf`, `vkNumberCode`, `vkPaint` and `vkGradientCode`.
+### Changed
+- Editor: **Code** shows the app beside the code, and it follows each letter typed. A button of the toolbar hides it
+  or brings it back, and the choice is kept (Command 2 and 3).
+- Editor: a distance, a size or a color chosen freely is no longer a warning. A value that a token writes exactly
+  still offers it, and `veka check --design` still lists them all.
 
 ## 0.120.0: A simpler editor
 ### Added
