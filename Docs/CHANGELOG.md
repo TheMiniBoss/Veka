@@ -8,6 +8,12 @@ Le plus récent en premier.
   **Add step** goes under **Behavior**, and the button that ends a new step is **Add**, as in the other forms.
 - Editor: a step moves up and down with arrows, whose names show under the pointer.
 
+## 0.119.5: A window closes at once when a change of state dismisses it
+### Changed
+- `dismissWindow()` called from `.onChange` closes its window right after the frame. It waited for the next event,
+  such as a move of the pointer, and could then have closed another window of the app.
+- Editor: **Save and restart** no longer leaves the former window beside the new one.
+
 ## 0.119.4: The editor offers to restart for the plugins of an opened project
 ### Changed
 - Editor: a project opened with **Open…** whose file uses a plugin that is not loaded shows **Restart to see the
