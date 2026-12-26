@@ -1318,6 +1318,10 @@ fn an_add_on_offers_the_projects() {
 
 /// Veka's window as it opens, `millis` after its first frame.
 fn opening(f: &Fixture, model: Val) -> (Surface, impl Fn(&mut Surface, u64)) {
+    opening_in(f, model, false)
+}
+
+fn opening_in(f: &Fixture, model: Val, reduce_motion: bool) -> (Surface, impl Fn(&mut Surface, u64)) {
     clear_string_catalogs();
     set_system_locale(Locale::new("en-US"));
     let program = Program::new(&[AURORA_VK, OPENING_VK, HUB_VK].join("\n"));
@@ -1326,6 +1330,7 @@ fn opening(f: &Fixture, model: Val) -> (Surface, impl Fn(&mut Surface, u64)) {
     program.set_model(model);
     let mut s = Surface::new(program.view(LAUNCH_VIEW));
     s.resize(Size::new(1040.0, 680.0), 1.0);
+    s.set_reduce_motion(reduce_motion);
     let at = |s: &mut Surface, millis: u64| {
         s.frame_at(veka::foundation::Instant::from_nanos(millis * 1_000_000));
         assert_eq!(Program::take_runtime_error(), None);
@@ -1421,10 +1426,40 @@ fn a_problem_or_a_link_shows_at_once() {
 #[test]
 fn with_reduced_motion_the_opening_does_not_play() {
     let f = fixture("reduced");
-    let (mut s, at) = opening(&f, veka_hub::model("projects", "", ""));
-    s.set_reduce_motion(true);
-    for i in 1..=25 {
-        at(&mut s, i * 16);
+    // From the first picture on, not after a dark flash.
+    let (s, _) = opening_in(&f, veka_hub::model("projects", "", ""), true);
+    dump(&s, "reduced-0", 1.0);
+    assert!(!plays(&s), "{:?}", s.texts());
+}
+
+/// On macOS the project double-clicked in the Finder arrives once Veka runs.
+#[test]
+fn a_project_from_the_finder_stops_the_opening() {
+    let f = fixture("finder");
+    install(&f, "0.93.0-261220.1");
+    f.hub.create(&f.work, "Meteo", "").unwrap();
+    let project = f.launches.borrow_mut().pop().unwrap().1;
+    clear_string_catalogs();
+    set_system_locale(Locale::new("en-US"));
+    let files = veka_system::LaunchFiles::default();
+    let program = Program::new(&[AURORA_VK, OPENING_VK, HUB_VK].join("\n"));
+    program.set_system(Rc::new(Running(f.hub.clone(), files.clone())));
+    program.set_model(veka_hub::model("projects", "", ""));
+    let mut s = Surface::new(program.view(LAUNCH_VIEW));
+    s.resize(Size::new(1040.0, 680.0), 1.0);
+    let at = |s: &mut Surface, millis: u64| {
+        s.frame_at(veka::foundation::Instant::from_nanos(millis * 1_000_000));
+        assert_eq!(Program::take_runtime_error(), None);
+    };
+    at(&mut s, 0);
+    assert!(plays(&s));
+    files
+        .borrow_mut()
+        .push(project.to_string_lossy().replace('\\', "/"));
+    program.set_model(program.model());
+    for i in 1..=50 {
+        at(&mut s, i * 10);
     }
     assert!(!plays(&s), "{:?}", s.texts());
+    assert_eq!(f.launches.borrow().len(), 1, "it opens in its editor, once");
 }

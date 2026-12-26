@@ -100,6 +100,19 @@ pub(crate) struct Tree {
 }
 
 impl Tree {
+    /// The rectangle of the declaration at `pos` (`Element::source_mark`) in the subtree of `node`.
+    pub(crate) fn source_rect(&self, node: NodeId, pos: crate::views::SourcePos) -> Option<Rect> {
+        let pos = crate::views::PackedSource::new(pos)?;
+        let mut stack = vec![node];
+        while let Some(n) = stack.pop() {
+            let node = &self.nodes[n];
+            if node.source == Some(pos) && !node.leaving {
+                return Some(node.rect);
+            }
+            stack.extend(node.children.iter().rev().copied());
+        }
+        None
+    }
     /// The control clicked since the last layout, and its place. A line of a menu stands for the button of
     /// the menu, which closes.
     pub fn clicked(&self) -> Option<(NodeId, Rect)> {

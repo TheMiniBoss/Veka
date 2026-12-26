@@ -7,7 +7,9 @@ timeline Opening(length: 1.6) {
 }
 
 view Launch {
-    @State var opening = model.opening
+    // A project double-clicked in the Finder arrives while the window opens (macOS): no opening then.
+    let launched = launchFiles().count
+    @State var opening = model.opening && launchFiles().count == 0
     ZStack {
         if opening {
             // Escape, and the name of a click for a screen reader. Before the window's own Cancel buttons,
@@ -25,6 +27,7 @@ view Launch {
     }
     // A skip fades too.
     .animation(.standard, value: opening)
+    .onChange(of: launched) { opening = false }
 }
 
 view Splash {

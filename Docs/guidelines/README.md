@@ -1,6 +1,6 @@
 # Veka Guidelines
 
-Use these guidelines to design, implement and review a Veka app on Windows and macOS. Start with the [six principles](principles.md). When a screen feels crowded, first decide what people came to do and what they need to see while they do it.
+Use these guidelines to design, implement and review a Veka app on Windows and macOS. Start with the [eight principles](principles.md). When a screen feels crowded, first decide what people came to do and what they need to see while they do it.
 
 | Question | Read |
 | --- | --- |

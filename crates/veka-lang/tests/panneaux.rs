@@ -105,8 +105,8 @@ view Groupes {
 "#);
     let mut s = surface(p.view("Groupes"), 300.0, 300.0);
     // Le groupe libre est replié, le groupe relié est ouvert (son état vaut `true`).
-    assert_eq!(s.texts(), vec!["›", "Libre", "›", "Relié", "contenu relié"]);
-    let libre = s.rects_of("Text")[1].center();
+    assert_eq!(s.texts(), vec!["Libre", "Relié", "contenu relié"]);
+    let libre = s.rects_of("Text")[0].center();
     click(&mut s, libre);
     assert!(s.texts().contains(&"contenu libre".to_string()));
     // Un clic sur « Relié » ferme le groupe en changeant `ouvert`.
@@ -132,10 +132,10 @@ view Fichiers {
 "#);
     p.set_model(Val::record([("fichiers", arbre())]));
     let mut s = surface(p.view("Fichiers"), 300.0, 300.0);
-    assert_eq!(s.texts(), vec!["›", "src", "LISEZMOI"]);
-    let chevron = s.rects_of("Text")[0].center();
+    assert_eq!(s.texts(), vec!["src", "LISEZMOI"]);
+    let chevron = s.rects_of("SystemImage")[0].center();
     click(&mut s, chevron);
-    assert_eq!(s.texts(), vec!["›", "src", "main.vk", "›", "util", "LISEZMOI"]);
+    assert_eq!(s.texts(), vec!["src", "main.vk", "util", "LISEZMOI"]);
     // Les données changent (un fichier de plus) : l'état de « src » reste ouvert, retrouvé par son `id`.
     p.set_model(Val::record([("fichiers", {
         let Val::Array(a) = arbre() else { unreachable!() };

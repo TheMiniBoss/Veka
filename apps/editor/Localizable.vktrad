@@ -127,16 +127,6 @@
         }
       }
     },
-    "%@ › %@ · %@": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ › %@ · %@"
-          }
-        }
-      }
-    },
     ".%@": {
       "localizations": {}
     },
@@ -189,16 +179,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Un nouvel écran à partir d'un modèle, dans son propre fichier"
-          }
-        }
-      }
-    },
-    "A new screen, file or folder": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un nouvel écran, fichier ou dossier"
           }
         }
       }
@@ -383,16 +363,6 @@
         }
       }
     },
-    "Add one from the Library.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajoutes-en une depuis la Bibliothèque."
-          }
-        }
-      }
-    },
     "Add one of the modifiers Veka knows, found by its name": {
       "localizations": {
         "fr": {
@@ -419,16 +389,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ajouter à un nombre"
-          }
-        }
-      }
-    },
-    "Add to the project": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajouter au projet"
           }
         }
       }
@@ -503,12 +463,32 @@
         }
       }
     },
+    "Alignment": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alignement"
+          }
+        }
+      }
+    },
     "All": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Tous"
+          }
+        }
+      }
+    },
+    "All projects": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tous les projets"
           }
         }
       }
@@ -633,16 +613,6 @@
         }
       }
     },
-    "Attributes inspector": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inspecteur des attributs"
-          }
-        }
-      }
-    },
     "Autocomplete": {
       "localizations": {
         "fr": {
@@ -719,16 +689,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Marques"
-          }
-        }
-      }
-    },
-    "Browse and edit the symbols": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parcourir et modifier les symboles"
           }
         }
       }
@@ -913,16 +873,6 @@
         }
       }
     },
-    "Clear filter": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Effacer le filtre"
-          }
-        }
-      }
-    },
     "Clear search": {
       "localizations": {
         "fr": {
@@ -933,12 +883,12 @@
         }
       }
     },
-    "Clear the filter": {
+    "Clear the search": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Effacer le filtre"
+            "value": "Effacer la recherche"
           }
         }
       }
@@ -953,32 +903,22 @@
         }
       }
     },
-    "Click a view on the canvas or in the Outline to see its properties.": {
+    "Click a view on the canvas or in the navigator to see its properties.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clique sur une vue du canevas ou de la Structure pour voir ses propriétés."
+            "value": "Cliquez sur une vue du canevas ou du navigateur pour voir ses propriétés."
           }
         }
       }
     },
-    "Click a view to select it": {
+    "Click to insert, or drag onto the canvas.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clique sur une vue pour la sélectionner"
-          }
-        }
-      }
-    },
-    "Click to insert, or drag onto the canvas or the Outline.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clique pour insérer, ou glisse sur le canevas ou la Structure."
+            "value": "Cliquez pour insérer, ou faites glisser sur le canevas."
           }
         }
       }
@@ -989,26 +929,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Un clic ne fait encore rien. Ajoute une étape."
-          }
-        }
-      }
-    },
-    "Clicks select views (hold Option or Alt while clicking to use the app)": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les clics sélectionnent les vues (maintiens Option ou Alt pour utiliser l'app)"
-          }
-        }
-      }
-    },
-    "Clicks use the app": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les clics utilisent l'app"
           }
         }
       }
@@ -1613,16 +1533,6 @@
         }
       }
     },
-    "Delete file…": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supprimer le fichier…"
-          }
-        }
-      }
-    },
     "Delete “%@”?": {
       "localizations": {
         "fr": {
@@ -2054,16 +1964,6 @@
         }
       }
     },
-    "File inspector": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inspecteur du fichier"
-          }
-        }
-      }
-    },
     "Files": {
       "localizations": {
         "fr": {
@@ -2074,12 +1974,12 @@
         }
       }
     },
-    "Files of the project": {
+    "Files, add-ons and settings": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fichiers du projet"
+            "value": "Fichiers, extensions et réglages"
           }
         }
       }
@@ -2114,42 +2014,12 @@
         }
       }
     },
-    "Filter the files": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filtrer les fichiers"
-          }
-        }
-      }
-    },
     "Find a source file": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Trouver un fichier source"
-          }
-        }
-      }
-    },
-    "Find in the files": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chercher dans les fichiers"
-          }
-        }
-      }
-    },
-    "Find in the files of the project": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chercher dans les fichiers du projet"
           }
         }
       }
@@ -2190,6 +2060,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Première valeur"
+          }
+        }
+      }
+    },
+    "Fix all": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout corriger"
           }
         }
       }
@@ -2714,6 +2594,16 @@
         }
       }
     },
+    "Label": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Étiquette"
+          }
+        }
+      }
+    },
     "Language": {
       "localizations": {
         "fr": {
@@ -3017,6 +2907,26 @@
         }
       }
     },
+    "More": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus"
+          }
+        }
+      }
+    },
+    "More options": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus d’options"
+          }
+        }
+      }
+    },
     "Move down": {
       "localizations": {
         "fr": {
@@ -3147,6 +3057,16 @@
         }
       }
     },
+    "New file or folder…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouveau fichier ou dossier…"
+          }
+        }
+      }
+    },
     "New project": {
       "localizations": {
         "fr": {
@@ -3257,16 +3177,6 @@
         }
       }
     },
-    "No issues in this file.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucun problème dans ce fichier."
-          }
-        }
-      }
-    },
     "No modifier named like that.": {
       "localizations": {
         "fr": {
@@ -3297,16 +3207,6 @@
         }
       }
     },
-    "No resources": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucune ressource"
-          }
-        }
-      }
-    },
     "No selection": {
       "localizations": {
         "fr": {
@@ -3323,16 +3223,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pas encore de valeurs. Une valeur est ce que l'écran retient, comme un nom ou un nombre."
-          }
-        }
-      }
-    },
-    "No views yet": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pas encore de vues"
           }
         }
       }
@@ -3463,16 +3353,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ouvrir la documentation"
-          }
-        }
-      }
-    },
-    "Open a .vk file to see its views.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouvre un fichier .vk pour voir ses vues."
           }
         }
       }
@@ -3727,6 +3607,16 @@
         }
       }
     },
+    "Placeholder": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texte d’exemple"
+          }
+        }
+      }
+    },
     "Platform": {
       "localizations": {
         "fr": {
@@ -3807,6 +3697,16 @@
         }
       }
     },
+    "Preview options": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Options de l’aperçu"
+          }
+        }
+      }
+    },
     "Preview paused": {
       "localizations": {
         "fr": {
@@ -3883,16 +3783,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Réglages du projet"
-          }
-        }
-      }
-    },
-    "Project settings and export": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réglages du projet et export"
           }
         }
       }
@@ -4043,6 +3933,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rétablir"
+          }
+        }
+      }
+    },
+    "Role": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rôle"
           }
         }
       }
@@ -4330,12 +4230,32 @@
         }
       }
     },
+    "Search the project": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher dans le projet"
+          }
+        }
+      }
+    },
     "Search views": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Rechercher des vues"
+          }
+        }
+      }
+    },
+    "See all views and symbols": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir toutes les vues et les symboles"
           }
         }
       }
@@ -4370,16 +4290,6 @@
         }
       }
     },
-    "Select a view to see its options, or Option-click a name in the code.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sélectionne une vue pour voir ses options, ou clique sur un nom du code en maintenant Option (Alt)."
-          }
-        }
-      }
-    },
     "Select parent": {
       "localizations": {
         "fr": {
@@ -4406,16 +4316,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sélectionner des vues"
-          }
-        }
-      }
-    },
-    "Selectable": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sélection"
           }
         }
       }
@@ -4476,16 +4376,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Afficher l'inspecteur"
-          }
-        }
-      }
-    },
-    "Show Library": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Afficher la Bibliothèque"
           }
         }
       }
@@ -4620,6 +4510,16 @@
         }
       }
     },
+    "Spacing": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Espacement"
+          }
+        }
+      }
+    },
     "Speed": {
       "localizations": {
         "fr": {
@@ -4720,22 +4620,12 @@
         }
       }
     },
-    "Switch the canvas to Selectable to pick a view and edit it.": {
+    "Switch to Design to edit a view's properties.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remets le canevas sur Sélection pour choisir une vue et la modifier."
-          }
-        }
-      }
-    },
-    "Switch to Design or Side by side to edit a view's properties.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Passe en Design ou en Côte à côte pour modifier les propriétés d'une vue."
+            "value": "Passez en Conception pour modifier les propriétés d’une vue."
           }
         }
       }
@@ -4776,6 +4666,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Système"
+          }
+        }
+      }
+    },
+    "System image": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Symbole"
           }
         }
       }
@@ -4833,22 +4733,22 @@
         }
       }
     },
-    "The Design Check is off. Turn it on in the View menu.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le Design Check est désactivé. Active-le dans le menu Présentation."
-          }
-        }
-      }
-    },
     "The Library of views and symbols (⇧⌘L)": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "La bibliothèque des vues et des symboles (⇧⌘L)"
+          }
+        }
+      }
+    },
+    "The app's own window": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La fenêtre de l’app"
           }
         }
       }
@@ -4903,56 +4803,6 @@
         }
       }
     },
-    "The open file": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le fichier ouvert"
-          }
-        }
-      }
-    },
-    "The options of the selected view": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les options de la vue sélectionnée"
-          }
-        }
-      }
-    },
-    "The packages of the project": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les paquets du projet"
-          }
-        }
-      }
-    },
-    "The properties of the selected view": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les propriétés de la vue sélectionnée"
-          }
-        }
-      }
-    },
-    "The properties of the selected view (⌥⌘I)": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les propriétés de la vue sélectionnée (⌥⌘I)"
-          }
-        }
-      }
-    },
     "The screen shown when this link is clicked, with a back button": {
       "localizations": {
         "fr": {
@@ -4963,12 +4813,12 @@
         }
       }
     },
-    "The screen's value it shows and changes (Data in the Outline)": {
+    "The screen's value it shows and changes (Data in the navigator)": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La valeur de l'écran qu'il montre et modifie (Données dans la Structure)"
+            "value": "La valeur de l’écran qu’il montre et modifie (Données dans le navigateur)"
           }
         }
       }
@@ -4983,16 +4833,6 @@
         }
       }
     },
-    "The views of the screen, and its values": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les vues de l'écran et ses valeurs"
-          }
-        }
-      }
-    },
     "The window's title bar and buttons as on this system": {
       "localizations": {
         "fr": {
@@ -5003,12 +4843,12 @@
         }
       }
     },
-    "The window's title bar and size on the canvas": {
+    "The window's title bar and its appearance": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La barre de titre et la taille de la fenêtre sur le canevas"
+            "value": "La barre de titre de la fenêtre et son apparence"
           }
         }
       }
@@ -5053,12 +4893,12 @@
         }
       }
     },
-    "This is the entry file of the app.": {
+    "This file has no views yet. Add one with + in the toolbar.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "C'est le fichier d'entrée de l'app."
+            "value": "Ce fichier n’a pas encore de vue. Ajoutez-en une avec + dans la barre d’outils."
           }
         }
       }
@@ -5123,6 +4963,16 @@
         }
       }
     },
+    "Title": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titre"
+          }
+        }
+      }
+    },
     "Tools": {
       "localizations": {
         "fr": {
@@ -5149,16 +4999,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Essayer trois niveaux de texte dans cette vue."
-          }
-        }
-      }
-    },
-    "Trying the app": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Essai de l'app"
           }
         }
       }
@@ -5513,16 +5353,6 @@
         }
       }
     },
-    "Values are live; Stop puts them back.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les valeurs sont en direct ; Arrêter les remet."
-          }
-        }
-      }
-    },
     "Variable value": {
       "localizations": {
         "fr": {
@@ -5572,6 +5402,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Veka Editor ne connaît pas les options de cette vue. Ses modificateurs sont ci-dessous, et le reste est dans le code."
+          }
+        }
+      }
+    },
+    "Verbatim": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texte exact"
           }
         }
       }
@@ -5672,16 +5512,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Météo"
-          }
-        }
-      }
-    },
-    "What a click does": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Effet d'un clic"
           }
         }
       }

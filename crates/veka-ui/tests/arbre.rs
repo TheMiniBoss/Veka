@@ -108,7 +108,7 @@ fn les_noeuds_ouverts_sont_un_etat_de_l_app() {
     s.frame();
     assert!(text_rect(&s, "fs.vk").is_some());
     // A click on the chevron of `src` closes it, in the state of the app.
-    let chevron = s.rects_of("Text")[0].center();
+    let chevron = s.rects_of("SystemImage")[0].center();
     click(&mut s, chevron);
     assert_eq!(ouverts.get(), HashSet::from([Key::from("util")]));
     assert!(text_rect(&s, "main.vk").is_none());

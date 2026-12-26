@@ -36,10 +36,11 @@ const INDENT: f32 = 16.0;
 /// Le retrait du contenu d'un `DisclosureGroup`, en points.
 const CONTENT_INDENT: f32 = 14.0;
 
-/// Le chevron qui tourne : `›` replié, `⌄` déplié (un quart de tour).
+/// The chevron that turns: to the right when folded, down when unfolded. A symbol, not a character: characters
+/// are drawn upright whatever turns them.
 fn chevron(open: bool) -> Element {
-    Text("›")
-        .font(Font::Body)
+    crate::views::SystemImage("chevron.right")
+        .font(Font::Caption)
         .foreground(Token::Foreground.secondary())
         .frame(CHEVRON_WIDTH, CHEVRON_WIDTH)
         .rotation_effect(if open { 90.0 } else { 0.0 })

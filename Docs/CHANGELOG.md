@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.119.9: Veka opens on its animation, the editor on a loading screen
+## 0.120.1: Veka opens on its animation, the editor on a loading screen
 ### Added
 - Veka: the opening plays in Veka's own window, over the projects, and fades after a second. A click or Escape skips
   it. It does not play for a link, a project that didn't open, or with reduced motion.
@@ -14,6 +14,34 @@ Le plus récent en premier.
 ### Removed
 - The splash window of the editor and of Veka Setup. It stayed above the other apps, showed after the plugins had
   loaded on macOS, with the editor already visible behind it, and added about two seconds to each launch.
+
+## 0.120.0: A simpler editor
+### Added
+- Editor: the actions of the selected view (select parent, move, duplicate, delete) are beside it on the canvas, and
+  follow it.
+- Editor: **Fix all** applies every fix of the Design Check at once.
+- Editor: **All projects**, in the menu of the project, goes back to Veka.
+- `.sourcePicker(…, frame: $rect)`: where the selected declaration is in the window (`[x, y, width, height]`), and
+  `Element::source_picker_framed` in `veka-ui`.
+- Veka Guidelines: VG-PRINCIPLE-07 (show a setting when it becomes useful) and VG-PRINCIPLE-08 (let people act on the
+  object itself).
+### Changed
+- Editor: one toolbar, with one main button: **Run**, which becomes **Stop**. What the Design Check found shows there
+  only when there is something to fix, and the device and appearance of the preview are under the canvas.
+- Editor: a project opens in **Design**, unless it was left in another mode. **Side by side** stays in the View menu
+  (Command 2).
+- Editor: the navigator is one list, with the views of the open file under it, and one search for the names, the text
+  of the files and the views.
+- Editor: the Inspector comes with the first view picked. The text of a view is edited in place, the usual settings
+  come first, and the rest is under **More options**.
+- Editor: while the app runs, the navigator and the Inspector step aside and the console shows. Stop puts them back.
+- Editor: the Library starts with the usual views. **See all views and symbols** shows the others.
+- The arrow of a `DisclosureGroup` and of an `OutlineGroup` points down once open. It was drawn at a wrong place,
+  without turning.
+### Removed
+- Editor: the **Selectable** and **Live** choice (Run, or Option-click, uses the app), the File and Quick Help tabs
+  of the Inspector (deleting a file is in its context menu, the documentation under More options) and the path of the
+  selection.
 
 ## 0.119.8: A new step with several values keeps the Inspector whole
 ### Changed

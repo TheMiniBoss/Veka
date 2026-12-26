@@ -1,18 +1,22 @@
 # Veka Editor's window
 
-The editor's window follows Xcode's, with a few touches of Unity. The layout lives in `apps/editor/editor.vk`.
-This note says what goes where, so that new features and plugins find their place without moving the rest.
+The editor's window shows the app first, and the rest when it is useful (VG-PRINCIPLE-07). The layout lives in
+`apps/editor/editor.vk`. This note says what goes where, so that new features and plugins find their place without
+moving the rest.
 
 ## Regions
 
-| Region | Holds | A plugin's panel there |
-| --- | --- | --- |
-| Navigator (leading) | Files, Outline and data, Symbols, search, issues | a left panel: one more icon |
-| Toolbar | project and activity, destination, Library, modes, Inspector | none |
-| Tabs and jump bar | open files; the selected view and its actions | none |
-| Center | code, canvas | a center panel: a choice next to Preview (such as Lyoka's Scene) |
-| Debug area (bottom) | Assets, Console | a bottom panel: one more tab (such as a timeline) |
-| Inspector (trailing) | File, Quick Help, Attributes | a right panel: one more tab |
+| Region | Holds | When | A plugin's panel there |
+| --- | --- | --- | --- |
+| Toolbar | project menu, Run or Stop, warnings, Design and Code, Library | always | none |
+| Navigator (leading) | search, files with the open one's views, Data, Resources | not while running | a left panel: a choice beside Project |
+| Tabs | the open files | several files, or a page of the project | none |
+| Center | code, canvas and its device | always | a center panel: a choice beside Preview (such as Lyoka's Scene) |
+| Selection bar | the actions of the selected view | beside it, in Design | none |
+| Inspector (trailing) | the selected view: the usual first, More options | a view is picked | a right panel: a choice beside Properties |
+| Debug area (bottom) | Console, Assets | while running, or ⇧⌘Y | a bottom panel: one more tab (such as a timeline), always there |
+
+Something new goes in the menus first. It gets a place on screen when most people need it in most sessions.
 
 Lyoka, the 3D engine plugin, fits these regions as it is: a plugin declares where a panel goes, and the window gives
 it the tab or the choice. No change to the window is needed.
@@ -20,11 +24,9 @@ it the tab or the choice. No change to the window is needed.
 ## Platforms
 
 The window draws its own title area on macOS and Windows (`Chrome::Hidden`). macOS keeps its window buttons, placed
-over the navigator with `WindowDesc::window_buttons`, and its system menu bar. Windows and Linux get a top row with
+over the toolbar with `WindowDesc::window_buttons`, and its system menu bar. Windows and Linux get a top row with
 the menus, and on Windows the window buttons.
 
 ## Not in this first step
 
 - The canvas's Variants and zoom controls, and a second editor side by side.
-- The Inspector in two columns (label, control) with **Add modifier** as a button of its own.
-- Quick Help linking to the documentation window.

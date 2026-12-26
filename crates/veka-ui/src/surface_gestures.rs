@@ -27,6 +27,8 @@ pub(crate) struct Gestures {
     magnify_latch: Option<NodeId>,
     /// The last rectangle given to each `.on_geometry_change`; `watching`: there are some.
     geometry: std::collections::HashMap<NodeId, Rect>,
+    /// The last rectangle given to each `SourcePicker::on_frame`.
+    picked: std::collections::HashMap<NodeId, Option<Rect>>,
     watching: bool,
 }
 
@@ -434,6 +436,15 @@ impl Surface {
                 }
                 continue;
             }
+            if let Some(p) = downcast::<crate::views::SourcePicker>(&self.tree, id)
+                && let Some(on_frame) = p.on_frame.clone()
+            {
+                present.insert(id);
+                let rect = p.selected.and_then(|pos| self.tree.source_rect(id, pos));
+                if self.gestures.picked.insert(id, rect) != Some(rect) {
+                    out.push(crate::Action::new(move || (on_frame.0)(rect)));
+                }
+            }
             if let Some(g) = downcast::<GeometryChangePrim>(&self.tree, id) {
                 present.insert(id);
                 let rect = self.tree.nodes[id].rect;
@@ -443,6 +454,7 @@ impl Surface {
             }
         }
         self.gestures.geometry.retain(|id, _| present.contains(id));
+        self.gestures.picked.retain(|id, _| present.contains(id));
         self.gestures.watching = !present.is_empty();
         out
     }
