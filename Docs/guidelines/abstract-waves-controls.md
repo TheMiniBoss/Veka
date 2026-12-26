@@ -11,7 +11,8 @@ A control should make three things clear in a still image. What can I do? What i
 | Toggle | The position of the wide thumb indicates on or off | A centered thumb and dash indicate mixed values across a selection |
 | Slider | Track indicates the current range | The thumb lifts during a drag |
 | Stepper | Minus and plus remain easy to distinguish | Only the pressed half takes relief |
-| Segmented picker | Selected segment remains distinct | The destination segment responds to selection |
+| Segmented picker | Selected segment remains distinct | Soft colored waves under the pointer, then the selection lifts and travels to the chosen segment |
+| Menu, menu picker | The current choice has a check mark | The line under the pointer, or reached with the arrows, is a drop of colored waves |
 | Scroll bar | Thumb indicates position | The thumb gains relief while dragged |
 
 At rest, the waves of a control are neutral. They take the colors of the app's accent while the control is pressed, dragged or focused, so color shows what is being manipulated and the main action stays the only colored button. Use `.vibrance(.vivid)` for an app that wants color everywhere. Try a light accent such as yellow: titles, caret and panels follow it.

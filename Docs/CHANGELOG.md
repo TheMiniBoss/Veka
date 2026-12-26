@@ -14,6 +14,8 @@ Le plus récent en premier.
 - One scale for the corners of every component, by size: 8 points (rows, tooltips, tall fields), 12 (menus, popovers,
   suggestions) and 16 (panels, sidebars, sheets, cards). One-line controls stay capsules. Veka Guidelines:
   VG-RADIUS-02.
+- The line under the pointer (or the arrows) in a menu or in the menu of a picker is a drop of Abstract Waves in the
+  colors of the app, instead of a flat fill. So is, more softly, the segment under the pointer in a segmented picker.
 - The row under the pointer in the menu of a picker follows the corners of the menu. It was a capsule. The focus ring
   of a one-line control is a capsule, as the control.
 - The shadow of menus, popovers, sheets and tooltips fades out. It was a larger flat rectangle, which read as a second

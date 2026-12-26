@@ -366,6 +366,19 @@ pub(crate) fn group_button(cx: &mut PaintCx<'_>, rect: Rect, press: f32) {
     paint_matter(cx, shape, r, &tuned(w, &tu));
 }
 
+/// A choice of a picker or a line of a menu, under the pointer or the arrows: a drop of matter in the colors of
+/// the app over a light `tone`, whose waves stay gentle (`intensity`) so that the label reads.
+fn hover_matter(cx: &mut PaintCx<'_>, shape: Shape, r: Rect, tone: Color, intensity: f32, t: &Tune) {
+    let env = cx.env().clone();
+    cx.list().fill(shape, r, tone);
+    let w = control_matter(&env)
+        .chroma(Chroma::Always)
+        .intensity(intensity)
+        .highlight(0.8 * intensity)
+        .interactive(false);
+    paint_matter(cx, shape, r, &tuned(w, t));
+}
+
 /// A segmented picker in Abstract Waves: a flat capsule; the selection, white at rest, swells into a lens
 /// of matter bigger than the bar while it is touched or travels to the chosen segment, stretched by its
 /// speed and wobbling as it lands (see [`super::jelly`]), then sinks back flat.
@@ -392,8 +405,7 @@ pub(crate) fn segmented(
     let fg = env.color(&env.foreground);
     if let Some(i) = hovered.filter(|&i| Some(i) != target && Some(i) != pressed) {
         let cell = Rect::new(bar.x() + w * i as f32, bar.y(), w, bar.height()).inset(Insets::all(2.0));
-        cx.list()
-            .fill(capsule(&tu, cell), cell, fg.with_alpha(fg.a * 0.05));
+        hover_matter(cx, capsule(&tu, cell), cell, fg.with_alpha(fg.a * 0.03), 0.3, &tu);
     }
     // A segment being pressed turns into matter under the pointer, before the selection comes to it.
     if let Some(i) = pressed.filter(|&i| Some(i) != target) {
@@ -622,7 +634,7 @@ fn surface(cx: &mut PaintCx<'_>, kind: ControlKind, rect: Rect, to_radius: f32, 
             // As far from the menu's corners as from its sides.
             let corner = super::corners::nested(to_radius, h.x() - rect.x(), h);
             let row = Shape::RoundedRectangle(CornerRadii::all(corner));
-            cx.list().fill(row, h, a.with_alpha(a.a * 0.22));
+            hover_matter(cx, row, h, a.with_alpha(a.a * 0.24), 0.75, &tune(&env, kind));
         }
         cx.paint_children();
         // Kept for the way back, when the layer is gone.

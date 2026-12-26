@@ -278,6 +278,14 @@ fn the_menu_button_morphs_into_its_menu_and_back() {
         "{:?}",
         matter_rects(&list)
     );
+    // The chosen line is under the arrows: a drop of matter inside the menu.
+    assert!(
+        matter_rects(&list).iter().any(|r| r.height() < 40.0
+            && (r.x() - menu.x() - 4.0).abs() < 0.5
+            && (r.width() - menu.width() + 8.0).abs() < 0.5),
+        "{:?}",
+        matter_rects(&list)
+    );
     let Some(gpu) = gpu() else { return };
     let mut s2 = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
     let p2 = s2.rects_of("Picker")[1];
