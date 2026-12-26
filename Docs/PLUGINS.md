@@ -182,6 +182,10 @@ view App {
   (`state_new_…`) belong to that view. It reads its arguments like a function (`arg`, `get_…`), their labels
   with `arg_label`, takes its children with `take_child`, and gives its element with `set_view` (or fails with
   `set_error`: the error is shown in red where the view is written).
+- Make the states of a view first, always in the same order, before anything that can fail. A build that makes
+  fewer of them is accepted, and the others are kept for the next one: Veka gives back the states by type, in
+  the order they are made. So two states **of the same type** must not swap places: a build that skips the first
+  of them gets its value for the second.
 - To build the element, the plugin calls **the functions of `veka.h`** through a second table, `VekaApi`
   (`veka_api.h`, next to `veka.h`), which `api->veka(host)` gives: `vk->vstack(…)` is `veka_vstack(…)`, with the
   same rules. The plugin still links to nothing. The table only grows (`VEKA_API_HAS(vk, f)`); its order is

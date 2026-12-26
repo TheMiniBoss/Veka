@@ -108,3 +108,41 @@ fn ordre_des_etats_verifie() {
     });
     s.frame();
 }
+
+/// The view of a plugin that stops early on an error, or that skips a state: nothing stops, and a state
+/// never becomes the one of another type.
+#[test]
+fn a_plugin_view_may_change_its_number_of_states() {
+    thread_local! {
+        static STEP: Cell<u32> = const { Cell::new(0) };
+        static COUNT: Cell<Option<State<i64>>> = const { Cell::new(None) };
+    }
+    fn view() -> impl View {
+        veka_ui::match_states_by_type();
+        let size = State::new(1.5_f64);
+        let step = STEP.get();
+        if step == 1 {
+            return Text(format!("error {size}"));
+        }
+        let name = (step != 2).then(|| State::new("name".to_string()));
+        let count = State::new(7_i64);
+        COUNT.set(Some(count));
+        Text(format!("{size} {} {count}", name.map_or("-".into(), |n| n.get())))
+    }
+    let mut s = Surface::new(component(view));
+    s.resize(Size::new(300.0, 100.0), 1.0);
+    s.frame();
+    assert_eq!(s.texts(), vec!["1.5 name 7"]);
+    let count = COUNT.get().unwrap();
+    for (step, value, shown) in [
+        (1, 8, "error 1.5"),
+        (0, 9, "1.5 name 9"),
+        (2, 10, "1.5 - 10"),
+        (0, 11, "1.5 name 11"),
+    ] {
+        STEP.set(step);
+        count.set(value);
+        s.frame();
+        assert_eq!(s.texts(), vec![shown]);
+    }
+}

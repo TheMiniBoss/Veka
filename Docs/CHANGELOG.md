@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.119.7: Typing stays smooth with Lyoka 0.2.3
+### Added
+- Editor: the arguments of Lyoka's views are suggested, with the name each view takes first.
+### Changed
+- Veka ships Lyoka 0.2.3. Its scenes load and draw on their own thread, so typing and the rest of the editor no
+  longer wait for them. The preview keeps its last picture while the code is incomplete.
+- A view of a plugin that makes fewer or more states than the last time no longer stops a build with debug
+  assertions (typing `Camera` in a `Scene` of Lyoka 0.2.2). The states it skips are kept, and a state is never given
+  back as one of another type, which replaced the view by an error (`Docs/PLUGINS.md`).
+
 ## 0.119.6: The Inspector keeps its margins in French
 ### Changed
 - Editor: the Inspector of a button is no longer cut off on both sides in French, even at its smallest width.
