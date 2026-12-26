@@ -36,7 +36,7 @@ impl Material {
 
     /// The matter of a panel (`.material(.panel)`): a sidebar, a card, the capsule of a toolbar. Neutral
     /// and still at rest, so a window showing it draws no new frame. Its folds hardly bend what is behind,
-    /// so that text stays readable; its edge refracts as that of every surface. A press dents it.
+    /// and are lit softly, so that small text stays readable; its edge refracts as that of every surface. A press dents it.
     pub fn panel() -> AbstractWaves {
         AbstractWaves::default()
             .chroma(Chroma::Monochrome)
@@ -45,6 +45,7 @@ impl Material {
             .dispersion(2.4)
             .tuning(WavesTuning {
                 fiber_height: 0.05,
+                fold_light: 0.4,
                 ..WavesTuning::default()
             })
     }
