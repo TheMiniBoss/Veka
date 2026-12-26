@@ -33,6 +33,7 @@ mod program;
 mod typecheck;
 mod uses;
 mod value;
+mod view_symbols;
 mod window;
 
 pub use ast::Span;

@@ -4524,6 +4524,7 @@ const BUILTINS: &[&str] = &[
     "vkColorOf",
     "vkLiteral",
     "vkQuote",
+    "vkViewSymbol",
     "vkTemplate",
     "vkStates",
     "vkAction",
@@ -5225,6 +5226,8 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
             out.push('"');
             Val::from(out.as_str())
         }
+        // `vkViewSymbol(name)`: the symbol that stands for a view (`"Button"` → `"hand.tap"`).
+        "vkViewSymbol" => Val::from(crate::view_symbols::view_symbol(&text_arg(0)?)),
         // `vkQuote(text)`: a `.vk` string literal that reads as `text` (`"Say \"hi\""`).
         "vkQuote" => {
             let t = text_arg(0)?;
