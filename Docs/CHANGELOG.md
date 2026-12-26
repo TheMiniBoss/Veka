@@ -8,6 +8,16 @@ Le plus récent en premier.
 - A button stays drawn while its alert or confirmation dialog is open.
 - Editor: down to the smallest window (760 × 480), the navigator, the canvas and the Inspector are whole side by side.
 
+## 0.125.0: A light on the edge of Abstract Waves
+### Added
+- Every Abstract Waves surface has a thin light on its edge: panels, buttons, menus, popovers. It is even and
+  brighter at the top; in light mode a gray hairline goes with it, so a panel stands out on white too. A sheet has none.
+- `.abstractWaves` takes `edgeLight` (Rust `WavesTuning`), also in the studio.
+- `.material(.panel(…))` takes the settings of `.abstractWaves`, such as `.panel(cornerRadius: 24, elastic: true)`.
+### Changed
+- Menus, popovers, tooltips and sheets have the quiet waves of panels, as do the cards of the hub, the capsules of the
+  editor's toolbar and the window of the installer. They still had the strong ones.
+
 ## 0.124.5: Quieter waves under text
 ### Changed
 - Sidebars, panels and cards (`.material(.panel)`): their neutral waves are a few broad folds, barely seen, instead of

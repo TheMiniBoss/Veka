@@ -4530,13 +4530,13 @@ fn builtin_entries() -> Vec<Entry> {
             name: "material",
             kind: Modifier,
             children: One,
-            doc: "places a material behind the view (Veka Material System): `.abstractWaves(...)`, a translucent, refractive, undulating matter whose wave field is shared by the window; a press dents it and sends a pulse. `.panel`: the still, neutral matter of sidebars, cards and toolbar capsules",
+            doc: "places a material behind the view (Veka Material System): `.abstractWaves(...)`, a translucent, refractive, undulating matter whose wave field is shared by the window; a press dents it and sends a pulse. `.panel`: the still, neutral matter of sidebars, cards, menus and toolbar capsules, which takes the same settings (`.panel(cornerRadius: 16, elastic: true)`)",
             params: const {
                 &[p(
                     "material",
                     ValueType::Material,
                     true,
-                    "the material: `.abstractWaves(amplitude: 2, waveSize: 81, speed: 1.571, intensity: 1, refraction: 26.703, dispersion: 8, highlight: 1, magnification: 0, blur: 0, opacity: 1, spectrum: <color or gradient>, palette: .veka|.accent|.original|.amethyst|.ocean|.aurora|.sunset|.silver, chroma: .always|.focus|.monochrome, interactive: true, elastic: false (experimental: pressed, it swells and stretches toward the pointer), shape: .capsule|.circle|..., cornerRadius: 16, edgeRefraction: 9 (how far the edge bends what is beside it, in points), foldLight: 1 (how much the folds are seen))`, every setting optional (the Veka palette by default, or the colors of `.tint`)",
+                    "the material: `.abstractWaves(amplitude: 2, waveSize: 81, speed: 1.571, intensity: 1, refraction: 26.703, dispersion: 8, highlight: 1, magnification: 0, blur: 0, opacity: 1, spectrum: <color or gradient>, palette: .veka|.accent|.original|.amethyst|.ocean|.aurora|.sunset|.silver, chroma: .always|.focus|.monochrome, interactive: true, elastic: false (experimental: pressed, it swells and stretches toward the pointer), shape: .capsule|.circle|..., cornerRadius: 16, edgeRefraction: 9 (how far the edge bends what is beside it, in points), foldLight: 1 (how much the folds are seen), edgeLight: 1 (the light on the edge))`, every setting optional (the Veka palette by default, or the colors of `.tint`)",
                 )]
             },
             build: |p, c| {
