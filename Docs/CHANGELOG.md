@@ -2,6 +2,21 @@
 
 Le plus récent en premier.
 
+## 0.123.0: Simpler Icon Creator and Symbols
+### Added
+- Icon Creator: the angle of the background's gradient, and the rotation of a layer.
+- Icon Creator and Symbols: every number has a field for its exact value beside its slider.
+- Symbols: any color, size and rotation for a symbol. The code to copy has them, in `.vk`, Rust and C.
+### Changed
+- Icon Creator: the icon has the middle of the window and a single panel holds the layers and their settings, the
+  usual ones first and the rest under **More options**. **Update icon files** is now **Use this icon**.
+- Symbols: the categories are a menu beside the search, which leaves the window to the symbols. The panel starts with
+  the symbol, **Copy code** and **Copy name**, then its color, size, weight and rotation. The rest is under **More
+  options**.
+- Symbols: the code to copy holds only what you changed: no effect until you choose one, and choosing one plays it.
+### Known issues
+- Symbols: the C code leaves out **Gradient**, which the C API does not have yet.
+
 ## 0.122.0: Any value in the Inspector, and the app beside the code
 ### Added
 - Inspector: every number has a slider, a field for the exact value and its tokens as shortcuts: size, weight, letter

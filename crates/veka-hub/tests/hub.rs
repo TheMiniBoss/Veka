@@ -932,7 +932,7 @@ fn the_tools_page_opens_icon_creator_on_a_recent_project() {
     click_text(&mut s, "Meteo");
     snapshot(&mut s, "tools-icons-fr-FR");
     let opened = s.texts();
-    for expected in ["Fond", "Mettre à jour les icônes"] {
+    for expected in ["Fond", "Utiliser cette icône"] {
         assert!(opened.iter().any(|t| t == expected), "{expected}: {opened:?}");
     }
     click_text(&mut s, "Outils");

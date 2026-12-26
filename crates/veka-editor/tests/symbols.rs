@@ -125,6 +125,30 @@ fn field(s: &Surface) -> Rect {
         .unwrap_or_else(|| panic!("{:?}", s.rects_of("TextField")))
 }
 
+/// The search of the Symbols page: the widest field of the window.
+fn page_search(s: &Surface) -> Rect {
+    s.rects_of("TextField")
+        .into_iter()
+        .filter(|r| r.x() >= 0.0 && r.y() >= 0.0)
+        .max_by(|a, b| a.width().total_cmp(&b.width()))
+        .expect("a search field")
+}
+
+/// Opens the settings used less often on the Symbols page, in a window high enough for them all, and clicks
+/// `label` there.
+fn click_in_more_options(s: &mut Surface, label: &str) {
+    let size = s.size();
+    s.resize(Size::new(size.width, 1800.0), 1.0);
+    frames(s);
+    click_label(s, "Plus d’options");
+    // Its button stays on one line.
+    let button = text_rect(s, label, None);
+    assert!(button.height() < 30.0, "{button:?}");
+    click_label(s, label);
+    s.resize(size, 1.0);
+    frames(s);
+}
+
 fn shows(s: &Surface, label: &str) -> bool {
     s.texts().iter().any(|t| t == label)
 }
@@ -182,8 +206,9 @@ fn the_symbols_page_opens_in_the_window_and_keeps_its_search() {
     );
     // The page covers the canvas and its panels, which don't answer until it closes.
     click(&mut s, on_canvas);
-    assert!(!shows(&s, "More options"), "{:?}", s.texts());
-    let search = field(&s);
+    let panels = s.texts().iter().filter(|t| *t == "More options").count();
+    assert_eq!(panels, 1, "the page's only: {:?}", s.texts());
+    let search = page_search(&s);
     click(&mut s, search);
     type_text(&mut s, "wifi");
     let count = s.texts().into_iter().find(|t| t.ends_with(" symbols")).unwrap();
@@ -255,8 +280,9 @@ fn the_symbols_page_speaks_french_with_the_editor() {
         "Animaux",
         "Importer un SVG…",
         "Copier le nom",
-        "Rendu",
-        "Effets",
+        "Copier le code",
+        "Taille",
+        "Plus d’options",
     ] {
         assert!(shows(&s, expected), "{expected} in {:?}", s.texts());
     }
@@ -268,7 +294,7 @@ fn the_symbols_page_speaks_french_with_the_editor() {
     // Names of symbols stay as they are.
     assert!(shows(&s, "star"));
     // The layer editor too.
-    click_label(&mut s, "Régler les animations");
+    click_in_more_options(&mut s, "Régler les animations");
     for expected in ["Calques", "Rôle", "OK"] {
         assert!(shows(&s, expected), "{expected} in {:?}", s.texts());
     }
@@ -334,7 +360,7 @@ fn the_symbols_page_counts_and_finds_nothing_in_french() {
     veka::ui::UserDefaults::standard().set("editorLanguage", &"fr".to_string());
     let (project, _, mut s) = design_project("french", SCREEN);
     command(&mut s, '4');
-    let search = field(&s);
+    let search = page_search(&s);
     click(&mut s, search);
     type_text(&mut s, "point.topleft.down");
     assert!(shows(&s, "1 symbole"), "{:?}", s.texts());
@@ -372,9 +398,8 @@ fn french_symbols_page(tag: &str) -> (Project, Surface) {
 #[test]
 fn the_header_of_the_symbols_page_stays_between_its_panes() {
     let (project, s) = french_symbols_page("header");
-    let panels = side_panels(&s, 2);
-    let (left, right) = (panels[0].max_x(), panels[1].x());
-    let search = field(&s);
+    let (left, right) = (0.0, side_panels(&s, 1)[0].x());
+    let search = page_search(&s);
     assert!(
         search.origin.x >= left && search.max_x() <= right,
         "{search:?} in {left}..{right}"
@@ -391,10 +416,9 @@ fn the_header_of_the_symbols_page_stays_between_its_panes() {
 #[test]
 fn the_layer_editor_is_whole_beside_the_inspector() {
     let (project, mut s) = french_symbols_page("layers");
-    // Where the page starts: a little left of the categories' words.
-    let left = text_rect(&s, "Tous", None).origin.x - 8.0;
-    click_label(&mut s, "Régler les animations");
-    // The categories give their room to the editor.
+    // Where the page starts: the left of its search.
+    let left = page_search(&s).x();
+    click_in_more_options(&mut s, "Régler les animations");
     let right = side_panels(&s, 1)[0].x();
     for label in [
         "Animations de star",
@@ -428,14 +452,11 @@ fn a_custom_symbol_and_its_layers_speak_french() {
     .remove(0);
     veka::symbols::register_symbol(symbol).unwrap();
     let (project, mut s) = french_symbols_page("stroked");
-    let search = field(&s);
+    let search = page_search(&s);
     click(&mut s, search);
     type_text(&mut s, "test.stroke");
     click_label(&mut s, "test.stroked");
-    // In the inspector, the button that deletes the symbol stays on one line.
-    let delete = text_rect(&s, "Supprimer le symbole…", None);
-    assert!(delete.height() < 30.0, "{delete:?}");
-    click_label(&mut s, "Modifier les calques");
+    click_in_more_options(&mut s, "Modifier les calques");
     for expected in [
         "trait · secondaire",
         "Suit la graisse par l'épaisseur de son trait",
@@ -451,7 +472,7 @@ fn a_custom_symbol_and_its_layers_speak_french() {
 fn a_double_click_in_the_symbols_search_keeps_the_focus() {
     let (project, _, mut s) = design_project("double-click", SCREEN);
     command(&mut s, '4');
-    let search = field(&s);
+    let search = page_search(&s);
     click(&mut s, search);
     type_text(&mut s, "wifi");
     let at = Rect::new(search.x() + 20.0, search.y(), 4.0, search.height());

@@ -13,7 +13,7 @@ exports use. Code: `crates/veka-icon` (the file, its pixels, the page), shown by
 | `Ressources/AppIcon.png` | 1024 × 1024, the rounded square of macOS with its margin |
 | `Ressources/AppIcon.ico` | 16 to 256 pixels, the full rounded square, for Windows |
 
-**Update icon files** writes the PNG and the ICO and sets the project's `icone` to the PNG. It asks first
+**Use this icon** writes the PNG and the ICO and sets the project's `icone` to the PNG. It asks first
 when the project's icon is another file, or when `AppIcon.png` or `AppIcon.ico` were not made by Icon Creator
 (its PNGs say so in a text chunk). Nothing is written when a layer cannot be drawn. Exporting for macOS turns
 the PNG into the app's `.icns`; exporting for Windows puts the `.ico` next to the project's icon into the
@@ -25,6 +25,7 @@ exported program.
 [background]
 top = "#5AC8FA"
 bottom = "#007AFF"
+angle = 180            # where the gradient goes, clockwise from the top; left out for 180 (down)
 waves = false          # Abstract Waves over the colors
 
 [[layers]]
@@ -35,6 +36,7 @@ y = 0.0
 size = 0.6             # as a fraction of the icon
 color = "#FFFFFF"      # symbols and SVG
 weight = 400           # symbols
+rotation = 0.0         # clockwise, in degrees; left out for 0
 opacity = 1.0
 glass = true           # symbols and SVG
 waves = false          # symbols and SVG: made of Abstract Waves
@@ -73,11 +75,21 @@ draws them). The renderer is kept from a picture to the next, so that a slider d
 
 ## The page
 
-Left: the project (the recent ones, or **Open…**), the layers, and at the bottom the layer toolbar. Its add
-button (+) is alone until a layer is selected; Bring forward, Send backward and Delete layer then grow out of
-it (they are one group of Abstract Waves matter). **+ > Symbol** opens a search of the symbols and adds the
-chosen one as a new layer; **Change symbol…**, in the settings of a symbol layer, replaces its symbol. Center: the icon on a light and a dark background, and at 64,
-32 and 16 pixels. Right: the settings of the background or of the selected layer: **Abstract Waves** for the
-background, **Material** (None, Liquid Glass, Abstract Waves) for a symbol or SVG layer. With Abstract Waves,
-their look follows: **Colors** (a palette of Veka, or Custom with its **Waves color**), **Wave size**,
-**Relief**, **Highlights** and **Variation**. The background and each layer keep their own.
+At the top: the project (a menu: the recent ones, or **Open…**) and the one main button, **Use this icon**. Center:
+the icon on a light and a dark background and at 64, 32 and 16 pixels, with the platform (macOS or Windows) under
+it. Right, a single panel.
+
+Its top is the list of layers, with the layer toolbar under it. The add button (+) is alone until a layer is
+selected; Bring forward, Send backward and Delete layer then grow out of it (they are one group of Abstract Waves
+matter). **+ > Symbol** opens a search of the symbols and adds the chosen one as a new layer; **Change symbol…**, in
+the settings of a symbol layer, replaces its symbol.
+
+Under it, the settings of what is selected. First what most icons need: the background's two colors and **Angle**;
+a layer's color and **Size**. **More options** has the rest: **Abstract Waves** for the background; for a layer,
+**Material** (None, Liquid Glass, Abstract Waves), weight, place, **Rotation**, opacity and shadow. With Abstract
+Waves, their look follows: **Colors** (a palette of Veka, or Custom with its **Waves color**), **Wave size**,
+**Relief**, **Highlights** and **Variation**. The background and each layer keep their own. Every number has a
+slider and a field for its exact value; a value outside the range is brought to its nearest end.
+
+The rows of the panel (`number_row`, `menu_row`, `more_button`) are shared with Symbols:
+`crates/veka-symbols-view/src/controls.rs`.

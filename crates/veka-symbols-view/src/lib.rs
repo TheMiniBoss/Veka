@@ -1,19 +1,21 @@
-//! Veka Symbols: the library of Veka's symbols, as Apple's SF Symbols app. Categories on the left, a
-//! search and the grid in the middle, the inspector on the right: weight, scale, rendering mode, colors,
-//! variant, variable value, a bench for every effect, and the name or the code to copy in `.vk`, Rust or
-//! C.
+//! Veka Symbols: the library of Veka's symbols, as Apple's SF Symbols app. A search and the grid, and one
+//! panel: the symbol, the button that copies its code, its color, size, weight and rotation, any value
+//! typed; then, under More options, the rest (rendering, variant, variable value, effects, the code in
+//! `.vk`, Rust or C).
 //!
 //! A page of Veka (Tools > Symbols) and of Veka Editor (Tools > Symbols), which also lists the symbols in its
 //! Library: an app shows [`page`] in its window, after [`load_strings`].
 
 use std::cell::RefCell;
-use std::rc::Rc;
 
 use veka::prelude::*;
 use veka::symbols::SymbolInfo;
 use veka::ui::localized_format;
 
+pub mod controls;
 mod symbol_editor;
+
+use controls::{menu_row, more_button, number_row};
 
 /// The table of the page's translations, apart from those of the app that shows it.
 const TABLE: &str = "veka-symbols";
@@ -94,6 +96,13 @@ pub struct Look {
     /// 100 (ultralight) to 900 (black).
     pub weight: f32,
     pub scale: ImageScale,
+    /// In points. `None`: the size of the text around it.
+    pub size: Option<f32>,
+    /// Clockwise, in degrees.
+    pub rotation: f32,
+    /// The primary, secondary and tertiary colors. `None`: those of the view around it.
+    pub colors: [Option<Color>; 3],
+    pub gradient: bool,
     /// `None`: the whole symbol.
     pub value: Option<f32>,
     pub value_mode: SymbolVariableValueMode,
@@ -129,7 +138,20 @@ impl Look {
         }
     }
 
-    /// The code that draws the symbol as the inspector shows it.
+    /// The colors to write: the primary alone, or the three once another is chosen.
+    fn written_colors(&self) -> Vec<Color> {
+        match self.colors {
+            [None, None, None] => Vec::new(),
+            [Some(c), None, None] => vec![c],
+            all => all
+                .iter()
+                .zip(COLORS)
+                .map(|(c, standard)| c.unwrap_or(standard))
+                .collect(),
+        }
+    }
+
+    /// The code that draws the symbol as the inspector shows it: what was changed there, and nothing else.
     pub fn code(&self, lang: Lang) -> String {
         let name = self.full_name();
         let weight = self.weight.round() as i32;
@@ -147,11 +169,27 @@ impl Look {
                 if self.mode != SymbolRenderingMode::Monochrome {
                     out.push_str(&format!("\n    .symbolRenderingMode(.{})", self.mode_name()));
                 }
+                if let Some(size) = self.size {
+                    out.push_str(&format!("\n    .font(size: {})", short(size)));
+                }
                 if weight != 400 {
                     out.push_str(&format!("\n    .fontWeight({weight})"));
                 }
                 if self.scale != ImageScale::Medium {
                     out.push_str(&format!("\n    .imageScale(.{})", self.scale_name()));
+                }
+                let colors: Vec<String> = self.written_colors().into_iter().map(vk_color).collect();
+                if !colors.is_empty() {
+                    out.push_str(&format!("\n    .foregroundStyle({})", colors.join(", ")));
+                }
+                if self.gradient {
+                    out.push_str("\n    .symbolColorRenderingMode(.gradient)");
+                }
+                if self.rotation != 0.0 {
+                    out.push_str(&format!(
+                        "\n    .rotationEffect(.degrees({}))",
+                        short(self.rotation)
+                    ));
                 }
                 if let Some(e) = &self.effect {
                     out.push_str(&format!("\n    .symbolEffect(.{e}, value: count)"));
@@ -175,11 +213,37 @@ impl Look {
                         self.mode
                     ));
                 }
+                if let Some(size) = self.size {
+                    out.push_str(&format!(
+                        "\n    .font(Font::System {{\n        size: {size:?},\n        weight: Weight::Regular,\n    }})"
+                    ));
+                }
                 if weight != 400 {
                     out.push_str(&format!("\n    .font_weight(Weight({weight}.0))"));
                 }
                 if self.scale != ImageScale::Medium {
                     out.push_str(&format!("\n    .image_scale(ImageScale::{:?})", self.scale));
+                }
+                let colors = self.written_colors();
+                if !colors.is_empty() {
+                    let f = if colors.len() == 1 {
+                        "foreground_style"
+                    } else {
+                        "foreground_style3"
+                    };
+                    out.push_str(&format!("\n    .{f}("));
+                    for c in colors {
+                        out.push_str(&format!("\n        Color::rgba({}),", channels(c, "")));
+                    }
+                    out.push_str("\n    )");
+                }
+                if self.gradient {
+                    out.push_str(
+                        "\n    .symbol_color_rendering_mode(\n        SymbolColorRenderingMode::Gradient,\n    )",
+                    );
+                }
+                if self.rotation != 0.0 {
+                    out.push_str(&format!("\n    .rotation_effect({:?})", self.rotation));
                 }
                 if let Some(e) = &self.effect {
                     out.push_str(&format!(
@@ -208,6 +272,11 @@ impl Look {
                         self.mode_name().to_uppercase()
                     ));
                 }
+                if let Some(size) = self.size {
+                    out.push_str(&format!(
+                        "\ne = veka_modifier(e, \"resizable\", NULL, 0);\ne = veka_frame(e, {size:?}f, {size:?}f);"
+                    ));
+                }
                 if weight != 400 {
                     out.push_str(&format!("\ne = veka_font_weight_value(e, {weight}.0f);"));
                 }
@@ -217,6 +286,22 @@ impl Look {
                         self.scale_name().to_uppercase()
                     ));
                 }
+                let colors = self.written_colors();
+                if !colors.is_empty() {
+                    let f = if colors.len() == 1 {
+                        "veka_foreground"
+                    } else {
+                        "veka_foreground_style"
+                    };
+                    let colors: Vec<String> = colors
+                        .into_iter()
+                        .map(|c| format!("(VekaColor){{{}}}", channels(c, "f")))
+                        .collect();
+                    out.push_str(&format!("\ne = {f}(\n    e, {});", colors.join(",\n    ")));
+                }
+                if self.rotation != 0.0 {
+                    out.push_str(&format!("\ne = veka_rotation_effect(e, {:?}f);", self.rotation));
+                }
                 if let Some(e) = &self.effect {
                     out.push_str(&format!(
                         "\ne = veka_symbol_effect_value(\n    e, \"{e}\", count);"
@@ -225,6 +310,31 @@ impl Look {
             }
         }
         out
+    }
+}
+
+/// The colors of the preview until others are chosen.
+const COLORS: [Color; 3] = [Color::Blue, Color::Orange, Color::Purple];
+
+/// A number without needless zeros: `64`, `37.5`.
+fn short(n: f32) -> String {
+    let n = (n * 1000.0).round() / 1000.0;
+    n.to_string()
+}
+
+/// The channels of a color, for Rust or C: `0.5, 0.0, 1.0, 1.0`, each followed by `suffix`.
+fn channels(c: Color, suffix: &str) -> String {
+    [c.r, c.g, c.b, c.a]
+        .map(|x| format!("{:?}{suffix}", (x * 1000.0).round() / 1000.0))
+        .join(", ")
+}
+
+fn vk_color(c: Color) -> String {
+    let rgb = [c.r, c.g, c.b].map(short).join(", ");
+    if c.a < 0.999 {
+        format!("rgba({rgb}, {})", short(c.a))
+    } else {
+        format!("rgb({rgb})")
     }
 }
 
@@ -241,29 +351,16 @@ pub const WEIGHT_NAMES: [(f64, &str); 9] = [
     (900.0, "Black"),
 ];
 
-/// How close to a named weight the slider snaps to it.
-const WEIGHT_MAGNET: f64 = 15.0;
-
-/// The weight the slider gives: a named one when it is close to it.
-pub fn snap_weight(w: f64) -> f64 {
-    let named = (w / 100.0).round() * 100.0;
-    if (w - named).abs() <= WEIGHT_MAGNET {
-        named
-    } else {
-        w.round()
-    }
-}
-
-/// What the weight is: its name when it has one (`Regular · 400`), else the named ones around it.
+/// The name of the weight (`Regular`), or the named ones around it.
 pub fn weight_label(w: f64) -> String {
     let w = w.round();
     let name = |x: f64| WEIGHT_NAMES.iter().find(|(n, _)| *n == x).map(|(_, s)| *s);
     match name(w) {
-        Some(n) => format!("{n} · {w:.0}"),
+        Some(n) => n.to_string(),
         None => {
             let lo = (w / 100.0).floor() * 100.0;
             match (name(lo), name(lo + 100.0)) {
-                (Some(a), Some(b)) => format!("{a} – {b} · {w:.0}"),
+                (Some(a), Some(b)) => format!("{a} – {b}"),
                 _ => format!("{w:.0}"),
             }
         }
@@ -365,21 +462,29 @@ pub fn grid_names(query: &str, category: &str) -> Vec<String> {
 
 const CELL: f32 = 112.0;
 
+/// The size of the preview until one is chosen, and the largest its card shows, in points.
+const SIZE: f32 = 72.0;
+const LARGEST: f32 = 130.0;
+
 /// The width of the inspector's content.
 const WIDTH: f32 = 300.0;
 
 /// The height of the code box: about six lines, the rest scrolls.
 const CODE_HEIGHT: f32 = 110.0;
 
-fn color_row(title: &str, color: State<Color>) -> Element {
-    HStack![Text(title), Spacer(), ColorPicker("", color)].into_element()
+fn color_row(title: &str, color: State<Option<Color>>, standard: Color) -> Element {
+    let shown = Bind::new(
+        move || color.get().unwrap_or(standard),
+        move |c| color.set(Some(c)),
+    );
+    HStack![Text(title), Spacer(), ColorPicker("", shown)].into_element()
 }
 
 /// What the variable value does on a symbol.
 fn variable_hint(name: &str, mode: SymbolVariableValueMode) -> String {
     match (variable_layers(name), mode) {
         (0, SymbolVariableValueMode::Color) => {
-            "No variable layers: Draw fills its outline instead (see Variable on the left).".into()
+            "No variable layers: Draw fills its outline instead (see the Variable category).".into()
         }
         (0, SymbolVariableValueMode::Draw) => "Draws its whole outline up to the value.".into(),
         (n, SymbolVariableValueMode::Color) => {
@@ -410,33 +515,22 @@ fn cell(name: &str, selected: State<String>, is_selected: bool) -> Element {
     tile.on_tap(move || selected.set(name.clone())).frame(CELL, 92)
 }
 
-fn sidebar(category: State<String>) -> Element {
-    let mut rows = vec![
+/// The menu that keeps one category in the grid.
+fn category_menu(category: State<String>) -> Element {
+    let mut options = vec![
         ("".to_string(), "All".to_string()),
-        (VARIABLE.to_string(), "Variable".to_string()),
         (CUSTOM.to_string(), "My Symbols".to_string()),
+        (VARIABLE.to_string(), "Variable".to_string()),
     ];
-    rows.extend(
+    options.extend(
         veka::symbols::categories()
             .into_iter()
             .map(|c| (c.to_string(), title_case(c))),
     );
-    let rows = ForEach(rows, |(key, title)| Text(title.clone()).id(key.as_str()));
-    let selection = ListSelection::Single {
-        get: Rc::new(move || Some(Key::from(category.get().as_str()))),
-        set: Rc::new(move |key| {
-            if let Some(Key::Str(key)) = key {
-                category.set(key.to_string());
-            }
-        }),
-    };
-    let list = List![selection: selection; rows]
-        .list_style(ListStyle::Sidebar)
-        .frame_flex(Flex::new(), Flex::new().max(f32::INFINITY));
-    Panel::new(vec![list])
-        .full_bleed(true)
-        .into_element()
-        .frame_width(206)
+    Picker("", category, options)
+        .picker_style(PickerStyle::Menu)
+        .fixed_size()
+        .accessibility_label("Category")
 }
 
 fn title_case(s: &str) -> String {
@@ -497,6 +591,7 @@ struct Session {
     query: String,
     category: String,
     selected: String,
+    effect: String,
     edit: Option<symbol_editor::Edit>,
     layer_name: String,
 }
@@ -506,6 +601,7 @@ thread_local! {
         query: String::new(),
         category: String::new(),
         selected: "star".to_string(),
+        effect: String::new(),
         edit: None,
         layer_name: String::new(),
     });
@@ -525,10 +621,12 @@ fn view() -> impl View {
     let level = State::new(0.5f64);
     let value_mode = State::new(SymbolVariableValueMode::Color);
     let gradient = State::new(false);
-    let primary = State::new(Color::Blue);
-    let secondary = State::new(Color::Orange);
-    let tertiary = State::new(Color::Purple);
-    let effect = State::new("bounce".to_string());
+    let size = State::new(None::<f32>);
+    let rotation = State::new(0.0f64);
+    let primary = State::new(None::<Color>);
+    let secondary = State::new(None::<Color>);
+    let tertiary = State::new(None::<Color>);
+    let effect = State::new(session.effect);
     let plays = State::new(0u32);
     let active = State::new(false);
     let speed = State::new(1.0f64);
@@ -538,6 +636,7 @@ fn view() -> impl View {
     let layer_name = State::new(session.layer_name);
     let closing = State::new(false);
     let removing = State::new(false);
+    let more = State::new(false);
 
     let q = query.get();
     let cat = category.get();
@@ -545,6 +644,7 @@ fn view() -> impl View {
         query: q.clone(),
         category: cat.clone(),
         selected: selected.get(),
+        effect: effect.get(),
         edit: edit.get(),
         layer_name: layer_name.get(),
     });
@@ -582,16 +682,22 @@ fn view() -> impl View {
         mode: mode.get(),
         weight: weight.get() as f32,
         scale: scale.get(),
+        size: size.get(),
+        rotation: rotation.get() as f32,
+        colors: [primary.get(), secondary.get(), tertiary.get()],
+        gradient: gradient.get(),
         value: variable.get().then(|| level.get() as f32),
         value_mode: value_mode.get(),
-        effect: Some(effect.get()),
+        effect: Some(effect.get()).filter(|e| !e.is_empty()),
         custom: is_custom(&sel),
     };
+    let [first, second, third] =
+        [(primary, 0), (secondary, 1), (tertiary, 2)].map(|(c, i)| c.get().unwrap_or(COLORS[i]));
     let style = |e: Element| -> Element {
         let e = e
             .font_weight(Weight(weight.get() as f32))
             .symbol_rendering_mode(mode.get())
-            .foreground_style3(primary.get(), secondary.get(), tertiary.get());
+            .foreground_style3(first, second, third);
         if gradient.get() {
             e.symbol_color_rendering_mode(SymbolColorRenderingMode::Gradient)
         } else {
@@ -635,8 +741,12 @@ fn view() -> impl View {
         ViewThatFits(
             Axis::Horizontal,
             vec![
-                HStack![spacing: Spacing::Small; field(), Spacer(), import()].into_element(),
-                VStack![spacing: Spacing::Small; field(), HStack![import(), Spacer()]].into_element(),
+                HStack![spacing: Spacing::Small; field(), category_menu(category), Spacer(), import()].into_element(),
+                VStack![spacing: Spacing::Small;
+                    field(),
+                    HStack![spacing: Spacing::Small; category_menu(category), Spacer(), import()],
+                ]
+                .into_element(),
             ],
         ),
         HStack![
@@ -665,7 +775,7 @@ fn view() -> impl View {
     } else {
         EffectTrigger::Value(plays.get() as u64)
     };
-    // Sized by its font, not resizable: the scale shows.
+    // Sized by its font, not resizable: the scale shows. As large as the card at most.
     let mut preview = SystemImage(look.full_name());
     if let Some(v) = look.value {
         preview = preview
@@ -681,9 +791,10 @@ fn view() -> impl View {
             })
             .image_scale(scale.get())
             .font(Font::System {
-                size: 72.0,
+                size: size.get().unwrap_or(SIZE).min(LARGEST),
                 weight: Weight::Regular,
             })
+            .rotation_effect(rotation.get() as f32)
             .frame(150, 150),
     );
     // A card of elastic matter: a press plays the effect once, as the Play button does.
@@ -744,19 +855,114 @@ fn view() -> impl View {
         stack(Axis::Vertical, Some(0.0), Vec::new())
     };
     let full_name = full.clone();
-    let code_block = VStack![spacing: Spacing::Medium;
-        // The name and the code first: they stay in sight in a small window.
+    // The one thing to do here: take the symbol, as code or by its name.
+    let copy = VStack![spacing: Spacing::Small;
         HStack![spacing: Spacing::Small;
-            Button("Copy name", move || {
-                veka::ui::set_clipboard_text(&full);
-                copied.set("Name copied".into());
-            }),
             Button("Copy code", move || {
                 veka::ui::set_clipboard_text(&code_for_copy);
-                copied.set("Code copied".into());
+                with_animation(Animation::snappy(), || copied.set("Code copied".into()));
+            })
+            .button_style(ButtonStyle::Prominent),
+            Button("Copy name", move || {
+                veka::ui::set_clipboard_text(&full);
+                with_animation(Animation::snappy(), || copied.set("Name copied".into()));
             }),
         ],
         Text(copied.get()).font(Font::Caption).foreground(Token::Foreground.secondary()),
+    ];
+    let sized = Bind::new(
+        move || f64::from(size.get().unwrap_or(SIZE)),
+        move |v| size.set(Some(v as f32)),
+    );
+    let essentials = VStack![spacing: Spacing::Medium;
+        color_row("Color", primary, COLORS[0]),
+        number_row("Size", "pt", 1.0, sized, 8.0..=256.0),
+        VStack![alignment: Alignment::Leading, spacing: Spacing::Xxs;
+            number_row("Weight", "", 1.0, Bind::new(move || weight.get(), move |w: f64| weight.set(w.round())), 100.0..=900.0),
+            Text(weight_label(weight.get())).font(Font::Caption).foreground(Token::Foreground.secondary()),
+        ],
+        number_row("Rotation", "°", 1.0, Bind::new(move || rotation.get(), move |v| rotation.set(v)), -180.0..=180.0),
+    ];
+    let mut effects = vec![(String::new(), "None")];
+    effects.extend(EFFECTS.map(|e| (e.to_string(), e)));
+    // Choosing an effect plays it.
+    let played = Bind::new(
+        move || effect.get(),
+        move |e: String| {
+            effect.set(e);
+            plays.set(plays.get() + 1);
+        },
+    );
+    let mut effect_rows = vec![menu_row("Effect", played, effects)];
+    if !effect.get().is_empty() {
+        effect_rows.extend([
+            HStack![spacing: Spacing::Small;
+                Button("Play", move || plays.set(plays.get() + 1)).disabled(active.get()),
+                Spacer(),
+                Toggle("Active", active),
+            ]
+            .into_element(),
+            number_row(
+                "Speed",
+                "×",
+                1.0,
+                Bind::new(move || speed.get(), move |v| speed.set(v)),
+                0.1..=5.0,
+            ),
+        ]);
+    }
+    let mut look_rows = vec![
+        menu_row(
+            "Variant",
+            Bind::new(move || variant.get(), move |v| variant.set(v)),
+            VARIANTS
+                .map(|v| (v.to_string(), if v.is_empty() { "None" } else { v }))
+                .to_vec(),
+        ),
+        menu_row(
+            "Rendering",
+            Bind::new(move || mode.get(), move |m| mode.set(m)),
+            SymbolRenderingMode::ALL.map(|m| (m, m.name())).to_vec(),
+        ),
+        color_row("Secondary", secondary, COLORS[1]),
+        color_row("Tertiary", tertiary, COLORS[2]),
+        Toggle("Gradient", gradient).into_element(),
+        menu_row(
+            "Scale",
+            Bind::new(move || scale.get(), move |s| scale.set(s)),
+            vec![
+                (ImageScale::Small, "Small"),
+                (ImageScale::Medium, "Medium"),
+                (ImageScale::Large, "Large"),
+            ],
+        ),
+        Toggle("Variable value", variable).into_element(),
+    ];
+    if variable.get() {
+        look_rows.extend([
+            number_row(
+                "Value",
+                "%",
+                100.0,
+                Bind::new(move || level.get(), move |v| level.set(v)),
+                0.0..=1.0,
+            ),
+            Picker(
+                "",
+                value_mode,
+                [
+                    (SymbolVariableValueMode::Color, "Color"),
+                    (SymbolVariableValueMode::Draw, "Draw"),
+                ],
+            )
+            .into_element(),
+            Text(variable_hint(&sel, value_mode.get()))
+                .font(Font::Caption)
+                .foreground(Token::Foreground.secondary())
+                .into_element(),
+        ]);
+    }
+    let code_block = VStack![spacing: Spacing::Small;
         Picker("", lang, Lang::ALL.map(|l| (l, l.name()))),
         // Scrolls rather than overflowing the inspector or pushing the settings out of sight.
         ScrollView![ScrollAxes::BOTH; Text(Verbatim(code)).font(Font::Footnote).padding(Spacing::Small)]
@@ -766,80 +972,34 @@ fn view() -> impl View {
                 Shape::RoundedRectangle(CornerRadii::all(8.0)),
             ),
     ];
-    let look_block = VStack![spacing: Spacing::Medium;
-        Divider(),
-        Picker("Rendering", mode, SymbolRenderingMode::ALL.map(|m| (m, m.name()))).picker_style(PickerStyle::Menu),
-        HStack![Text("Weight"), Spacer(), Text(weight_label(weight.get())).foreground(Token::Foreground.secondary())],
-        // Snaps to the named weights.
-        Slider(
-            Bind::new(move || weight.get(), move |w| weight.set(snap_weight(w))),
-            100.0..=900.0,
-        ),
-        Picker(
-            "Scale",
-            scale,
-            [(ImageScale::Small, "Small"), (ImageScale::Medium, "Medium"), (ImageScale::Large, "Large")],
-        ),
-        Picker(
-            "Variant",
-            variant,
-            VARIANTS.map(|v| (v.to_string(), if v.is_empty() { "none".to_string() } else { v.to_string() })),
-        )
-        .picker_style(PickerStyle::Menu),
-        HStack![spacing: Spacing::Small;
-            Toggle("Variable value", variable),
-            Slider(level, 0.0..=1.0).disabled(!variable.get()),
-        ],
-        Picker(
-            "",
-            value_mode,
-            [(SymbolVariableValueMode::Color, "Color"), (SymbolVariableValueMode::Draw, "Draw")],
-        )
-        .disabled(!variable.get()),
-        HStack![Text(variable_hint(&sel, value_mode.get())).font(Font::Caption).foreground(Token::Foreground.secondary()), Spacer()],
-        Toggle("Gradient", gradient),
-        color_row("Primary", primary),
-        color_row("Secondary", secondary),
-        color_row("Tertiary", tertiary),
-    ];
-    let effects_block = VStack![spacing: Spacing::Medium;
-        Divider(),
-        Text("Effects").font(Font::Headline),
-        // Alone on its line: the longest names take the whole width.
-        Picker("", effect, EFFECTS.map(|e| (e.to_string(), e.to_string()))).picker_style(PickerStyle::Menu),
-        HStack![spacing: Spacing::Small;
-            Button("Play", move || plays.set(plays.get() + 1)).disabled(active.get()),
-            Toggle("Active", active),
-        ],
-        HStack![spacing: Spacing::Small;
-            Text(localized_format("Speed %@×", &[format!("{:.1}", speed.get()).into()])).frame_width(90),
-            Slider(speed, 0.25..=3.0),
-        ],
-    ];
+    let column = |rows| stack_aligned(Axis::Vertical, Alignment::Leading, Spacing::Medium, rows);
     // While a symbol is edited, its effects come right under its preview: both stay in sight.
-    let blocks: Vec<Element> = if editing {
-        vec![
-            effects_block.into_element(),
-            look_block.into_element(),
-            code_block.into_element(),
-        ]
+    let mut rows: Vec<Element> = vec![preview, Text(Verbatim(full_name)).font(Font::Headline)];
+    if editing {
+        rows.extend([
+            column(effect_rows),
+            Divider().into_element(),
+            essentials.into_element(),
+            column(look_rows),
+        ]);
     } else {
-        vec![
-            code_block.into_element(),
-            look_block.into_element(),
-            effects_block.into_element(),
-        ]
-    };
+        rows.extend([copy.into_element(), essentials.into_element(), more_button(more)]);
+        if more.get() {
+            rows.extend([
+                column(effect_rows),
+                Divider().into_element(),
+                column(look_rows),
+                Divider().into_element(),
+                code_block.into_element(),
+                edit_button,
+                custom,
+            ]);
+        }
+    }
     let settings = ScrollView![
-        VStack![spacing: Spacing::Medium;
-            preview,
-            Text(Verbatim(full_name)).font(Font::Headline),
-            custom,
-            edit_button,
-            stack(Axis::Vertical, Spacing::Medium, blocks),
-        ]
-        .frame_width(WIDTH)
-        .padding(Spacing::Medium)
+        stack(Axis::Vertical, Spacing::Medium, rows)
+            .frame_width(WIDTH)
+            .padding(Spacing::Medium)
     ]
     .frame_width(WIDTH + 30.0);
     let inspector = Panel::new(vec![settings])
@@ -847,13 +1007,7 @@ fn view() -> impl View {
         .into_element()
         .frame_width(WIDTH + 30.0 + 2.0 * veka::ui::views::PANEL_MARGIN);
 
-    // The categories filter the grid: while the layer editor takes its place, it takes theirs too.
-    let panes = if editing {
-        vec![center, inspector]
-    } else {
-        vec![sidebar(category), center, inspector]
-    };
-    stack(Axis::Horizontal, Some(0.0), panes)
+    stack(Axis::Horizontal, Some(0.0), vec![center, inspector])
 }
 
 #[cfg(test)]
@@ -867,6 +1021,10 @@ mod tests {
             mode: SymbolRenderingMode::Hierarchical,
             weight: 700.0,
             scale: ImageScale::Large,
+            size: Some(37.5),
+            rotation: -12.0,
+            colors: [Some(Color::rgb(1.0, 0.5, 0.0)), None, None],
+            gradient: false,
             value: None,
             value_mode: SymbolVariableValueMode::Draw,
             effect: Some("bounce.down".into()),
@@ -887,7 +1045,7 @@ mod tests {
         let l = look();
         assert_eq!(
             l.code(Lang::Vk),
-            "Image(systemName: \"bell.circle.fill\")\n    .symbolRenderingMode(.hierarchical)\n    .fontWeight(700)\n    .imageScale(.large)\n    .symbolEffect(.bounce.down, value: count)"
+            "Image(systemName: \"bell.circle.fill\")\n    .symbolRenderingMode(.hierarchical)\n    .font(size: 37.5)\n    .fontWeight(700)\n    .imageScale(.large)\n    .foregroundStyle(rgb(1, 0.5, 0))\n    .rotationEffect(.degrees(-12))\n    .symbolEffect(.bounce.down, value: count)"
         );
         assert!(l.code(Lang::Rust).contains(".font_weight(Weight(700.0))"));
         let c = l.code(Lang::C);
@@ -901,6 +1059,9 @@ mod tests {
             mode: SymbolRenderingMode::Monochrome,
             weight: 400.0,
             scale: ImageScale::Medium,
+            size: None,
+            rotation: 0.0,
+            colors: [None; 3],
             effect: None,
             ..l
         };
@@ -919,12 +1080,18 @@ mod tests {
     fn the_vk_code_compiles() {
         let mut l = look();
         l.value = Some(0.5);
+        l.colors[2] = Some(Color::rgba(0.1, 0.2, 0.3, 0.5));
+        l.gradient = true;
         let src = format!(
             "view Vue {{\n    let count = 0\n    {}\n}}\n",
             l.code(Lang::Vk).replace('\n', "\n    ")
         );
         let p = veka::lang::Program::new(&src);
         assert!(p.errors().is_empty(), "{src}\n{:?}", p.errors());
+        let mut s = Surface::new(p.view("Vue"));
+        s.resize(Size::new(200.0, 200.0), 1.0);
+        s.frame();
+        assert_eq!(veka::lang::Program::take_runtime_error(), None, "{src}");
     }
 
     #[test]
@@ -963,14 +1130,10 @@ mod tests {
     }
 
     #[test]
-    fn the_weight_snaps_to_its_names() {
-        assert_eq!(snap_weight(412.0), 400.0);
-        assert_eq!(snap_weight(388.4), 400.0);
-        assert_eq!(snap_weight(450.3), 450.0);
-        assert_eq!(snap_weight(886.0), 900.0);
-        assert_eq!(weight_label(400.0), "Regular · 400");
-        assert_eq!(weight_label(100.0), "Thin · 100");
-        assert_eq!(weight_label(450.0), "Regular – Medium · 450");
+    fn the_weight_says_its_name() {
+        assert_eq!(weight_label(400.0), "Regular");
+        assert_eq!(weight_label(100.0), "Thin");
+        assert_eq!(weight_label(450.0), "Regular – Medium");
     }
 
     #[test]
@@ -1033,14 +1196,15 @@ mod tests {
         }
         // The preview is the largest symbol. A bounce lifts it, so its drawing moves.
         let drawn = |press: bool| {
+            // A category of Veka's own: the other tests add symbols of the user's to the whole list.
+            SESSION.with_borrow_mut(|s| {
+                s.category = "currencies".into();
+                s.effect = "bounce".into();
+            });
             let mut s = Surface::new(page());
             s.resize(Size::new(1180.0, 760.0), 1.0);
             let at = |ms: u64| Instant::from_nanos(1 + ms * 1_000_000);
             s.frame_at(at(0));
-            // A category of Veka's own: the other tests add symbols of the user's to the whole list.
-            let category = s.texts().iter().position(|t| t == "Currencies").unwrap();
-            let category = s.rects_of("Text")[category].center();
-            tap(&mut s, category);
             for frame in 1..=60 {
                 s.frame_at(at(frame * 16));
             }
