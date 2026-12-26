@@ -512,8 +512,9 @@ fn morph_look(
     veil = veil.with_alpha(veil.a.max(least));
     let mut menu = tuned(menu_matter(env), &tu);
     if kind == ControlKind::Sheet {
-        // Bent at the edge, the dimmed window draws a second frame inside the sheet.
+        // Bent or lit at the edge, the dimmed window draws a second frame inside the sheet.
         menu.tuning.edge_refraction = 0.0;
+        menu.tuning.edge_light = 0.0;
     }
     let look = match morph {
         Some(m) if !m.fade_only => {
@@ -542,6 +543,7 @@ fn morph_look(
         .interactive(false);
     w.touched = menu.touched;
     w.tuning.edge_refraction = menu.tuning.edge_refraction;
+    w.tuning.edge_light = menu.tuning.edge_light;
     (base.mix(veil, look), w, look)
 }
 

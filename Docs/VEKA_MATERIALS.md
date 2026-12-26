@@ -83,6 +83,7 @@ The shader's constants, as the Flow studio names them, are settings too (Rust `W
 | `bezelHeight`, `bezelWidth` | 16, 0.5 | 4.8, 5.8 | Height and width (points) of the rounded edge. |
 | `edgeRefraction`, `edgeWidth` | 9, 11 | 0, 11 | The edge lens: how far it reads at the very edge and its width, in points. |
 | `foldLight` | 1 | 0 | How much the folds are seen by themselves, and not only by what they bend. |
+| `edgeLight` | 1 | 0 | The light on the edge: a thin line, brighter at the top left and where the crests of the waves reach it. |
 | `pressure` | 0.714 | 1 | Depth of the dent under a press. |
 | `pulse`, `pulseSpeed`, `pulseWidth`, `pulseDecay` | 1.571, 190.11, 39.929, 10 | 1, 175, 36, 1.95 | Strength, speed (pt/s), width (pt) and decay (1/s) of the pulse ring. |
 | `reflection`, `reflectionOffset` | 2, 17.802 | 1, 29 | Strength of the reflection and how far it is taken. |
@@ -98,7 +99,11 @@ Every surface refracts at its edge in the same way, whatever its relief, its `re
 large surface (a panel, a menu) brings in what is right outside it, so an opaque one refracts too. A sheet has no edge refraction: over the dimmed window it would read as a second frame. A
 small one (less than about 50 points high: a button, a knob) bends its own inside, so that it keeps its shape and
 its color up to the rim. The crests of the waves carry the lens farther: the edge undulates with them. The C API
-does not have `edgeRefraction`, `edgeWidth` and `foldLight`: its surfaces use the defaults.
+does not have `edgeRefraction`, `edgeWidth`, `foldLight` and `edgeLight`: its surfaces use the defaults.
+
+A thin line of light follows the edge. It is brighter at the top left, a little at the opposite corner, and where
+the crests of the waves reach the edge, so it moves with them. The matter is slightly darker beside it, which is
+what shows it on a white window. A sheet has none, for the same reason as above.
 
 `.backdropQuality(.low)` on a subtree lowers the quality of its effects.
 

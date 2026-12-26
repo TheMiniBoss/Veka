@@ -857,7 +857,7 @@ fn every_tuning_value_reaches_the_shader() {
     };
     let base = render(veka_graphics::WavesTuning::V6);
     type Set = fn(&mut veka_graphics::WavesTuning);
-    let changes: [(&str, Set); 24] = [
+    let changes: [(&str, Set); 25] = [
         ("frequency", |t| t.frequency = 1.6),
         ("bend", |t| t.bend = 2.5),
         ("fold_height", |t| t.fold_height = 4.0),
@@ -882,6 +882,7 @@ fn every_tuning_value_reaches_the_shader() {
         ("lens", |t| t.lens = 3.0),
         ("edge_refraction", |t| t.edge_refraction = 9.0),
         ("fold_light", |t| t.fold_light = 1.0),
+        ("edge_light", |t| t.edge_light = 1.0),
     ];
     for (name, set) in changes {
         let mut t = veka_graphics::WavesTuning::V6;

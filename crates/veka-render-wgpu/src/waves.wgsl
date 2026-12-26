@@ -122,7 +122,7 @@ var<private> k_pulse: vec4f;    // pulse strength, speed (pt/s), width (pt), dec
 var<private> k_light: vec4f;    // reflection, reflection offset, shininess, specular
 var<private> k_paint: vec4f;    // rim, shadow, tint, veil
 var<private> k_more: vec4f;     // clarity, lens, edge lens: reach (signed, pt), width (pt)
-var<private> k_fold: vec4f;     // fold light, edge lens on (1)
+var<private> k_fold: vec4f;     // fold light, edge lens on (1), edge light
 
 // Signed distance to the surface's shapes, in points (`field` of the prototype; fusion included).
 fn w_field(p: vec2f) -> f32 {
@@ -316,13 +316,27 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
         let deep = mix(mix(vec3f(0.05, 0.05, 0.09), vec3f(0.55, 0.57, 0.66), light_mode), tint * 0.55, chroma);
         col = mix(col, deep, clamp(0.20 * sq(0.5 - 0.5 * sin(ph)) * force, 0.0, 1.0));
         col = mix(col, lit, clamp(0.34 * crest * force, 0.0, 1.0));
-        col = mix(col, lit, clamp(0.45 * rim * force * min(highlight, 1.0), 0.0, 1.0));
+        col = mix(col, lit, clamp(0.45 * rim * (1.0 - 0.75 * min(k_fold.z, 1.0)) * force * min(highlight, 1.0), 0.0, 1.0));
     }
     col *= 1.0 - shadow * k_paint.y;
     col += mix(vec3f(0.93, 0.92, 0.97), reflection, clamp(0.5 * k_light.x, 0.0, 1.0)) * spec
         * (0.065 + 0.16 * edge) * highlight * k_light.w;
     col += rim * k_paint.x * (vec3f(0.11) + tint * chroma * 0.15) * highlight;
     col += mix(vec3f(0.6), tint, chroma) * fiber * 0.03;
+    if (k_fold.z > 0.0) {
+        // The light on the edge: a thin line, brighter toward the light (top left), a little at its opposite,
+        // and where the crests of the waves reach it. The edge is darker beside it, so it shows on white too.
+        let facing = dot(outward, vec2f(-0.507, -0.862));
+        let toward = 0.18 + 0.82 * pow(max(facing, 0.0), 1.5) + 0.5 * sq(max(-facing, 0.0));
+        let wave = smoothstep(0.35, 1.0, 0.5 + 0.5 * sin(ph));
+        let line = exp(-sq((d - 1.0) / 0.7));
+        let glow = exp(-max(d, 0.0) / 6.0) * wave;
+        let amount = min(k_fold.z, 1.0);
+        col *= 1.0 - 0.15 * light_mode * amount * exp(-sq((d - 0.1) / 0.5));
+        col *= 1.0 - mix(0.12, 0.06, light_mode) * amount * exp(-sq((d - 2.8) / 1.4));
+        let light = (0.34 * line * (toward + wave) + 0.10 * glow) * k_fold.z * mix(1.0, 1.7, light_mode);
+        col = mix(col, vec3f(1.0), clamp(light, 0.0, 1.0));
+    }
     // Clarity: toward what is seen through, refracted, without veil, tint or light.
     col = mix(col, seen, k_more.x);
     col = clamp(col, vec3f(0.0), vec3f(1.0));

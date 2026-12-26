@@ -167,6 +167,9 @@ pub struct WavesTuning {
     pub edge_width: f32,
     /// How much the folds are seen by themselves, and not only by what they bend (0).
     pub fold_light: f32,
+    /// The light on the edge (0: none): a thin line, brighter at the top left and where the crests of the waves
+    /// reach it, over an edge a little darker.
+    pub edge_light: f32,
 }
 
 /// Under this half-height (points) a surface is small: its edge bends its inside. Above the second, it
@@ -214,6 +217,7 @@ impl WavesTuning {
         edge_refraction: 0.0,
         edge_width: 11.0,
         fold_light: 0.0,
+        edge_light: 0.0,
     };
 }
 
@@ -246,6 +250,7 @@ impl Default for WavesTuning {
             edge_refraction: 9.0,
             edge_width: 11.0,
             fold_light: 1.0,
+            edge_light: 1.0,
         }
     }
 }

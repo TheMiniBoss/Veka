@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.125.0: A light on the edge of Abstract Waves
+### Added
+- Every Abstract Waves surface has a thin light on its edge: panels, buttons, menus, popovers. It is brighter at the
+  top left and where the waves reach the edge, and moves with them. A sheet has none.
+- `.abstractWaves` takes `edgeLight` (Rust `WavesTuning`), also in the studio.
+
 ## 0.124.5: Quieter waves under text
 ### Changed
 - Sidebars, panels and cards (`.material(.panel)`): their neutral waves are a few broad folds, barely seen, instead of
