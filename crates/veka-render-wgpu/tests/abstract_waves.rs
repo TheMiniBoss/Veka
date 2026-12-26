@@ -942,3 +942,51 @@ fn the_edge_brings_in_what_is_outside_a_large_surface_only() {
     // A button keeps its color up to its rim.
     assert_eq!(red_inside(&gpu, (90.0, 32.0), edge), 0);
 }
+
+/// Without color, on a window of one gray: how much each row of the left edge gains with the edge light.
+fn side_gain(gpu: &Gpu, gray: f32, light: bool) -> Vec<(i32, i32)> {
+    let (w, h) = (240u32, 200u32);
+    let rect = Rect::new(20.0, 20.0, 200.0, 160.0);
+    let shape = Shape::RoundedRectangle(CornerRadii::all(24.0));
+    let render = |edge_light: f32| {
+        let mut l = DrawList::new();
+        l.fill(
+            Shape::Rectangle,
+            Rect::new(0.0, 0.0, w as f32, h as f32),
+            Color::rgb(gray, gray, gray),
+        );
+        let mut material = AbstractWavesMaterial {
+            chroma: 0.0,
+            light: f32::from(u8::from(light)),
+            ..AbstractWavesMaterial::default()
+        };
+        material.tuning.edge_light = edge_light;
+        // The rim of the folds gives way to the light: left out, only the light differs.
+        material.tuning.fold_light = 0.0;
+        let kind = MaterialKind::AbstractWaves(material);
+        l.backdrop(
+            shape,
+            rect,
+            BackdropEffect::Material(Box::new(MaterialEffect::new(kind))),
+        );
+        render_to_rgba_with_stats(gpu, &l, frame(w, h)).0
+    };
+    let (without, with) = (render(0.0), render(1.0));
+    (50..150)
+        .map(|y| {
+            let gains =
+                (20..26).map(|x| i32::from(px(&with, w, x, y)[1]) - i32::from(px(&without, w, x, y)[1]));
+            (gains.clone().min().unwrap(), gains.max().unwrap())
+        })
+        .collect()
+}
+
+#[test]
+fn the_edge_light_is_whole_along_the_sides_in_light_and_dark() {
+    let Some(gpu) = gpu() else { return };
+    // Dark: a light line on every row. Light, where white does not show: a darker hairline on every row.
+    let dark = side_gain(&gpu, 0.11, false);
+    assert!(dark.iter().all(|(_, up)| *up >= 8), "{dark:?}");
+    let light = side_gain(&gpu, 0.95, true);
+    assert!(light.iter().all(|(down, _)| *down <= -30), "{light:?}");
+}

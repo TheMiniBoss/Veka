@@ -160,7 +160,7 @@ view Setup {
                 .padding(.xxl)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
-            .material(.abstractWaves(cornerRadius: .large, intensity: 0.54, amplitude: 0.46, speed: 0.28, chroma: .focus))
+            .material(.panel)
         }
         .padding(.xl)
     }

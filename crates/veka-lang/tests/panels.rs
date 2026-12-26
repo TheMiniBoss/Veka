@@ -87,3 +87,52 @@ fn cards_and_panels_are_still_matter() {
         assert!(s.texts().iter().any(|t| t == text), "{text}");
     }
 }
+
+#[test]
+fn a_panel_keeps_its_quiet_waves_with_settings_of_its_own() {
+    let program = Program::new(
+        r#"
+view App {
+    VStack {
+        Text("A").material(.panel)
+        Text("B").material(.panel(cornerRadius: 24, elastic: true))
+    }
+}
+"#,
+    );
+    assert!(program.errors().is_empty(), "{:?}", program.errors());
+    let mut s = Surface::new(program.view("App"));
+    s.resize(Size::new(300.0, 200.0), 1.0);
+    s.frame();
+    assert_eq!(Program::take_runtime_error(), None);
+    let found: Vec<_> = s
+        .draw_list()
+        .commands
+        .iter()
+        .filter_map(|c| match c {
+            DrawCommand::Backdrop {
+                shape,
+                effect: BackdropEffect::Material(m),
+                ..
+            } => match &m.kind {
+                MaterialKind::AbstractWaves(w) => Some((*shape, *w)),
+                #[allow(unreachable_patterns)]
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect();
+    let [(plain, a), (round, b)] = &found[..] else {
+        panic!("{found:?}")
+    };
+    assert_eq!(a.amplitude, b.amplitude);
+    assert_eq!(a.wave_size, b.wave_size);
+    assert_eq!(a.tuning, b.tuning);
+    assert_ne!(plain, round);
+    let wrong = Program::new("view App { Text(\"A\").material(.panel(corner: 24)) }");
+    let mut s = Surface::new(wrong.view("App"));
+    s.resize(Size::new(300.0, 200.0), 1.0);
+    s.frame();
+    let said = s.texts().join(" ");
+    assert!(said.contains("unknown setting `corner`"), "{said}");
+}

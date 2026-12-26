@@ -3,7 +3,7 @@
 // "Waves refraction": the Veka plugin looks for it. It draws the whole surface when its two corner
 // handles are at the corners of the layer, and bends what is behind when the layer also has the glass effect.
 // After porting a change of waves.wgsl, set the line below to the "shader" value of figma/kit.json.
-// ported-from: 6dda2ca4f3b52a29
+// ported-from: e6deb7c6dceeda58
 import { defineProperties } from "figma:shaders"
 
 export default function Effect() {}
@@ -212,17 +212,14 @@ fn fs_main(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     * (0.065 + 0.16 * edge) * highlight * SPECULAR;
   col += rim * RIM * (vec3f(0.11) + tint * chroma * 0.15) * highlight;
   col += mix(vec3f(0.6), tint, chroma) * fiber * 0.03;
-  // The light on the edge: a thin line, brighter toward the light and where the crests of the waves reach it.
-  let facing = dot(across / max(length(across), 1e-3), vec2f(-0.507, -0.862));
-  let toward = 0.18 + 0.82 * pow(max(facing, 0.0), 1.5) + 0.5 * sq(max(-facing, 0.0));
-  let wave = smoothstep(0.35, 1.0, 0.5 + 0.5 * sin(ph));
-  let line = exp(-sq((d - 1.0) / 0.7));
-  let glow = exp(-max(d, 0.0) / 6.0) * wave;
-  let amount = min(EDGE_LIGHT, 1.0);
-  col *= 1.0 - 0.15 * u.shape.z * amount * exp(-sq((d - 0.1) / 0.5));
-  col *= 1.0 - mix(0.12, 0.06, u.shape.z) * amount * exp(-sq((d - 2.8) / 1.4));
-  let light = (0.34 * line * (toward + wave) + 0.10 * glow) * EDGE_LIGHT * mix(1.0, 1.7, u.shape.z);
-  col = mix(col, vec3f(1.0), clamp(light, 0.0, 1.0));
+  // The light on the edge: one even line, brighter at the top, and a darker hairline outside it on white.
+  let top = 0.5 - 0.5 * across.y / max(length(across), 1e-3);
+  let high = clamp(1.0 - (p.y - u.rect.y) / max(u.rect.w, 1.0), 0.0, 1.0);
+  let dark_line = exp(-sq((d - 0.9) / 0.7)) * mix(0.10, 0.24, top) * mix(0.75, 1.0, high);
+  let light_line = exp(-sq((d - 1.9) / 0.8)) * 0.8 * top;
+  let hair = exp(-sq((d - 0.2) / 0.6)) * mix(0.40, 0.28, top);
+  col *= 1.0 - clamp(u.shape.z * hair * EDGE_LIGHT, 0.0, 1.0);
+  col = mix(col, vec3f(1.0), clamp(mix(dark_line, light_line, u.shape.z) * EDGE_LIGHT, 0.0, 1.0));
   col = clamp(col, vec3f(0.0), vec3f(1.0));
 
   // Composed over the layer in linear light, as Veka composes over its window.

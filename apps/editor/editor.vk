@@ -41,7 +41,7 @@ view ToolbarPill {
     .tint(.Foreground)
     .padding(horizontal: .xs, vertical: .xxs)
     // The still matter of panels, elastic: a capsule answers a press (VG-MATERIAL-06).
-    .material(.abstractWaves(speed: 0, refraction: 0, chroma: .monochrome, elastic: true))
+    .material(.panel(elastic: true))
 }
 
 // Run, which becomes Stop: the app lives on the canvas, then goes back to its first values. One button, always as

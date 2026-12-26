@@ -167,8 +167,8 @@ pub struct WavesTuning {
     pub edge_width: f32,
     /// How much the folds are seen by themselves, and not only by what they bend (0).
     pub fold_light: f32,
-    /// The light on the edge (0: none): a thin line, brighter at the top left and where the crests of the waves
-    /// reach it, over an edge a little darker.
+    /// The light on the edge (0: none): a thin even line, brighter at the top, with a darker hairline outside
+    /// it in light mode, where a light alone does not show.
     pub edge_light: f32,
 }
 

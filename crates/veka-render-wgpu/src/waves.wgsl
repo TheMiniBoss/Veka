@@ -324,18 +324,16 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
     col += rim * k_paint.x * (vec3f(0.11) + tint * chroma * 0.15) * highlight;
     col += mix(vec3f(0.6), tint, chroma) * fiber * 0.03;
     if (k_fold.z > 0.0) {
-        // The light on the edge: a thin line, brighter toward the light (top left), a little at its opposite,
-        // and where the crests of the waves reach it. The edge is darker beside it, so it shows on white too.
-        let facing = dot(outward, vec2f(-0.507, -0.862));
-        let toward = 0.18 + 0.82 * pow(max(facing, 0.0), 1.5) + 0.5 * sq(max(-facing, 0.0));
-        let wave = smoothstep(0.35, 1.0, 0.5 + 0.5 * sin(ph));
-        let line = exp(-sq((d - 1.0) / 0.7));
-        let glow = exp(-max(d, 0.0) / 6.0) * wave;
-        let amount = min(k_fold.z, 1.0);
-        col *= 1.0 - 0.15 * light_mode * amount * exp(-sq((d - 0.1) / 0.5));
-        col *= 1.0 - mix(0.12, 0.06, light_mode) * amount * exp(-sq((d - 2.8) / 1.4));
-        let light = (0.34 * line * (toward + wave) + 0.10 * glow) * k_fold.z * mix(1.0, 1.7, light_mode);
-        col = mix(col, vec3f(1.0), clamp(light, 0.0, 1.0));
+        // The light on the edge: one even line, brighter at the top and never broken along the sides. A darker
+        // hairline outside it draws the edge on white, where a light alone does not show.
+        let amount = k_fold.z;
+        let top = 0.5 - 0.5 * outward.y;
+        let high = clamp(0.5 - (p.y - center.y) / max(i.rect.w, 1.0), 0.0, 1.0);
+        let dark_line = exp(-sq((d - 0.9) / 0.7)) * mix(0.10, 0.24, top) * mix(0.75, 1.0, high);
+        let light_line = exp(-sq((d - 1.9) / 0.8)) * 0.8 * top;
+        let hair = exp(-sq((d - 0.2) / 0.6)) * mix(0.40, 0.28, top);
+        col *= 1.0 - clamp(light_mode * hair * amount, 0.0, 1.0);
+        col = mix(col, vec3f(1.0), clamp(mix(dark_line, light_line, light_mode) * amount, 0.0, 1.0));
     }
     // Clarity: toward what is seen through, refracted, without veil, tint or light.
     col = mix(col, seen, k_more.x);

@@ -67,8 +67,10 @@ By default the three colors are the gradient of the Veka logo, as on the website
 accent, so the original accent #B34BDD gives the original palette back.
 
 `.material(.panel)` (Rust `Material::panel()`) is the preset for panels: `chroma: .monochrome`, `speed: 0`,
-`refraction: 2.2`, waves 3 times larger, `amplitude` at 22 % and `highlight` at 40 % of their defaults, no fibers and `foldLight: 0.18`: a few broad folds, barely seen (2.4 times higher in light mode, where white shows less), so that small text reads on it; its edge refracts as every edge. The sidebar of a `NavigationSplitView`, `Panel` and `GroupBox` are made of it, the lists on it
-paint no background of their own, and a window showing it draws no new frame at rest.
+`refraction: 2.2`, waves 3 times larger, `amplitude` at 22 % and `highlight` at 40 % of their defaults, no fibers and `foldLight: 0.18`: a few broad folds, barely seen (2.4 times higher in light mode, where white shows less), so that small text reads on it; its edge refracts as every edge. It takes the settings of
+`.abstractWaves` too (`.panel(cornerRadius: 24, elastic: true)`). The sidebar of a `NavigationSplitView`, `Panel`, `GroupBox`,
+menus, popovers, tooltips and sheets are made of it, the lists on it paint no background of their own, and a window showing
+it draws no new frame at rest.
 
 #### Finer constants
 
@@ -83,7 +85,7 @@ The shader's constants, as the Flow studio names them, are settings too (Rust `W
 | `bezelHeight`, `bezelWidth` | 16, 0.5 | 4.8, 5.8 | Height and width (points) of the rounded edge. |
 | `edgeRefraction`, `edgeWidth` | 9, 11 | 0, 11 | The edge lens: how far it reads at the very edge and its width, in points. |
 | `foldLight` | 1 | 0 | How much the folds are seen by themselves, and not only by what they bend. |
-| `edgeLight` | 1 | 0 | The light on the edge: a thin line, brighter at the top left and where the crests of the waves reach it. |
+| `edgeLight` | 1 | 0 | The light on the edge: a thin even line, brighter at the top; in light mode a gray hairline outside it draws the edge on white. |
 | `pressure` | 0.714 | 1 | Depth of the dent under a press. |
 | `pulse`, `pulseSpeed`, `pulseWidth`, `pulseDecay` | 1.571, 190.11, 39.929, 10 | 1, 175, 36, 1.95 | Strength, speed (pt/s), width (pt) and decay (1/s) of the pulse ring. |
 | `reflection`, `reflectionOffset` | 2, 17.802 | 1, 29 | Strength of the reflection and how far it is taken. |
@@ -101,9 +103,8 @@ small one (less than about 50 points high: a button, a knob) bends its own insid
 its color up to the rim. The crests of the waves carry the lens farther: the edge undulates with them. The C API
 does not have `edgeRefraction`, `edgeWidth`, `foldLight` and `edgeLight`: its surfaces use the defaults.
 
-A thin line of light follows the edge. It is brighter at the top left, a little at the opposite corner, and where
-the crests of the waves reach the edge, so it moves with them. The matter is slightly darker beside it, which is
-what shows it on a white window. A sheet has none, for the same reason as above.
+A thin line of light follows the edge, even along the sides and brighter at the top. In light mode a gray hairline
+goes along it, outside, since white does not show on a white window. A sheet has none, for the same reason as above.
 
 `.backdropQuality(.low)` on a subtree lowers the quality of its effects.
 

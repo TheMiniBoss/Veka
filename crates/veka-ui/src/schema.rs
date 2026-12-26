@@ -4530,7 +4530,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "material",
             kind: Modifier,
             children: One,
-            doc: "places a material behind the view (Veka Material System): `.abstractWaves(...)`, a translucent, refractive, undulating matter whose wave field is shared by the window; a press dents it and sends a pulse. `.panel`: the still, neutral matter of sidebars, cards and toolbar capsules",
+            doc: "places a material behind the view (Veka Material System): `.abstractWaves(...)`, a translucent, refractive, undulating matter whose wave field is shared by the window; a press dents it and sends a pulse. `.panel`: the still, neutral matter of sidebars, cards, menus and toolbar capsules, which takes the same settings (`.panel(cornerRadius: 16, elastic: true)`)",
             params: const {
                 &[p(
                     "material",

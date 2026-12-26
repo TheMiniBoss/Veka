@@ -20,24 +20,35 @@ use crate::control_tuning::{ControlKind, Tune};
 use crate::env::Environment;
 use crate::primitive::PaintCx;
 use crate::tree::NodeId;
-use crate::views::material::{AbstractWaves, Chroma, paint_matter};
+use crate::views::material::{AbstractWaves, Chroma, Material, paint_matter};
 
 /// The matter of controls: the material's look at their size, still at rest, with the spectrum of the app's
 /// tint when it set one (`.tint`), Veka's otherwise. Its waves are smaller, so that a button shows whole
 /// folds, and they bend what is behind gently, so that its label reads.
 pub(crate) fn control_matter(env: &Environment) -> AbstractWaves {
-    let mut w = large_matter(env).wave_size(46.0).refraction(3.5).dispersion(2.4);
+    let mut w = AbstractWaves::default()
+        .speed(0.0)
+        .intensity(0.55)
+        .wave_size(46.0)
+        .refraction(3.5)
+        .dispersion(2.4);
     w.tuning.fiber_height = 0.05;
-    w
+    with_accent(env, w)
 }
 
-/// The matter of what opens over the window (menus, popovers, sheets): the material's own waves.
-fn large_matter(env: &Environment) -> AbstractWaves {
-    let mut w = AbstractWaves::default().speed(0.0).intensity(0.55);
-    if env.accent != Paint::from(Token::ButtonAccent) {
-        w = w.spectrum(env.accent.clone());
+/// The matter of what opens over the window (menus, popovers, sheets, tooltips): that of a panel, since it holds
+/// text too. A press on a row does not dent it.
+fn floating_matter(env: &Environment) -> AbstractWaves {
+    with_accent(env, Material::panel_in(env)).interactive(false)
+}
+
+/// `w` with the spectrum of the app's tint, when it set one.
+fn with_accent(env: &Environment, w: AbstractWaves) -> AbstractWaves {
+    if env.accent == Paint::from(Token::ButtonAccent) {
+        w
+    } else {
+        w.spectrum(env.accent.clone())
     }
-    w
 }
 
 /// The color of a control's matter at rest: neutral, but for a vivid subtree, where it keeps its spectrum.
@@ -529,21 +540,17 @@ fn morph_look(
     let base = based(track_fill(env), &from);
     // The waves of the menu all along: waves that change size would sweep across it.
     let calm = control_matter(env);
-    let mut w = large_matter(env)
+    let w = menu
+        .clone()
         .refraction(lerp(calm.refraction, menu.refraction))
         .dispersion(lerp(calm.dispersion, menu.dispersion))
-        .chroma(Chroma::Monochrome)
         .intensity(lerp(0.5 * from.intensity, menu.intensity))
         .highlight(lerp(from.highlight, menu.highlight))
         // A sheet crosses the window: the words it passes over blur under it, instead of bending.
         .blur(lerp(
             if kind == ControlKind::Sheet { 10.0 } else { 0.0 },
             menu.blur,
-        ))
-        .interactive(false);
-    w.touched = menu.touched;
-    w.tuning.edge_refraction = menu.tuning.edge_refraction;
-    w.tuning.edge_light = menu.tuning.edge_light;
+        ));
     (base.mix(veil, look), w, look)
 }
 
@@ -554,19 +561,10 @@ const DARK_MIN_OPACITY: f32 = 0.985;
 /// The least opaque the surface of a sheet or a popover gets, under its matter.
 const READ_MIN_OPACITY: f32 = 0.94;
 
-/// The matter of menus and popovers: calm, and it blurs what it shows through, so what is behind does not
-/// read as a ghost under the rows (over a nearly opaque veil of the menu's color).
+/// The matter of menus, popovers and sheets: it blurs what it shows through, so what is behind does not read as a
+/// ghost under the rows (over a nearly opaque veil of the menu's color).
 fn menu_matter(env: &Environment) -> AbstractWaves {
-    let w = large_matter(env)
-        .chroma(Chroma::Monochrome)
-        .intensity(0.45)
-        .highlight(0.6)
-        .blur(10.0)
-        .interactive(false);
-    AbstractWaves {
-        touched: super::material::soft_color(env),
-        ..w
-    }
+    floating_matter(env).blur(10.0)
 }
 
 /// A drawn chevron (⌄) centered on `c`: crisp at any size, whatever the font has.
@@ -761,12 +759,7 @@ pub(crate) fn tooltip(list: &mut veka_graphics::DrawList, env: &Environment, rec
     // However clear its matter is tuned, the text under it must not show through its own.
     let veil = env.color(&Paint::from(Token::WindowBackground));
     list.fill(shape, rect, veil.with_alpha(1.0));
-    let w = control_matter(env)
-        .chroma(Chroma::Monochrome)
-        .intensity(0.4)
-        .highlight(0.5)
-        .interactive(false);
-    let mut w = tuned(w, &tu);
+    let mut w = tuned(floating_matter(env), &tu);
     // Bent, the text beside the bubble would show inside its edge.
     w.refraction = 0.0;
     super::material::push_matter(list, env, shape, rect, &w);
@@ -1101,5 +1094,31 @@ pub(crate) fn window_caption(cx: &mut PaintCx<'_>, rect: Rect, close: bool, hove
             ..tuned(w, &tu)
         };
         paint_matter(cx, shape, cell, &w);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Menus, popovers, sheets and tooltips are panels: the same waves, whatever settings panels get.
+    #[test]
+    fn what_opens_over_the_window_has_the_waves_of_a_panel() {
+        let env = Environment::default();
+        let panel = Material::panel();
+        for w in [menu_matter(&env), floating_matter(&env)] {
+            assert_eq!(w.amplitude, panel.amplitude);
+            assert_eq!(w.wave_size, panel.wave_size);
+            assert_eq!(w.highlight, panel.highlight);
+            assert_eq!(w.light_boost, panel.light_boost);
+            assert_eq!(w.tuning, panel.tuning);
+        }
+        // A sheet has the same waves, without the two effects of the edge.
+        let (_, sheet, _) = morph_look(&env, ControlKind::Sheet, None);
+        assert_eq!(sheet.amplitude, panel.amplitude);
+        assert_eq!(
+            (sheet.tuning.edge_refraction, sheet.tuning.edge_light),
+            (0.0, 0.0)
+        );
     }
 }
