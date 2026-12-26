@@ -19,7 +19,7 @@ With two to four places of the same rank, prefer a segmented `Picker` in the mid
 
 When a whole card or row opens something, make its name a real `Button`, which the keyboard and screen readers find, and give the card an `.onTapGesture` for the pointer. Keep the other actions in one round menu.
 
-Switch the panels of a narrow column with a segmented `Picker` of `Label`s and `.labelStyle(.iconOnly)`, as Veka Editor's navigator and inspector do. Give each choice a `.help`, and the picker an `.accessibilityLabel`: an icon alone names nothing. Beyond five or six choices, use a menu.
+Switch the panels of a narrow column with a segmented `Picker` of `Label`s and `.labelStyle(.iconOnly)`, as Veka Editor's navigator and inspector do. Give each choice a `.help`, and the picker an `.accessibilityLabel`: an icon alone names nothing. In a picker of icons that stands over content, the chosen symbol can also take the accent, as the preview sizes of Veka Editor do: in dark mode, use a lighter accent, since the selection is gray. Beyond five or six choices, use a menu.
 
 Use `.inspector(isPresented:)` for the properties of the selection. The [`Panel`](#vg-panel-01-must-build-every-panel-with-panel) takes a fixed width on the trailing side and the content keeps the rest. Offer a toolbar button that shows and hides it, marked `.matchedTransitionSource(id: "inspector")` so that the panel comes out of it (VG-MOTION-05), and keep the selection when it closes.
 

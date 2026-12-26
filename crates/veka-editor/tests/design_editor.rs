@@ -407,6 +407,37 @@ fn the_smallest_window_holds_the_inspector() {
     fs::remove_dir_all(project.root()).unwrap();
 }
 
+/// Pictures of the outline, the Library and the size picker, with a symbol for each component.
+#[test]
+fn each_component_has_its_symbol() {
+    let src = "view App {\n    @State var on = false\n    @State var name = \"\"\n    @State var amount = 0.5\n    VStack(spacing: 8) {\n        Text(\"Hello\")\n        HStack {\n            Button(\"Count\") {\n            }\n            Image(systemName: \"star\")\n        }\n        Toggle(\"Wifi\", isOn: $on)\n        TextField(\"Name\", text: $name)\n        Slider(value: $amount, in: 0...1)\n        ProgressView()\n    }\n    .padding(20)\n}\n";
+    for scheme in [ColorScheme::Light, ColorScheme::Dark] {
+        let (project, _, mut s) = design_project("component-symbols", src);
+        s.set_system_appearance(scheme, None);
+        let mut clock = 0;
+        let mut settle = |s: &mut Surface| {
+            for _ in 0..20 {
+                clock += 100_000_000;
+                s.frame_at(veka::foundation::Instant::from_nanos(clock));
+            }
+        };
+        settle(&mut s);
+        click_label(&mut s, "Hello");
+        settle(&mut s);
+        dump(&s, &format!("symbols-{scheme:?}"));
+        press(
+            &mut s,
+            KeyEquivalent::Character('l'),
+            Modifiers::COMMAND | Modifiers::SHIFT,
+        );
+        settle(&mut s);
+        assert_eq!(Program::take_runtime_error(), None);
+        assert!(s.texts().iter().any(|t| t == "See all views and symbols"));
+        dump(&s, &format!("symbols-library-{scheme:?}"));
+        fs::remove_dir_all(project.root()).unwrap();
+    }
+}
+
 /// The actions of a view appear beside it at once: they don't cross the canvas from elsewhere.
 #[test]
 fn the_actions_appear_beside_the_view() {

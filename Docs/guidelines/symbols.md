@@ -4,6 +4,8 @@
 
 Keep toolbar symbols simple enough to read at their actual size. Pair an unfamiliar symbol with visible text. Give icon-only actions an accessible name that describes the action, such as “Attach file”.
 
+A kind of thing keeps its symbol everywhere it is named. In Veka Editor, a component has the same one in the outline, the Library, the search and the suggestions of the code, so that a glance is enough to tell a button from a text field.
+
 ### VG-SYMBOL-02 (should) Match the rendering mode to the symbol's purpose.
 
 Use a monochrome symbol for a toolbar command. A palette can distinguish the layers of a file or weather symbol. Use multicolor when the colors carry familiar meaning. In a sidebar or settings list, a colored category badge should stay recognizable by shape and label.

@@ -29,6 +29,11 @@ func isPicture(path: String) -> Bool {
     type == "png" || type == "jpg" || type == "jpeg" || type == "gif" || type == "webp" || type == "svg" || type == "bmp"
 }
 
+// The accent as a symbol on the selection of a picker: lighter in dark mode, where the selection is gray.
+theme EditorColors {
+    Editor.Chosen: #007AFF / #7CD0FF;
+}
+
 // A capsule of the toolbar: a few controls that belong together.
 view ToolbarPill {
     @Slot controls
@@ -608,27 +613,27 @@ view Editor {
     let linkScreen = canEdit && selected.name == "NavigationLink" ? vkArgument(code, selected.id, "value").replacing("\"", with: "") : ""
     let libraryGroups = ["Text and images", "Controls", "Layout", "Containers", "States"]
     let libraryAll = [
-        { group: "Text and images", name: "Text", symbol: "textformat", detail: "A line or paragraph of text", code: "Text(\"Text\")", state: "", initial: "" },
-        { group: "Text and images", name: "Label", symbol: "tag", detail: "A symbol and a title", code: "Label(\"Label\", systemImage: \"star\")", state: "", initial: "" },
-        { group: "Text and images", name: "Image", symbol: "photo", detail: "A symbol or a picture", code: "Image(systemName: \"photo\")", state: "", initial: "" },
-        { group: "Controls", name: "Button", symbol: "hand.tap", detail: "Runs an action when clicked", code: "Button(\"Button\") {\n}", state: "", initial: "" },
-        { group: "Controls", name: "Toggle", symbol: "switch.2", detail: "Turns a setting on or off", code: "Toggle(\"Toggle\", isOn: $value)", state: "isOn", initial: "false" },
-        { group: "Controls", name: "Slider", symbol: "slider.horizontal.3", detail: "Picks a value in a range", code: "Slider(value: $value, in: 0...1)", state: "amount", initial: "0.5" },
-        { group: "Controls", name: "Stepper", symbol: "plusminus", detail: "Adds or removes one at a time", code: "Stepper(\"Count\", value: $value, in: 0...10)", state: "count", initial: "0" },
-        { group: "Controls", name: "Text field", symbol: "character.cursor.ibeam", detail: "One line of text to type", code: "TextField(\"Name\", text: $value)", state: "text", initial: "\"\"" },
-        { group: "Controls", name: "Link", symbol: "arrow.up.right.square", detail: "Opens a web address", code: "Link(\"Website\", destination: \"https://example.com\")", state: "", initial: "" },
-        { group: "Controls", name: "Screen link", symbol: "arrow.forward.square", detail: "Opens another screen of the app", code: "NavigationLink(\"Open\", value: \"\")", state: "", initial: "" },
-        { group: "Layout", name: "Vertical stack", symbol: "rectangle.grid.1x2", detail: "Views one under the other", code: "VStack(spacing: .medium) {\n}", state: "", initial: "" },
-        { group: "Layout", name: "Horizontal stack", symbol: "rectangle.split.2x1", detail: "Views side by side", code: "HStack(spacing: .medium) {\n}", state: "", initial: "" },
-        { group: "Layout", name: "Overlay stack", symbol: "square.3.layers.3d", detail: "Views on top of each other", code: "ZStack {\n}", state: "", initial: "" },
-        { group: "Layout", name: "Spacer", symbol: "arrow.left.arrow.right", detail: "Takes the free space", code: "Spacer()", state: "", initial: "" },
-        { group: "Layout", name: "Divider", symbol: "minus", detail: "A thin line between views", code: "Divider()", state: "", initial: "" },
-        { group: "Containers", name: "List", symbol: "list.bullet", detail: "Rows people scroll and select", code: "List {\n}", state: "", initial: "" },
-        { group: "Containers", name: "Form", symbol: "square.and.pencil", detail: "Settings and fields in sections", code: "Form {\n}", state: "", initial: "" },
-        { group: "Containers", name: "Section", symbol: "rectangle.stack", detail: "A titled group in a list or form", code: "Section(header: \"Section\") {\n}", state: "", initial: "" },
-        { group: "Containers", name: "Scroll view", symbol: "arrow.up.arrow.down", detail: "Scrolls content that doesn't fit", code: "ScrollView {\n}", state: "", initial: "" },
-        { group: "States", name: "Empty state", symbol: "tray", detail: "Says what's missing and what to do", code: "ContentUnavailableView(title: \"Nothing here yet\", systemImage: \"tray\", description: \"Add an item to get started.\")", state: "", initial: "" },
-        { group: "States", name: "Progress", symbol: "hourglass", detail: "Shows that something is running", code: "ProgressView()", state: "", initial: "" }
+        { group: "Text and images", name: "Text", symbol: vkViewSymbol("Text"), detail: "A line or paragraph of text", code: "Text(\"Text\")", state: "", initial: "" },
+        { group: "Text and images", name: "Label", symbol: vkViewSymbol("Label"), detail: "A symbol and a title", code: "Label(\"Label\", systemImage: \"star\")", state: "", initial: "" },
+        { group: "Text and images", name: "Image", symbol: vkViewSymbol("Image"), detail: "A symbol or a picture", code: "Image(systemName: \"photo\")", state: "", initial: "" },
+        { group: "Controls", name: "Button", symbol: vkViewSymbol("Button"), detail: "Runs an action when clicked", code: "Button(\"Button\") {\n}", state: "", initial: "" },
+        { group: "Controls", name: "Toggle", symbol: vkViewSymbol("Toggle"), detail: "Turns a setting on or off", code: "Toggle(\"Toggle\", isOn: $value)", state: "isOn", initial: "false" },
+        { group: "Controls", name: "Slider", symbol: vkViewSymbol("Slider"), detail: "Picks a value in a range", code: "Slider(value: $value, in: 0...1)", state: "amount", initial: "0.5" },
+        { group: "Controls", name: "Stepper", symbol: vkViewSymbol("Stepper"), detail: "Adds or removes one at a time", code: "Stepper(\"Count\", value: $value, in: 0...10)", state: "count", initial: "0" },
+        { group: "Controls", name: "Text field", symbol: vkViewSymbol("TextField"), detail: "One line of text to type", code: "TextField(\"Name\", text: $value)", state: "text", initial: "\"\"" },
+        { group: "Controls", name: "Link", symbol: vkViewSymbol("Link"), detail: "Opens a web address", code: "Link(\"Website\", destination: \"https://example.com\")", state: "", initial: "" },
+        { group: "Controls", name: "Screen link", symbol: vkViewSymbol("NavigationLink"), detail: "Opens another screen of the app", code: "NavigationLink(\"Open\", value: \"\")", state: "", initial: "" },
+        { group: "Layout", name: "Vertical stack", symbol: vkViewSymbol("VStack"), detail: "Views one under the other", code: "VStack(spacing: .medium) {\n}", state: "", initial: "" },
+        { group: "Layout", name: "Horizontal stack", symbol: vkViewSymbol("HStack"), detail: "Views side by side", code: "HStack(spacing: .medium) {\n}", state: "", initial: "" },
+        { group: "Layout", name: "Overlay stack", symbol: vkViewSymbol("ZStack"), detail: "Views on top of each other", code: "ZStack {\n}", state: "", initial: "" },
+        { group: "Layout", name: "Spacer", symbol: vkViewSymbol("Spacer"), detail: "Takes the free space", code: "Spacer()", state: "", initial: "" },
+        { group: "Layout", name: "Divider", symbol: vkViewSymbol("Divider"), detail: "A thin line between views", code: "Divider()", state: "", initial: "" },
+        { group: "Containers", name: "List", symbol: vkViewSymbol("List"), detail: "Rows people scroll and select", code: "List {\n}", state: "", initial: "" },
+        { group: "Containers", name: "Form", symbol: vkViewSymbol("Form"), detail: "Settings and fields in sections", code: "Form {\n}", state: "", initial: "" },
+        { group: "Containers", name: "Section", symbol: vkViewSymbol("Section"), detail: "A titled group in a list or form", code: "Section(header: \"Section\") {\n}", state: "", initial: "" },
+        { group: "Containers", name: "Scroll view", symbol: vkViewSymbol("ScrollView"), detail: "Scrolls content that doesn't fit", code: "ScrollView {\n}", state: "", initial: "" },
+        { group: "States", name: "Empty state", symbol: vkViewSymbol("ContentUnavailableView"), detail: "Says what's missing and what to do", code: "ContentUnavailableView(title: \"Nothing here yet\", systemImage: \"tray\", description: \"Add an item to get started.\")", state: "", initial: "" },
+        { group: "States", name: "Progress", symbol: vkViewSymbol("ProgressView"), detail: "Shows that something is running", code: "ProgressView()", state: "", initial: "" }
     ]
     let libraryQuick = [
         { id: 1, names: ["Text", "Button"] },
@@ -962,7 +967,7 @@ ScrollView {
             }
             ForEach(foundViews) { d in
                 HStack(spacing: .xs) {
-                    Image(systemName: containers.contains(d.name) ? "square.stack" : "rectangle").foregroundStyle(.Foreground.secondary)
+                    Image(systemName: vkViewSymbol(d.name)).foregroundStyle(.Foreground.secondary)
                     Button(d.name) {
                         selection = [d.start, d.start + d.name.count]
                         editorFocused = false
@@ -1047,7 +1052,7 @@ ScrollView {
                             HStack(spacing: .xs) {
                                 // Its depth in the tree.
                                 Spacer().frame(width: 16 + 16 * (d.id.count - d.id.replacing(".", with: "").count))
-                                Image(systemName: containers.contains(d.name) ? "square.stack" : "rectangle")
+                                Image(systemName: vkViewSymbol(d.name))
                                     .foregroundStyle(d.id == selected.id ? .Tint : .Foreground.secondary)
                                 Button(d.name) {
                                     selection = [d.start, d.start + d.name.count]
@@ -1063,7 +1068,7 @@ ScrollView {
                             }
                             // Dragged onto another row: inside it when it is a container, else right after it.
                             .draggable("decl:\(d.id)", kind: "veka.view") {
-                                Label(d.name, systemImage: containers.contains(d.name) ? "square.stack" : "rectangle")
+                                Label(d.name, systemImage: vkViewSymbol(d.name))
                             }
                             .dropDestination(for: ["veka.view"]) { items, location in
                                 let from = items[0].replacing("decl:", with: "")
@@ -1829,15 +1834,17 @@ GeometryReader { area in
                                                 // The device it shows on, under it and never over the app.
                                                 HStack(spacing: .small) {
                                                     Spacer()
+                                                    // The symbol in color is the size shown.
                                                     Picker("", selection: $canvasSize) {
-                                                        Label("Window", systemImage: "macwindow").help("The app's own window").tag("fill")
-                                                        Label("Phone", systemImage: "iphone").help("Phone").tag("phone")
-                                                        Label("Tablet", systemImage: "ipad").help("Tablet").tag("tablet")
-                                                        Label("Any size", systemImage: "arrow.up.left.and.arrow.down.right").help("Any size").tag("custom")
+                                                        Label("Window", systemImage: "macwindow").foregroundStyle(canvasSize == "fill" ? .Editor.Chosen : .Foreground).help("The app's own window").tag("fill")
+                                                        Label("Phone", systemImage: "iphone").foregroundStyle(canvasSize == "phone" ? .Editor.Chosen : .Foreground).help("Phone").tag("phone")
+                                                        Label("Tablet", systemImage: "ipad").foregroundStyle(canvasSize == "tablet" ? .Editor.Chosen : .Foreground).help("Tablet").tag("tablet")
+                                                        Label("Any size", systemImage: "arrow.up.left.and.arrow.down.right").foregroundStyle(canvasSize == "custom" ? .Editor.Chosen : .Foreground).help("Any size").tag("custom")
                                                     }
                                                     .labelStyle(.iconOnly)
                                                     .pickerStyle(.segmented)
                                                     .accessibilityLabel("Size")
+                                                    .theme(EditorColors)
                                                     if canvasSize == "custom" {
                                                         TextField(String(localized: "Width"), text: $sizeWidth)
                                                             .accessibilityLabel("Width of the preview")
@@ -2703,7 +2710,7 @@ if root != "" && library.restartNeeded {
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(suggestions) { item in
                                 HStack(spacing: .small) {
-                                    Image(systemName: item.kind == "view" ? "square.on.square" : item.kind == "modifier" ? "wand.and.stars" : item.kind == "param" ? "tag" : item.kind == "enumvalue" ? "list.bullet" : item.kind == "variable" ? "x.squareroot" : item.kind == "function" ? "function" : item.kind == "attribute" ? "at" : "textformat")
+                                    Image(systemName: item.kind == "view" ? vkViewSymbol(item.label) : item.kind == "modifier" ? "wand.and.stars" : item.kind == "param" ? "tag" : item.kind == "enumvalue" ? "list.bullet" : item.kind == "variable" ? "x.squareroot" : item.kind == "function" ? "function" : item.kind == "attribute" ? "at" : "textformat")
                                         .foregroundStyle(.Tint)
                                     Text(item.label).monospaced().lineLimit(1)
                                     Spacer()
