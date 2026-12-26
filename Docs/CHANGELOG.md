@@ -4,8 +4,8 @@ Le plus récent en premier.
 
 ## 0.124.5: Quieter waves under text
 ### Changed
-- Sidebars, panels and cards (`.material(.panel)`): their neutral waves are a few broad, faint folds, instead of many
-  bright ones, so a panel is calm and small text reads on it. They had become too strong in 0.123.0, above all in dark
+- Sidebars, panels and cards (`.material(.panel)`): their neutral waves are a few broad folds, barely seen, instead of
+  many bright ones, so a panel is calm and small text reads on it. They had become too strong in 0.123.0, above all in dark
   mode. Buttons and the other controls keep theirs.
 
 ## 0.124.3: Veka adds itself to a Rust app

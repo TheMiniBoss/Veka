@@ -36,11 +36,13 @@ impl Material {
 
     /// The matter of a panel (`.material(.panel)`): a sidebar, a card, the capsule of a toolbar. Neutral
     /// and still at rest, so a window showing it draws no new frame. Its folds hardly bend what is behind,
-    /// and are few, broad and faint, so that a panel stays calm under small text; its edge refracts as that of every surface. A press dents it.
+    /// and are few, broad and barely seen, so that a panel stays calm under small text; its edge refracts as that of every surface. A press dents it.
     pub fn panel() -> AbstractWaves {
         let waves = AbstractWaves::default();
-        let (wave_size, highlight) = (waves.wave_size * 2.5, waves.highlight * 0.4);
+        let (amplitude, wave_size) = (waves.amplitude * 0.22, waves.wave_size * 3.0);
+        let highlight = waves.highlight * 0.4;
         waves
+            .amplitude(amplitude)
             .chroma(Chroma::Monochrome)
             .speed(0.0)
             .wave_size(wave_size)
