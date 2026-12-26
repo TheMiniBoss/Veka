@@ -11,7 +11,7 @@ A control should make three things clear in a still image. What can I do? What i
 | Toggle | The position of the wide thumb indicates on or off | A centered thumb and dash indicate mixed values across a selection |
 | Slider | Track indicates the current range | The thumb lifts during a drag |
 | Stepper | Minus and plus remain easy to distinguish | Only the pressed half takes relief |
-| Segmented picker | Neutral waves, the selected segment is a lighter drop | Soft colored waves under the pointer. Pressed, the selection leaves its segment and follows the pointer; the choice applies on release |
+| Segmented picker | Neutral waves, the selected segment is a lighter drop; between symbols alone, a dark one in dark mode, so that a symbol in color stands out | Soft colored waves under the pointer. Pressed, the selection leaves its segment and follows the pointer; the choice applies on release |
 | Menu, menu picker | The current choice has a check mark | The line under the pointer, or reached with the arrows, is a drop of colored waves |
 | Scroll bar | Thumb indicates position | The thumb gains relief while dragged |
 

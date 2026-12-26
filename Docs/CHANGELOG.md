@@ -14,6 +14,13 @@ Le plus récent en premier.
 - Veka Setup starts in the language of Windows. It was always in English. Its window is opaque, with the corners and
   the shadow of the system: it can be seen from the start.
 
+## 0.125.2: A symbol for each component
+### Changed
+- Editor: each component has a symbol of its own (a hand for a button, a switch for a toggle, a cursor for a text
+  field), Lyoka's 3D views too. It is the same in the outline, the search, the Library and the suggestions of the code.
+- Editor: the symbol of the chosen size, under the canvas, is in color, in light and dark mode.
+- A segmented picker of symbols has wider segments, and its selection is dark in dark mode: a symbol in color stands out.
+
 ## 0.125.1: A closed sheet lets the keyboard go
 ### Changed
 - A field of a sheet or popover that closed takes no more typing, even when no view had the focus before it.
