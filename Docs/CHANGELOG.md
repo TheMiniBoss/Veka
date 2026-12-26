@@ -11,6 +11,25 @@ Le plus récent en premier.
 - Editor: the list also opens on a line long enough to scroll the code, and lines up with the caret there.
 - Editor: the line number follows at once when a suggestion adds an import.
 
+## 0.119.2: The findings of the Design Check in French, and off the app while it runs
+### Changed
+- Editor: the orange outlines of the findings leave the canvas while the app runs, and come back with
+  **Selectable** or **Stop**.
+- Editor: the findings are in French when the editor is, in **Issues** and in the Inspector.
+
+## 0.119.1: Panels after their first trial on a Mac
+### Changed
+- Editor: the Inspector is resized from anywhere on its edge, also beside a preview wider than its column. The part of
+  the preview that is cut off took the click. The same goes for the scroll bars around the canvas.
+- Editor: when the navigator closes, Run and Stop no longer pass over the arrows of the toolbar.
+- Editor: the outline of the view picked on the canvas is in the accent color, no longer magenta.
+- Editor, in French: the titles of “Save changes to…” and “Delete…” are translated.
+- Icon Creator: the page fits the smallest window (760 × 480). The previews get smaller with their column, and scroll
+  when it is too low.
+- Icon Creator: a menu too wide for its row goes under its name, so the right panel keeps its margins in French.
+- `.transition(.identity)`: the view appears at once in its place, even when its container still moves there.
+- `veka/dock` 1.1.1: the space inside a tab is on the spacing scale.
+
 ## 0.119.0: One panel for every app
 ### Added
 - `Panel("Inspector", isPresented: $open) { … }`: the panel every app shares, with its title, its Close button, its

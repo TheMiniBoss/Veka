@@ -446,7 +446,8 @@ view Editor {
     // The Design Check's findings in Design: each on the view it is about, outlined on the canvas and listed
     // in the Inspector when that view is selected.
     let checked = designing && showChecks ? design.issues.map { i in { issue: i, decl: vkDeclarationAt(code, i.start) } }.filter { f in f.decl.name != "" } : []
-    let flagged = checked.map { f in { line: f.decl.line, column: f.decl.column } }
+    // Not over the app while it runs.
+    let flagged = tryApp ? [] : checked.map { f in { line: f.decl.line, column: f.decl.column } }
     let selectedIssues = canEdit ? checked.filter { f in f.decl.id == selected.id }.map { f in f.issue } : []
     // With room after the longest line: the next letter must not wrap before the code gets wider, which would
     // put the caret, and the list, on another line.
@@ -744,7 +745,7 @@ if dataView != "" {
                                                 Image(systemName: "exclamationmark.triangle").font(.footnote).foregroundStyle(.Warning).offset(y: 3)
                                                 VStack(alignment: .leading, spacing: .xs) {
                                                     // The message goes to its place in the code.
-                                                    Button(issue.message) {
+                                                    Button(issue.place + "  " + issue.rule + " " + String(localized: issue.advice)) {
                                                         selection = [issue.start, issue.start]
                                                         editorFocused = true
                                                         if mode == "design" {
@@ -971,6 +972,8 @@ HStack(spacing: .small) {
                 VStack(spacing: 0) {
                     // The toolbar.
                     OverflowStack(spacing: .small) {
+                        // At once in their places when the navigator closes, where its own were: moving in with
+                        // the toolbar, they would pass over the arrows.
                         if !navShown {
                             if model == "macos" {
                                 Spacer().frame(width: 76)
@@ -981,9 +984,11 @@ HStack(spacing: .small) {
                                     .help("Show the navigator (⌘0)")
                             }
                             .matchedTransitionSource(id: "navigator")
+                            .transition(.asymmetric(insertion: .identity, removal: .opacity))
                             RunControls(running: running)
                                 .on(run) { runRequest = runRequest + 1 }
                                 .on(stop) { stopRequest = stopRequest + 1 }
+                                .transition(.asymmetric(insertion: .identity, removal: .opacity))
                         }
                         ToolbarPill {
                             Button("Previous file", systemImage: "chevron.left") {
@@ -1861,7 +1866,7 @@ if codeErrors.count > 0 {
                     .foregroundStyle(.Warning)
                 ForEach(selectedIssues) { issue in
                     VStack(alignment: .leading, spacing: .xxs) {
-                        Text(issue.text).font(.footnote)
+                        Text(String(localized: issue.advice)).font(.footnote)
                         HStack(spacing: .small) {
                             Text(issue.rule)
                                 .font(.caption)

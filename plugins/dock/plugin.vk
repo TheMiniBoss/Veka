@@ -3,7 +3,7 @@
 {
     id: "veka/dock",
     name: "Dock",
-    version: "1.1.0",
+    version: "1.1.1",
     abi: "1.2",
     kind: "runtime",
     description: "Panels in zones, splits and tabs, rearranged by dragging their tabs.",

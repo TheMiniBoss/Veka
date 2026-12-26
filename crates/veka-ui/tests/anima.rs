@@ -553,6 +553,37 @@ fn insertion_suit_le_parent_qui_bouge() {
     assert!(transforms(&s).is_empty());
 }
 
+#[test]
+fn an_identity_insertion_is_at_once_in_its_place() {
+    // The stack centers itself again as it grows: a view inserted with `.identity` does not go along.
+    fn page() -> impl View {
+        let n = State::new(2u32);
+        LISTE.with(|c| c.set(Some(n)));
+        let rows = (1..=n.get())
+            .map(|i| {
+                Rectangle()
+                    .frame(100, 20)
+                    .id(i as i64)
+                    .transition(Transition::identity())
+            })
+            .collect();
+        veka_ui::views::stack(veka_ui::Axis::Vertical, Some(0.0), rows)
+    }
+    let mut s = surface(component(page));
+    at(&mut s, 9.0);
+    with_animation(Animation::linear(1.0), || LISTE.with(|c| c.get()).unwrap().set(3));
+    at(&mut s, 10.0);
+    assert!(transforms(&s).is_empty(), "{:?}", transforms(&s));
+    let start = s.rects_of("Rectangle");
+    at(&mut s, 10.5);
+    let halfway = s.rects_of("Rectangle");
+    assert_eq!(start[2], halfway[2], "the new row does not move");
+    assert!(
+        halfway[0].y() < start[0].y(),
+        "the others do: {start:?} {halfway:?}"
+    );
+}
+
 /// L'eau de `liquid_distortion` avance avec le temps, à vitesse constante (elle restait figée : la
 /// courbe de son horloge était posée sur la mauvaise clé).
 #[test]
