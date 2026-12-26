@@ -265,6 +265,12 @@ fn design_call(name: &str, args: &[Val]) -> Result<Val, String> {
                 Val::from(format!("{}:{}  {}", d.span.line, d.span.col, d.message)),
             ),
             ("text", Val::from(d.message.as_str())),
+            // The parts of the message, for an interface in another language than English.
+            ("place", Val::from(format!("{}:{}", d.span.line, d.span.col))),
+            (
+                "advice",
+                Val::from(d.message.strip_prefix(f.rule).unwrap_or(&d.message).trim_start()),
+            ),
             ("start", start),
             ("rule", Val::from(f.rule)),
             ("old", Val::from(&src[f.range])),

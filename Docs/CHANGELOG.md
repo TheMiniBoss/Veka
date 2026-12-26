@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.119.2: The findings of the Design Check in French, and off the app while it runs
+### Changed
+- Editor: the orange outlines of the findings leave the canvas while the app runs, and come back with
+  **Selectable** or **Stop**.
+- Editor: the findings are in French when the editor is, in **Issues** and in the Inspector.
+
 ## 0.119.1: Panels after their first trial on a Mac
 ### Changed
 - Editor: the Inspector is resized from anywhere on its edge, also beside a preview wider than its column. The part of
