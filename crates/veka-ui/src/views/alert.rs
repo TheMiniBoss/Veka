@@ -281,7 +281,7 @@ impl Element {
         // A component, so that the shortcuts follow `presented`.
         let content =
             component(move || panel(kind, title.clone(), message.clone(), actions.clone(), p.clone()));
-        self.sheet(presented, content)
+        self.dialog_sheet(presented, content)
     }
 
     /// An alert over the window while `presented` is true, as `.alert` of SwiftUI: its title, its buttons

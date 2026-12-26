@@ -256,3 +256,36 @@ fn nothing_shows_through_an_alert_in_veka_s_look() {
     });
     assert!(opaque, "{}", s.draw_list());
 }
+
+/// A button turns into the sheet it opens, but an alert asks about it: the button stays drawn.
+#[test]
+fn a_button_stays_behind_its_alert() {
+    let drawn = |alert: bool| {
+        let mut s = surface(component(move || {
+            let shown = State::new(true);
+            let button = Button("Behind", || {});
+            let button = if alert {
+                button.alert("Delete?", shown, vec![], None)
+            } else {
+                button.sheet(shown, Text("Sheet").frame(280, 100))
+            };
+            VStack![button, Spacer()]
+        }));
+        for i in 1..120 {
+            s.frame_at(veka_foundation::Instant::from_nanos(i * 16_666_667));
+        }
+        let i = s.texts().iter().position(|t| t == "Behind").unwrap();
+        let place = s.rects_of("Text")[i];
+        let list = s.draw_list();
+        list.commands.iter().any(|c| {
+            let veka_graphics::DrawCommand::Glyphs(run) = c else {
+                return false;
+            };
+            list.glyphs[run.glyphs.start as usize..run.glyphs.end as usize]
+                .iter()
+                .any(|g| place.contains(Point::new(g.x, g.y)))
+        })
+    };
+    assert!(drawn(true));
+    assert!(!drawn(false));
+}
