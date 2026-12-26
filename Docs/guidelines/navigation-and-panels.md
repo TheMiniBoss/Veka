@@ -30,7 +30,7 @@ one hides.
 ### VG-PANEL-01 (must) Build every panel with `Panel`.
 
 A navigator, an inspector, a console, a library and a tool palette then look and close the same way in every app.
-`Panel` draws the surface, the margins (8 points), the corners (16 points), the title and the Close button. Don't
+`Panel` draws the surface, the margins (8 points), the corners (24 points), the title and the Close button. Don't
 rebuild one from `.background`, `.cornerRadius` and a border.
 
 ```vk

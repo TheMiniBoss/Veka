@@ -1237,7 +1237,7 @@ impl Primitive for SidebarPrim {
                 cx,
                 Shape::RoundedRectangle(CornerRadii::all(PANEL_RADIUS)),
                 Self::panel(rect).0,
-                &Material::panel_in(&cx.env().clone()),
+                &Material::docked_panel_in(&cx.env().clone()),
             );
         }
         cx.paint_children();

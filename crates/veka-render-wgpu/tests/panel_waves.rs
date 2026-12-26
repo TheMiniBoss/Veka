@@ -69,12 +69,18 @@ fn small_text_reads_over_the_waves_of_a_panel() {
         let at = |share: f32| gray[(share * (gray.len() - 1) as f32) as usize];
         let (low, high) = (at(0.02), at(0.98));
         let spread = high - low;
+        // White folds show less on a light window: they are higher there.
+        let (least, most) = if scheme == ColorScheme::Light {
+            (5.0, 10.0)
+        } else {
+            (2.0, 7.0)
+        };
         assert!(
-            spread >= 2.0,
+            spread >= least,
             "{name}: the waves of a panel are gone ({low} to {high})"
         );
         assert!(
-            spread <= 7.0,
+            spread <= most,
             "{name}: the waves of a panel are too strong ({low} to {high})"
         );
     }
