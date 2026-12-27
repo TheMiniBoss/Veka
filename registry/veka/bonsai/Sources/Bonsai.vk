@@ -1,0 +1,211 @@
+// A progress shown as a tree: it leaves its pot, grows its trunk, its branches and its leaves with
+// `value`, and blossoms at 1. Everything is drawn in one Canvas from a single number, `grown`.
+
+// The way from the last value to the new one. It ends, so nothing moves once the tree has caught up.
+timeline Growth(length: 0.9) {
+    track p { 0: 0 .easeInOut ; 0.9: 1 }
+}
+
+// The flowers open once, then a few petals fall.
+timeline Blossom(length: 3.2) {
+    track open { 0: 0 .easeOut ; 1.1: 1 }
+    track fall { 0.5: 0 ; 3.2: 1 }
+}
+
+// The air in the leaves while the work goes on. A loop holds still by itself with reduced motion and
+// behind another window.
+timeline Air(loop: true, length: 3600) {
+    track x { 0: 0 }
+}
+
+// How far `x` is between `from` and `to`, softly, from 0 to 1.
+func step(x: Float, from: Float, to: Float) -> Float {
+    let p = clamp((x - from) / (to - from), 0, 1)
+    p * p * (3 - 2 * p)
+}
+
+// The point at `s` (0 to 1) of a cubic curve.
+func along(c: [[Float]], s: Float) -> [Float] {
+    let r = 1 - s
+    let a = r * r * r
+    let b = 3 * r * r * s
+    let d = 3 * r * s * s
+    let e = s * s * s
+    [a * c[0][0] + b * c[1][0] + d * c[2][0] + e * c[3][0], a * c[0][1] + b * c[1][1] + d * c[2][1] + e * c[3][1]]
+}
+
+// One side of a limb that has grown up to `g`: `side` is 1 or -1, `w` its width at the foot.
+func edge(c: [[Float]], g: Float, w: Float, side: Float) -> [[Float]] {
+    (0...22).map { i in
+        let s = i / 22.0 * g
+        let p = along(c, s)
+        let q = along(c, s + 0.01)
+        let dx = q[0] - p[0]
+        let dy = q[1] - p[1]
+        let d = max(0.001, sqrt(dx * dx + dy * dy))
+        let half = side * w * (1 - 0.75 * s) * min(1, 0.15 + 2 * (g - s)) / 2
+        [p[0] - dy / d * half, p[1] + dx / d * half]
+    }
+}
+
+func limb(c: [[Float]], g: Float, w: Float) {
+    Path.polygon(edge(c, g, w, 1) + edge(c, g, w, -1).reversed())
+}
+
+view Bonsai {
+    @Param var value: Float = 0
+    @Param var width: Float = 220
+    @Param var height: Float = 200
+    @Param var leaf = #4E9A51
+    @Param var blossom = #F7A8C4
+    @Param var wood = #7A5540
+    @Param var pot = #3F6C8C
+    @Param var label: String = "Progress"
+    @State var from: Float = value
+    @State var target: Float = value
+    // A tree that is already complete when it appears does not celebrate again.
+    @State var complete = value >= 1
+    @Timeline var growth = Growth()
+    @Timeline var flowers = Blossom()
+    @Timeline var air = Air(autoplay: value > 0 && value < 1)
+
+    // Drawn for 220 × 200, whatever the size.
+    let scale = min(width / 220, height / 200)
+    let grown = clamp(from + (target - from) * (growth.time > 0 ? growth.p : 1), 0, 1)
+    let open = target < 1 ? 0 : complete ? 1 : flowers.open
+    let sway = sin(air.time * 1.3) * 1.6
+
+    Canvas { ctx, size in
+        ctx.translate(x: size.width / 2 - 110 * scale, y: size.height / 2 - 100 * scale)
+        ctx.scale(scale)
+
+        // The trunk leans one way, then the other. Each branch leaves it at `at`, when the trunk is there.
+        let trunk = [[106, 163], [62, 134], [150, 112], [112, 66]]
+        let trunkGrown = step(grown, 0.02, 0.55)
+        let branches = [
+            { at: 0.36, bend: [-16, 2], tip: [-44, -10], size: 25, born: 0.3 },
+            { at: 0.55, bend: [18, 2], tip: [50, -10], size: 27, born: 0.42 },
+            { at: 0.76, bend: [-14, -4], tip: [-34, -20], size: 22, born: 0.52 },
+            { at: 0.98, bend: [2, -8], tip: [6, -24], size: 29, born: 0.6 },
+        ]
+
+        // The pot and its earth.
+        ctx.fill(Path.ellipse(x: 58, y: 186, width: 104, height: 9), .black.opacity(0.12))
+        ctx.fill(Path.ellipse(x: 68, y: 158, width: 84, height: 18), leaf)
+        ctx.fill(Path.ellipse(x: 68, y: 158, width: 84, height: 18), .black.opacity(0.28))
+        ctx.fill(Path.roundedRect(x: 76, y: 184, width: 12, height: 6, cornerRadius: 2), pot)
+        ctx.fill(Path.roundedRect(x: 132, y: 184, width: 12, height: 6, cornerRadius: 2), pot)
+        ctx.fill(Path.polygon([[62, 168], [158, 168], [148, 186], [72, 186]]), pot)
+        ctx.fill(Path.polygon([[62, 168], [158, 168], [155, 173], [65, 173]]), .black.opacity(0.18))
+
+        // The wood, then its lit side.
+        if trunkGrown > 0 {
+            ForEach(branches) { b in
+                let g = step(grown, b.born, b.born + 0.25)
+                if g > 0 {
+                    let o = along(trunk, b.at)
+                    ctx.fill(limb([o, [o[0] + b.bend[0], o[1] + b.bend[1]], [o[0] + b.tip[0] * 0.7, o[1] + b.tip[1] * 0.4], [o[0] + b.tip[0], o[1] + b.tip[1]]], g, 7), wood)
+                }
+            }
+            ctx.fill(limb(trunk, trunkGrown, 17), wood)
+            ctx.stroke(Path.polyline((0...22).map { i in
+                let p = along(trunk, i / 22.0 * trunkGrown)
+                [p[0] - 3 * (1 - i / 25.0), p[1]]
+            }), .white.opacity(0.16), lineWidth: 2, lineCap: .round, lineJoin: .round)
+            // The first two leaves, at the tip of the young trunk.
+            let young = min(1, grown * 14) * (1 - step(grown, 0.5, 0.62))
+            if young > 0 {
+                let tip = along(trunk, trunkGrown)
+                ForEach([-1, 1]) { side in
+                    ctx.drawLayer {
+                        ctx.translate(x: tip[0], y: tip[1])
+                        ctx.rotate(degrees: side * (38 + sway * 3))
+                        ctx.fill(Path.ellipse(x: -3.4 * young, y: -13 * young, width: 6.8 * young, height: 13 * young), leaf)
+                    }
+                }
+            }
+        }
+
+        // The rim of the pot, in front of the foot.
+        ctx.fill(Path.roundedRect(x: 58, y: 164, width: 104, height: 7, cornerRadius: 3.5), pot)
+        ctx.fill(Path.roundedRect(x: 60, y: 165, width: 100, height: 1.5, cornerRadius: 0.75), .white.opacity(0.3))
+
+        // The leaves: a cloud of dots at the end of each branch, dark below and light above.
+        ForEach(branches) { b, n in
+            let g = step(grown, b.born + 0.2, b.born + 0.4)
+            if g > 0 {
+                let o = along(trunk, b.at)
+                let cx = o[0] + b.tip[0] + sway * (0.6 + 0.3 * n)
+                let cy = o[1] + b.tip[1] - 3
+                // Its heart, so that no hole shows between the dots.
+                ctx.fill(Path.ellipse(x: cx - b.size * g * 0.9, y: cy - b.size * g * 0.36, width: b.size * g * 1.8, height: b.size * g * 0.72), leaf)
+                ForEach(0..<54) { k in
+                    let seed = n * 100 + k
+                    // From the bottom of the cloud to its top, so that the light ones come last.
+                    let v = 1 - k / 27.0
+                    let u = (random(seed) * 2 - 1) * sqrt(max(0, 1 - v * v))
+                    let r = b.size * (0.17 + 0.12 * random(seed + 500)) * step(g, k / 90.0, k / 90.0 + 0.4)
+                    let x = cx + u * b.size * 1.25 * (0.4 + 0.6 * g)
+                    let y = cy + v * b.size * 0.52 * (0.4 + 0.6 * g)
+                    ctx.fill(Path.circle(x: x, y: y, radius: r), leaf)
+                    ctx.fill(Path.circle(x: x, y: y, radius: r), v > 0 ? .black.opacity(0.26 * v) : .yellow.opacity(-0.34 * v))
+                }
+                // The flowers.
+                if open > 0 {
+                    ForEach(0..<9) { k in
+                        let seed = n * 40 + k + 900
+                        let v = random(seed) * 2 - 1
+                        let u = (random(seed + 300) * 2 - 1) * sqrt(max(0, 1 - v * v))
+                        let f = step(open, k * 0.07, k * 0.07 + 0.4)
+                        if f > 0 {
+                            ctx.drawLayer {
+                                ctx.translate(x: cx + u * b.size * 1.2, y: cy + v * b.size * 0.5 - 1)
+                                ctx.rotate(degrees: random(seed + 7) * 72)
+                                ctx.scale(f * (0.8 + 0.4 * random(seed + 8)))
+                                ForEach(0..<5) { q in
+                                    ctx.fill(Path.circle(x: 2.7 * cos(q * 0.4 * pi), y: 2.7 * sin(q * 0.4 * pi), radius: 2.3), blossom)
+                                }
+                                ctx.fill(Path.circle(x: 0, y: 0, radius: 1.4), #FFF3C9)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // The petals that fall, once.
+        if open > 0 && !complete && flowers.fall < 1 {
+            ForEach(0..<12) { k in
+                let p = clamp(flowers.fall * 1.5 - random(k + 60) * 0.5, 0, 1)
+                if p > 0 && p < 1 {
+                    ctx.drawLayer {
+                        ctx.translate(x: 40 + random(k + 70) * 140 + sin(p * 7 + k) * 9, y: 60 + p * 118)
+                        ctx.rotate(degrees: p * 300 + k * 40)
+                        ctx.opacity(min(1, (1 - p) * 4))
+                        ctx.fill(Path.ellipse(x: -2.6, y: -1.6, width: 5.2, height: 3.2), blossom)
+                    }
+                }
+            }
+        }
+    }
+    .frame(width, height)
+    .onChange(of: value) { v in
+        from = grown
+        target = v
+        complete = false
+        growth.stop()
+        growth.play()
+        flowers.stop()
+        if v >= 1 {
+            flowers.play()
+        }
+        if v > 0 && v < 1 {
+            air.play()
+        } else {
+            air.pause()
+        }
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(label)
+    .accessibilityValue("\(Int(clamp(value, 0, 1) * 100)) %")
+}

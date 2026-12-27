@@ -1,0 +1,12 @@
+{
+    id: "veka/paper-plane",
+    name: "Paper Plane",
+    version: "1.0.0",
+    veka: "^0.126",
+    description: "A send button that folds into a paper plane and flies away.",
+    author: "Veka",
+    license: "MIT",
+    category: "effects",
+    entry: "Sources/PaperPlane.vk",
+    platforms: ["windows", "macos", "web"],
+}

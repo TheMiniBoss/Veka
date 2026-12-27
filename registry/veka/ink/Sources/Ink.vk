@@ -1,0 +1,99 @@
+// Ink on wet paper: each click lets a drop fall, which spreads, breaks up at its edge and mixes with the
+// others (`.blendMode(.multiply)`). Each drop has its own clock, which ends: dry ink asks for no picture.
+
+timeline Spread(length: 7) {
+    track x { 0: 0 }
+}
+
+// The edge of a drop: how far it goes in each of 56 directions. Each `layer` has its own.
+func edge(seed: Int, layer: Int) -> [Float] {
+    let a = random(seed + layer) * 6
+    let b = random(seed + layer + 10) * 6
+    let c = random(seed + layer + 20) * 6
+    (0..<56).map { i in
+        let v = i / 56.0 * 2 * pi
+        0.13 * sin(2 * v + a) + 0.1 * sin(3 * v + b) + 0.07 * sin(5 * v + c) + 0.05 * sin(9 * v + a * 3) + 0.035 * sin(17 * v + b * 5) + 0.05 * (random(seed + layer * 100 + i) - 0.5)
+    }
+}
+
+view Drop {
+    @Param var size: Float
+    @Param var color
+    @Param var seed: Int
+    @State var edges = (0..<4).map { k in edge(seed, k) }
+    // The small drops thrown around.
+    @State var splash = (0..<7).map { k in { a: random(seed + k + 300) * 2 * pi, d: 0.75 + 0.55 * random(seed + k + 310), r: 0.02 + 0.05 * random(seed + k + 320) } }
+    @Timeline var spread = Spread(autoplay: true)
+
+    let t = spread.time
+    // Fast at first, then slower and slower.
+    let wide = 0.16 + 0.84 * (1 - exp(-t * 1.1)) * (0.86 + 0.14 * t / 7)
+    let ragged = 0.35 + 0.65 * (1 - exp(-t * 0.7))
+    // The ink is dark where it falls, then thins out.
+    let dense = 0.16 + 0.5 * exp(-t * 1.6)
+
+    Canvas { ctx, area in
+        ctx.translate(x: area.width / 2, y: area.height / 2)
+        ForEach(edges) { shape, k in
+            let r = size * wide * (1 - 0.17 * k)
+            let path = Path.polygon((0..<56).map { i in
+                let v = i / 56.0 * 2 * pi
+                let d = r * (1 + shape[i] * ragged)
+                [d * cos(v), d * sin(v)]
+            })
+            ctx.drawLayer(opacity: dense) {
+                ctx.fill(path, color)
+            }
+            // The pigment that gathers at the edge as it dries.
+            if k == 0 {
+                ctx.drawLayer(opacity: 0.34 * (1 - exp(-t * 0.6))) {
+                    ctx.stroke(path, color, lineWidth: size * 0.018, lineJoin: .round)
+                }
+            }
+        }
+        ForEach(splash) { s in
+            let out = 1 - exp(-t * 9)
+            ctx.drawLayer(opacity: 0.6 - 0.25 * t / 7) {
+                ctx.fill(Path.circle(x: size * s.d * out * cos(s.a), y: size * s.d * out * sin(s.a), radius: size * s.r * (0.7 + 0.5 * wide)), color)
+            }
+        }
+    }
+    .frame(size * 3, size * 3)
+}
+
+view Ink {
+    @Param var width: Float = 420
+    @Param var height: Float = 260
+    @Param var colors = [#1E5AA8, #D6336C, #F2A900, #12908E, #6B3FA0]
+    @Param var paper = #FBF8F1
+    @Param var size: Float = 62
+    // The drops there at first, and the most there can be: then the first one goes.
+    @Param var start: Int = 3
+    @Param var limit: Int = 14
+    @Param var cornerRadius: Float = 20
+    @Slot content
+    @State var drops = (0..<start).map { i in { id: i, x: width * (0.26 + 0.24 * i) - width / 2, y: height * (0.36 + 0.3 * random(i + 5)) - height / 2 } }
+    @State var fallen = start
+
+    ZStack {
+        Rectangle()
+            .fill(paper)
+            .frame(width, height)
+        ForEach(drops) { d in
+            Drop(size: size * (0.7 + 0.6 * random(d.id + 50)), color: colors[d.id % len(colors)], seed: d.id * 37 + 11)
+                .offset(d.x, d.y)
+                .blendMode(.multiply)
+                .transition(.opacity)
+                .id(d.id)
+        }
+        Slot(content)
+    }
+    .frame(width, height)
+    .cornerRadius(cornerRadius)
+    .gesture(SpatialTapGesture().onEnded { v in
+        withAnimation(.easeOut(0.8)) {
+            drops = (len(drops) >= limit ? drops.filter { d in d.id != drops[0].id } : drops) + [{ id: fallen, x: v.location.x - width / 2, y: v.location.y - height / 2 }]
+            fallen += 1
+        }
+    })
+}

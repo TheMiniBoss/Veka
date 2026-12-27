@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## Ten living add-ons in the Library
+### Added
+- Library: ten add-ons in the spirit of Fireworks, written only in `.vk`. Bonsai (a progress that grows and blossoms),
+  Guitar String (a slider that vibrates), Koi Pond, Day & Night (a light and dark switch), Paper Plane (a send button),
+  Orbit Menu, Flip Board, Fireflies, Ink and Constellation. They work with Veka 0.126, hold still with reduced motion,
+  and each has a picture and an example.
+- `Docs/ADDONS.md`: how they are made, to write your own.
+
 ## 0.126.1: Buttons of alerts stay on one line
 ### Changed
 - The two buttons of an alert no longer wrap their titles: a long one takes the room the other leaves, and when both

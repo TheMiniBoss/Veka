@@ -109,6 +109,55 @@ The editor will show them and ask before activating an add-on (Library tab, PR 3
 `import "@…"` works wherever a `.vk` file of a project is read: `veka run`, `App::window_vk`, the project and file
 checks (`veka-tooling`, the MCP server), and `veka_vk_load_file` in C.
 
+## Living views: what the official add-ons teach
+
+`registry/veka/` holds eleven add-ons written only in `.vk`, to use and to learn from. Each one shows a technique:
+
+| Add-on | Look there for |
+|---|---|
+| Fireworks | many particles from a clock and a repeatable random number |
+| Bonsai | a drawing that grows from one number; tapered curves; a celebration that plays once |
+| Guitar String | a control of your own: drag, keyboard, screen reader, and a spring that ends |
+| Koi Pond | a simulation: a list of records in a state, moved at each tick |
+| Day & Night | a scene in layers driven by one value, that can turn back halfway |
+| Paper Plane | a shape that becomes another one, and a path with its direction |
+| Orbit Menu | real `Button`s in motion, that slow down for the pointer |
+| Flip Board | an animation made of views (`scaleEffect`, `cornerRadius` to clip), letter by letter |
+| Fireflies | a dot font, and one softened pointer for a hundred particles |
+| Ink | one view and one clock per object, mixed with `.blendMode(.multiply)` |
+| Constellation | figures from lists of points, lit step by step |
+
+### Time
+
+- **What ends**: `timeline Name(length: 0.9) { track p { 0: 0 .easeInOut ; 0.9: 1 } }`, then `stop()` and `play()`
+  from an action. Once it ends, the app asks for no picture. With reduced motion it goes straight to its end.
+- **What goes on**: `timeline Air(loop: true, length: 3600) { track x { 0: 0 } }` and its `time`. A loop holds still
+  with reduced motion and while its window is inactive. `@Clock` goes on behind another window: keep it for what
+  must run there too.
+- **From the value shown to the new one**, even in the middle of the way: keep `from`, and in
+  `.onChange(of: value)` write `from = shown`, then `target = value`, then restart the timeline.
+- **A simulation**: `.onChange(of: air.time) { now in … }` with `let dt = clamp(now - last, 0, 0.05)`: a held loop
+  never makes a big jump.
+- Draw something complete at `time` 0: it is what people see with reduced motion.
+
+### Drawing
+
+- One `Canvas` for many shapes: a hundred circles cost far less than a hundred views.
+- `random(seed)` always gives the same number for the same seed. Give each object its own seeds.
+- Compute once what does not change, in a `@State` (`@State var home = dots(text)`).
+- Between two integers, `/` is a whole division: write `i / 12.0`.
+- In a `Canvas`, fade with `ctx.drawLayer(opacity: …)`: `.opacity(…)` works on a named color (`.black.opacity(0.2)`),
+  not on a color kept in a parameter, nor on a token such as `.Accent`.
+- `map` gives the element only. For its place too, go through `(0..<len(list)).map { i in … }`.
+
+### A control of your own
+
+- It takes its value as a `@Param`, says the new one with an `@Event`, and follows the parameter with `.onChange(of:)`.
+- A view with `.focusable()` shows the focus ring after a click. To show it for the keyboard only, put a clear shape
+  behind the drawing. It holds `.focusable()`, `.onKeyPress(…)` and what a screen reader says; the drawing takes the
+  clicks and is `.accessibilityHidden(true)`.
+- When several gestures do the same thing, each adds 1 to a state, and one `.onChange(of:)` does the work.
+
 ## Next
 
 PR 2: the plugin interface (`veka_plugin.h`, `VekaPluginApi`, `veka-plugin`). PR 3: the Library tab in the

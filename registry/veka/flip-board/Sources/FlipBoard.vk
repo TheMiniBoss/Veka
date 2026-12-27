@@ -1,0 +1,115 @@
+// A text on the flaps of a station board. When `text` changes, each letter turns through the alphabet to
+// the new one, from left to right. Set in capitals, with the characters of `drum`; the others stay blank.
+
+// `length` is the time of the last letter.
+timeline Turn(loop: false) {
+    track x { 0: 0 }
+}
+
+// What the drum of a letter holds, in its order.
+func drum() {
+    [" ", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ".", ",", ":", "-", "!", "?", "'", "/", "&", "+", "%", "É", "È", "Ê", "À", "Â", "Ç", "Ù", "Û", "Î", "Ï", "Ô", "Ö", "Ü", "Ä", "Ñ", "ß"]
+}
+
+// The place on the drum of each letter of `text`, for `columns` letters.
+func places(text: String, columns: Int) -> [Int] {
+    let letters = drum()
+    (0..<columns).map { i in
+        let found = (0..<len(letters)).filter { k in i < len(text) && text.prefix(i) + letters[k] == text.prefix(i + 1) }
+        found.isEmpty ? 0 : found[0]
+    }
+}
+
+// Half of a letter: the top one or the bottom one.
+view Half {
+    @Param var letter: String
+    @Param var top: Bool
+    @Param var size: Float
+    @Param var ink = #F7F4EA
+    @Param var plate = #24272C
+
+    Text(letter)
+        .font(size: size)
+        .fontWeight(.semibold)
+        .foregroundStyle(ink)
+        .frame(size * 0.92, size * 1.44)
+        .offset(0, size * (top ? 0.36 : -0.36))
+        .frame(size * 0.92, size * 0.72)
+        .background(plate)
+        .cornerRadius(size * 0.09)
+}
+
+// One letter: `at` is how many flaps have fallen, on the way from `from` to `to`.
+view Letter {
+    @Param var from: Int
+    @Param var to: Int
+    @Param var at: Float
+    @Param var size: Float
+    @Param var ink = #F7F4EA
+    @Param var plate = #24272C
+
+    let letters = drum()
+    let n = len(letters)
+    // Only the end of a long way is shown: at most `flaps()` letters.
+    let way = min(flaps(), (to - from + n) % n)
+    let done = at >= way
+    let k = done ? way : max(0, floor(at))
+    let f = done ? 0 : clamp(at - k, 0, 1)
+    // The first flap shows the letter that was there.
+    let now = letters[k == 0 ? from : (to - way + k + n) % n]
+    let next = letters[done ? to : (to - way + k + 1 + n) % n]
+    let half = size * 0.37
+
+    ZStack {
+        Half(letter: f > 0 ? next : now, top: true, size: size, ink: ink, plate: plate)
+            .offset(0, -half)
+        Half(letter: now, top: false, size: size, ink: ink, plate: plate)
+            .offset(0, half)
+        if f > 0 {
+            // The flap falls: first the old letter, then the new one on its back.
+            let s = f < 0.5 ? 1 - 2 * f : 2 * f - 1
+            Half(letter: f < 0.5 ? now : next, top: f < 0.5, size: size, ink: ink, plate: plate)
+                .brightness(f < 0.5 ? -0.12 * (1 - s) : 0.1 * (1 - s))
+                .scaleEffect(x: 1, y: max(0.02, s))
+                .offset(0, (f < 0.5 ? -half : half) * s)
+        }
+    }
+    .frame(size * 0.92, size * 1.46)
+}
+
+// The most flaps a letter turns.
+func flaps() -> Int {
+    9
+}
+
+view FlipBoard {
+    @Param var text: String = "VEKA"
+    @Param var columns: Int = 12
+    @Param var size: Float = 28
+    @Param var ink = #F7F4EA
+    @Param var plate = #24272C
+    @Param var frameColor = #121417
+    // Seconds for a flap to fall, and between two letters.
+    @Param var flap: Float = 0.075
+    @Param var delay: Float = 0.045
+    @State var old: [Int] = places(text.uppercased(), columns)
+    @State var current: [Int] = places(text.uppercased(), columns)
+    @Timeline var turn = Turn(length: columns * delay + 9 * flap)
+
+    HStack(spacing: size * 0.09) {
+        ForEach(0..<columns) { i in
+            Letter(from: old[i], to: current[i], at: turn.time > 0 ? max(0, (turn.time - i * delay) / flap) : 99, size: size, ink: ink, plate: plate)
+        }
+    }
+    .padding(size * 0.3)
+    .background(frameColor)
+    .cornerRadius(size * 0.3)
+    .onChange(of: text) { t in
+        old = current
+        current = places(t.uppercased(), columns)
+        turn.stop()
+        turn.play()
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(text)
+}
