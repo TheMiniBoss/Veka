@@ -2,6 +2,10 @@
 
 Le plus récent en premier.
 
+## 0.126.6: Softer behind menus
+### Changed
+- Menus, popovers, sheets and floating panels blur what is behind a little more. Their waves stay as strong.
+
 ## 0.126.5: Moved views take the pointer where they show
 ### Changed
 - A view moved by `.offset`, `.scaleEffect` or `.rotationEffect` takes the pointer, drops and screen readers where it is
