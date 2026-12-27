@@ -190,7 +190,7 @@ fn w_soft_limit(v: f32, most: f32) -> f32 {
 // The most light behind light text (dark mode), and the most darkness behind dark text: small text on it keeps a
 // contrast of 4.5 at least.
 const W_MOST_LIGHT: f32 = 0.15;
-const W_MOST_DARK: f32 = 0.55;
+const W_MOST_DARK: f32 = 0.72;
 
 // `col` (encoded sRGB) kept dark enough, or in light mode light enough, for text on it. Its hue stays.
 fn w_legible(col: vec3f, light_mode: f32) -> vec3f {

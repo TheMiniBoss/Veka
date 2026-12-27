@@ -306,7 +306,7 @@ fn veka(kind: ControlKind) -> (f32, f32, ControlInternals) {
             0.55,
             1.0,
             ControlInternals {
-                blur: 0.9,
+                blur: 1.5,
                 highlight: 1.5,
                 response: 0.75,
                 ..one

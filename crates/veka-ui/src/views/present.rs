@@ -141,7 +141,7 @@ impl PresentPrim {
                 super::morph::announce(l, from, radius, morph.progress, fade, time);
             } else {
                 let m = super::morph::MorphFrame::new(from, radius, morph.progress, fade);
-                super::waves_controls::sheet_ghost(cx, &m, l, layer, panel);
+                super::waves_controls::sheet_ghost(cx, &m, l, layer, panel, self.beside);
                 paint_clicked(cx, cx.node, panel, morph.progress);
             }
             return;
@@ -366,6 +366,8 @@ impl Primitive for PresentPrim {
 #[derive(Clone, Debug, PartialEq)]
 pub struct PresentationLayer {
     pub kind: Presentation,
+    /// As [`PresentPrim::beside`]: for a sheet, an alert or a confirmation.
+    pub beside: bool,
 }
 
 /// Où est le panneau, posé au layout.
@@ -498,7 +500,7 @@ impl Primitive for PresentationLayer {
             return;
         }
         if self.kind == Presentation::Sheet && env.waves_controls() {
-            super::waves_controls::sheet(cx, rect, panel);
+            super::waves_controls::sheet(cx, rect, panel, self.beside);
             if let Some(view) = cx.tree.nodes[cx.node].parent {
                 let st = cx.tree.nodes[view].state.downcast_ref::<PresentState>();
                 if let Some(p) = st.filter(|st| st.morph.visible()).map(|st| st.morph.progress) {
@@ -561,7 +563,7 @@ impl Element {
         beside: bool,
     ) -> Element {
         let key = self.key.take();
-        let layer = Element::new(PresentationLayer { kind }, vec![content]);
+        let layer = Element::new(PresentationLayer { kind, beside }, vec![content]);
         let mut e = Element::new(
             PresentPrim {
                 kind,
