@@ -25,10 +25,11 @@
 use std::rc::Rc;
 
 use veka_colora::Token;
-use veka_foundation::{Key, Modifiers};
+use veka_foundation::{Key, Modifiers, Rect, Size};
 
 use crate::element::{Element, component};
 use crate::layout::{Alignment, Axis};
+use crate::primitive::{LayoutCx, Primitive, Proposal};
 use crate::views::{Bind, ButtonStyle, Text, TextAlignment, stack, stack_aligned};
 
 /// The role of a button of an alert, as `ButtonRole` of SwiftUI.
@@ -181,10 +182,80 @@ impl Element {
 /// How the buttons of a presented dialog are laid out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
-    /// Side by side when there are two, one under the other otherwise.
+    /// Side by side when there are two and they fit, one under the other otherwise.
     Alert,
     /// One under the other, the `Cancel` one last.
     Confirmation,
+}
+
+/// The two buttons of an alert: side by side in equal halves; when a title is too long for its half, each one
+/// gets the room it needs; when both don't fit, one under the other, the main one first. A title never wraps
+/// while there is a way not to.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct ButtonPair;
+
+const BUTTON_GAP: f32 = 8.0;
+
+impl ButtonPair {
+    /// The widths side by side in `width`, or `None`: one under the other.
+    fn widths(a: f32, b: f32, width: f32) -> Option<(f32, f32)> {
+        let room = width - BUTTON_GAP;
+        let half = room * 0.5;
+        if a.max(b) <= half {
+            Some((half, half))
+        } else if a + b <= room {
+            let more = (room - a - b) * 0.5;
+            Some((a + more, b + more))
+        } else {
+            None
+        }
+    }
+
+    /// Where the buttons go in `width`, from the top left.
+    fn rects(cx: &mut LayoutCx<'_>, width: Option<f32>) -> Vec<Rect> {
+        let children = cx.children();
+        let ideal: Vec<Size> = children.iter().map(|&c| cx.measure(c, Proposal::IDEAL)).collect();
+        let [a, b] = ideal[..] else {
+            return Vec::new();
+        };
+        let width = width
+            .filter(|w| w.is_finite())
+            .unwrap_or(2.0 * a.width.max(b.width) + BUTTON_GAP);
+        if let Some((wa, wb)) = Self::widths(a.width, b.width, width) {
+            let h = a.height.max(b.height);
+            return vec![Rect::new(0.0, 0.0, wa, h), Rect::new(wa + BUTTON_GAP, 0.0, wb, h)];
+        }
+        let line = Proposal::new(Some(width), None);
+        let (ha, hb) = (
+            cx.measure(children[0], line).height,
+            cx.measure(children[1], line).height,
+        );
+        vec![
+            Rect::new(0.0, hb + BUTTON_GAP, width, ha),
+            Rect::new(0.0, 0.0, width, hb),
+        ]
+    }
+}
+
+impl Primitive for ButtonPair {
+    fn name(&self) -> &'static str {
+        "ButtonPair"
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        let rects = Self::rects(cx, p.width);
+        let end = |f: fn(&Rect) -> f32| rects.iter().map(f).fold(0.0, f32::max);
+        Size::new(end(Rect::max_x), end(Rect::max_y))
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        let rects = Self::rects(cx, Some(rect.width()));
+        for (c, r) in cx.children().into_iter().zip(rects) {
+            let r = Rect::new(rect.x() + r.x(), rect.y() + r.y(), r.width(), r.height());
+            cx.measure(c, Proposal::exact(r.size));
+            cx.place(c, r);
+        }
+    }
 }
 
 /// The width of the panel of an alert.
@@ -247,7 +318,7 @@ fn panel(
         })
         .collect();
     let row = if kind == Kind::Alert && buttons.len() == 2 {
-        stack(Axis::Horizontal, Some(8.0), buttons)
+        Element::new(ButtonPair, buttons)
     } else {
         stack(Axis::Vertical, Some(8.0), buttons)
     };

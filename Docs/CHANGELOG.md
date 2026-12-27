@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.126.1: Buttons of alerts stay on one line
+### Changed
+- The two buttons of an alert no longer wrap their titles: a long one takes the room the other leaves, and when both
+  don't fit they go one under the other, the main one first.
+- Editor: the lines of the export sheet start where its title does. In French, the button that deletes a file says
+  “Supprimer”.
+
 ## 0.126.0: Clear menus, popovers and sheets
 ### Changed
 - Menus, popovers, sheets and floating panels let what is behind show through again, bent by the waves, in dark mode

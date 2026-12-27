@@ -48,3 +48,5 @@ For reversible changes, offer Undo near the result. For a permanent change, iden
 ### VG-ALERT-02 (must) Include Cancel in every destructive alert.
 
 Mark the destructive choice and the cancellation choice with their alert roles. Escape and Cancel must leave the data intact. Check that opening the alert and pressing Enter immediately cannot delete anything. After cancellation, restore the original selection. After deletion, move focus to a surviving item.
+
+Keep the titles of the buttons to one or two words: the title of the alert already names what they act on. Two titles too long to stand side by side go one under the other, the main one first.
