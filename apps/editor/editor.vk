@@ -3410,6 +3410,7 @@ if root != "" && library.restartNeeded {
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxHeight: 160)
             if exportBlocked {

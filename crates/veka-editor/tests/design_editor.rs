@@ -442,6 +442,47 @@ fn the_smallest_window_holds_the_inspector() {
     fs::remove_dir_all(project.root()).unwrap();
 }
 
+/// The dialogs in French, whose words are longer: the buttons of the alert stay on one line, and the lines of the
+/// export sheet start where its title does.
+#[test]
+fn the_dialogs_are_tidy_in_french() {
+    veka_editor::load_strings();
+    veka::ui::UserDefaults::standard().set("editorLanguage", &"fr".to_string());
+    let src = "view App {\n    Text(\"first\")\n}\n";
+    for open in ["showDelete", "showExport"] {
+        let editor = EDITOR_VK.replace(
+            &format!("@State var {open} = false"),
+            &format!("@State var {open} = true"),
+        );
+        assert_ne!(editor, EDITOR_VK);
+        let (project, _, mut s) = design_project_in(&editor, open, src, &[]);
+        for i in 1..20 {
+            s.frame_at(veka::foundation::Instant::from_nanos(i * 100_000_000));
+        }
+        dump(&s, open);
+        let rects = s.rects_of("Text");
+        let place = |start: &str| {
+            s.texts()
+                .iter()
+                .zip(&rects)
+                .filter(|(t, r)| t.starts_with(start) && !t.contains('?') && r.x() > 0.0 && r.y() > 200.0)
+                .map(|(_, r)| *r)
+                .next_back()
+                .unwrap_or_else(|| panic!("{start}"))
+        };
+        if open == "showDelete" {
+            let (cancel, delete) = (place("Annuler"), place("Supprimer"));
+            assert_eq!(cancel.height(), delete.height());
+            assert_eq!(cancel.y(), delete.y());
+        } else {
+            let note = place("Les plugins de l'éditeur").x();
+            assert_eq!(place("Modules").x(), note);
+            assert_eq!(place("Plugins d'exécution").x(), note);
+        }
+        fs::remove_dir_all(project.root()).unwrap();
+    }
+}
+
 /// Pictures of the outline, the Library and the size picker, with a symbol for each component.
 #[test]
 fn each_component_has_its_symbol() {
