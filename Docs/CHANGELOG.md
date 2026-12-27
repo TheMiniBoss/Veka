@@ -2,6 +2,15 @@
 
 Le plus récent en premier.
 
+## 0.126.0: Clear menus, popovers and sheets
+### Changed
+- Menus, popovers, sheets and floating panels let what is behind show through again, bent by the waves, in dark mode
+  too. They had become almost solid.
+- Whatever is behind, their text stays readable: what shows through never gets too light in dark mode, or too dark in
+  light mode. It holds for every `.material(.panel)`.
+- Buttons are clearer: the folds of their waves show less by themselves.
+- With transparency reduced, menus, popovers, sheets and floating panels are solid in light mode too.
+
 ## 0.125.6: A long project name stays clear of Run
 ### Added
 - A `Menu` with `.lineLimit(1)` cuts its title when it is short of room, instead of passing over what is beside it.

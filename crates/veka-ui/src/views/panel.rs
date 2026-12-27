@@ -58,7 +58,12 @@ impl Primitive for PanelPrim {
             if self.floating {
                 // Over content: a body and a shadow, so that what is under it never disturbs its text.
                 super::waves_controls::drop_body(cx, shape, rect, 1.0);
-                paint_matter(cx, shape, rect, &Material::panel_in(&env).blur(10.0));
+                paint_matter(
+                    cx,
+                    shape,
+                    rect,
+                    &super::waves_controls::over_matter(&env).blur(5.0),
+                );
             } else {
                 paint_matter(cx, shape, rect, &Material::panel_in(&env));
             }

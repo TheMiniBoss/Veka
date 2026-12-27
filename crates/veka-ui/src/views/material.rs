@@ -46,6 +46,7 @@ impl Material {
         let highlight = waves.highlight * 0.4;
         let waves = AbstractWaves {
             light_boost: 2.4,
+            legible: 1.0,
             ..waves
         };
         waves
@@ -338,6 +339,10 @@ pub struct AbstractWaves {
     /// than on a dark one.
     #[doc(hidden)]
     pub light_boost: f32,
+    /// Text lies on it: whatever is behind, it stays dark enough (light enough in light mode) for the text to read,
+    /// from 0 (as it is) to 1.
+    #[doc(hidden)]
+    pub legible: f32,
     /// The finer constants of the shader; the prototype's by default.
     pub tuning: WavesTuning,
 }
@@ -364,6 +369,7 @@ impl Default for AbstractWaves {
             elastic: false,
             touched: 0.0,
             light_boost: 1.0,
+            legible: 0.0,
             tuning: m.tuning,
         }
     }
@@ -485,6 +491,7 @@ impl AbstractWaves {
                 env.chroma_scale() * self.touched.clamp(0.0, 1.0)
             },
             interactive: self.interactive,
+            legible: self.legible,
             tuning: self.tuning,
             ..AbstractWavesMaterial::default()
         }

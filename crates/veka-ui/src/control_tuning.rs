@@ -296,17 +296,17 @@ fn veka(kind: ControlKind) -> (f32, f32, ControlInternals) {
             0.801,
             1.0,
             ControlInternals {
-                blur: 0.309,
+                blur: 0.5,
                 highlight: 1.5,
                 response: 0.75,
                 ..one
             },
         ),
         ControlKind::Sheet => (
-            1.0,
+            0.55,
             1.0,
             ControlInternals {
-                blur: 0.254,
+                blur: 0.9,
                 highlight: 1.5,
                 response: 0.75,
                 ..one

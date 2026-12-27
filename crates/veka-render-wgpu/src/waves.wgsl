@@ -122,7 +122,7 @@ var<private> k_pulse: vec4f;    // pulse strength, speed (pt/s), width (pt), dec
 var<private> k_light: vec4f;    // reflection, reflection offset, shininess, specular
 var<private> k_paint: vec4f;    // rim, shadow, tint, veil
 var<private> k_more: vec4f;     // clarity, lens, edge lens: reach (signed, pt), width (pt)
-var<private> k_fold: vec4f;     // fold light, edge lens on (1), edge light
+var<private> k_fold: vec4f;     // fold light, edge lens on (1), edge light, legible
 
 // Signed distance to the surface's shapes, in points (`field` of the prototype; fusion included).
 fn w_field(p: vec2f) -> f32 {
@@ -179,6 +179,26 @@ fn w_scene(q: vec2f, s: f32, lf: f32, region: vec4f) -> vec4f {
     let k = i32(floor(lf));
     let b = blurred(q * s, k, lf - floor(lf), region);
     return vec4f(srgb_encode(b.rgb / max(b.a, 1e-4)), b.a);
+}
+
+// `v` below `most`: untouched up to half of it, then closer and closer to it.
+fn w_soft_limit(v: f32, most: f32) -> f32 {
+    let knee = 0.5 * most;
+    return select(v, most - knee * exp(-(v - knee) / knee), v > knee);
+}
+
+// The most light behind light text (dark mode), and the most darkness behind dark text: small text on it keeps a
+// contrast of 4.5 at least.
+const W_MOST_LIGHT: f32 = 0.15;
+const W_MOST_DARK: f32 = 0.55;
+
+// `col` (encoded sRGB) kept dark enough, or in light mode light enough, for text on it. Its hue stays.
+fn w_legible(col: vec3f, light_mode: f32) -> vec3f {
+    let c = srgb_decode(clamp(col, vec3f(0.0), vec3f(1.0)));
+    let l = dot(c, vec3f(0.2126, 0.7152, 0.0722));
+    let darker = c * (w_soft_limit(l, W_MOST_LIGHT) / max(l, 1e-4));
+    let lighter = 1.0 - (1.0 - c) * (w_soft_limit(1.0 - l, W_MOST_DARK) / max(1.0 - l, 1e-4));
+    return srgb_encode(mix(darker, lighter, light_mode));
 }
 
 @fragment
@@ -323,6 +343,9 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
         * (0.065 + 0.16 * edge) * highlight * k_light.w;
     col += rim * k_paint.x * (vec3f(0.11) + tint * chroma * 0.15) * highlight;
     col += mix(vec3f(0.6), tint, chroma) * fiber * 0.03;
+    if (k_fold.w > 0.0) {
+        col = mix(col, w_legible(col, light_mode), k_fold.w);
+    }
     if (k_fold.z > 0.0) {
         // The light on the edge: one even line, brighter at the top and never broken along the sides. A darker
         // hairline outside it draws the edge on white, where a light alone does not show.
