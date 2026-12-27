@@ -193,3 +193,96 @@ fn no_letters_show_through_an_alert() {
         assert!(step <= 8, "{scheme:?}: {step}");
     }
 }
+
+/// Seen on a Mac with an ordinary screen: at one pixel per point the blur of menus rounded down to none, and the letters
+/// behind mixed with those of the menu. Lines of text behind a floating panel leave no strokes, at both scales.
+#[test]
+fn no_letters_show_through_a_floating_panel() {
+    let gpu = match Gpu::headless() {
+        Ok(gpu) => gpu,
+        Err(e) => {
+            eprintln!("no GPU, test skipped: {e:?}");
+            return;
+        }
+    };
+    let (w, h) = (320, 240);
+    for scale in [1u32, 2] {
+        for scheme in [ColorScheme::Light, ColorScheme::Dark] {
+            let mut s = Surface::new(component(move || {
+                let line = || Text("PQRSTUVWXYZ 0123456789 view PQRSTUVWXYZ");
+                ZStack![
+                    VStack![spacing: 4; line(), line(), line(), line(), line(), line(), line(), line(), line(), line()],
+                    Panel::new(vec![Spacer().frame(200, 130)]).floating(true).into_element(),
+                ]
+                .frame(w as f32, h as f32)
+                .background(Token::WindowBackground)
+            }));
+            s.set_system_appearance(scheme, None);
+            s.resize(Size::new(w as f32, h as f32), scale as f32);
+            s.frame();
+            let list = s.frame().clone();
+            let frame = FrameInfo {
+                width: w * scale,
+                height: h * scale,
+                scale: scale as f32,
+            };
+            let img = render_to_rgba(&gpu, &list, frame);
+            let at = |x: u32, y: u32| i32::from(img[((y * w * scale + x) * 4 + 1) as usize]);
+            // How much a point differs from those beside it, two points away: the strokes of letters are that thin.
+            let reach = 2 * scale;
+            let (mut sum, mut n) = (0, 0);
+            for y in 70 * scale..170 * scale {
+                for x in 80 * scale..240 * scale {
+                    sum += (2 * at(x, y) - at(x - reach, y) - at(x + reach, y)).abs();
+                    n += 1;
+                }
+            }
+            let strokes = sum as f32 / n as f32;
+            // Light text on dark steps more than dark text on light.
+            let most = if scheme == ColorScheme::Light { 4.5 } else { 8.5 };
+            assert!(strokes <= most, "{scheme:?} at scale {scale}: {strokes}");
+        }
+    }
+}
+
+/// The label of a secondary button takes the color of the theme's text, whatever picture the button lies on.
+#[test]
+fn the_label_of_a_button_reads_on_the_opposite_of_its_theme() {
+    let gpu = match Gpu::headless() {
+        Ok(gpu) => gpu,
+        Err(e) => {
+            eprintln!("no GPU, test skipped: {e:?}");
+            return;
+        }
+    };
+    for (scheme, behind, text) in [
+        (ColorScheme::Dark, Color::White, 1.0),
+        (ColorScheme::Light, Color::Black, 0.0),
+    ] {
+        let mut s = Surface::new(component(move || {
+            Button("          ", || {})
+                .frame(W as f32, H as f32)
+                .background(behind)
+        }));
+        s.set_system_appearance(scheme, None);
+        s.resize(Size::new(W as f32, H as f32), 2.0);
+        s.frame();
+        let list = s.frame().clone();
+        let frame = FrameInfo {
+            width: W * 2,
+            height: H * 2,
+            scale: 2.0,
+        };
+        let img = render_to_rgba(&gpu, &list, frame);
+        let i = ((H * W * 2 + W) * 4) as usize;
+        let [r, g, b, _] = Color::rgb(
+            f32::from(img[i]) / 255.0,
+            f32::from(img[i + 1]) / 255.0,
+            f32::from(img[i + 2]) / 255.0,
+        )
+        .to_linear_premultiplied();
+        let l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        let contrast = (f32::max(l, text) + 0.05) / (f32::min(l, text) + 0.05);
+        assert!(contrast >= 4.5, "{scheme:?}: {contrast}");
+    }
+}

@@ -1726,6 +1726,14 @@ impl Painter {
                         (visible[3] + reach).min(fh).ceil(),
                     ];
                     let mut lf = backdrop::blur_level(radius.max(0.0) * px_per_pt);
+                    // Under level 1 the sharp backdrop is mixed in: at one pixel per point, the letters behind a menu
+                    // would stay whole. Where text lies on the surface, a blur of `LETTERS` points reaches level 1.
+                    if let BackdropEffect::Material(m) = effect
+                        && let veka_graphics::MaterialKind::AbstractWaves(w) = &m.kind
+                    {
+                        const LETTERS: f32 = 2.4;
+                        lf = lf.max(w.legible.clamp(0.0, 1.0) * (radius / LETTERS).clamp(0.0, 1.0));
+                    }
                     if low {
                         lf = lf.round();
                     }

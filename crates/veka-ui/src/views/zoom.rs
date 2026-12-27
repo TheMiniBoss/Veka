@@ -230,7 +230,7 @@ pub(crate) fn paint(cx: &mut PaintCx<'_>, zoom: &Zoom, progress: f32) {
                 rect: Rect::new(c.x - w * 0.5, c.y - h * 0.5, w, h),
             });
         }
-        let matter = super::waves_controls::over_matter(cx.env()).blur(2.0);
+        let matter = super::waves_controls::over_matter(cx.env()).blur(2.5);
         super::material::push_fused(cx, &shapes, NECK, &matter, drop);
     }
     // The control stays readable over the drop that leaves it.
