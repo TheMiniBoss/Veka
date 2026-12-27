@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.126.4: Menus read well on every screen
+### Changed
+- On a screen that is not Retina, menus and popovers no longer let the letters behind them show whole among their own:
+  their blur rounded down to none there. The waves stay as strong.
+- The label of a secondary button or a menu button stays readable on a white picture in dark mode, and on a black one
+  in light mode.
+
 ## 0.126.3: Draw your own buttons
 ### Added
 - `.vk`: a button can show its own views instead of a title, as in SwiftUI: `Button { … } label: { … }`. The design
