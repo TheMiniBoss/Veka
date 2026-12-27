@@ -337,7 +337,9 @@ impl Surface {
         if let Some(t) = info.toggled {
             n.set_toggled(t);
         } else if traits.contains(AccessibilityTraits::IS_TOGGLE) {
-            n.set_toggled(Toggled::False);
+            // A switch of one's own is on with `.isSelected`.
+            let on = traits.contains(AccessibilityTraits::IS_SELECTED);
+            n.set_toggled(if on { Toggled::True } else { Toggled::False });
         }
         if let Some((v, lo, hi, step)) = info.numeric {
             n.set_numeric_value(v);
@@ -345,7 +347,9 @@ impl Surface {
             n.set_max_numeric_value(hi);
             n.set_numeric_value_step(step);
         }
-        let selected = info.selected.unwrap_or(false) || traits.contains(AccessibilityTraits::IS_SELECTED);
+        let selected = info.selected.unwrap_or(false)
+            || (traits.contains(AccessibilityTraits::IS_SELECTED)
+                && !traits.contains(AccessibilityTraits::IS_TOGGLE));
         if selected || info.selected.is_some() {
             n.set_selected(selected);
         }

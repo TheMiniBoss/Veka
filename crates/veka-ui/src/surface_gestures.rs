@@ -15,6 +15,20 @@ fn downcast<T: 'static>(tree: &Tree, id: NodeId) -> Option<&T> {
     (tree.nodes[id].prim.as_ref() as &dyn std::any::Any).downcast_ref::<T>()
 }
 
+/// Whether all that is in `id` is out of the pointer's way (`.allowsHitTesting(false)`, whatever modifiers are
+/// around it): what is behind it is found through it.
+pub(crate) fn refuses_pointer(tree: &Tree, id: NodeId) -> bool {
+    let node = &tree.nodes[id];
+    if downcast::<HitTestingPrim>(tree, id).is_some_and(|h| !h.allows) {
+        return true;
+    }
+    if node.prim.hit_shape().is_some() || downcast::<HoverPrim>(tree, id).is_some() {
+        return false;
+    }
+    let mut kids = tree.live_children_iter(id).peekable();
+    kids.peek().is_some() && kids.all(|c| refuses_pointer(tree, c))
+}
+
 /// What the gesture part of a `Surface` remembers.
 #[derive(Default)]
 pub(crate) struct Gestures {
@@ -320,7 +334,7 @@ impl Surface {
                 }
                 out.truncate(mark);
             }
-            here
+            here && !refuses_pointer(tree, id)
         }
         let mut out = Vec::new();
         walk(&self.tree, self.root, p, p, &mut out);

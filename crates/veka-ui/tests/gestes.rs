@@ -393,3 +393,26 @@ fn a_moved_button_is_pressed_by_a_screen_reader() {
     });
     assert_eq!(*l.borrow(), ["add"]);
 }
+
+/// A drawing with `.allows_hit_testing(false)` lets the hover through, modifiers around it or not, as clicks.
+#[test]
+fn hover_goes_through_what_takes_no_pointer() {
+    let l = log();
+    let h = l.clone();
+    let mut s = surface(ZStack![
+        Rectangle()
+            .fill(Color::Gray)
+            .frame(60, 60)
+            .on_hover(move |i| h.borrow_mut().push(format!("{i}"))),
+        Rectangle()
+            .fill(Color::Blue)
+            .frame(200, 200)
+            .allows_hit_testing(false)
+            .opacity(0.5)
+            .padding(10),
+    ]);
+    moved(&mut s, 200.0, 150.0);
+    assert_eq!(*l.borrow(), ["true"]);
+    moved(&mut s, 120.0, 150.0);
+    assert_eq!(*l.borrow(), ["true", "false"]);
+}

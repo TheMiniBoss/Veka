@@ -135,3 +135,28 @@ fn the_example_of_the_guide() {
     s.frame();
     assert!(s.texts().contains(&"4 étoiles".to_owned()), "{:?}", s.texts());
 }
+
+/// A switch of one's own: `.isToggle`, with `.isSelected` when it is on.
+#[test]
+fn a_drawn_switch_says_whether_it_is_on() {
+    use veka_ui::access::accesskit::{Role, Toggled};
+    for (on, state) in [(true, Toggled::True), (false, Toggled::False)] {
+        let p = Program::new(&format!(
+            "view Vue {{\n    @State var on = {on}\n    Capsule().frame(width: 40, height: 20).onTapGesture {{ on.toggle() }}\n        .accessibilityElement(children: .ignore)\n        .accessibilityLabel(\"Night\")\n        .accessibilityAddTraits(.isToggle)\n        .accessibilityAddTraits(on ? .isSelected : .isToggle)\n}}\n"
+        ));
+        assert!(p.errors().is_empty(), "{:?}", p.errors());
+        let mut s = Surface::new(p.view("Vue"));
+        s.resize(Size::new(300.0, 200.0), 1.0);
+        s.frame();
+        assert!(p.errors().is_empty(), "{:?}", p.errors());
+        let update = s.accessibility_update();
+        let (_, node) = update
+            .nodes
+            .iter()
+            .find(|(_, n)| n.label() == Some("Night"))
+            .unwrap();
+        assert_eq!(node.role(), Role::Switch);
+        assert_eq!(node.toggled(), Some(state));
+        assert_eq!(node.is_selected(), None);
+    }
+}

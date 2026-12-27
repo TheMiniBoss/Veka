@@ -41,8 +41,8 @@ view DayNight {
             .onKeyPress(.space) { presses += 1 }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
-            .accessibilityValue(on ? "On" : "Off")
             .accessibilityAddTraits(.isToggle)
+            .accessibilityAddTraits(on ? .isSelected : .isToggle)
         Canvas { ctx, size in
             ctx.scale(width / 128)
             let all = Path.rect(x: 0, y: 0, width: 128, height: 64)

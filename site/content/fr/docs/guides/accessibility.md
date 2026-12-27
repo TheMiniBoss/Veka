@@ -106,7 +106,7 @@ VekaElement *vue_avis(void) {
 
 ## Ce qu'est une vue
 
-- `accessibility_add_traits` et `accessibility_remove_traits` (`.isHeader`, `.isButton`, `.isSelected`, `.isLink`, `.isImage`, `.isToggle`, `.isModal`, `.isSearchField`, `.isStaticText`, `.updatesFrequently`) changent ce que la vue dit être.
+- `accessibility_add_traits` et `accessibility_remove_traits` (`.isHeader`, `.isButton`, `.isSelected`, `.isLink`, `.isImage`, `.isToggle`, `.isModal`, `.isSearchField`, `.isStaticText`, `.updatesFrequently`) changent ce que la vue dit être. Un interrupteur à soi prend `.isToggle`, avec `.isSelected` quand il est allumé.
 - `accessibility_heading(.h1 … .h6)` en fait un titre d'un niveau donné : VoiceOver passe d'un titre à l'autre avec le rotor.
 
 ## Regrouper

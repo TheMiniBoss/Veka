@@ -106,7 +106,7 @@ VekaElement *review_view(void) {
 
 ## What a view is
 
-- `accessibility_add_traits` and `accessibility_remove_traits` (`.isHeader`, `.isButton`, `.isSelected`, `.isLink`, `.isImage`, `.isToggle`, `.isModal`, `.isSearchField`, `.isStaticText`, `.updatesFrequently`) change what the view says it is.
+- `accessibility_add_traits` and `accessibility_remove_traits` (`.isHeader`, `.isButton`, `.isSelected`, `.isLink`, `.isImage`, `.isToggle`, `.isModal`, `.isSearchField`, `.isStaticText`, `.updatesFrequently`) change what the view says it is. A switch of your own takes `.isToggle`, with `.isSelected` when it is on.
 - `accessibility_heading(.h1 … .h6)` makes it a heading of a given level: VoiceOver moves from heading to heading with the rotor.
 
 ## Group
