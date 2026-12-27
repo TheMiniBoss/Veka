@@ -862,6 +862,33 @@ pub(crate) fn by_control_style(
     crate::element::Element::new(ByControlStyle, vec![waves, classic])
 }
 
+/// A matter that shows what is behind as it is, but dark enough (light enough in light mode) for text on it to read:
+/// flat, without waves, edge or light. Over a window of the theme it changes nothing.
+fn text_limit() -> AbstractWaves {
+    let mut w = AbstractWaves::default()
+        .amplitude(0.0)
+        .speed(0.0)
+        .intensity(0.0)
+        .refraction(0.0)
+        .dispersion(0.0)
+        .highlight(0.0)
+        .magnification(0.0)
+        .blur(0.0)
+        .chroma(Chroma::Monochrome)
+        .interactive(false);
+    // The placeholder is fainter than a label.
+    w.legible = 2.0;
+    w.tuning.bezel_height = 0.0;
+    w.tuning.edge_refraction = 0.0;
+    w.tuning.edge_light = 0.0;
+    w.tuning.fold_light = 0.0;
+    w.tuning.shadow = 0.0;
+    w.tuning.tint = 0.0;
+    // The shader adds up to 0.08 of veil along the edge.
+    w.tuning.veil = -0.08;
+    w
+}
+
 /// The radius of a text field's corners in Abstract Waves: a one-line field is a capsule, as the controls
 /// beside it; a taller one has round corners.
 pub(crate) fn field_radius(env: &Environment, rect: Rect) -> f32 {
@@ -905,6 +932,10 @@ pub(crate) fn field(cx: &mut PaintCx<'_>, rect: Rect, focused: bool, ring: f32, 
         paint_matter(cx, shape, rect, &tuned(w, &tu));
     } else {
         cx.list().fill(shape, rect, fill);
+        // A theme's color is kept as it is. Without transparency, a matter would be one more flat tone.
+        if themed.is_none() && !super::material::no_transparency(&env) {
+            paint_matter(cx, shape, rect, &text_limit());
+        }
     }
     let fg = env.color(&env.foreground);
     cx.list().stroke(shape, rect, fg.with_alpha(fg.a * 0.08), 1.0);

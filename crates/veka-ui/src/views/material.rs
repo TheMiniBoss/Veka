@@ -340,7 +340,7 @@ pub struct AbstractWaves {
     #[doc(hidden)]
     pub light_boost: f32,
     /// Text lies on it: whatever is behind, it stays dark enough (light enough in light mode) for the text to read,
-    /// from 0 (as it is) to 1.
+    /// from 0 (as it is) to 1, and to 2 for a faint text such as a placeholder.
     #[doc(hidden)]
     pub legible: f32,
     /// The finer constants of the shader; the prototype's by default.

@@ -2,6 +2,11 @@
 
 Le plus récent en premier.
 
+## 0.126.7: Fields read on any picture
+### Changed
+- What is typed in a text field, and its placeholder, stay readable on a white picture in dark mode, and on a black one
+  in light mode, as the label of a secondary button. On a window or a panel, fields look the same as before.
+
 ## 0.126.6: Softer behind menus
 ### Changed
 - Menus, popovers, sheets and floating panels blur what is behind a little more. Their waves stay as strong.
