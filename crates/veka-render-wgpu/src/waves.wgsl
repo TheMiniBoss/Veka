@@ -181,10 +181,11 @@ fn w_scene(q: vec2f, s: f32, lf: f32, region: vec4f) -> vec4f {
     return vec4f(srgb_encode(b.rgb / max(b.a, 1e-4)), b.a);
 }
 
-// `v` below `most`: untouched up to half of it, then closer and closer to it.
-fn w_soft_limit(v: f32, most: f32) -> f32 {
-    let knee = 0.5 * most;
-    return select(v, most - knee * exp(-(v - knee) / knee), v > knee);
+// `v` below `most`: untouched up to `start` of it (0 to 1), then closer and closer to it.
+fn w_soft_limit(v: f32, most: f32, start: f32) -> f32 {
+    let knee = start * most;
+    let rest = most - knee;
+    return select(v, most - rest * exp(-(v - knee) / rest), v > knee);
 }
 
 // The most light behind light text (dark mode), and the most darkness behind dark text: small text on it keeps a
@@ -202,8 +203,10 @@ fn w_legible(col: vec3f, light_mode: f32, faint: f32) -> vec3f {
     let most_dark = mix(W_MOST_DARK, W_MOST_DARK_FAINT, faint);
     let c = srgb_decode(clamp(col, vec3f(0.0), vec3f(1.0)));
     let l = dot(c, vec3f(0.2126, 0.7152, 0.0722));
-    let darker = c * (w_soft_limit(l, most_light) / max(l, 1e-4));
-    let lighter = 1.0 - (1.0 - c) * (w_soft_limit(1.0 - l, most_dark) / max(1.0 - l, 1e-4));
+    // The stricter limit starts late, so that a field on a gray sheet keeps its own tone.
+    let start = mix(0.5, 0.95, faint);
+    let darker = c * (w_soft_limit(l, most_light, start) / max(l, 1e-4));
+    let lighter = 1.0 - (1.0 - c) * (w_soft_limit(1.0 - l, most_dark, start) / max(1.0 - l, 1e-4));
     return srgb_encode(mix(darker, lighter, light_mode));
 }
 
