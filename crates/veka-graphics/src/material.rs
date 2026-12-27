@@ -106,6 +106,9 @@ pub struct AbstractWavesMaterial {
     pub strain_since: f32,
     /// Light environment: 0 dark, 1 light (the neutral tone mixed into the surface).
     pub light: f32,
+    /// Text lies on the surface (0 no, 1 yes): what is seen through stays dark enough in dark mode, and light
+    /// enough in light mode, for it to read, whatever is behind.
+    pub legible: f32,
     /// The finer constants of the shader (relief, pulses, light, paint).
     pub tuning: WavesTuning,
 }
@@ -323,6 +326,7 @@ impl Default for AbstractWavesMaterial {
             strain: 0.0,
             strain_since: 0.0,
             light: 0.0,
+            legible: 0.0,
             tuning: WavesTuning::default(),
         }
     }

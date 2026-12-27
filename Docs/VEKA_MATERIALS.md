@@ -106,6 +106,13 @@ does not have `edgeRefraction`, `edgeWidth`, `foldLight` and `edgeLight`: its su
 A thin line of light follows the edge, even along the sides and brighter at the top. In light mode a gray hairline
 goes along it, outside, since white does not show on a white window. A sheet has none, for the same reason as above.
 
+#### Over content
+
+Menus, popovers, sheets and floating panels are clear: a thin veil, a soft blur, and the full waves of the material,
+seen by how they bend what is behind and not by themselves. On these surfaces and on `.panel`, the light seen through
+is limited: past half of the limit it rises more and more slowly, so that white under a dark menu becomes a gray on
+which white text keeps a contrast of 4.5. In light mode the same holds for what is dark. Colors keep their hue.
+
 `.backdropQuality(.low)` on a subtree lowers the quality of its effects.
 
 ### Abstract Waves Studio

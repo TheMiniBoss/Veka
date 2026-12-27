@@ -33,13 +33,33 @@ pub(crate) fn control_matter(env: &Environment) -> AbstractWaves {
         .refraction(3.5)
         .dispersion(2.4);
     w.tuning.fiber_height = 0.05;
+    // Clear: its folds show by what they bend more than by themselves.
+    w.tuning.fold_light = 0.25;
     with_accent(env, w)
 }
 
-/// The matter of what opens over the window (menus, popovers, sheets, tooltips): that of a panel, since it holds
-/// text too. A press on a row does not dent it.
-fn floating_matter(env: &Environment) -> AbstractWaves {
-    with_accent(env, Material::panel_in(env)).interactive(false)
+/// The matter of what lies over other content (menus, popovers, sheets, floating panels): clear, with the full waves
+/// of the material, which are seen by how they bend what is behind and not by themselves. Over a plain window it is as
+/// calm as a panel, and it has a panel's edge. A press on a row does not dent it.
+pub(crate) fn over_matter(env: &Environment) -> AbstractWaves {
+    let panel = Material::panel_in(env);
+    let waves = AbstractWaves::default();
+    let w = AbstractWaves {
+        amplitude: waves.amplitude,
+        wave_size: waves.wave_size,
+        refraction: waves.refraction,
+        dispersion: waves.dispersion,
+        intensity: 0.45,
+        highlight: 0.6,
+        light_boost: 1.0,
+        tuning: veka_graphics::WavesTuning {
+            fold_light: 0.0,
+            edge_refraction: panel.tuning.edge_refraction,
+            ..waves.tuning
+        },
+        ..panel
+    };
+    with_accent(env, w).interactive(false)
 }
 
 /// `w` with the spectrum of the app's tint, when it set one.
@@ -508,8 +528,8 @@ pub(crate) fn menu_button(cx: &mut PaintCx<'_>, bar: Rect, active: bool, hovered
 }
 
 /// The look of a surface on its way between a control and what it presents: at the start the control's
-/// own look (a light neutral base under calm matter, as a menu button), at the end the menu's (a nearly
-/// opaque veil of the menu's color under blurring matter, with a shadow). In between the two blend, so
+/// own look (a light neutral base under calm matter, as a menu button), at the end the menu's (a thin
+/// veil of the menu's color under clear matter, with a shadow). In between the two blend, so
 /// it reads as one widget changing, not one fading into another. Returns the veil, the matter and how
 /// much shadow (0 to 1).
 fn morph_look(
@@ -522,15 +542,17 @@ fn morph_look(
     if veil.a == 0.0 {
         veil = env.color(&Paint::from(Token::Background));
     }
-    let mut veil = based(veil.with_alpha(veil.a * 0.93), &tu);
-    // What is read must not have what is behind it show through its text, however clear its matter is tuned.
-    let least = match (env.color_scheme, kind) {
-        (veka_colora::ColorScheme::Dark, _) => DARK_MIN_OPACITY,
-        (_, ControlKind::Sheet | ControlKind::Popover) => READ_MIN_OPACITY,
-        _ => 0.0,
+    // Denser in dark mode, where what is behind shows more.
+    let dense = match env.color_scheme {
+        veka_colora::ColorScheme::Dark => 1.25,
+        veka_colora::ColorScheme::Light => 0.93,
     };
-    veil = veil.with_alpha(veil.a.max(least));
-    let mut menu = tuned(menu_matter(env), &tu);
+    let veil = if super::material::no_transparency(env) {
+        veil.with_alpha(1.0)
+    } else {
+        based(veil.with_alpha(veil.a * dense), &tu)
+    };
+    let mut menu = tuned(over_matter(env).blur(10.0), &tu);
     if kind == ControlKind::Sheet {
         // Bent or lit at the edge, the dimmed window draws a second frame inside the sheet.
         menu.tuning.edge_refraction = 0.0;
@@ -561,19 +583,6 @@ fn morph_look(
             menu.blur,
         ));
     (base.mix(veil, look), w, look)
-}
-
-/// The least opaque a menu, a popover or a sheet gets in dark mode, under its matter: a little light text
-/// behind a dark surface shows far more than dark text behind a light one.
-const DARK_MIN_OPACITY: f32 = 0.985;
-
-/// The least opaque the surface of a sheet or a popover gets, under its matter.
-const READ_MIN_OPACITY: f32 = 0.94;
-
-/// The matter of menus, popovers and sheets: it blurs what it shows through, so what is behind does not read as a
-/// ghost under the rows (over a nearly opaque veil of the menu's color).
-fn menu_matter(env: &Environment) -> AbstractWaves {
-    floating_matter(env).blur(10.0)
 }
 
 /// A drawn chevron (⌄) centered on `c`: crisp at any size, whatever the font has.
@@ -768,7 +777,7 @@ pub(crate) fn tooltip(list: &mut veka_graphics::DrawList, env: &Environment, rec
     // However clear its matter is tuned, the text under it must not show through its own.
     let veil = env.color(&Paint::from(Token::WindowBackground));
     list.fill(shape, rect, veil.with_alpha(1.0));
-    let mut w = tuned(floating_matter(env), &tu);
+    let mut w = tuned(with_accent(env, Material::panel_in(env)).interactive(false), &tu);
     // Bent, the text beside the bubble would show inside its edge.
     w.refraction = 0.0;
     super::material::push_matter(list, env, shape, rect, &w);
@@ -969,16 +978,21 @@ pub(crate) fn sheet(cx: &mut PaintCx<'_>, window: Rect, panel: Rect) {
     surface(cx, ControlKind::Sheet, panel, SHEET_RADIUS, None);
 }
 
-/// The body of a drop that turns into a panel: a soft shadow and a veil of the window's color under its matter.
+/// The body of a drop that turns into a panel: a soft shadow and a thin veil of the window's color under its matter.
 pub(crate) fn drop_body(cx: &mut PaintCx<'_>, shape: Shape, r: Rect, opacity: f32) {
     let veil = cx.env().color(&Paint::from(Token::WindowBackground));
+    let dense = if super::material::no_transparency(cx.env()) {
+        1.0
+    } else {
+        0.25
+    };
     let list = cx.list();
     let radius = match shape {
         Shape::RoundedRectangle(c) => c.top_left,
         _ => super::corners::fit(f32::INFINITY, r),
     };
     soft_shadow(list, r, radius, 12.0, opacity);
-    list.fill(shape, r, veil.with_alpha(veil.a * 0.85 * opacity));
+    list.fill(shape, r, veil.with_alpha(veil.a * dense * opacity));
 }
 
 /// How far from its control a sheet still comes out of it, in points between their edges. Farther, crossing the
@@ -1110,24 +1124,45 @@ pub(crate) fn window_caption(cx: &mut PaintCx<'_>, rect: Rect, close: bool, hove
 mod tests {
     use super::*;
 
-    /// Menus, popovers, sheets and tooltips are panels: the same waves, whatever settings panels get.
+    /// What opens over the window lets it show through, in light and in dark, with the material's full waves, a panel's
+    /// edge, and a limit that keeps its text readable.
     #[test]
-    fn what_opens_over_the_window_has_the_waves_of_a_panel() {
-        let env = Environment::default();
-        let panel = Material::panel();
-        for w in [menu_matter(&env), floating_matter(&env)] {
-            assert_eq!(w.amplitude, panel.amplitude);
-            assert_eq!(w.wave_size, panel.wave_size);
-            assert_eq!(w.highlight, panel.highlight);
-            assert_eq!(w.light_boost, panel.light_boost);
-            assert_eq!(w.tuning, panel.tuning);
+    fn what_opens_over_the_window_is_clear() {
+        for scheme in [veka_colora::ColorScheme::Light, veka_colora::ColorScheme::Dark] {
+            let env = Environment {
+                color_scheme: scheme,
+                ..Environment::default()
+            };
+            let panel = Material::panel();
+            for (kind, most) in [
+                (ControlKind::Menu, 0.3),
+                (ControlKind::Popover, 0.3),
+                (ControlKind::Sheet, 0.6),
+            ] {
+                let (veil, w, _) = morph_look(&env, kind, None);
+                assert!(veil.a <= most, "{kind:?} {scheme:?} {}", veil.a);
+                assert_eq!(w.refraction, AbstractWaves::default().refraction);
+                assert_eq!((w.legible, panel.legible), (1.0, 1.0));
+                // Seen by what they bend: folds seen by themselves are a mess under the rows.
+                assert_eq!(w.tuning.fold_light, 0.0);
+                let edge = (w.tuning.edge_refraction, w.tuning.edge_light);
+                if kind == ControlKind::Sheet {
+                    assert_eq!(edge, (0.0, 0.0));
+                } else {
+                    assert_eq!(edge, (panel.tuning.edge_refraction, panel.tuning.edge_light));
+                }
+            }
         }
-        // A sheet has the same waves, without the two effects of the edge.
-        let (_, sheet, _) = morph_look(&env, ControlKind::Sheet, None);
-        assert_eq!(sheet.amplitude, panel.amplitude);
-        assert_eq!(
-            (sheet.tuning.edge_refraction, sheet.tuning.edge_light),
-            (0.0, 0.0)
-        );
+    }
+
+    #[test]
+    fn without_transparency_what_opens_over_the_window_is_solid() {
+        let env = Environment {
+            reduce_transparency: true,
+            ..Environment::default()
+        };
+        for kind in [ControlKind::Menu, ControlKind::Popover, ControlKind::Sheet] {
+            assert_eq!(morph_look(&env, kind, None).0.a, 1.0);
+        }
     }
 }
