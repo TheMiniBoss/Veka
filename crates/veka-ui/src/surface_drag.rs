@@ -53,23 +53,34 @@ fn downcast<T: 'static>(tree: &Tree, id: NodeId) -> Option<&T> {
 impl Surface {
     /// The views under `p`, deepest first (outside what does not take the pointer).
     fn under(&self, p: Point) -> Vec<NodeId> {
-        fn walk(tree: &Tree, id: NodeId, p: Point, out: &mut Vec<NodeId>) -> bool {
+        fn walk(tree: &Tree, id: NodeId, p: Point, window: Point, out: &mut Vec<NodeId>) -> bool {
             let node = &tree.nodes[id];
-            if !node.rect.contains(p) || downcast::<HitTestingPrim>(tree, id).is_some_and(|h| !h.allows) {
+            let here = node.rect.contains(p);
+            if (!here && !tree.moves_content(id))
+                || downcast::<HitTestingPrim>(tree, id).is_some_and(|h| !h.allows)
+            {
                 return false;
             }
-            out.push(id);
+            if here {
+                out.push(id);
+            }
             for c in tree.live_children_top_first(id) {
                 let mark = out.len();
-                if walk(tree, c, p, out) {
+                // A layer is over the window, whatever moves the views around it.
+                let at = if tree.nodes[c].prim.is_overlay() {
+                    window
+                } else {
+                    tree.content_point(id, p)
+                };
+                if walk(tree, c, at, window, out) {
                     return true;
                 }
                 out.truncate(mark);
             }
-            true
+            here
         }
         let mut out = Vec::new();
-        walk(&self.tree, self.root, p, &mut out);
+        walk(&self.tree, self.root, p, p, &mut out);
         out.reverse();
         out
     }
@@ -119,6 +130,7 @@ impl Surface {
             if self.tree.nodes[id].env.disabled {
                 continue;
             }
+            let p = self.tree.local_point(id, p);
             let (accepts, hint) = self.event_cx(id, |prim, cx| {
                 (prim.accepts_drop(cx, payload, p), prim.drop_hint(cx, payload, p))
             });
@@ -151,6 +163,11 @@ impl Surface {
                 st.target = Some(target);
             }
         }
+        let event = match event {
+            DropEvent::Over(p) => DropEvent::Over(self.tree.local_point(id, p)),
+            DropEvent::Dropped(p) => DropEvent::Dropped(self.tree.local_point(id, p)),
+            e => e,
+        };
         let r = self.event_cx(id, |prim, cx| prim.drop_event(cx, event, payload));
         self.apply(id, r, actions);
     }

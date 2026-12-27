@@ -4,7 +4,7 @@
 use std::any::Any;
 use std::rc::Rc;
 
-use veka_foundation::{Point, Rect, Size};
+use veka_foundation::{Point, Rect, Size, Transform2D};
 use veka_graphics::{DrawList, Shape};
 use veka_text::TextSystem;
 
@@ -179,6 +179,12 @@ pub trait Primitive: Any {
         _payload: &crate::views::Payload,
     ) -> EventResult {
         EventResult::default()
+    }
+
+    /// How it moves what is in it when it draws it (`.offset`, `.scaleEffect`, `.rotationEffect`): the pointer
+    /// and screen readers find its content there too. `None`: in its place.
+    fn content_transform(&self, _rect: Rect) -> Option<Transform2D> {
+        None
     }
 
     /// Si `false`, les enfants ne reçoivent jamais le pointeur : ce primitive le prend pour eux

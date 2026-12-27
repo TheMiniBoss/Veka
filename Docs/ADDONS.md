@@ -147,8 +147,9 @@ checks (`veka-tooling`, the MCP server), and `veka_vk_load_file` in C.
 - Compute once what does not change, in a `@State` (`@State var home = dots(text)`).
 - Between two integers, `/` is a whole division: write `i / 12.0`.
 - Fade a color with `.opacity(…)`: a named one (`.black.opacity(0.2)`), a token (`.Accent.opacity(0.5)`), a color
-  kept in a parameter or a gradient. Fade several drawings as one with `ctx.drawLayer(opacity: …)`. Before
-  Veka 0.126.3, `.opacity(…)` only works on a named color.
+  kept in a parameter or a gradient. Before Veka 0.126.3, `.opacity(…)` only works on a named color.
+- Fade several drawings as one with `ctx.drawLayer(opacity: …)`. A layer is costly: a few in a drawing, never one for
+  each of a hundred objects.
 - `map` gives the element only. For its place too, go through `(0..<len(list)).map { i in … }`.
 
 ### A control of your own

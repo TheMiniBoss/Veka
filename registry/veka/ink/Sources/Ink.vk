@@ -41,21 +41,15 @@ view Drop {
                 let d = r * (1 + shape[i] * ragged)
                 [d * cos(v), d * sin(v)]
             })
-            ctx.drawLayer(opacity: dense) {
-                ctx.fill(path, color)
-            }
+            ctx.fill(path, color.opacity(dense))
             // The pigment that gathers at the edge as it dries.
             if k == 0 {
-                ctx.drawLayer(opacity: 0.34 * (1 - exp(-t * 0.6))) {
-                    ctx.stroke(path, color, lineWidth: size * 0.018, lineJoin: .round)
-                }
+                ctx.stroke(path, color.opacity(0.34 * (1 - exp(-t * 0.6))), lineWidth: size * 0.018, lineJoin: .round)
             }
         }
         ForEach(splash) { s in
             let out = 1 - exp(-t * 9)
-            ctx.drawLayer(opacity: 0.6 - 0.25 * t / 7) {
-                ctx.fill(Path.circle(x: size * s.d * out * cos(s.a), y: size * s.d * out * sin(s.a), radius: size * s.r * (0.7 + 0.5 * wide)), color)
-            }
+            ctx.fill(Path.circle(x: size * s.d * out * cos(s.a), y: size * s.d * out * sin(s.a), radius: size * s.r * (0.7 + 0.5 * wide)), color.opacity(0.6 - 0.25 * t / 7))
         }
     }
     .frame(size * 3, size * 3)
@@ -86,7 +80,9 @@ view Ink {
                 .transition(.opacity)
                 .id(d.id)
         }
+        // The paper is light in dark mode too: so is what is on it.
         Slot(content)
+            .colorScheme(.light)
     }
     .frame(width, height)
     .cornerRadius(cornerRadius)
