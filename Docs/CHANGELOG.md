@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.126.3: Menus read well on every screen
+## 0.126.4: Menus read well on every screen
 ### Changed
 - On a screen that is not Retina, menus and popovers no longer let the letters behind them show whole among their own:
   their blur rounded down to none there. The waves stay as strong.
