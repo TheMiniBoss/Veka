@@ -77,7 +77,7 @@ impl Surface {
                 }
                 out.truncate(mark);
             }
-            here
+            here && !super::gestures::refuses_pointer(tree, id)
         }
         let mut out = Vec::new();
         walk(&self.tree, self.root, p, p, &mut out);

@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.126.8: Hover through what takes no pointer
+### Changed
+- `.onHover` and drops reach a view behind another with `.allowsHitTesting(false)`, whatever modifiers are around that one,
+  as clicks do.
+- Screen readers: a view with the `.isToggle` trait is on when it also has `.isSelected`. It was always read as off.
+- Library: Orbit Menu names the planets at the back too (1.0.2), and Day & Night says whether it is on (1.0.1).
+
 ## 0.126.7: Fields read on any picture
 ### Changed
 - What is typed in a text field, and its placeholder, stay readable on a white picture in dark mode, and on a black one
