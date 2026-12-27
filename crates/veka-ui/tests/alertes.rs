@@ -270,3 +270,37 @@ fn a_button_stays_behind_its_alert() {
     assert!(drawn(true));
     assert!(!drawn(false));
 }
+
+/// The title of a button never wraps while there is a way not to: the buttons share the width by what they need,
+/// then go one under the other, the main one first.
+#[test]
+fn the_buttons_of_an_alert_keep_their_titles_on_one_line() {
+    let places = |cancel: &'static str, delete: &'static str| {
+        let mut s = surface(component(move || {
+            Text("page").alert(
+                "Delete?",
+                State::new(true),
+                vec![
+                    AlertAction::destructive(delete, || {}),
+                    AlertAction::cancel(cancel),
+                ],
+                None,
+            )
+        }));
+        for _ in 0..40 {
+            s.frame();
+        }
+        let line = s.rects_of("Text")[s.texts().iter().position(|t| t == "Delete?").unwrap()].height();
+        let rect = |t: &str| s.rects_of("Text")[s.texts().iter().position(|x| x == t).unwrap()];
+        let (c, d) = (rect(cancel), rect(delete));
+        assert!(c.height() < 1.5 * line && d.height() < 1.5 * line, "{c:?} {d:?}");
+        (c, d)
+    };
+    let (c, d) = places("No", "Yes");
+    assert_eq!(c.y(), d.y());
+    let (c, d) = places("Annuler", "Tout supprimer");
+    assert_eq!(c.y(), d.y());
+    assert!(c.max_x() < d.x());
+    let (c, d) = places("Annuler", "Supprimer le fichier");
+    assert!(d.max_y() < c.y());
+}

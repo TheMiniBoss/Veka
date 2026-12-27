@@ -989,7 +989,14 @@ pub(crate) fn sheet(cx: &mut PaintCx<'_>, window: Rect, panel: Rect, alert: bool
     let dim = super::morph::frame_for(cx.node, time).map_or(1.0, |m| m.progress.clamp(0.0, 1.0));
     cx.list()
         .fill(Shape::Rectangle, window, Color::Black.with_alpha(0.3 * dim));
-    surface(cx, ControlKind::Sheet, panel, SHEET_RADIUS, None, sheet_blur(alert));
+    surface(
+        cx,
+        ControlKind::Sheet,
+        panel,
+        SHEET_RADIUS,
+        None,
+        sheet_blur(alert),
+    );
 }
 
 /// How much more a sheet blurs what is behind: an alert more than another, since it opens over anything and its short
@@ -1049,7 +1056,15 @@ pub(crate) fn sheet_ghost(
         window,
         Color::Black.with_alpha(0.3 * m.progress.clamp(0.0, 1.0)),
     );
-    ghost(cx, ControlKind::Sheet, m, layer, panel, SHEET_RADIUS, sheet_blur(alert));
+    ghost(
+        cx,
+        ControlKind::Sheet,
+        m,
+        layer,
+        panel,
+        SHEET_RADIUS,
+        sheet_blur(alert),
+    );
 }
 
 /// The gray of a window's buttons when the window is in the background, or of a disabled button.
