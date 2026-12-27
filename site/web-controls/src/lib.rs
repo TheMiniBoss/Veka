@@ -247,6 +247,7 @@ impl WebControl {
             ControlKind::Popover => Element::new(
                 PresentationLayer {
                     kind: Presentation::Popover,
+                    beside: false,
                 },
                 vec![empty()],
             )
