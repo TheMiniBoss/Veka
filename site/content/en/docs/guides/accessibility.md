@@ -115,6 +115,7 @@ VekaElement *review_view(void) {
 
 ## Act
 
+- `on_tap` (`.onTapGesture`) on an element is what the screen reader's press runs (VO+Space): a control of your own needs nothing more. What only takes a key or a drag needs an action below.
 - `accessibility_action(named:)` adds an action to the screen reader's action menu ("Delete"), useful for what needs a gesture or a hover.
 - `accessibility_adjustable_action` makes the view adjustable like a slider: the closure receives `.increment` or `.decrement`.
 - `accessibility_focused($binding)` follows the screen reader's focus, and moves it when the value changes.
