@@ -443,3 +443,39 @@ fn the_sidebar_button_has_a_name() {
     assert_eq!(find(&s, "Hide Sidebar").1.role(), Role::Button);
     assert!(s.design_check(&[]).is_empty(), "{:?}", s.design_check(&[]));
 }
+
+/// `.on_tap` on an element is what a screen reader presses, inside or outside the accessibility modifiers,
+/// and whatever is drawn in front.
+#[test]
+fn a_screen_reader_presses_a_view_with_a_tap() {
+    let taps = Rc::new(Cell::new(0));
+    let (a, b, c) = (taps.clone(), taps.clone(), taps.clone());
+    let mut s = surface(VStack![
+        ZStack![
+            Capsule()
+                .fill(Color::Clear)
+                .frame(80, 40)
+                .on_tap(move || a.set(a.get() + 1))
+                .focusable()
+                .accessibility_element(AccessibilityChildBehavior::Ignore)
+                .accessibility_label("Night")
+                .accessibility_add_traits(AccessibilityTraits::IS_TOGGLE),
+            Rectangle().fill(Color::Blue).frame(80, 40).on_tap(|| {}),
+        ],
+        Text("Show").on_tap(move || b.set(b.get() + 10)),
+        Text("Off").on_tap(move || c.set(c.get() + 100)).disabled(true),
+        Text("Still"),
+    ]);
+    for (name, total) in [("Night", 1), ("Show", 11)] {
+        let (id, node) = find(&s, name);
+        assert!(node.supports_action(Action::Click), "{name}");
+        ask(&mut s, id, Action::Click, None);
+        assert_eq!(taps.get(), total, "{name}");
+    }
+    for name in ["Off", "Still"] {
+        let (id, node) = find(&s, name);
+        assert!(!node.supports_action(Action::Click), "{name}");
+        ask(&mut s, id, Action::Click, None);
+        assert_eq!(taps.get(), 11, "{name}");
+    }
+}

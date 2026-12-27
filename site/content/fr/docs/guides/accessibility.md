@@ -115,6 +115,7 @@ VekaElement *vue_avis(void) {
 
 ## Agir
 
+- `on_tap` (`.onTapGesture`) sur un élément est ce que lance l'appui du lecteur d'écran (VO+Espace) : un contrôle à soi ne demande rien de plus. Ce qui ne prend qu'une touche ou un glissement demande une action ci-dessous.
 - `accessibility_action(named:)` ajoute une action au menu des actions du lecteur d'écran (« Supprimer »), utile pour ce qui demande un geste ou un survol.
 - `accessibility_adjustable_action` rend la vue réglable comme un curseur : la fermeture reçoit `.increment` ou `.decrement`.
 - `accessibility_focused($binding)` suit le focus du lecteur d'écran, et le déplace quand on change la valeur.
