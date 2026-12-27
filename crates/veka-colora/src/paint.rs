@@ -47,15 +47,27 @@ pub enum Hierarchy {
     Secondary,
     Tertiary,
     Quaternary,
+    /// Any other alpha, in 65535ths (see [`Hierarchy::opacity`]).
+    Opacity(u16),
 }
 
 impl Hierarchy {
+    /// This level with its alpha multiplied by `factor` (`Token::Accent.opacity(0.5)`).
+    pub fn opacity(self, factor: f32) -> Self {
+        let alpha = (self.alpha() * factor).clamp(0.0, 1.0);
+        if alpha == self.alpha() {
+            return self;
+        }
+        Hierarchy::Opacity((alpha * f32::from(u16::MAX)).round() as u16)
+    }
+
     pub fn alpha(self) -> f32 {
         match self {
             Hierarchy::Primary => 1.0,
             Hierarchy::Secondary => 0.6,
             Hierarchy::Tertiary => 0.3,
             Hierarchy::Quaternary => 0.18,
+            Hierarchy::Opacity(a) => f32::from(a) / f32::from(u16::MAX),
         }
     }
 }
@@ -165,6 +177,11 @@ impl Token {
     pub fn hierarchy(self, h: Hierarchy) -> Ink {
         Ink::Token(self, h)
     }
+
+    /// The token, more see-through: `Token::Accent.opacity(0.5)`.
+    pub fn opacity(self, factor: f32) -> Ink {
+        Ink::from(self).opacity(factor)
+    }
 }
 
 /// Une couleur ou un jeton : la couleur d'un stop de dégradé ou d'un point de dégradé maillé.
@@ -192,6 +209,14 @@ impl Ink {
         match self {
             Ink::Color(c) => Some(*c),
             Ink::Token(..) => None,
+        }
+    }
+
+    /// The same ink, its alpha multiplied by `factor`. A token still follows the theme.
+    pub fn opacity(&self, factor: f32) -> Ink {
+        match self {
+            Ink::Color(c) => Ink::Color(c.opacity(factor)),
+            Ink::Token(t, h) => Ink::Token(t.clone(), h.opacity(factor)),
         }
     }
 }
@@ -679,7 +704,7 @@ impl Paint {
 
     /// Multiplie l'opacité.
     pub fn opacity(&self, factor: f32) -> Paint {
-        self.map_colors(|c| c.opacity(factor))
+        self.map_inks(&mut |i| i.opacity(factor))
     }
 }
 
@@ -713,6 +738,24 @@ mod tests {
         });
         assert!(r.is_resolved());
         assert_eq!(Token::named("Accent"), Token::Accent);
+    }
+
+    #[test]
+    fn a_token_takes_an_opacity() {
+        let alpha = |i: Ink| match i {
+            Ink::Token(_, h) => h.alpha(),
+            Ink::Color(c) => c.a,
+        };
+        assert!((alpha(Token::Accent.opacity(0.5)) - 0.5).abs() < 1e-3);
+        assert!((alpha(Token::Accent.secondary().opacity(0.5)) - 0.3).abs() < 1e-3);
+        assert_eq!(Token::Accent.opacity(1.0), Ink::from(Token::Accent));
+        let g: Paint = LinearGradient::new([Ink::from(Token::Accent), Color::White.into()]).into();
+        let Paint::Linear(l) = g.opacity(0.25) else {
+            panic!()
+        };
+        for s in l.gradient.stops {
+            assert!((alpha(s.ink) - 0.25).abs() < 1e-3);
+        }
     }
 
     #[test]

@@ -50,7 +50,7 @@ view App {
 
 ## Composez la vue
 
-Le bloc entre accolades dépend du composant. Pour `VStack`, il contient les enfants de la pile. Pour `Button`, il contient l'action à exécuter au clic. Ajoutez un modificateur après la vue avec un point. Dans `TextField("Nom", text: $nom)`, le préfixe `$` forme une liaison qui permet au champ de modifier l'état.
+Le bloc entre accolades dépend du composant. Pour `VStack`, il contient les enfants de la pile. Pour `Button`, il contient l'action à exécuter au clic. Un bouton peut montrer ses propres vues à la place d'un titre : `Button { play() } label: { Circle() }`. Ajoutez un modificateur après la vue avec un point. Dans `TextField("Nom", text: $nom)`, le préfixe `$` forme une liaison qui permet au champ de modifier l'état.
 
 Utilisez `if` pour afficher des enfants sous condition et `ForEach` pour construire une vue par élément. Lorsque les éléments peuvent changer de place, donnez-leur une identité stable avec `.id(…)`. Une plage comme `0..<3` va de 0 à 2. `0...3` inclut 3.
 

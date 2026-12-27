@@ -434,18 +434,23 @@ fn token_ink(s: &Sym) -> Result<Ink, String> {
     if s.args.is_some() {
         return Err(format!("`.{}(…)` n'est pas une couleur", s.name));
     }
+    // The `.opacity(…)` at the end, on any color (several multiply).
+    let mut chain = s.chain.as_slice();
+    let mut opacity = 1.0;
+    while let [rest @ .., (m, Some(a))] = chain
+        && m == "opacity"
+    {
+        opacity *= num(a, 0, "opacity").ok_or("`.opacity(…)` attend un nombre")?;
+        chain = rest;
+    }
     if let Some(c) = fixed_color(&s.name) {
-        return match s.chain.as_slice() {
-            [] => Ok(Ink::Color(c)),
-            [(m, Some(a))] if m == "opacity" => match num(a, 0, "opacity") {
-                Some(o) => Ok(Ink::Color(c.opacity(o))),
-                None => Err("`.opacity(…)` attend un nombre".into()),
-            },
-            _ => Err(format!(
+        if !chain.is_empty() {
+            return Err(format!(
                 "`.{}` est une couleur fixe : seul `.opacity(…)` la suit",
                 s.name
-            )),
-        };
+            ));
+        }
+        return Ok(Ink::Color(c.opacity(opacity)));
     }
     let mut name = match s.name.as_str() {
         "success" => "Success".to_owned(),
@@ -454,12 +459,14 @@ fn token_ink(s: &Sym) -> Result<Ink, String> {
         _ => s.name.clone(),
     };
     let mut h = Hierarchy::Primary;
-    for (i, (part, args)) in s.chain.iter().enumerate() {
+    for (i, (part, args)) in chain.iter().enumerate() {
         if args.is_some() {
-            return Err(format!("`.{part}(…)` : une couleur ne prend pas d'arguments"));
+            return Err(format!(
+                "`.{part}(…)` : seul `.opacity(…)`, à la fin, suit une couleur"
+            ));
         }
         match hierarchy(part) {
-            Some(x) if i + 1 == s.chain.len() => h = x,
+            Some(x) if i + 1 == chain.len() => h = x,
             _ => {
                 name.push('.');
                 name.push_str(part);
@@ -471,7 +478,7 @@ fn token_ink(s: &Sym) -> Result<Ink, String> {
             "`.{name}` : un jeton de couleur commence par une majuscule (`.Accent`, `.Blue`)"
         ));
     }
-    Ok(Token::named(&name).hierarchy(h))
+    Ok(Token::named(&name).hierarchy(h).opacity(opacity))
 }
 
 pub fn to_ink(v: &Val) -> Result<Ink, String> {

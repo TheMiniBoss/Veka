@@ -1259,6 +1259,7 @@ fn view(e: &Expr, out: &mut Vec<(String, Span)>) {
             }
             if let Some(c) = trailing {
                 stmts(&c.body, out);
+                stmts(c.label.as_deref().unwrap_or_default(), out);
             }
         }
         ExprKind::Ternary { then, els, .. } => {
@@ -1309,6 +1310,13 @@ fn chain_end(t: &[Token], first: usize) -> usize {
     }
     if punct(last + 1, "{") {
         last = close(last + 1, "{", "}");
+        // `Button { … } label: { … }`.
+        if matches!(t.get(last + 1).map(|t| &t.tok), Some(Tok::Ident(n)) if n == "label")
+            && punct(last + 2, ":")
+            && punct(last + 3, "{")
+        {
+            last = close(last + 3, "{", "}");
+        }
     }
     // Its modifiers.
     loop {
@@ -1356,6 +1364,16 @@ mod tests {
         assert_eq!(d[3].parent, Some(2));
         // The view each one is written in.
         assert!(d.iter().all(|d| d.view == "App"));
+    }
+
+    #[test]
+    fn a_button_covers_its_label() {
+        let src = "view App {\n    Button { save() } label: {\n        Circle()\n    }\n    .padding()\n    Text(\"b\")\n}\n";
+        let d = declarations(src);
+        let names: Vec<&str> = d.iter().map(|d| d.name.as_str()).collect();
+        assert_eq!(names, ["Button", "Circle", "Text"]);
+        assert!(src[d[0].range.clone()].ends_with(".padding()"));
+        assert_eq!(d[1].parent, Some(0));
     }
 
     const SCENE: &str = "view App {\n    lyoka.Scene {\n        lyoka.Model(path: \"a.glb\", position: [0, 0, 0])\n        lyoka.Light()\n    }\n    Text(\"x\")\n}\n";

@@ -159,6 +159,7 @@ impl Known {
         {
             self.names.extend(c.params.iter().map(|p| p.to_string()));
             self.stmts(&c.body);
+            self.stmts(c.label.as_deref().unwrap_or_default());
         }
     }
 }
@@ -290,9 +291,30 @@ impl Cx<'_> {
                     }
                     c.body.iter().for_each(|s| self.stmt(s));
                     self.canvas.truncate(mark);
+                    if let Some(label) = &c.label {
+                        self.label(callee, args);
+                        label.iter().for_each(|s| self.stmt(s));
+                    }
                 }
             }
             _ => each_child(e, &mut |c| self.expr(c)),
+        }
+    }
+
+    /// `Button { … } label: { … }`: only a button without a title takes a label.
+    fn label(&mut self, callee: &Expr, args: &[Arg]) {
+        let button =
+            matches!(&callee.kind, ExprKind::Ident(n) if n == "Button" && self.module.view(n).is_none());
+        if !button {
+            self.out.push(err(
+                callee.span,
+                "`label: { … }` : seul un `Button` a un label, après son action",
+            ));
+        } else if let Some(a) = args.iter().find(|a| a.label.as_deref() != Some("role")) {
+            self.out.push(err(
+                a.value.span,
+                "`Button` : un titre ou `label: { … }`, pas les deux",
+            ));
         }
     }
 

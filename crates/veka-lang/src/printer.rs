@@ -322,6 +322,14 @@ impl Printer {
             }
             self.out.push_str(&pad(indent));
             self.out.push('}');
+            if let Some(label) = &c.label {
+                self.out.push_str(" label: {\n");
+                for s in label {
+                    self.stmt(s, indent + 1);
+                }
+                self.out.push_str(&pad(indent));
+                self.out.push('}');
+            }
         }
     }
 

@@ -86,6 +86,8 @@ struct Screen {
     closes: bool,
     binding: Option<String>,
     toolbar: Option<usize>,
+    /// Inside `.accessibilityLabel(…)`: the button has its name.
+    named: bool,
 }
 
 fn symbol(e: &Expr) -> Option<&str> {
@@ -137,6 +139,49 @@ fn closes(body: &[Stmt], binding: &str) -> bool {
         Stmt::If { then, els, .. } => {
             closes(then, binding) || els.as_ref().is_some_and(|b| closes(b, binding))
         }
+        _ => false,
+    })
+}
+
+/// The views that say nothing by themselves: what is in them may.
+const SILENT: &[&str] = &[
+    "Canvas",
+    "Capsule",
+    "Circle",
+    "Divider",
+    "Ellipse",
+    "ForEach",
+    "GeometryReader",
+    "Grid",
+    "Group",
+    "HStack",
+    "Image",
+    "Path",
+    "Rectangle",
+    "RoundedRectangle",
+    "Spacer",
+    "UnevenRoundedRectangle",
+    "VStack",
+    "ZStack",
+];
+
+/// Whether views may show a text: any view but the [`SILENT`] ones, or an `.accessibilityLabel`.
+fn shows_text(body: &[Stmt]) -> bool {
+    fn view(e: &Expr) -> bool {
+        match &e.kind {
+            E::Call { callee, trailing, .. } => {
+                matches!(&callee.kind, E::Ident(n) if !SILENT.contains(&n.as_str()))
+                    || matches!(&callee.kind, E::Member { recv, name } if name == "accessibilityLabel" || view(recv))
+                    || trailing.as_ref().is_some_and(|c| shows_text(&c.body))
+            }
+            E::Member { recv, .. } => view(recv),
+            E::Ternary { then, els, .. } => view(then) && view(els),
+            _ => false,
+        }
+    }
+    body.iter().any(|s| match s {
+        Stmt::Expr(e) => view(e),
+        Stmt::If { then, els, .. } => shows_text(then) || els.as_deref().is_some_and(shows_text),
         _ => false,
     })
 }
@@ -242,7 +287,10 @@ impl Pass<'_> {
             );
         }
         if let Some(base) = recv {
+            let named = s.named;
+            s.named |= name == "accessibilityLabel";
             self.expr(base, s, emphasized || prominent);
+            s.named = named;
         }
         for a in args {
             let label = a.label.as_deref();
@@ -429,7 +477,18 @@ impl Pass<'_> {
             }
             let title =
                 arg(args, "title").or_else(|| args.first().filter(|a| a.label.is_none()).map(|a| &a.value));
-            if title.is_none() || title.and_then(text).is_some_and(|t| t.trim().is_empty()) {
+            if let Some(label) = trailing.as_ref().and_then(|c| c.label.as_deref()) {
+                // Its own drawing: a text in it, or `.accessibilityLabel`, names it.
+                if !s.named && !shows_text(label) {
+                    self.warn(
+                        "VG-BUTTON-02",
+                        at,
+                        "Give this button a meaningful text label, or an `.accessibilityLabel`.",
+                        None,
+                    );
+                }
+                self.block(label, s);
+            } else if title.is_none() || title.and_then(text).is_some_and(|t| t.trim().is_empty()) {
                 self.warn(
                     "VG-BUTTON-02",
                     at,

@@ -2234,6 +2234,16 @@
         }
       }
     },
+    "Give this button a meaningful text label, or an `.accessibilityLabel`.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Donner à ce bouton un texte qui a du sens, ou un `.accessibilityLabel`."
+          }
+        }
+      }
+    },
     "Give this button a meaningful text label.": {
       "localizations": {
         "fr": {
