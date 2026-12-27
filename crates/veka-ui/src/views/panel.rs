@@ -62,7 +62,7 @@ impl Primitive for PanelPrim {
                     cx,
                     shape,
                     rect,
-                    &super::waves_controls::over_matter(&env).blur(3.0),
+                    &super::waves_controls::over_matter(&env).blur(2.0),
                 );
             } else {
                 paint_matter(cx, shape, rect, &Material::panel_in(&env));
