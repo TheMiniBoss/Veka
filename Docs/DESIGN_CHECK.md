@@ -61,7 +61,7 @@ Rules inspect syntax in a view or window without running the app. Sheets, alerts
 | [VG-TYPE-01](guidelines/typography.md) | Literal font size |
 | [VG-TYPE-02](guidelines/typography.md) | Fourth distinct named font style |
 | [VG-BUTTON-01](guidelines/components.md) | Another prominent action in the same scope |
-| [VG-BUTTON-02](guidelines/components.md) | Missing or empty button title |
+| [VG-BUTTON-02](guidelines/components.md) | Missing or empty button title, or a drawn label without a text or an `.accessibilityLabel` |
 | [VG-WRITING-01](guidelines/writing.md) | Generic button title such as OK, Yes, No, Oui or Non |
 | [VG-ALERT-02](guidelines/presentations.md) | Destructive action without a Cancel role |
 | [VG-SHEET-01](guidelines/presentations.md) | No visible button found that clears or toggles the presentation binding |

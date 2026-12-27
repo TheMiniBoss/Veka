@@ -993,7 +993,7 @@ impl Parser {
                 self.bump();
                 let args = self.args()?;
                 let trailing = if !nt && self.is("{") {
-                    Some(self.closure()?)
+                    Some(self.trailing()?)
                 } else {
                     None
                 };
@@ -1045,7 +1045,7 @@ impl Parser {
                 };
                 // `.onTapGesture { … }` : un appel sans argument, avec une fermeture.
                 if !nt && self.is("{") {
-                    let trailing = Some(self.closure()?);
+                    let trailing = Some(self.trailing()?);
                     e = Expr {
                         cache: Cache::default(),
                         kind: ExprKind::Call {
@@ -1085,6 +1085,21 @@ impl Parser {
         }
     }
 
+    /// The closure after a call, and its `label: { … }`.
+    fn trailing(&mut self) -> R<Closure> {
+        let mut c = self.closure()?;
+        if matches!(self.peek(), Tok::Ident(n) if n == "label")
+            && matches!(self.peek_at(1), Tok::Punct(":"))
+            && matches!(self.peek_at(2), Tok::Punct("{"))
+        {
+            self.bump();
+            self.bump();
+            self.bump();
+            c.label = Some(self.block_rest()?);
+        }
+        Ok(c)
+    }
+
     fn closure(&mut self) -> R<Closure> {
         self.expect("{")?;
         // `{ a, b in … }`.
@@ -1107,7 +1122,11 @@ impl Parser {
             }
         }
         let body = self.block_rest()?;
-        Ok(Closure { params, body })
+        Ok(Closure {
+            params,
+            body,
+            label: None,
+        })
     }
 
     fn primary(&mut self, nt: bool) -> R<Expr> {
@@ -1160,7 +1179,7 @@ impl Parser {
                         };
                         // `VStack { … }` : une fermeture sans parenthèses.
                         if !nt && self.is("{") {
-                            let trailing = Some(self.closure()?);
+                            let trailing = Some(self.trailing()?);
                             return Ok(Expr {
                                 cache: Cache::default(),
                                 kind: ExprKind::Call {

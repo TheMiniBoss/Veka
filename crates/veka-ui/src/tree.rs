@@ -87,6 +87,8 @@ pub(crate) struct Tree {
     pub anims: HashMap<NodeId, NodeAnims>,
     /// La vue qui a le focus du clavier.
     pub focused: Option<NodeId>,
+    /// The focus came from a click, and no key was used since: a `.focusable()` view shows no ring.
+    pub focus_by_pointer: bool,
     /// Un layout de plus est demandé (une `LazyVStack` a mesuré des lignes nouvelles).
     pub relayout: bool,
     /// Nodes that asked for ticks during layout ([`crate::primitive::LayoutCx::request_tick`]).
@@ -144,6 +146,7 @@ impl Tree {
             created: 0,
             anims: HashMap::new(),
             focused: None,
+            focus_by_pointer: false,
             relayout: false,
             tick_requests: Vec::new(),
             scale: 1.0,

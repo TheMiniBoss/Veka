@@ -411,3 +411,94 @@ fn what_was_expected_agrees_in_gender() {
     let e = first("view 3 {\n}\n");
     assert!(e.contains("le nom de la vue attendu,"), "{e}");
 }
+
+const DRAWN: &str = "view Dial {
+    @State var count = 0
+
+    Button {
+        count += 1
+    } label: {
+        Circle()
+            .fill(.Accent)
+            .frame(width: 60, height: 60)
+        Text(\"Count \\(count)\")
+    }
+        .buttonStyle(.plain)
+}
+";
+
+/// `Button { … } label: { … }`: the button shows its own views, side by side, and stays one button.
+#[test]
+fn a_button_shows_its_own_drawing() {
+    let p = Program::new(DRAWN);
+    assert!(p.errors().is_empty(), "{:?}", messages(&p));
+    let mut s = surface(p.view("Dial"));
+    let shown = |s: &Surface| s.rects_of("Button")[0];
+    assert!(
+        shown(&s).height() >= 60.0 && shown(&s).width() > 90.0,
+        "{:?}",
+        shown(&s)
+    );
+    click_first_button(&mut s);
+    click_first_button(&mut s);
+    let e = s.accessibility_elements();
+    assert!(p.errors().is_empty(), "{:?}", messages(&p));
+    let tree = format!("{e:?}");
+    assert!(s.texts().iter().any(|t| t.contains("Count 2")), "{tree}");
+    // The source comes back as it was written.
+    assert_eq!(print(&parse(DRAWN).0), DRAWN);
+}
+
+#[test]
+fn a_label_is_for_a_button_without_a_title() {
+    let error = |body: &str| messages(&Program::new(&format!("view V {{\n{body}\n}}\n"))).join("\n");
+    assert!(error("Button(\"A\") { } label: { Circle() }").contains("pas les deux"));
+    assert!(error("VStack { } label: { Circle() }").contains("seul un `Button`"));
+    assert!(error("Button { } label: { Circl() }").contains("vue `Circl` inconnue"));
+    assert!(error("Button { } label: { Circle().fill(nope) }").contains("`nope` inconnu"));
+    assert_eq!(error("Button(role: .cancel) { } label: { Text(\"A\") }"), "");
+}
+
+/// `.opacity(…)` on a color received by a view, on a token and on a gradient.
+#[test]
+fn every_color_takes_an_opacity() {
+    let p = Program::new(
+        "view Dot {
+    @Param var ink: Color = #000000
+    let soft = ink.opacity(0.5)
+    HStack {
+        Rectangle().fill(soft).frame(width: 10, height: 10)
+        Rectangle().fill(soft.opacity(0.5)).frame(width: 10, height: 10)
+        Rectangle().fill(.Accent.opacity(0.5)).frame(width: 10, height: 10)
+        Rectangle().fill(.Blue.secondary.opacity(0.5)).frame(width: 10, height: 10)
+        Rectangle().fill(LinearGradient([ink, .Blue]).opacity(0.5)).frame(width: 10, height: 10)
+        Canvas { ctx, size in
+            ctx.fill(Circle(), in: [0, 0, 10, 10], with: ink.opacity(0.25))
+        }
+    }
+}
+view App {
+    VStack {
+        Dot(ink: #FF0000)
+        Dot(ink: .red)
+        Dot(ink: .Accent)
+    }
+}
+",
+    );
+    assert!(p.errors().is_empty(), "{:?}", messages(&p));
+    let s = surface(p.view("App"));
+    assert!(p.errors().is_empty(), "{:?}", messages(&p));
+    let list = s.draw_list().to_string();
+    assert!(
+        list.contains("rgba(1 0 0 0.5)") && list.contains("rgba(1 0 0 0.25)"),
+        "{list}"
+    );
+    let p = Program::new("view App {\n    Rectangle().fill(.Accent.opacity(\"a\"))\n}\n");
+    let _ = surface(p.view("App"));
+    assert!(
+        messages(&p).join("\n").contains("un nombre attendu"),
+        "{:?}",
+        messages(&p)
+    );
+}

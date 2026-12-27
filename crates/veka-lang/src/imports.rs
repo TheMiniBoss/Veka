@@ -229,6 +229,9 @@ fn expr(e: &mut Expr, f: &mut dyn FnMut(&mut Expr)) {
             }
             if let Some(c) = trailing {
                 stmts(&mut c.body, f);
+                if let Some(label) = &mut c.label {
+                    stmts(label, f);
+                }
             }
         }
         ExprKind::Bool(_)

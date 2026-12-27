@@ -1122,6 +1122,8 @@ impl Surface {
                 // that had it, which keeps it (and its Undo).
                 if target.is_some() || !hit.is_some_and(|h| self.in_menu(h)) {
                     self.set_focus(target);
+                    self.tree.focus_by_pointer = true;
+                    self.needs_paint = true;
                 }
                 self.button = PointerButton::Primary;
                 self.press(hit, position, &mut actions);
@@ -1931,6 +1933,7 @@ impl Surface {
         if self.tree.focused == focus {
             return;
         }
+        self.tree.focus_by_pointer = false;
         let old = self.tree.focused.filter(|&o| self.tree.nodes.contains_key(o));
         self.tree.focused = focus;
         self.needs_paint = true;
@@ -2020,6 +2023,11 @@ impl Surface {
     /// Une touche appuyée : la vue qui a le focus et ses parents, puis Tab, puis les raccourcis.
     fn key_down(&mut self, event: KeyEvent, actions: &mut Vec<crate::Action>) {
         self.modifiers = event.modifiers;
+        // The keyboard is in use: the view clicked before shows its focus ring (a shortcut does not count).
+        if self.tree.focus_by_pointer && event.modifiers.without_shift().is_empty() {
+            self.tree.focus_by_pointer = false;
+            self.needs_paint = true;
+        }
         // Escape cancels a drag in progress before anything else.
         if event.key == veka_foundation::Key::Escape && self.cancel_drag_into(actions) {
             return;

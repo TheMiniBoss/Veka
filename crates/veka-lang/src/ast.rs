@@ -408,6 +408,8 @@ pub struct Arg {
 pub struct Closure {
     pub params: Vec<Rc<str>>,
     pub body: Vec<Stmt>,
+    /// `Button { … } label: { … }`: the views the button shows, after its action.
+    pub label: Option<Vec<Stmt>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

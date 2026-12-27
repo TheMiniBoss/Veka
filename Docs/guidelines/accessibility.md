@@ -4,7 +4,7 @@
 
 Start without a pointer. Move forward with Tab and back with Shift+Tab. Check the focus ring on every surface, including the selected row. Open a panel, complete its task, then repeat and cancel. A person should always know where the next key press will go.
 
-Use focusable controls for custom interactions. Move focus into a newly opened task and return it to its trigger on dismissal. If that item was deleted, choose a nearby surviving item. Keep the focused item in view while scrolling.
+Use focusable controls for custom interactions. A `.focusable()` view shows its ring when the keyboard is in use, not after a click: do not draw a second one. Move focus into a newly opened task and return it to its trigger on dismissal. If that item was deleted, choose a nearby surviving item. Keep the focused item in view while scrolling.
 
 ### VG-ACCESS-02 (must) Keep information legible in both appearances.
 

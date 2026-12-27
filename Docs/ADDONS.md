@@ -146,16 +146,19 @@ checks (`veka-tooling`, the MCP server), and `veka_vk_load_file` in C.
 - `random(seed)` always gives the same number for the same seed. Give each object its own seeds.
 - Compute once what does not change, in a `@State` (`@State var home = dots(text)`).
 - Between two integers, `/` is a whole division: write `i / 12.0`.
-- In a `Canvas`, fade with `ctx.drawLayer(opacity: …)`: `.opacity(…)` works on a named color (`.black.opacity(0.2)`),
-  not on a color kept in a parameter, nor on a token such as `.Accent`.
+- Fade a color with `.opacity(…)`: a named one (`.black.opacity(0.2)`), a token (`.Accent.opacity(0.5)`), a color
+  kept in a parameter or a gradient. Fade several drawings as one with `ctx.drawLayer(opacity: …)`. Before
+  Veka 0.126.3, `.opacity(…)` only works on a named color.
 - `map` gives the element only. For its place too, go through `(0..<len(list)).map { i in … }`.
 
 ### A control of your own
 
 - It takes its value as a `@Param`, says the new one with an `@Event`, and follows the parameter with `.onChange(of:)`.
-- A view with `.focusable()` shows the focus ring after a click. To show it for the keyboard only, put a clear shape
-  behind the drawing. It holds `.focusable()`, `.onKeyPress(…)` and what a screen reader says; the drawing takes the
-  clicks and is `.accessibilityHidden(true)`.
+- For one action, draw a real button: `Button { … } label: { … }` with `.buttonStyle(.plain)` and an
+  `.accessibilityLabel(…)` when the drawing has no text (Veka 0.126.3).
+- For anything else, `.focusable()` and `.onKeyPress(…)`. The focus ring shows for the keyboard, not after a click.
+  Before Veka 0.126.3 it shows after a click too: the official add-ons put a clear shape behind the drawing, that
+  holds the keyboard and what a screen reader says, and the drawing is `.accessibilityHidden(true)`.
 - When several gestures do the same thing, each adds 1 to a state, and one `.onChange(of:)` does the work.
 
 ## Next

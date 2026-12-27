@@ -3212,6 +3212,15 @@ impl Cx {
         let mut given: smallvec::SmallVec<[&str; 8]> = smallvec::SmallVec::new();
         let mut positional = entry.params.iter().filter(|p| p.ty != ValueType::Action);
         let mut verbatim = false;
+        // `Button { … } label: { … }`: the drawing of the button, side by side when it has several views.
+        if let Some(label) = trailing.and_then(|c| c.label.as_deref()) {
+            let views = self.body(label)?;
+            children = if several(label, false) || views.len() != 1 {
+                vec![veka_ui::views::stack(veka_ui::Axis::Horizontal, None, views)]
+            } else {
+                views
+            };
+        }
         for a in args {
             let spec = match &a.label {
                 Some(l) => entry.params.iter().find(|p| p.name == l).ok_or_else(|| {
@@ -4356,6 +4365,19 @@ fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Resu
             let mut s = (**s).clone();
             s.chain.push((name.to_owned(), args));
             Ok(Val::Sym(Rc::new(s)))
+        }
+        // A color kept in a value, a parameter or a state; a gradient fades whole.
+        Val::Color(_) | Val::Paint(_) if name == "opacity" => {
+            let o = match args.unwrap_or_default().as_slice() {
+                [(None, x)] => x.as_f64(),
+                _ => None,
+            }
+            .ok_or("`.opacity(…)` attend un nombre")? as f32;
+            Ok(match r {
+                Val::Color(c) => Val::Color(c.opacity(o)),
+                Val::Paint(p) => Val::Paint(p.opacity(o)),
+                _ => unreachable!(),
+            })
         }
         Val::Array(a) if args.is_none() => match name {
             "count" => Ok(Val::Int(a.len() as i64)),
@@ -5856,7 +5878,8 @@ pub(crate) fn check_type(ty: &Option<TypeName>, v: Val, span: Span) -> Result<Va
                 "Float" | "Double" => matches!(v, Val::Float(_) | Val::Int(_)),
                 "Bool" => matches!(v, Val::Bool(_)),
                 "String" => matches!(v, Val::Str(_)),
-                "Color" => matches!(v, Val::Color(_)),
+                // `.blue` and `.Accent` too: a token stays one, so it follows the theme.
+                "Color" => matches!(v, Val::Color(_) | Val::Sym(_)) && crate::value::to_ink(v).is_ok(),
                 _ => true,
             },
         }
@@ -5864,6 +5887,10 @@ pub(crate) fn check_type(ty: &Option<TypeName>, v: Val, span: Span) -> Result<Va
     fn conv(ty: &TypeName, v: Val) -> Val {
         match (ty, v) {
             (TypeName::Named(n), Val::Int(i)) if n == "Float" || n == "Double" => Val::Float(i as f64),
+            (TypeName::Named(n), v @ Val::Sym(_)) if n == "Color" => match crate::value::to_ink(&v) {
+                Ok(veka_ui::Ink::Color(c)) => Val::Color(c),
+                _ => v,
+            },
             (TypeName::Array(t), Val::Array(items)) => {
                 Val::Array(Rc::new(items.iter().cloned().map(|i| conv(t, i)).collect()))
             }
@@ -6012,6 +6039,9 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                     for s in &c.body {
                         check_stmt(s, module, schema, out);
                     }
+                }
+                for s in trailing.iter().flat_map(|c| c.label.iter().flatten()) {
+                    check_stmt(s, module, schema, out);
                 }
                 if let Some(c) = trailing
                     && schema.get(n).is_some_and(|e| e.children != Children::None)
