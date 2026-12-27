@@ -15,7 +15,7 @@ use veka::ui::colora::{Radius, Spacing, default_color, default_tokens};
 use veka::ui::{InputEvent, PointerButton};
 use veka_foundation::Instant;
 use veka_graphics::{
-    BackdropEffect, DrawCommand, DrawList, Glyph, MaterialEffect, Paint, Path, PathEl, Shape,
+    BackdropEffect, DrawCommand, DrawList, Glyph, MaterialEffect, MaterialKind, Paint, Path, PathEl, Shape,
 };
 use veka_render_wgpu::{FrameInfo, Gpu, render_to_rgba};
 
@@ -726,6 +726,14 @@ fn kit(gpu: Option<&Gpu>) -> Kit {
                     );
                     frame(&mut layer, rect, origin);
                 }
+                // The limit under the text of a field: it has no waves, and shows nothing on a window.
+                (
+                    DrawCommand::Backdrop {
+                        effect: BackdropEffect::Material(effect),
+                        ..
+                    },
+                    _,
+                ) if matches!(&effect.kind, MaterialKind::AbstractWaves(w) if w.intensity == 0.0) => continue,
                 (
                     DrawCommand::Backdrop {
                         shape,

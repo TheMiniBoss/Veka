@@ -1902,7 +1902,7 @@ impl Painter {
                                     k.fold_light.max(0.0),
                                     if k.edge_refraction != 0.0 { 1.0 } else { 0.0 },
                                     k.edge_light.max(0.0),
-                                    w.legible.clamp(0.0, 1.0),
+                                    w.legible.clamp(0.0, 2.0),
                                 ],
                                 radii: [0.0; 4],
                                 kind: [0.0; 4],

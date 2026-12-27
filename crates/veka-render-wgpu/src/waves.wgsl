@@ -191,13 +191,19 @@ fn w_soft_limit(v: f32, most: f32) -> f32 {
 // contrast of 4.5 at least.
 const W_MOST_LIGHT: f32 = 0.15;
 const W_MOST_DARK: f32 = 0.72;
+// The same behind a faint text, such as the placeholder of a field.
+const W_MOST_LIGHT_FAINT: f32 = 0.07;
+const W_MOST_DARK_FAINT: f32 = 0.48;
 
-// `col` (encoded sRGB) kept dark enough, or in light mode light enough, for text on it. Its hue stays.
-fn w_legible(col: vec3f, light_mode: f32) -> vec3f {
+// `col` (encoded sRGB) kept dark enough, or in light mode light enough, for text on it. Its hue stays. `faint`: 1 when
+// that text is a faint one.
+fn w_legible(col: vec3f, light_mode: f32, faint: f32) -> vec3f {
+    let most_light = mix(W_MOST_LIGHT, W_MOST_LIGHT_FAINT, faint);
+    let most_dark = mix(W_MOST_DARK, W_MOST_DARK_FAINT, faint);
     let c = srgb_decode(clamp(col, vec3f(0.0), vec3f(1.0)));
     let l = dot(c, vec3f(0.2126, 0.7152, 0.0722));
-    let darker = c * (w_soft_limit(l, W_MOST_LIGHT) / max(l, 1e-4));
-    let lighter = 1.0 - (1.0 - c) * (w_soft_limit(1.0 - l, W_MOST_DARK) / max(1.0 - l, 1e-4));
+    let darker = c * (w_soft_limit(l, most_light) / max(l, 1e-4));
+    let lighter = 1.0 - (1.0 - c) * (w_soft_limit(1.0 - l, most_dark) / max(1.0 - l, 1e-4));
     return srgb_encode(mix(darker, lighter, light_mode));
 }
 
@@ -344,7 +350,7 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
     col += rim * k_paint.x * (vec3f(0.11) + tint * chroma * 0.15) * highlight;
     col += mix(vec3f(0.6), tint, chroma) * fiber * 0.03;
     if (k_fold.w > 0.0) {
-        col = mix(col, w_legible(col, light_mode), k_fold.w);
+        col = mix(col, w_legible(col, light_mode, clamp(k_fold.w - 1.0, 0.0, 1.0)), min(k_fold.w, 1.0));
     }
     if (k_fold.z > 0.0) {
         // The light on the edge: one even line, brighter at the top and never broken along the sides. A darker
