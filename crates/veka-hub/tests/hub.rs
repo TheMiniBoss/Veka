@@ -1733,3 +1733,43 @@ fn a_developer_tool_is_removed_with_its_switch() {
     click_text(&mut s, "Remove");
     assert!(Store::of(&f.data, Part::Cli).list().is_empty());
 }
+
+/// The edge of a card bends what is beside it: a title right above must not show there as colored dashes.
+#[test]
+fn a_title_above_a_card_does_not_show_in_its_edge() {
+    let Ok(gpu) = veka_render_wgpu::Gpu::headless() else {
+        return;
+    };
+    let program = Program::new(
+        r#"
+view App {
+    VStack(alignment: .leading, spacing: .small) {
+        Text("Add-ons and plugins gpgpgp").font(.headline)
+        GroupBox { Text(" ").frame(width: 260, height: 90) }
+    }
+    .padding(.xl)
+}
+"#,
+    );
+    assert!(program.errors().is_empty(), "{:?}", program.errors());
+    let mut s = Surface::new(program.view("App"));
+    s.resize(Size::new(360.0, 220.0), 2.0);
+    s.frame();
+    s.frame();
+    let card = s.rects_of("GroupBox")[0];
+    let frame = veka_render_wgpu::FrameInfo {
+        width: 720,
+        height: 440,
+        scale: 2.0,
+    };
+    let bytes = veka_render_wgpu::render_to_rgba(&gpu, s.draw_list(), frame);
+    let mut most = 0;
+    for y in (card.y() * 2.0) as usize..(card.y() * 2.0) as usize + 12 {
+        for x in ((card.x() + 20.0) * 2.0) as usize..((card.max_x() - 20.0) * 2.0) as usize {
+            let p = &bytes[(y * 720 + x) * 4..][..3];
+            most = most.max(p.iter().max().unwrap() - p.iter().min().unwrap());
+        }
+    }
+    // The window and the matter are grays, a little blue at most.
+    assert!(most < 24, "a color {most} strong in the edge of the card");
+}
