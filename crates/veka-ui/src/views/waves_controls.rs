@@ -33,8 +33,9 @@ pub(crate) fn control_matter(env: &Environment) -> AbstractWaves {
         .refraction(3.5)
         .dispersion(2.4);
     w.tuning.fiber_height = 0.05;
-    // Clear: its folds show by what they bend more than by themselves.
-    w.tuning.fold_light = 0.25;
+    // Clear: no gray over what is behind, and folds that show by what they bend more than by themselves.
+    w.tuning.veil = 0.0;
+    w.tuning.fold_light = 0.5;
     with_accent(env, w)
 }
 
@@ -47,13 +48,15 @@ pub(crate) fn over_matter(env: &Environment) -> AbstractWaves {
     let w = AbstractWaves {
         amplitude: waves.amplitude,
         wave_size: waves.wave_size,
-        refraction: waves.refraction,
+        // Under the blur, a gentler bend would not be seen.
+        refraction: waves.refraction * 2.2,
         dispersion: waves.dispersion,
         intensity: 0.45,
         highlight: 0.6,
         light_boost: 1.0,
         tuning: veka_graphics::WavesTuning {
             fold_light: 0.0,
+            veil: 0.02,
             edge_refraction: panel.tuning.edge_refraction,
             ..waves.tuning
         },
@@ -276,9 +279,9 @@ pub(crate) fn light_fill(env: &Environment) -> bool {
 fn edge(cx: &mut PaintCx<'_>, shape: Shape, r: Rect, hover: f32) {
     let env = cx.env().clone();
     let fg = env.color(&Paint::from(Token::Foreground));
-    // On a light window the matter adds nothing dark: the tone and the edge are stronger there.
+    // On a light window the matter adds nothing dark: a little tone and a stronger edge show the button there.
     let light = env.color_scheme == veka_colora::ColorScheme::Light;
-    let (tone, line) = if light { (0.12, 0.22) } else { (0.035, 0.1) };
+    let (tone, line) = if light { (0.03, 0.16) } else { (0.0, 0.08) };
     cx.list()
         .fill(shape, r, fg.with_alpha(fg.a * (tone + 0.035 * hover)));
     cx.list().stroke(shape, r, fg.with_alpha(fg.a * line), 1.0);
@@ -545,14 +548,14 @@ fn morph_look(
     // Denser in dark mode, where what is behind shows more.
     let dense = match env.color_scheme {
         veka_colora::ColorScheme::Dark => 1.25,
-        veka_colora::ColorScheme::Light => 0.93,
+        veka_colora::ColorScheme::Light => 0.4,
     };
     let veil = if super::material::no_transparency(env) {
         veil.with_alpha(1.0)
     } else {
         based(veil.with_alpha(veil.a * dense), &tu)
     };
-    let mut menu = tuned(over_matter(env).blur(10.0), &tu);
+    let mut menu = tuned(over_matter(env).blur(5.0), &tu);
     if kind == ControlKind::Sheet {
         // Bent or lit at the edge, the dimmed window draws a second frame inside the sheet.
         menu.tuning.edge_refraction = 0.0;
@@ -983,6 +986,8 @@ pub(crate) fn drop_body(cx: &mut PaintCx<'_>, shape: Shape, r: Rect, opacity: f3
     let veil = cx.env().color(&Paint::from(Token::WindowBackground));
     let dense = if super::material::no_transparency(cx.env()) {
         1.0
+    } else if cx.env().color_scheme == veka_colora::ColorScheme::Light {
+        0.1
     } else {
         0.25
     };
@@ -1141,7 +1146,7 @@ mod tests {
             ] {
                 let (veil, w, _) = morph_look(&env, kind, None);
                 assert!(veil.a <= most, "{kind:?} {scheme:?} {}", veil.a);
-                assert_eq!(w.refraction, AbstractWaves::default().refraction);
+                assert!(w.refraction >= AbstractWaves::default().refraction);
                 assert_eq!((w.legible, panel.legible), (1.0, 1.0));
                 // Seen by what they bend: folds seen by themselves are a mess under the rows.
                 assert_eq!(w.tuning.fold_light, 0.0);
