@@ -33,8 +33,9 @@ pub(crate) fn control_matter(env: &Environment) -> AbstractWaves {
         .refraction(3.5)
         .dispersion(2.4);
     w.tuning.fiber_height = 0.05;
-    // Clear: its folds show by what they bend more than by themselves.
-    w.tuning.fold_light = 0.25;
+    // Clear: no gray over what is behind, and folds that show by what they bend more than by themselves.
+    w.tuning.veil = 0.0;
+    w.tuning.fold_light = 0.5;
     with_accent(env, w)
 }
 
@@ -47,13 +48,15 @@ pub(crate) fn over_matter(env: &Environment) -> AbstractWaves {
     let w = AbstractWaves {
         amplitude: waves.amplitude,
         wave_size: waves.wave_size,
-        refraction: waves.refraction,
+        // Under the blur, a gentler bend would not be seen.
+        refraction: waves.refraction * 2.2,
         dispersion: waves.dispersion,
         intensity: 0.45,
         highlight: 0.6,
         light_boost: 1.0,
         tuning: veka_graphics::WavesTuning {
             fold_light: 0.0,
+            veil: 0.02,
             edge_refraction: panel.tuning.edge_refraction,
             ..waves.tuning
         },
@@ -276,9 +279,9 @@ pub(crate) fn light_fill(env: &Environment) -> bool {
 fn edge(cx: &mut PaintCx<'_>, shape: Shape, r: Rect, hover: f32) {
     let env = cx.env().clone();
     let fg = env.color(&Paint::from(Token::Foreground));
-    // On a light window the matter adds nothing dark: the tone and the edge are stronger there.
+    // On a light window the matter adds nothing dark: a little tone and a stronger edge show the button there.
     let light = env.color_scheme == veka_colora::ColorScheme::Light;
-    let (tone, line) = if light { (0.12, 0.22) } else { (0.035, 0.1) };
+    let (tone, line) = if light { (0.03, 0.16) } else { (0.0, 0.08) };
     cx.list()
         .fill(shape, r, fg.with_alpha(fg.a * (tone + 0.035 * hover)));
     cx.list().stroke(shape, r, fg.with_alpha(fg.a * line), 1.0);
@@ -545,14 +548,14 @@ fn morph_look(
     // Denser in dark mode, where what is behind shows more.
     let dense = match env.color_scheme {
         veka_colora::ColorScheme::Dark => 1.25,
-        veka_colora::ColorScheme::Light => 0.93,
+        veka_colora::ColorScheme::Light => 0.4,
     };
     let veil = if super::material::no_transparency(env) {
         veil.with_alpha(1.0)
     } else {
         based(veil.with_alpha(veil.a * dense), &tu)
     };
-    let mut menu = tuned(over_matter(env).blur(10.0), &tu);
+    let mut menu = tuned(over_matter(env).blur(3.0), &tu);
     if kind == ControlKind::Sheet {
         // Bent or lit at the edge, the dimmed window draws a second frame inside the sheet.
         menu.tuning.edge_refraction = 0.0;
@@ -608,12 +611,12 @@ pub(crate) const MENU_RADIUS: f32 = super::corners::MEDIUM;
 /// (see [`super::morph`]) and the rows come once it is mostly there. `highlight`: the row under the
 /// pointer or the arrows, a soft pill.
 pub(crate) fn menu(cx: &mut PaintCx<'_>, rect: Rect, highlight: Option<Rect>) {
-    surface(cx, ControlKind::Menu, rect, MENU_RADIUS, highlight);
+    surface(cx, ControlKind::Menu, rect, MENU_RADIUS, highlight, 1.0);
 }
 
 /// A popover in Abstract Waves: as a menu (see [`menu`]), with the popovers' tuning.
 pub(crate) fn popover(cx: &mut PaintCx<'_>, rect: Rect) {
-    surface(cx, ControlKind::Popover, rect, MENU_RADIUS, None);
+    surface(cx, ControlKind::Popover, rect, MENU_RADIUS, None, 1.0);
 }
 
 /// Where the surface is between its control and its place `to`: a menu or a popover opens where its control is; a
@@ -631,8 +634,16 @@ fn carried(kind: ControlKind, to: Rect, r: Rect) -> Option<veka_foundation::Tran
     (kind == ControlKind::Sheet && r != to).then(|| super::zoom::fit(to, r))
 }
 
-/// A surface over the window (a menu, a popover, a sheet) with corners of `to_radius`: see [`menu`].
-fn surface(cx: &mut PaintCx<'_>, kind: ControlKind, rect: Rect, to_radius: f32, highlight: Option<Rect>) {
+/// A surface over the window (a menu, a popover, a sheet) with corners of `to_radius`: see [`menu`]. `softer`: a factor
+/// of its blur.
+fn surface(
+    cx: &mut PaintCx<'_>,
+    kind: ControlKind,
+    rect: Rect,
+    to_radius: f32,
+    highlight: Option<Rect>,
+    softer: f32,
+) {
     use veka_graphics::{CornerRadii, DrawCommand};
     let env = cx.env().clone();
     let time = cx.list().waves.time;
@@ -657,7 +668,8 @@ fn surface(cx: &mut PaintCx<'_>, kind: ControlKind, rect: Rect, to_radius: f32, 
         cx.list().push(DrawCommand::PushLayer { opacity: alpha });
     }
     let shape = Shape::RoundedRectangle(CornerRadii::all(radius));
-    let (veil, w, shadow) = morph_look(&env, kind, morph.as_ref());
+    let (veil, mut w, shadow) = morph_look(&env, kind, morph.as_ref());
+    w.blur *= softer;
     soft_shadow(cx.list(), r, radius, 12.0, shadow);
     cx.list().fill(shape, r, veil);
     paint_matter(cx, shape, r, &w);
@@ -702,12 +714,12 @@ fn surface(cx: &mut PaintCx<'_>, kind: ControlKind, rect: Rect, to_radius: f32, 
 /// as `layer` (the menu's node) last drew them, which fade first. `m.progress` goes from 1 (the menu, at
 /// `menu`) to 0 (the control).
 pub(crate) fn menu_ghost(cx: &mut PaintCx<'_>, m: &super::morph::MorphFrame, layer: NodeId, menu: Rect) {
-    ghost(cx, ControlKind::Menu, m, layer, menu, MENU_RADIUS);
+    ghost(cx, ControlKind::Menu, m, layer, menu, MENU_RADIUS, 1.0);
 }
 
 /// A popover that was closed, shrinking back into its view: see [`menu_ghost`].
 pub(crate) fn popover_ghost(cx: &mut PaintCx<'_>, m: &super::morph::MorphFrame, layer: NodeId, rect: Rect) {
-    ghost(cx, ControlKind::Popover, m, layer, rect, MENU_RADIUS);
+    ghost(cx, ControlKind::Popover, m, layer, rect, MENU_RADIUS, 1.0);
 }
 
 /// A surface that was closed (a menu, a popover, a sheet) shrinking back: see [`menu_ghost`].
@@ -718,6 +730,7 @@ fn ghost(
     layer: NodeId,
     menu: Rect,
     to_radius: f32,
+    softer: f32,
 ) {
     use veka_graphics::{CornerRadii, DrawCommand};
     if m.progress <= 0.0 || menu.width() <= 0.0 {
@@ -738,7 +751,8 @@ fn ghost(
         cx.list().push(DrawCommand::PushLayer { opacity: alpha });
     }
     let shape = Shape::RoundedRectangle(CornerRadii::all(radius));
-    let (veil, w, _) = morph_look(&env, kind, Some(m));
+    let (veil, mut w, _) = morph_look(&env, kind, Some(m));
+    w.blur *= softer;
     cx.list().fill(shape, r, veil);
     paint_matter(cx, shape, r, &w.interactive(false));
     let content = if m.fade_only {
@@ -969,13 +983,26 @@ pub(crate) const SHEET_RADIUS: f32 = super::corners::LARGE;
 
 /// A sheet in Abstract Waves: the window dims, and the sheet, a surface of matter over the window's
 /// color, grows out of the view that presented it (see [`super::morph`]); its content comes once it is
-/// mostly there. `window`: the dimmed rectangle; `panel`: the sheet's.
-pub(crate) fn sheet(cx: &mut PaintCx<'_>, window: Rect, panel: Rect) {
+/// mostly there. `window`: the dimmed rectangle; `panel`: the sheet's; `alert`: it is an alert or a confirmation.
+pub(crate) fn sheet(cx: &mut PaintCx<'_>, window: Rect, panel: Rect, alert: bool) {
     let time = cx.list().waves.time;
     let dim = super::morph::frame_for(cx.node, time).map_or(1.0, |m| m.progress.clamp(0.0, 1.0));
     cx.list()
         .fill(Shape::Rectangle, window, Color::Black.with_alpha(0.3 * dim));
-    surface(cx, ControlKind::Sheet, panel, SHEET_RADIUS, None);
+    surface(
+        cx,
+        ControlKind::Sheet,
+        panel,
+        SHEET_RADIUS,
+        None,
+        sheet_blur(alert),
+    );
+}
+
+/// How much more a sheet blurs what is behind: an alert more than another, since it opens over anything and its short
+/// message must read at once, without letters behind it.
+fn sheet_blur(alert: bool) -> f32 {
+    if alert { 1.8 } else { 1.0 }
 }
 
 /// The body of a drop that turns into a panel: a soft shadow and a thin veil of the window's color under its matter.
@@ -983,6 +1010,8 @@ pub(crate) fn drop_body(cx: &mut PaintCx<'_>, shape: Shape, r: Rect, opacity: f3
     let veil = cx.env().color(&Paint::from(Token::WindowBackground));
     let dense = if super::material::no_transparency(cx.env()) {
         1.0
+    } else if cx.env().color_scheme == veka_colora::ColorScheme::Light {
+        0.1
     } else {
         0.25
     };
@@ -1017,6 +1046,7 @@ pub(crate) fn sheet_ghost(
     layer: NodeId,
     window: Rect,
     panel: Rect,
+    alert: bool,
 ) {
     if m.progress <= 0.0 || panel.width() <= 0.0 {
         return;
@@ -1026,7 +1056,15 @@ pub(crate) fn sheet_ghost(
         window,
         Color::Black.with_alpha(0.3 * m.progress.clamp(0.0, 1.0)),
     );
-    ghost(cx, ControlKind::Sheet, m, layer, panel, SHEET_RADIUS);
+    ghost(
+        cx,
+        ControlKind::Sheet,
+        m,
+        layer,
+        panel,
+        SHEET_RADIUS,
+        sheet_blur(alert),
+    );
 }
 
 /// The gray of a window's buttons when the window is in the background, or of a disabled button.
@@ -1141,7 +1179,7 @@ mod tests {
             ] {
                 let (veil, w, _) = morph_look(&env, kind, None);
                 assert!(veil.a <= most, "{kind:?} {scheme:?} {}", veil.a);
-                assert_eq!(w.refraction, AbstractWaves::default().refraction);
+                assert!(w.refraction >= AbstractWaves::default().refraction);
                 assert_eq!((w.legible, panel.legible), (1.0, 1.0));
                 // Seen by what they bend: folds seen by themselves are a mess under the rows.
                 assert_eq!(w.tuning.fold_light, 0.0);

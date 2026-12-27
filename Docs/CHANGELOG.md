@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.126.2: Stronger waves
+### Changed
+- The waves of menus, popovers, sheets and floating panels bend what is behind about twice as much, under half the
+  blur. An alert keeps more blur, so that no letters show behind its message.
+- In light mode, what is behind them keeps more of its color.
+- Secondary buttons are clear: no gray tone over what is behind them, only their edge and their waves.
+
 ## 0.126.1: Buttons of alerts stay on one line
 ### Changed
 - The two buttons of an alert no longer wrap their titles: a long one takes the room the other leaves, and when both
