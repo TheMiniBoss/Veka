@@ -2,6 +2,11 @@
 
 Le plus récent en premier.
 
+## 0.126.10: Focused fields read on any picture
+### Changed
+- A text field stays readable while it is edited, on a white picture in dark mode and on a black one in light mode.
+- On a gray sheet in light mode, a field keeps its own tone again and stands out.
+
 ## 0.126.8: Hover through what takes no pointer
 ### Changed
 - `.onHover` and drops reach a view behind another with `.allowsHitTesting(false)`, whatever modifiers are around that one,

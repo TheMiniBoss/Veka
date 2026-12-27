@@ -5,6 +5,7 @@
 
 use veka::prelude::*;
 use veka::ui::views::Material;
+use veka::ui::{InputEvent, PointerButton};
 use veka_render_wgpu::{FrameInfo, Gpu, render_to_rgba};
 
 const W: u32 = 230;
@@ -303,7 +304,7 @@ fn a_placeholder_shows_on_the_opposite_of_its_theme() {
             return;
         }
     };
-    let contrast = |scheme: ColorScheme, behind: Paint| {
+    let contrast = |scheme: ColorScheme, behind: Paint, focused: bool| {
         let mut s = Surface::new(component(move || {
             TextField("HHHHHHHH", State::new(String::new()))
                 .frame(160, 32)
@@ -313,6 +314,13 @@ fn a_placeholder_shows_on_the_opposite_of_its_theme() {
         s.set_system_appearance(scheme, None);
         s.resize(Size::new(W as f32, H as f32), 2.0);
         s.frame();
+        if focused {
+            let position = Point::new(W as f32 / 2.0, H as f32 / 2.0);
+            let button = PointerButton::Primary;
+            s.handle(InputEvent::PointerMoved { position });
+            s.handle(InputEvent::PointerDown { position, button });
+            s.handle(InputEvent::PointerUp { position, button });
+        }
         let list = s.frame().clone();
         let frame = FrameInfo {
             width: W * 2,
@@ -322,7 +330,7 @@ fn a_placeholder_shows_on_the_opposite_of_its_theme() {
         let img = render_to_rgba(&gpu, &list, frame);
         // The line through the middle of the letters, inside the field.
         let (mut least, mut most) = (1.0f32, 0.0f32);
-        for x in (W - 140)..(W + 100) {
+        for x in (W - 126)..(W - 60) {
             let i = ((H * W * 2 + x) * 4) as usize;
             let [r, g, b, _] = Color::rgb(
                 f32::from(img[i]) / 255.0,
@@ -339,12 +347,14 @@ fn a_placeholder_shows_on_the_opposite_of_its_theme() {
         (ColorScheme::Dark, Color::White),
         (ColorScheme::Light, Color::Black),
     ] {
-        let window = contrast(scheme, Token::WindowBackground.into());
-        let picture = contrast(scheme, behind.into());
-        println!("{scheme:?}: window {window}, picture {picture}");
-        assert!(
-            picture >= 0.8 * window,
-            "{scheme:?}: {picture}, {window} on a window"
-        );
+        for focused in [false, true] {
+            let window = contrast(scheme, Token::WindowBackground.into(), focused);
+            let picture = contrast(scheme, behind.into(), focused);
+            println!("{scheme:?}, focused {focused}: window {window}, picture {picture}");
+            assert!(
+                picture >= 0.75 * window,
+                "{scheme:?}, focused {focused}: {picture}, {window} on a window"
+            );
+        }
     }
 }

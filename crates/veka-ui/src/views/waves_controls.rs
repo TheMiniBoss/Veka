@@ -909,7 +909,13 @@ pub(crate) fn field(cx: &mut PaintCx<'_>, rect: Rect, focused: bool, ring: f32, 
     let radius = field_radius(&env, rect);
     let shape = Shape::RoundedRectangle(CornerRadii::all(radius));
     let fill = themed.unwrap_or_else(|| based(track_fill(&env), &tu));
+    // A theme's color is kept as it is. Without transparency, a matter would be one more flat tone.
+    let limited = themed.is_none() && !super::material::no_transparency(&env);
     if focused {
+        // Under the field's color, so that its waves look the same as on a window.
+        if limited {
+            paint_matter(cx, shape, rect, &text_limit());
+        }
         let mut bg = env.color(&Paint::from(Token::TextFieldBackground));
         if bg.a == 0.0 {
             bg = env.color(&Paint::from(Token::Background));
@@ -932,8 +938,7 @@ pub(crate) fn field(cx: &mut PaintCx<'_>, rect: Rect, focused: bool, ring: f32, 
         paint_matter(cx, shape, rect, &tuned(w, &tu));
     } else {
         cx.list().fill(shape, rect, fill);
-        // A theme's color is kept as it is. Without transparency, a matter would be one more flat tone.
-        if themed.is_none() && !super::material::no_transparency(&env) {
+        if limited {
             paint_matter(cx, shape, rect, &text_limit());
         }
     }
