@@ -1,7 +1,7 @@
 //! The gestures in [`Surface`]: the presses several gestures follow, hover, the wheel and pinches on a
 //! view, geometry changes.
 
-use veka_foundation::{Insets, Point, Rect, ScrollPhase, Vector};
+use veka_foundation::{Insets, Point, Rect, ScrollPhase, Transform2D, Vector};
 
 use super::Surface;
 use crate::primitive::{EventCx, PointerEvent};
@@ -20,6 +20,9 @@ fn downcast<T: 'static>(tree: &Tree, id: NodeId) -> Option<&T> {
 pub(crate) struct Gestures {
     /// The gestures following the press besides `captured`, asked in this order.
     pub(crate) followers: Vec<NodeId>,
+    /// Where the views moved by an `.offset` around them were when pressed: a drag that moves its own view
+    /// keeps the same coordinates until the release.
+    pressed_from: Vec<(NodeId, Transform2D)>,
     /// The views `.on_hover` under the pointer, and where it was.
     hovering: Vec<NodeId>,
     hover_at: Option<Point>,
@@ -32,7 +35,29 @@ pub(crate) struct Gestures {
     watching: bool,
 }
 
+impl Gestures {
+    /// `id` receives a press while the views around it draw it through `t`.
+    pub(crate) fn press_from(&mut self, id: NodeId, t: Transform2D) {
+        self.pressed_from.retain(|(n, _)| *n != id);
+        self.pressed_from.push((id, t));
+    }
+}
+
 impl Surface {
+    /// The point `p` of the window in the coordinates of `id`: those of its press until the release.
+    pub(super) fn pointer_in(&self, id: NodeId, p: Point) -> Point {
+        let follows = self.captured == Some(id) || self.gestures.followers.contains(&id);
+        let pressed = self
+            .gestures
+            .pressed_from
+            .iter()
+            .find(|(n, _)| follows && *n == id);
+        match pressed.and_then(|(_, t)| t.inverse()) {
+            Some(t) => t.apply(p),
+            None => self.tree.local_point(id, p),
+        }
+    }
+
     fn alive(&self, id: NodeId) -> bool {
         self.tree.nodes.get(id).is_some_and(|n| !n.leaving)
     }
@@ -108,6 +133,7 @@ impl Surface {
     /// The press at `position`: the view under it, then the gestures around that follow it too.
     pub(super) fn press(&mut self, hit: Option<NodeId>, position: Point, actions: &mut Vec<crate::Action>) {
         self.gestures.followers.clear();
+        self.gestures.pressed_from.clear();
         let Some(hit) = self.through_content_shape(hit, position) else {
             return;
         };
@@ -163,6 +189,7 @@ impl Surface {
         actions: &mut Vec<crate::Action>,
     ) -> bool {
         self.gestures.followers.clear();
+        self.gestures.pressed_from.clear();
         let Some(hit) = hit.or_else(|| self.deepest_at(position)) else {
             return false;
         };
@@ -218,6 +245,7 @@ impl Surface {
         if up {
             self.captured = None;
             self.gestures.followers.clear();
+            self.gestures.pressed_from.clear();
             self.button = crate::PointerButton::Primary;
         }
     }
@@ -267,25 +295,35 @@ impl Surface {
     /// The views `.on_hover` under `p` (the deepest view there and its parents, outside what does not
     /// take the pointer).
     fn hover_chain(&self, p: Point) -> Vec<NodeId> {
-        fn walk(tree: &Tree, id: NodeId, p: Point, out: &mut Vec<NodeId>) -> bool {
+        fn walk(tree: &Tree, id: NodeId, p: Point, window: Point, out: &mut Vec<NodeId>) -> bool {
             let node = &tree.nodes[id];
-            if !node.rect.contains(p) || downcast::<HitTestingPrim>(tree, id).is_some_and(|h| !h.allows) {
+            // Views moved out of their parent are found too, as for a click.
+            let here = node.rect.contains(p);
+            if (!here && node.prim.clips_hits())
+                || downcast::<HitTestingPrim>(tree, id).is_some_and(|h| !h.allows)
+            {
                 return false;
             }
-            if downcast::<HoverPrim>(tree, id).is_some() {
+            if here && downcast::<HoverPrim>(tree, id).is_some() {
                 out.push(id);
             }
             for c in tree.live_children_top_first(id) {
                 let mark = out.len();
-                if walk(tree, c, p, out) {
+                // A layer is over the window, whatever moves the views around it.
+                let at = if tree.nodes[c].prim.is_overlay() {
+                    window
+                } else {
+                    tree.content_point(id, p)
+                };
+                if walk(tree, c, at, window, out) {
                     return true;
                 }
                 out.truncate(mark);
             }
-            true
+            here
         }
         let mut out = Vec::new();
-        walk(&self.tree, self.root, p, &mut out);
+        walk(&self.tree, self.root, p, p, &mut out);
         out
     }
 
@@ -314,6 +352,7 @@ impl Surface {
             if (entered || moved)
                 && let Some(h) = downcast::<HoverPrim>(&self.tree, *id)
             {
+                let p = p.map(|p| self.tree.local_point(*id, p));
                 actions.extend(h.hover(self.tree.nodes[*id].rect, p, entered));
             }
         }
@@ -330,6 +369,7 @@ impl Surface {
     ) -> Option<NodeId> {
         for &id in chain {
             if let Some(w) = downcast::<ScrollWheelPrim>(&self.tree, id) {
+                let position = self.tree.local_point(id, position);
                 actions.push(w.wheel(self.tree.nodes[id].rect, position, delta, phase, self.modifiers));
                 return Some(id);
             }
@@ -360,6 +400,7 @@ impl Surface {
             self.gestures.magnify_latch = None;
             return;
         };
+        let position = self.tree.local_point(id, position);
         let node = &mut self.tree.nodes[id];
         let rect = node.rect;
         let local = Point::new(position.x - rect.x(), position.y - rect.y());

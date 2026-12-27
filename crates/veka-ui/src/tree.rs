@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use slotmap::{SlotMap, new_key_type};
-use veka_foundation::{Rect, Size, Transform2D};
+use veka_foundation::{Point, Rect, Size, Transform2D};
 use veka_graphics::{DrawCommand, DrawList};
 use veka_text::TextSystem;
 
@@ -600,6 +600,78 @@ pub(crate) fn paint_above(cx: &mut PaintCx<'_>, f: impl FnOnce(&mut PaintCx<'_>)
 pub(crate) fn drain_above(tree: &Tree, list: &mut DrawList) {
     for own in tree.above.take() {
         list.append(&own);
+    }
+}
+
+impl Tree {
+    /// Whether `id` moves what is in it when it draws it (`.offset`).
+    pub fn moves_content(&self, id: NodeId) -> bool {
+        let node = &self.nodes[id];
+        node.shown().content_transform(node.rect).is_some()
+    }
+
+    /// The point `p`, in the coordinates of `id`, in those of its content (the same unless it moves it).
+    /// Content shrunk to nothing is nowhere.
+    pub fn content_point(&self, id: NodeId, p: Point) -> Point {
+        let node = &self.nodes[id];
+        match node.shown().content_transform(node.rect) {
+            Some(t) => match t.inverse() {
+                Some(t) => t.apply(p),
+                None => Point::new(f32::NEG_INFINITY, f32::NEG_INFINITY),
+            },
+            None => p,
+        }
+    }
+
+    /// From the coordinates of `id` (those of its `rect`) to the window's: what the views around it move. A
+    /// layer (a menu, a popover) is drawn over the window, moved by none of them.
+    pub fn to_window(&self, id: NodeId) -> Transform2D {
+        let mut out = Transform2D::IDENTITY;
+        let mut at = id;
+        while !self.nodes[at].prim.is_overlay()
+            && let Some(up) = self.nodes[at].parent
+        {
+            let node = &self.nodes[up];
+            if let Some(t) = node.shown().content_transform(node.rect) {
+                out = out.then(&t);
+            }
+            at = up;
+        }
+        out
+    }
+
+    /// Where `id` shows in the window: its `rect`, moved by the views around it.
+    pub fn window_rect(&self, id: NodeId) -> Rect {
+        let (r, t) = (self.nodes[id].rect, self.to_window(id));
+        if t == Transform2D::IDENTITY {
+            return r;
+        }
+        let corners = [
+            Point::new(r.x(), r.y()),
+            Point::new(r.max_x(), r.y()),
+            Point::new(r.x(), r.max_y()),
+            Point::new(r.max_x(), r.max_y()),
+        ]
+        .map(|p| t.apply(p));
+        let min = corners
+            .iter()
+            .fold(corners[0], |a, p| Point::new(a.x.min(p.x), a.y.min(p.y)));
+        let max = corners
+            .iter()
+            .fold(corners[0], |a, p| Point::new(a.x.max(p.x), a.y.max(p.y)));
+        Rect::new(min.x, min.y, max.x - min.x, max.y - min.y)
+    }
+
+    /// The point `p` of the window in the coordinates of `id`.
+    pub fn local_point(&self, id: NodeId, p: Point) -> Point {
+        let t = self.to_window(id);
+        if t == Transform2D::IDENTITY {
+            return p;
+        }
+        match t.inverse() {
+            Some(t) => t.apply(p),
+            None => Point::new(f32::NEG_INFINITY, f32::NEG_INFINITY),
+        }
     }
 }
 

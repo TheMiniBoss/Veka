@@ -297,6 +297,8 @@ fn update_from_the_editor_shows_progress_without_choices() {
         "{:?}",
         s.texts()
     );
+    // The panel has slid to its place: until then, its buttons are where they show.
+    s.frame_at(Instant::from_nanos(2_100_000_000));
     click(&mut s, "Retry");
     assert!(retried.get());
 }

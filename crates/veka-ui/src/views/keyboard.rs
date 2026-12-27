@@ -45,7 +45,43 @@ impl Primitive for Focusable {
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         cx.paint_children();
         if cx.shows_focus() {
-            paint_focus_ring(cx, rect);
+            match shape_radius(cx, rect) {
+                Some(radius) => ring(cx, rect, radius),
+                None => paint_focus_ring(cx, rect),
+            }
+        }
+    }
+}
+
+/// The radius of the corners of the shape the view is made of, alone in its place (`Capsule().focusable()`,
+/// or a `.contentShape`), modifiers aside. `None`: it has no shape of its own.
+fn shape_radius(cx: &PaintCx<'_>, rect: Rect) -> Option<f32> {
+    let half = rect.width().min(rect.height()) * 0.5;
+    let of = |shape: Shape| match shape {
+        Shape::Rectangle => None,
+        Shape::Capsule | Shape::Circle | Shape::Ellipse => Some(half),
+        Shape::RoundedRectangle(r) => Some(r.top_left.min(half)),
+    };
+    let mut at = cx.node;
+    loop {
+        let node = &cx.tree.nodes[at];
+        if node.rect.size != cx.tree.nodes[cx.node].rect.size {
+            return None;
+        }
+        let prim = node.prim.as_ref() as &dyn std::any::Any;
+        if let Some(s) = prim.downcast_ref::<super::ShapePrim>() {
+            return match s.radius {
+                Some(r) => Some(r.radius(cx, at, node.rect).min(half)),
+                None => of(s.shape),
+            };
+        }
+        if let Some(s) = prim.downcast_ref::<super::ContentShapePrim>() {
+            return of(s.shape);
+        }
+        let mut kids = cx.tree.live_children_iter(at);
+        match (kids.next(), kids.next()) {
+            (Some(only), None) => at = only,
+            _ => return None,
         }
     }
 }
@@ -61,11 +97,27 @@ pub fn paint_focus_ring(cx: &mut PaintCx<'_>, rect: Rect) {
         super::waves_controls::focus_ring(cx, rect, radius);
         return;
     }
+    ring(cx, rect, 8.0 - OUT);
+}
+
+/// How far the ring is from the view.
+const OUT: f32 = 4.0;
+
+/// The ring around a view whose corners have this radius.
+fn ring(cx: &mut PaintCx<'_>, rect: Rect, radius: f32) {
+    if cx.env().waves_controls() {
+        super::waves_controls::focus_ring(cx, rect, radius);
+        return;
+    }
     let env = cx.env().clone();
     let accent = env.color(&env.accent).with_alpha(0.75);
-    let r = rect.inset(veka_foundation::Insets::all(-4.0));
-    cx.list()
-        .stroke(Shape::RoundedRectangle(CornerRadii::all(8.0)), r, accent, 3.0);
+    let r = rect.inset(veka_foundation::Insets::all(-OUT));
+    cx.list().stroke(
+        Shape::RoundedRectangle(CornerRadii::all(radius + OUT)),
+        r,
+        accent,
+        3.0,
+    );
 }
 
 /// Le primitive de `.focused(…)` : relie le focus du sous-arbre à un état.

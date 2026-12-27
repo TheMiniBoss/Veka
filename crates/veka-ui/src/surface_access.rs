@@ -237,9 +237,8 @@ impl Surface {
         if picker.style == PickerStyle::Segmented {
             let disabled = self.tree.nodes[view].env.disabled;
             for (i, &c) in choices.iter().enumerate() {
-                let node = &self.tree.nodes[c];
                 let mut n = Node::new(Role::RadioButton);
-                n.set_bounds(ak_rect(node.rect));
+                n.set_bounds(ak_rect(self.tree.window_rect(c)));
                 n.set_label(self.access_texts(c).join(" "));
                 let chosen = current == Some(i);
                 n.set_selected(chosen);
@@ -301,7 +300,7 @@ impl Surface {
             None => AccessibilityChildBehavior::Contain,
         };
         let mut n = Node::new(role);
-        n.set_bounds(ak_rect(node.rect));
+        n.set_bounds(ak_rect(self.tree.window_rect(view)));
         let label = mods.label.clone().or(info.label.clone()).or_else(|| {
             (behavior == AccessibilityChildBehavior::Combine)
                 .then(|| self.access_texts(view).join(" "))
@@ -432,7 +431,7 @@ impl Surface {
         let prim = node.prim.clone();
         let req = match (request.action, &request.data) {
             (AkAction::Click, _) => {
-                let p = node.rect.center();
+                let p = self.tree.to_window(id).apply(node.rect.center());
                 let button = crate::PointerButton::Primary;
                 self.handle(crate::InputEvent::PointerMoved { position: p });
                 self.handle(crate::InputEvent::PointerDown { position: p, button });

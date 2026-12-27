@@ -79,6 +79,27 @@ fn un_clic_donne_et_retire_le_focus() {
     assert_eq!(s.focused_rect(), None);
 }
 
+/// The ring has the shape of the view: round around a capsule, close to square around a plain view.
+#[test]
+fn the_focus_ring_follows_the_shape_of_the_view() {
+    let ring = |view: Element| {
+        let mut s = surface(view.focusable());
+        press(&mut s, KeyEquivalent::Tab, Modifiers::NONE);
+        let list = s.draw_list().to_string();
+        list.lines()
+            .find(|l| l.contains("stroke"))
+            .expect("a ring")
+            .to_owned()
+    };
+    let capsule = ring(Capsule().fill(Color::Gray).frame(120, 60).opacity(0.5));
+    let rounded = ring(RoundedRectangle(20.0).fill(Color::Gray).frame(120, 60));
+    let plain = ring(Rectangle().fill(Color::Gray).frame(120, 60));
+    assert!(
+        capsule != rounded && rounded != plain,
+        "{capsule}\n{rounded}\n{plain}"
+    );
+}
+
 /// The ring is for the keyboard: a click gives the focus without it, a key shows it again.
 #[test]
 fn the_focus_ring_waits_for_the_keyboard() {

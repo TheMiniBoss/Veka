@@ -6,6 +6,18 @@ Le plus récent en premier.
 ### Changed
 - Menus, popovers, sheets and floating panels blur what is behind a little more. Their waves stay as strong.
 
+## 0.126.5: Moved views take the pointer where they show
+### Changed
+- A view moved by `.offset`, `.scaleEffect` or `.rotationEffect` takes the pointer, drops and screen readers where it is
+  drawn, as in SwiftUI, no longer at its place before the move. A drag that moves its own view reads steady
+  coordinates until the release.
+- The focus ring of a `.focusable()` view follows its shape: round around a `Capsule`, with the corners of a
+  `RoundedRectangle` or of a `.contentShape`.
+- Library: Orbit Menu answers the mouse (1.0.1). Fireflies and Ink draw without layers, much faster, and what is written
+  on the paper of Ink stays dark in dark mode (1.0.1).
+### Known issues
+- A menu or a popover opened by a moved view still opens beside its place before the move.
+
 ## 0.126.4: Menus read well on every screen
 ### Changed
 - On a screen that is not Retina, menus and popovers no longer let the letters behind them show whole among their own:
