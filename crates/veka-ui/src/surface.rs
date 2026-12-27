@@ -840,12 +840,13 @@ impl Surface {
         // `.cursor_at` takes no pointer: it is found under the view hit (a gesture around a canvas), or
         // under the root when no view takes the pointer there.
         let below = hit.or_else(|| self.open_overlays().is_empty().then_some(self.root));
-        if let Some(c) = below.and_then(|b| self.cursor_below(b, p)) {
+        if let Some(c) = below.and_then(|b| self.cursor_below(b, self.tree.local_point(b, p))) {
             return c;
         }
         let mut at = hit;
         while let Some(id) = at {
             let node = &self.tree.nodes[id];
+            let p = self.tree.local_point(id, p);
             if let Some(c) = node.prim.cursor_at(node.state.as_ref(), node.rect, p) {
                 return c;
             }
@@ -857,10 +858,11 @@ impl Surface {
     /// The cursor a `.cursor_at` inside `id` (or `id` itself) asks for at `p`, the deepest one first.
     fn cursor_below(&self, id: NodeId, p: Point) -> Option<veka_foundation::Cursor> {
         let node = &self.tree.nodes[id];
-        if !node.rect.contains(p) {
+        if !node.rect.contains(p) && !self.tree.moves_content(id) {
             return None;
         }
         if node.prim.hit_children() {
+            let p = self.tree.content_point(id, p);
             for c in self.tree.live_children_top_first(id) {
                 if let Some(cursor) = self.cursor_below(c, p) {
                     return Some(cursor);
@@ -1407,6 +1409,7 @@ impl Surface {
 
     fn inside(&self, id: NodeId, p: Point) -> bool {
         let node = &self.tree.nodes[id];
+        let p = self.pointer_in(id, p);
         node.prim.hit_shape().is_some_and(|s| s.contains(&node.rect, p))
     }
 
@@ -1423,17 +1426,19 @@ impl Surface {
     fn deepest_from(&self, from: NodeId, p: Point) -> Option<NodeId> {
         fn walk(tree: &Tree, id: NodeId, p: Point) -> Option<NodeId> {
             let node = &tree.nodes[id];
-            if !node.rect.contains(p) {
+            let here = node.rect.contains(p);
+            if !here && !tree.moves_content(id) {
                 return None;
             }
+            let at = tree.content_point(id, p);
             for c in tree.live_children_top_first(id) {
-                if let Some(h) = walk(tree, c, p) {
+                if let Some(h) = walk(tree, c, at) {
                     return Some(h);
                 }
             }
-            Some(id)
+            here.then_some(id)
         }
-        walk(&self.tree, from, p)
+        walk(&self.tree, from, self.tree.local_point(from, p))
     }
 
     /// Le nœud le plus haut (dernier dessiné) qui reçoit le pointeur en `p`.
@@ -1447,8 +1452,9 @@ impl Surface {
                 return Some(id);
             }
             if node.prim.hit_children() {
+                let at = tree.content_point(id, p);
                 for c in tree.live_children_top_first(id) {
-                    if let Some(h) = walk(tree, c, p) {
+                    if let Some(h) = walk(tree, c, at) {
                         return Some(h);
                     }
                 }
@@ -1472,7 +1478,7 @@ impl Surface {
                 let mut up = self.tree.nodes[o].parent;
                 while let Some(n) = up {
                     let node = &self.tree.nodes[n];
-                    if node.prim.hit_with_open_layer() && node.rect.contains(p) {
+                    if node.prim.hit_with_open_layer() && node.rect.contains(self.tree.local_point(n, p)) {
                         return Some(n);
                     }
                     up = node.parent;
@@ -1510,6 +1516,23 @@ impl Surface {
     }
 
     fn send(&mut self, id: NodeId, event: PointerEvent, actions: &mut Vec<crate::Action>) -> bool {
+        let event = match event {
+            PointerEvent::Down { position } => {
+                self.gestures.press_from(id, self.tree.to_window(id));
+                PointerEvent::Down {
+                    position: self.pointer_in(id, position),
+                }
+            }
+            PointerEvent::Move { position, inside } => PointerEvent::Move {
+                position: self.pointer_in(id, position),
+                inside,
+            },
+            PointerEvent::Up { position, inside } => PointerEvent::Up {
+                position: self.pointer_in(id, position),
+                inside,
+            },
+            PointerEvent::Leave => PointerEvent::Leave,
+        };
         let focused = self.tree.focused == Some(id);
         let node = &mut self.tree.nodes[id];
         let prim = node.prim.clone();

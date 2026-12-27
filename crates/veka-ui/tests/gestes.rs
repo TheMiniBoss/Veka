@@ -313,3 +313,83 @@ fn la_zone_de_clic() {
     up(&mut s, x, gap);
     assert_eq!(*l.borrow(), ["tap"]);
 }
+
+/// `.offset`, `.scale_effect` and `.rotation_effect`: a view takes the pointer where it is drawn, as SwiftUI.
+#[test]
+fn a_moved_view_takes_the_pointer_where_it_shows() {
+    let l = log();
+    let square = |name: &'static str, l: &Log| {
+        let (tap, hover) = (l.clone(), l.clone());
+        Rectangle()
+            .fill(Color::Gray)
+            .frame(40, 40)
+            .gesture(SpatialTapGesture::new().on_ended(move |_| tap.borrow_mut().push(format!("tap {name}"))))
+            .on_hover(move |i| hover.borrow_mut().push(format!("hover {name} {i}")))
+    };
+    // The window is 400 × 300: each square is in the middle, then moved.
+    let mut s = surface(ZStack![
+        square("offset", &l).offset(100.0, -50.0),
+        square("scaled", &l).scale_effect(0.5).offset(-100.0, 0.0),
+        square("turned", &l).offset(50.0, 0.0).rotation_effect(90.0),
+    ]);
+    let mut tap = |x: f32, y: f32| {
+        l.borrow_mut().clear();
+        moved(&mut s, x, y);
+        down(&mut s, x, y);
+        up(&mut s, x, y);
+        l.borrow_mut().retain(|e| !e.ends_with("false"));
+        l.borrow().join(", ")
+    };
+    assert_eq!(tap(200.0, 150.0), "");
+    assert_eq!(tap(300.0, 100.0), "hover offset true, tap offset");
+    assert_eq!(tap(108.0, 150.0), "hover scaled true, tap scaled");
+    assert_eq!(tap(85.0, 150.0), "");
+    assert_eq!(tap(200.0, 200.0), "hover turned true, tap turned");
+}
+
+/// A drag that moves its own view reads steady coordinates, and a button that moves away under the press
+/// still answers.
+#[test]
+fn a_drag_moves_its_own_view() {
+    let l = log();
+    let out = l.clone();
+    let mut s = surface(component(move || {
+        let x = State::new(0.0_f32);
+        let out = out.clone();
+        Rectangle()
+            .fill(Color::Gray)
+            .frame(40, 40)
+            .gesture(DragGesture::new().minimum_distance(0.0).on_changed(move |v| {
+                out.borrow_mut().push(format!("{:.0}", v.translation.x));
+                x.set(v.translation.x);
+            }))
+            .offset(x.get(), 0.0)
+    }));
+    down(&mut s, 200.0, 150.0);
+    for x in [210.0, 220.0, 230.0] {
+        moved(&mut s, x, 150.0);
+        s.frame();
+    }
+    up(&mut s, 230.0, 150.0);
+    assert_eq!(*l.borrow(), ["0", "10", "20", "30", "30"]);
+}
+
+/// A screen reader finds a moved button where it shows, and presses it there.
+#[test]
+fn a_moved_button_is_pressed_by_a_screen_reader() {
+    use veka_ui::access::accesskit::{Action, ActionRequest, Role, TreeId};
+    let l = log();
+    let tap = l.clone();
+    let mut s = surface(Button("Add", move || tap.borrow_mut().push("add".into())).offset(120.0, 40.0));
+    let place = s.rects_of("Button")[0];
+    let tree = s.accessibility_update();
+    let (id, node) = tree.nodes.iter().find(|(_, n)| n.role() == Role::Button).unwrap();
+    assert_eq!(node.bounds().unwrap().x0, f64::from(place.x() + 120.0));
+    s.perform_accessibility_action(ActionRequest {
+        action: Action::Click,
+        target_tree: TreeId::ROOT,
+        target_node: *id,
+        data: None,
+    });
+    assert_eq!(*l.borrow(), ["add"]);
+}

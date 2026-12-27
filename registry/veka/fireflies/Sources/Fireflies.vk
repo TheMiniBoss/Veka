@@ -136,12 +136,9 @@ view Fireflies {
             let py = y + dy / d * push
             let light = (settled ? 0.78 : 0.45) + 0.22 * sin(t * (1.6 + 1.5 * a) + b * 60)
             let r = min(cell * 1.1, 12) * glowSize * (settled ? 1 : 0.8)
-            ctx.drawLayer(opacity: light) {
-                ctx.drawLayer(opacity: 0.6) {
-                    ctx.fill(Path.circle(x: px, y: py, radius: r), RadialGradient([glow, .clear], r))
-                }
-                ctx.fill(Path.circle(x: px, y: py, radius: r * 0.24), #FFFBE6)
-            }
+            // In steps: each different gradient is prepared once, then kept. No layer: there are a hundred of them.
+            ctx.fill(Path.circle(x: px, y: py, radius: r), RadialGradient([glow.opacity(0.6 * floor(light * 24) / 24), .clear], r))
+            ctx.fill(Path.circle(x: px, y: py, radius: r * 0.24), #FFFBE6.opacity(light))
         }
     }
     .frame(width, height)

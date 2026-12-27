@@ -161,6 +161,13 @@ fn paint_with(cx: &mut PaintCx<'_>, before: DrawCommand, after: DrawCommand) {
     cx.list().push(after);
 }
 
+fn paint_moved(cx: &mut PaintCx<'_>, t: Option<Transform2D>) {
+    match t {
+        Some(t) => paint_with(cx, DrawCommand::PushTransform(t), DrawCommand::PopTransform),
+        None => cx.paint_children(),
+    }
+}
+
 fn around_center(rect: Rect, m: Transform2D) -> Transform2D {
     let c = rect.center();
     Transform2D::translation(-c.x, -c.y)
@@ -212,7 +219,8 @@ impl Primitive for OpacityPrim {
     }
 }
 
-/// Décalage du contenu, en points (sa place dans le layout ne bouge pas).
+/// Décalage du contenu, en points (sa place dans le layout ne bouge pas). The pointer finds it where it is
+/// drawn.
 #[derive(Clone, Debug, PartialEq)]
 pub struct OffsetPrim {
     pub x: f32,
@@ -225,12 +233,12 @@ impl Primitive for OffsetPrim {
         "offset"
     }
 
-    fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
-        if self.x == 0.0 && self.y == 0.0 {
-            return cx.paint_children();
-        }
-        let t = Transform2D::translation(self.x, self.y);
-        paint_with(cx, DrawCommand::PushTransform(t), DrawCommand::PopTransform);
+    fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        paint_moved(cx, self.content_transform(rect));
+    }
+
+    fn content_transform(&self, _rect: Rect) -> Option<Transform2D> {
+        (self.x != 0.0 || self.y != 0.0).then(|| Transform2D::translation(self.x, self.y))
     }
 
     fn animatable(&self, _env: &Environment) -> Option<AnimatableData> {
@@ -260,11 +268,11 @@ impl Primitive for ScaleEffectPrim {
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
-        if self.x == 1.0 && self.y == 1.0 {
-            return cx.paint_children();
-        }
-        let t = around_center(rect, Transform2D::scale(self.x, self.y));
-        paint_with(cx, DrawCommand::PushTransform(t), DrawCommand::PopTransform);
+        paint_moved(cx, self.content_transform(rect));
+    }
+
+    fn content_transform(&self, rect: Rect) -> Option<Transform2D> {
+        (self.x != 1.0 || self.y != 1.0).then(|| around_center(rect, Transform2D::scale(self.x, self.y)))
     }
 
     fn animatable(&self, _env: &Environment) -> Option<AnimatableData> {
@@ -293,11 +301,11 @@ impl Primitive for RotationPrim {
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
-        if self.degrees == 0.0 {
-            return cx.paint_children();
-        }
-        let t = around_center(rect, Transform2D::rotation(self.degrees.to_radians()));
-        paint_with(cx, DrawCommand::PushTransform(t), DrawCommand::PopTransform);
+        paint_moved(cx, self.content_transform(rect));
+    }
+
+    fn content_transform(&self, rect: Rect) -> Option<Transform2D> {
+        (self.degrees != 0.0).then(|| around_center(rect, Transform2D::rotation(self.degrees.to_radians())))
     }
 
     fn animatable(&self, _env: &Environment) -> Option<AnimatableData> {
