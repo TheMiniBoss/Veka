@@ -381,7 +381,7 @@ fn the_smallest_window_holds_the_inspector() {
     let mac = EDITOR_VK.replace("if model == \"macos\" {", "if true {");
     assert_ne!(mac, EDITOR_VK);
     let src = "view App {\n    VStack {\n        Text(\"first\")\n        Image(systemName: \"star\")\n    }\n    .padding(16)\n}\n";
-    let (project, _, mut s) = design_project_in(&mac, "smallest", src, &[]);
+    let (project, _, mut s) = design_project_in(&mac, "WWWWWWWW smallest", src, &[]);
     veka::ui::UserDefaults::standard().set("editorLanguage", &"fr".to_string());
     let mut clock = 0;
     for (width, code) in [(1280., false), (800., false), (760., false), (760., true)] {
@@ -399,18 +399,21 @@ fn the_smallest_window_holds_the_inspector() {
         dump(&s, &format!("smallest-{width}-{code}"));
         // The toolbar is as wide as the window, and its warning is whole.
         let bar = s.rects_of("OverflowStack")[0];
-        assert!(bar.x() >= 0.0 && bar.max_x() <= width, "{width} {code}: {bar:?}");
+        assert!(
+            bar.x() >= 8.0 && bar.max_x() <= width - 8.0,
+            "{width} {code}: {bar:?}"
+        );
         let warning = if width < 860. { "1" } else { "1 avertissement" };
         assert!(s.texts().iter().any(|t| t == warning), "{width} {code}");
         let panels = s.rects_of("Panel");
         assert!(
-            panels.iter().all(|p| p.x() >= 0.0 && p.max_x() <= width),
+            panels.iter().all(|p| p.x() >= 8.0 && p.max_x() <= width),
             "{width} {code}: {panels:?}"
         );
         // Nor does the name of the project go under Run.
         let menu = s.rects_of("Picker")[0];
         let run = button(&s, "Lancer");
-        assert!(menu.max_x() <= run.x(), "{width} {code}: {menu:?} {run:?}");
+        assert!(menu.max_x() + 4.0 <= run.x(), "{width} {code}: {menu:?} {run:?}");
         let window = s.rects_of("windowPreview")[0];
         assert!(window.max_x() <= width, "{width} {code}: {window:?}");
         // The canvas doesn't cover the edge of the navigator.

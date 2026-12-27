@@ -285,3 +285,24 @@ fn the_fields_of_a_color_picker_show_their_whole_value() {
         }
     }
 }
+
+/// A menu on one line gives up room: its title is cut, and the button stays in the width it is given. Otherwise
+/// it keeps its whole title.
+#[test]
+fn a_menu_on_one_line_cuts_its_title() {
+    let width = |limit: bool| {
+        let mut s = Surface::new(component(move || {
+            let menu = Menu(
+                "A very long name for the title of a menu",
+                vec![Button("One", || {})],
+            );
+            let menu = if limit { menu.line_limit(1) } else { menu };
+            menu.frame(120.0, 32.0)
+        }));
+        s.resize(Size::new(600.0, 200.0), 1.0);
+        s.frame();
+        s.rects_of("Picker")[0].width()
+    };
+    assert_eq!(width(true), 120.0);
+    assert!(width(false) > 200.0);
+}

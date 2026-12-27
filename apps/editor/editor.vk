@@ -656,7 +656,7 @@ view Editor {
     let insertOwner = selected.name == "" ? (outline.count > 0 ? outline.first.view : "") : selected.view
     // In a small window the toolbar gives up words, so that it is never wider than the window.
     let narrow = barWidth < 860
-    let statusWidth = narrow ? 160 : 220
+    let statusWidth = narrow ? 148 : 220
     let statusRoom = max(statusWidth, runX - statusX - 16)
     let previewSizeText = previewSize.count == 2 ? "\(previewSize[0]) × \(previewSize[1])" : ""
     let review = isSource ? designCheck(file, code, autocomplete ? selection : [], wrapLines ? viewportWidth : 0, scrollY, viewportHeight, suggestForce) : { issues: [], ranges: [], error: "" }
@@ -781,7 +781,7 @@ view Editor {
                 .matchedTransitionSource(id: "navigator")
                 .overflowPriority(.never)
                 VStack(alignment: .leading, spacing: 0) {
-                    Menu(narrow && name.count > 18 ? name.prefix(17) + "…" : name) {
+                    Menu(name) {
                         Button("All projects") {
                             let said = openHub()
                             if said != "" {
@@ -803,6 +803,8 @@ view Editor {
                         Button("Veka \(appVersion())") {}
                             .disabled(true)
                     }
+                    // A long name is cut before Run.
+                    .lineLimit(1)
                     .buttonStyle(.borderless)
                     .tint(.Foreground)
                     HStack(spacing: .xs) {

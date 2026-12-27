@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.125.6: A long project name stays clear of Run
+### Added
+- A `Menu` with `.lineLimit(1)` cuts its title when it is short of room, instead of passing over what is beside it.
+### Changed
+- Editor: in Code too, a long project name is cut before Run in a small window, whatever its letters.
+
 ## 0.125.5: The editor fits its smallest window
 ### Added
 - `.vk`: `prefix(n)` gives the first characters of a text (`name.prefix(12)`).

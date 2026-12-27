@@ -1693,6 +1693,16 @@ impl PickerPrim {
         self.indicator && !choice.is_some_and(|&c| super::button::is_icon(tree, c))
     }
 
+    /// A menu button on one line (`line_limit(1)`) gives up room: its title is cut in `width`.
+    fn cut(&self, cx: &LayoutCx<'_>, control: Size, width: Option<f32>) -> Size {
+        match width {
+            Some(w) if self.style == PickerStyle::Menu && cx.env().text.max_lines == Some(1) => {
+                Size::new(control.width.min(w.max(control.height)), control.height)
+            }
+            _ => control,
+        }
+    }
+
     fn segment_at(st: &PickerState, p: Point) -> Option<usize> {
         if st.count == 0 || !st.bar.contains(p) || st.segment <= 0.0 {
             return None;
@@ -1786,6 +1796,7 @@ impl Primitive for PickerPrim {
         let ch = cx.children();
         let choices = &ch[1..ch.len().saturating_sub(2).max(1)];
         let control = self.control_size(cx, choices);
+        let control = self.cut(cx, control, p.width);
         labeled_size(cx, p, control)
     }
 
@@ -1798,7 +1809,8 @@ impl Primitive for PickerPrim {
         let choices: Vec<_> = ch[1..ch.len() - 2].to_vec();
         let n = choices.len();
         let margin = cx.env().control_size.field_margin();
-        let mut control = self.control_size(cx, &choices);
+        let control = self.control_size(cx, &choices);
+        let mut control = self.cut(cx, control, Some(rect.width()));
         // Sans libellé, les segments se partagent toute la largeur.
         let label_w = cx.measure(ch[0], Proposal::new(None, None)).width;
         if label_w == 0.0 && self.style == PickerStyle::Segmented {
@@ -1826,7 +1838,9 @@ impl Primitive for PickerPrim {
                 let indicator = self.chevron(cx.tree, choices.first());
                 for (i, &c) in choices.iter().enumerate() {
                     if Some(i) == current {
-                        let s = cx.measure(c, Proposal::new(None, None));
+                        let room = bar.width() - 2.0 * margin - if indicator { CHEVRON } else { 0.0 };
+                        let one_line = cx.env().text.max_lines == Some(1);
+                        let s = cx.measure(c, Proposal::new(one_line.then_some(room.max(0.0)), None));
                         let y = bar.y() + (bar.height() - s.height) * 0.5;
                         let x = if indicator {
                             bar.x() + margin
