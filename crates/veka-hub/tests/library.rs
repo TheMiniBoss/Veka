@@ -288,26 +288,60 @@ fn links_name_a_package_or_the_library() {
     }
 }
 
-/// The official add-on of the registry, installed from its folder and used by a view.
+/// Every official add-on of the registry, in a project, with the example of its README: it draws, in light and
+/// with reduced motion, and then nothing moves any more.
 #[test]
-fn the_fireworks_add_on_works() {
-    let f = fixture("fireworks");
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../registry/veka/fireworks");
-    veka_project::packages::install(
-        &folder,
-        &f.root.join("library"),
-        veka_project::library::Source::User,
-    )
-    .unwrap();
-    let source = fs::read_to_string(folder.join("Sources/Fireworks.vk")).unwrap()
-        + "\nview App { Fireworks(width: 200, height: 100) }\n";
-    let program = veka::lang::Program::new(&source);
-    let errors: Vec<String> = program.errors().iter().map(ToString::to_string).collect();
-    assert!(errors.is_empty(), "{errors:?}");
-    let mut surface = veka::ui::Surface::new(program.view("App"));
-    surface.resize(veka::prelude::Size::new(200.0, 100.0), 1.0);
-    surface.frame();
-    assert_eq!(veka::lang::Program::take_runtime_error(), None);
+fn the_official_add_ons_work() {
+    let f = fixture("official");
+    let registry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../registry/veka");
+    let mut names: Vec<String> = fs::read_dir(&registry)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert!(names.len() >= 11, "{names:?}");
+    let mut project = Project::create(&f.root, "App", Layout::Folder).unwrap();
+    for name in &names {
+        veka_project::packages::install(
+            &registry.join(name),
+            project.root(),
+            veka_project::library::Source::Project,
+        )
+        .unwrap();
+        project.manifest.addons.push(veka_project::Dependency {
+            id: format!("veka/{name}"),
+            version: veka_project::VersionReq::parse("^1.0").unwrap(),
+        });
+    }
+    project.save().unwrap();
+    for name in &names {
+        let readme = fs::read_to_string(registry.join(name).join("README.md")).unwrap();
+        let example = readme.split("```").nth(1).unwrap();
+        let file = project.resolve("Sources/App.vk");
+        fs::write(&file, example).unwrap();
+        for reduce_motion in [false, true] {
+            let loader = veka_project::loader_for_file(&file);
+            let program =
+                veka::lang::Program::with_loader(example, veka::charts::schema::schema(), move |path| {
+                    loader.load(path)
+                });
+            let errors: Vec<String> = program.errors().iter().map(ToString::to_string).collect();
+            assert!(errors.is_empty(), "{name}: {errors:?}");
+            let mut surface = veka::ui::Surface::new(program.view("App"));
+            surface.set_reduce_motion(reduce_motion);
+            surface.resize(veka::prelude::Size::new(600.0, 500.0), 1.0);
+            for i in 0..90u64 {
+                surface.frame_at(veka::foundation::Instant::from_nanos(1 + i * 50_000_000));
+            }
+            assert_eq!(veka::lang::Program::take_runtime_error(), None, "{name}");
+            // An error of a view is written in its place: `12:3 : …`.
+            let texts = surface.texts();
+            assert!(!texts.iter().any(|t| t.contains(" : ")), "{name}: {texts:?}");
+            if reduce_motion {
+                assert!(!surface.is_animating(), "{name} still moves");
+            }
+        }
+    }
 }
 
 /// Two editors that need different versions of a plugin each get theirs, once.

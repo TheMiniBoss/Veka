@@ -1,0 +1,126 @@
+// A light and dark switch with a small landscape: the sky turns, the sun goes down on one side while the
+// moon comes up on the other, and someone lights the lamp in the house.
+
+timeline Turn(length: 1.1) {
+    track p { 0: 0 .easeInOut ; 1.1: 1 }
+}
+
+func step(x: Float, from: Float, to: Float) -> Float {
+    let p = clamp((x - from) / (to - from), 0, 1)
+    p * p * (3 - 2 * p)
+}
+
+// A place on the wheel of the sky, for an angle in degrees.
+func sky(angle: Float) -> [Float] {
+    [64 + 54 * cos(angle * pi / 180), 74 - 54 * sin(angle * pi / 180)]
+}
+
+view DayNight {
+    @Param var night: Bool = false
+    // Its height is half its width.
+    @Param var width: Float = 128
+    @Param var label: String = "Dark appearance"
+    @Event change(Bool)
+    @State var on = night
+    @State var from: Float = night ? 1 : 0
+    @State var over = false
+    @State var presses = 0
+    @Timeline var turn = Turn()
+
+    let goal = on ? 1.0 : 0.0
+    let n = turn.time > 0 ? from + (goal - from) * turn.p : goal
+    let dusk = 4 * n * (1 - n)
+
+    ZStack {
+        // What the keyboard and screen readers find: behind the drawing, so that a click shows no focus ring.
+        Capsule()
+            .fill(.clear)
+            .frame(width, width / 2)
+            .onTapGesture { presses += 1 }
+            .focusable()
+            .onKeyPress(.space) { presses += 1 }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            .accessibilityValue(on ? "On" : "Off")
+            .accessibilityAddTraits(.isToggle)
+        Canvas { ctx, size in
+            ctx.scale(width / 128)
+            let all = Path.rect(x: 0, y: 0, width: 128, height: 64)
+            ctx.fill(all, LinearGradient([#5DB7F0, #D3EEFB], from: .top, to: .bottom))
+            ctx.drawLayer(opacity: n) {
+                ctx.fill(all, LinearGradient([#0A1233, #34437F], from: .top, to: .bottom))
+            }
+            ctx.drawLayer(opacity: dusk * 0.75) {
+                ctx.fill(all, LinearGradient([#7A5BA6, #FF9A5A], from: .top, to: .bottom))
+            }
+            // The stars come out one after the other.
+            ForEach(0..<16) { i in
+                let shown = step(n, 0.45 + 0.025 * i, 0.6 + 0.025 * i)
+                if shown > 0 {
+                    ctx.fill(Path.circle(x: 6 + 116 * random(i + 5), y: 5 + 32 * random(i + 50), radius: (0.5 + 0.6 * random(i + 90)) * shown), .white)
+                }
+            }
+            // The sun and its glow.
+            let sun = sky(125 + 95 * n)
+            ctx.fill(Path.circle(x: sun[0], y: sun[1], radius: 24), RadialGradient([#FFE9A0AA, #FFE9A000], 24))
+            ctx.fill(Path.circle(x: sun[0], y: sun[1], radius: 11.5), RadialGradient([#FFE27A, #FFC23C], 11.5))
+            // The moon and its craters.
+            let moon = sky(55 - 95 * (1 - n))
+            ctx.fill(Path.circle(x: moon[0], y: moon[1], radius: 22), RadialGradient([#DCE4FF66, #DCE4FF00], 22))
+            ctx.fill(Path.circle(x: moon[0], y: moon[1], radius: 11), #EEF1FA)
+            ForEach([[-3.5, -3, 2.8], [3.6, 1.6, 2], [-2, 5, 1.6], [3, -5.6, 1.3]]) { c in
+                ctx.fill(Path.circle(x: moon[0] + c[0], y: moon[1] + c[1], radius: c[2]), #CDD4E8)
+            }
+            // The clouds leave with the day.
+            ForEach([[88, 17, 1], [70, 28, 0.65]]) { c in
+                ctx.drawLayer(opacity: 0.95 * (1 - step(n, 0, 0.6))) {
+                    ctx.translate(x: c[0] + 34 * n, y: c[1])
+                    ctx.scale(c[2])
+                    ctx.fill(Path.join([Path.circle(x: -7, y: 0, radius: 4.5), Path.circle(x: 0, y: -3, radius: 6.5), Path.circle(x: 8, y: 0, radius: 5), Path.roundedRect(x: -11, y: -0.5, width: 24, height: 5.5, cornerRadius: 2.7)]), .white)
+                }
+            }
+            // The hills, with a tree and a house, then the night on them.
+            ctx.fill(Path.ellipse(x: 52, y: 45, width: 110, height: 56), #6FBF73)
+            ctx.fill(Path.rect(x: 24, y: 38, width: 2, height: 10), #7A5540)
+            ctx.fill(Path.circle(x: 25, y: 35, radius: 6), #3F9A58)
+            ctx.fill(Path.ellipse(x: -30, y: 43, width: 112, height: 60), #4FA862)
+            ctx.fill(Path.rect(x: 45, y: 37, width: 14, height: 13), #F6E7D2)
+            ctx.fill(Path.rect(x: 54, y: 28, width: 3, height: 7), #A5574A)
+            ctx.fill(Path.polygon([[42, 38], [52, 29], [62, 38]]), #C96A54)
+            ctx.drawLayer(opacity: 0.72 * n) {
+                ctx.fill(Path.join([Path.ellipse(x: 52, y: 45, width: 110, height: 56), Path.ellipse(x: -30, y: 43, width: 112, height: 60), Path.circle(x: 25, y: 35, radius: 6), Path.rect(x: 45, y: 37, width: 14, height: 13), Path.polygon([[42, 38], [52, 29], [62, 38]])]), #0A1233)
+            }
+            // The lamp.
+            let lamp = step(n, 0.6, 0.75)
+            ctx.fill(Path.rect(x: 49, y: 40.5, width: 5.5, height: 5.5), #6C8296)
+            ctx.drawLayer(opacity: lamp) {
+                ctx.fill(Path.circle(x: 51.7, y: 43.2, radius: 12), RadialGradient([#FFD16688, #FFD16600], 12))
+                ctx.fill(Path.rect(x: 49, y: 40.5, width: 5.5, height: 5.5), #FFD978)
+            }
+            ctx.stroke(Path.line(from: [51.75, 40.5], to: [51.75, 46]), #5B4A42, lineWidth: 0.7)
+            ctx.stroke(Path.line(from: [49, 43.25], to: [54.5, 43.25]), #5B4A42, lineWidth: 0.7)
+            // The edge.
+            ctx.stroke(Path.roundedRect(x: 0.5, y: 0.5, width: 127, height: 63, cornerRadius: 31.5), .black.opacity(over ? 0.3 : 0.16), lineWidth: 1.2)
+        }
+        .frame(width, width / 2)
+        .cornerRadius(.capsule)
+        .onHover { inside in over = inside }
+        .onTapGesture { presses += 1 }
+        .accessibilityHidden(true)
+    }
+    .onChange(of: presses) {
+        from = n
+        on.toggle()
+        turn.stop()
+        turn.play()
+        emit change(on)
+    }
+    .onChange(of: night) { v in
+        if v != on {
+            from = n
+            on = v
+            turn.stop()
+            turn.play()
+        }
+    }
+}

@@ -1,0 +1,122 @@
+// A slider whose track is a string. Drag the bead along it to choose, away from it to pull the string:
+// it sounds (for the eye) when you let go. The string is a line of points moved by one function, `bow`.
+
+// The string after the release: it ends, so a string at rest asks for no picture.
+timeline Ring(length: 1.6) {
+    track t { 0: 0 ; 1.6: 1.6 }
+}
+
+// Where the string is, from its middle line, at `x` (0 to 1): held at `at` it makes a corner, let go it
+// soon takes the shape of a wave. `round` goes from the corner (0) to the wave (1).
+func bow(x: Float, at: Float, round: Float) -> Float {
+    let corner = x < at ? x / max(0.01, at) : (1 - x) / max(0.01, 1 - at)
+    lerp(corner, sin(x * pi), round)
+}
+
+// The points of the string between `a` and `b` (0 to 1).
+func points(a: Float, b: Float, at: Float, height: Float, round: Float, width: Float, middle: Float) -> [[Float]] {
+    (0...32).map { i in
+        let x = lerp(a, b, i / 32.0)
+        [14 + x * (width - 28), middle + height * bow(x, at, round)]
+    }
+}
+
+view GuitarString {
+    @Param var value: Float = 0.5
+    @Param var width: Float = 260
+    @Param var height: Float = 64
+    @Param var tint = .Accent
+    // The step of the arrow keys and of a screen reader.
+    @Param var step: Float = 0.05
+    // Swings per second, and how fast they fade.
+    @Param var pitch: Float = 9
+    @Param var damping: Float = 3
+    @Param var label: String = "Value"
+    @Event change(Float)
+    @State var now: Float = clamp(value, 0, 1)
+    @State var held = false
+    @State var over = false
+    @State var pull: Float = 0
+    @State var nudge = 0
+    @Timeline var ring = Ring()
+
+    let t = ring.t
+    let ringing = !held && ring.isPlaying
+    let fade = ringing ? exp(-damping * t) * (1 - t / 1.6) : 0
+    let height0 = held ? pull : pull * fade * cos(t * pitch * 2 * pi)
+    let round = held ? 0 : clamp(t * 5, 0, 1)
+    let middle = height / 2
+    let bead = [14 + now * (width - 28), middle + height0 * bow(now, now, round)]
+
+    ZStack {
+        // What the keyboard and screen readers find: behind the drawing, so that a click shows no focus ring.
+        Rectangle()
+            .fill(.clear)
+            .frame(width, height)
+            .focusable()
+            .onKeyPress(.leftArrow) { nudge -= 1 }
+            .onKeyPress(.rightArrow) { nudge += 1 }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            .accessibilityValue("\(Int(now * 100 + 0.5)) %")
+            .accessibilityAdjustableAction { direction in nudge += direction == .increment ? 1 : -1 }
+        Canvas { ctx, size in
+            // The two pegs.
+            ctx.fill(Path.circle(x: 10, y: middle, radius: 4), .Gray)
+            ctx.fill(Path.circle(x: width - 10, y: middle, radius: 4), .Gray)
+            // What the eye keeps of a string that swings fast: its two sides.
+            if fade > 0.01 {
+                ForEach([-1, -0.5, 0.5, 1]) { k in
+                    ctx.drawLayer(opacity: 0.28 * min(1, fade * 2)) {
+                        ctx.stroke(Path.polyline(points(0, 1, now, pull * fade * k, round, width, middle)), tint, lineWidth: 2, lineJoin: .round, lineCap: .round)
+                    }
+                }
+            }
+            ctx.drawLayer(opacity: 0.55) {
+                ctx.stroke(Path.polyline(points(now, 1, now, height0, round, width, middle)), .Gray, lineWidth: 2, lineJoin: .round, lineCap: .round)
+            }
+            if now > 0 {
+                ctx.stroke(Path.polyline(points(0, now, now, height0, round, width, middle)), tint, lineWidth: 3.5, lineJoin: .round, lineCap: .round)
+            }
+            // The bead, a little larger under the pointer.
+            let r = held ? 10 : over ? 9.5 : 8.5
+            ctx.fill(Path.circle(x: bead[0], y: bead[1] + 1.5, radius: r + 0.5), .black.opacity(0.18))
+            ctx.fill(Path.circle(x: bead[0], y: bead[1], radius: r), .white)
+            ctx.stroke(Path.circle(x: bead[0], y: bead[1], radius: r), .black.opacity(0.12), lineWidth: 1)
+            ctx.fill(Path.circle(x: bead[0], y: bead[1], radius: r * 0.42), tint)
+        }
+        .frame(width, height)
+        .onHover { inside in over = inside }
+        .gesture(DragGesture(minimumDistance: 0)
+            .onChanged { v in
+                held = true
+                pull = clamp(v.location.y - middle, 12 - middle, middle - 12)
+                now = clamp((v.location.x - 14) / (width - 28), 0, 1)
+                emit change(now)
+            }
+            .onEnded { v in
+                // A plain click plucks it a little.
+                pull = abs(pull) < 7 ? 7 : pull
+                held = false
+                ring.stop()
+                ring.play()
+            })
+        .accessibilityHidden(true)
+    }
+    // A step of the keyboard plucks the string too.
+    .onChange(of: nudge) { n in
+        if n != 0 {
+            now = clamp(now + n * step, 0, 1)
+            pull = 6 * n
+            nudge = 0
+            ring.stop()
+            ring.play()
+            emit change(now)
+        }
+    }
+    .onChange(of: value) { v in
+        if !held {
+            now = clamp(v, 0, 1)
+        }
+    }
+}

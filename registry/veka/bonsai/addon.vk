@@ -1,0 +1,12 @@
+{
+    id: "veka/bonsai",
+    name: "Bonsai",
+    version: "1.0.0",
+    veka: "^0.126",
+    description: "A progress shown as a tree: it grows with the value and blossoms at 100 %.",
+    author: "Veka",
+    license: "MIT",
+    category: "charts",
+    entry: "Sources/Bonsai.vk",
+    platforms: ["windows", "macos", "web"],
+}

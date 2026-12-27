@@ -1,0 +1,12 @@
+{
+    id: "veka/orbit-menu",
+    name: "Orbit Menu",
+    version: "1.0.0",
+    veka: "^0.126",
+    description: "A menu whose choices turn around their button like planets, and wait for the pointer.",
+    author: "Veka",
+    license: "MIT",
+    category: "layout",
+    entry: "Sources/OrbitMenu.vk",
+    platforms: ["windows", "macos", "web"],
+}

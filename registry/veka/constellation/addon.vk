@@ -1,0 +1,12 @@
+{
+    id: "veka/constellation",
+    name: "Constellation",
+    version: "1.0.0",
+    veka: "^0.126",
+    description: "Steps shown as a constellation: each one done lights a star.",
+    author: "Veka",
+    license: "MIT",
+    category: "charts",
+    entry: "Sources/Constellation.vk",
+    platforms: ["windows", "macos", "web"],
+}

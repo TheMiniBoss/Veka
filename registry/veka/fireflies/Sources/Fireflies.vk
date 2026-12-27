@@ -1,0 +1,170 @@
+// Fireflies that gather to write a word, and move aside for the pointer. The word is a small dot font:
+// one firefly for each dot. The pointer is followed softly by a single state, not one per firefly.
+
+// They come from where they were to their place in the word.
+timeline Gather(length: 3.4) {
+    track p { 0: 0 ; 3.4: 1 }
+}
+
+// A loop holds still by itself with reduced motion and behind another window: the word stays readable.
+timeline Air(loop: true, length: 3600) {
+    track x { 0: 0 }
+}
+
+func step(x: Float, from: Float, to: Float) -> Float {
+    let p = clamp((x - from) / (to - from), 0, 1)
+    p * p * (3 - 2 * p)
+}
+
+// The letters, 5 columns of 7 dots: in each number, the first bit is the top dot.
+func glyphs() {
+    [
+        { c: "A", d: [126, 17, 17, 17, 126] },
+        { c: "B", d: [127, 73, 73, 73, 54] },
+        { c: "C", d: [62, 65, 65, 65, 34] },
+        { c: "D", d: [127, 65, 65, 34, 28] },
+        { c: "E", d: [127, 73, 73, 73, 65] },
+        { c: "F", d: [127, 9, 9, 9, 1] },
+        { c: "G", d: [62, 65, 73, 73, 122] },
+        { c: "H", d: [127, 8, 8, 8, 127] },
+        { c: "I", d: [0, 65, 127, 65, 0] },
+        { c: "J", d: [32, 64, 65, 63, 1] },
+        { c: "K", d: [127, 8, 20, 34, 65] },
+        { c: "L", d: [127, 64, 64, 64, 64] },
+        { c: "M", d: [127, 2, 12, 2, 127] },
+        { c: "N", d: [127, 4, 8, 16, 127] },
+        { c: "O", d: [62, 65, 65, 65, 62] },
+        { c: "P", d: [127, 9, 9, 9, 6] },
+        { c: "Q", d: [62, 65, 81, 33, 94] },
+        { c: "R", d: [127, 9, 25, 41, 70] },
+        { c: "S", d: [70, 73, 73, 73, 49] },
+        { c: "T", d: [1, 1, 127, 1, 1] },
+        { c: "U", d: [63, 64, 64, 64, 63] },
+        { c: "V", d: [31, 32, 64, 32, 31] },
+        { c: "W", d: [63, 64, 56, 64, 63] },
+        { c: "X", d: [99, 20, 8, 20, 99] },
+        { c: "Y", d: [7, 8, 112, 8, 7] },
+        { c: "Z", d: [97, 81, 73, 69, 67] },
+        { c: "0", d: [62, 81, 73, 69, 62] },
+        { c: "1", d: [0, 66, 127, 64, 0] },
+        { c: "2", d: [66, 97, 81, 73, 70] },
+        { c: "3", d: [33, 65, 69, 75, 49] },
+        { c: "4", d: [24, 20, 18, 127, 16] },
+        { c: "5", d: [39, 69, 69, 69, 57] },
+        { c: "6", d: [60, 74, 73, 73, 48] },
+        { c: "7", d: [1, 113, 9, 5, 3] },
+        { c: "8", d: [54, 73, 73, 73, 54] },
+        { c: "9", d: [6, 73, 73, 41, 30] },
+        { c: "!", d: [0, 0, 95, 0, 0] },
+        { c: "?", d: [2, 1, 81, 9, 6] },
+        { c: ".", d: [0, 96, 96, 0, 0] },
+        { c: "'", d: [0, 5, 3, 0, 0] },
+        { c: "-", d: [8, 8, 8, 8, 8] },
+        { c: ":", d: [0, 54, 54, 0, 0] },
+        { c: "+", d: [8, 8, 62, 8, 8] },
+    ]
+}
+
+// The dots of `text`, `[column, row]`, centered on `[0, 0]`.
+func dots(text: String) -> [[Float]] {
+    let all = glyphs()
+    let n = len(text)
+    (0..<n).flatMap { i in
+        all.filter { g in text.prefix(i) + g.c == text.prefix(i + 1) }.flatMap { g in
+            (0..<5).flatMap { x in
+                (0..<7).filter { y in floor(g.d[x] / pow(2, y)) % 2 == 1 }.map { y in [i * 6 + x - (n * 6 - 2) / 2.0, y - 3.0] }
+            }
+        }
+    }
+}
+
+view Fireflies {
+    // Capitals, digits and . : ! ? ' + -; the rest stays blank.
+    @Param var text: String = "HELLO"
+    @Param var width: Float = 420
+    @Param var height: Float = 200
+    @Param var glow = #FFD84D
+    @Param var glowSize: Float = 1
+    @Param var cornerRadius: Float = 20
+    // The evening behind them. Without it, put them on something dark.
+    @Param var scenery: Bool = true
+    @Param var wanderers: Int = 14
+    @State var home: [[Float]] = dots(text.uppercased())
+    @State var before: [[Float]] = []
+    @State var pointer = { x: 0.0, y: 0.0, inside: false }
+    @State var soft = { x: 0.0, y: 0.0, power: 0.0 }
+    @State var last = 0.0
+    @Timeline var gather = Gather(autoplay: true)
+    @Timeline var air = Air(autoplay: true)
+
+    let t = air.time
+    let cell = min((width - 48) / max(1, len(text) * 6 - 1), (height - 70) / 7, 16)
+
+    Canvas { ctx, size in
+        if scenery {
+            ctx.fill(Path.rect(x: 0, y: 0, width: width, height: height), LinearGradient([#0B1026, #1C2B4A, #27474B], from: .top, to: .bottom))
+            // The grass, one blade at a time.
+            ForEach(0..<Int(width / 7)) { i in
+                let x = i * 7 + 5 * random(i + 400)
+                let h = 14 + 26 * random(i + 500)
+                let lean = 10 * (random(i + 600) - 0.5) + 1.6 * sin(t * 0.8 + x * 0.02)
+                ctx.fill(Path.polygon([[x - 2.2, height], [x + lean * 0.4 - 0.9, height - h * 0.6], [x + lean, height - h], [x + lean * 0.4 + 1.1, height - h * 0.6], [x + 2.2, height]]), i % 3 == 0 ? #0F2A26 : #0A1D1F)
+            }
+        }
+        ForEach(0..<(len(home) + wanderers)) { i in
+            let a = random(i + 1)
+            let b = random(i + 1001)
+            // Where it flies when nothing calls it.
+            let fx = width * a + 26 * sin(t * (0.3 + 0.3 * b) + a * 40)
+            let fy = height * (0.08 + 0.78 * b) + 18 * cos(t * (0.25 + 0.3 * a) + b * 40)
+            let settled = i < len(home)
+            let g = settled ? step(gather.time > 0 ? gather.p : 1, 0.35 * a, 0.35 * a + 0.65) : 0
+            let start = settled && !before.isEmpty ? before[i % len(before)] : []
+            let sx = start.isEmpty ? fx : width / 2 + start[0] * cell
+            let sy = start.isEmpty ? fy : height / 2 - 10 + start[1] * cell
+            let hx = settled ? width / 2 + home[i][0] * cell + sin(t * (1 + a) + b * 30) * cell * 0.1 : fx
+            let hy = settled ? height / 2 - 10 + home[i][1] * cell + cos(t * (1 + b) + a * 30) * cell * 0.1 : fy
+            let round = sin(g * pi) * 46
+            let x = lerp(sx, hx, g) + round * cos(a * 50)
+            let y = lerp(sy, hy, g) + round * sin(a * 50)
+            // The pointer pushes it away, less and less with the distance.
+            let dx = x - soft.x
+            let dy = y - soft.y
+            let d = max(1, sqrt(dx * dx + dy * dy))
+            let push = soft.power * 52 * exp(-d * d / 2600)
+            let px = x + dx / d * push
+            let py = y + dy / d * push
+            let light = (settled ? 0.78 : 0.45) + 0.22 * sin(t * (1.6 + 1.5 * a) + b * 60)
+            let r = min(cell * 1.1, 12) * glowSize * (settled ? 1 : 0.8)
+            ctx.drawLayer(opacity: light) {
+                ctx.drawLayer(opacity: 0.6) {
+                    ctx.fill(Path.circle(x: px, y: py, radius: r), RadialGradient([glow, .clear], r))
+                }
+                ctx.fill(Path.circle(x: px, y: py, radius: r * 0.24), #FFFBE6)
+            }
+        }
+    }
+    .frame(width, height)
+    .cornerRadius(cornerRadius)
+    .onContinuousHover { p in
+        pointer = p.active ? { x: p.location.x, y: p.location.y, inside: true } : { x: pointer.x, y: pointer.y, inside: false }
+    }
+    .onChange(of: air.time) { now in
+        // Never a long step: the loop may have held still.
+        let dt = clamp(now - last, 0, 0.05)
+        last = now
+        let k = soft.power < 0.02 ? 1 : min(1, dt * 9)
+        if pointer.inside || soft.power > 0.001 {
+            soft = { x: lerp(soft.x, pointer.x, k), y: lerp(soft.y, pointer.y, k), power: soft.power + ((pointer.inside ? 1 : 0) - soft.power) * min(1, dt * 3.5) }
+        }
+    }
+    .onChange(of: text) { v in
+        before = home
+        home = dots(v.uppercased())
+        gather.stop()
+        gather.play()
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(text)
+    .accessibilityAddTraits(.isStaticText)
+}

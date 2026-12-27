@@ -1,0 +1,12 @@
+{
+    id: "veka/flip-board",
+    name: "Flip Board",
+    version: "1.0.0",
+    veka: "^0.126",
+    description: "A text that changes letter by letter, on the flaps of a station board.",
+    author: "Veka",
+    license: "MIT",
+    category: "effects",
+    entry: "Sources/FlipBoard.vk",
+    platforms: ["windows", "macos", "web"],
+}

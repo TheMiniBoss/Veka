@@ -1,0 +1,127 @@
+// A menu whose choices go round their button like planets. They slow down and stop when the pointer
+// comes near, so that none has to be chased. `items` is a list of `{ title, symbol }`.
+
+// The planets leave the button, or come back to it.
+timeline Launch(length: 0.6) {
+    track p { 0: 0 .easeOut ; 0.6: 1 }
+}
+
+// The time of the turning: it runs only while the menu is open. A loop holds still by itself with reduced
+// motion and behind another window.
+timeline Turning(loop: true, length: 3600) {
+    track x { 0: 0 }
+}
+
+// A little past the end, then back.
+func spring(p: Float) -> Float {
+    p >= 1 ? 1 : 1 - exp(-6 * p) * cos(7 * p) * (1 - p)
+}
+
+view OrbitMenu {
+    @Param var items = [{ title: "Photo", symbol: "photo" }, { title: "Camera", symbol: "camera" }, { title: "Document", symbol: "doc" }, { title: "Link", symbol: "link" }]
+    @Param var title: String = "Add"
+    @Param var symbol: String = "plus"
+    @Param var radius: Float = 92
+    // The height of the orbit for its width: 1 is a circle, less a ring seen from the side.
+    @Param var tilt: Float = 0.62
+    // Turns per minute.
+    @Param var speed: Float = 4
+    @Event select(Int)
+    @State var open = false
+    @State var from: Float = 0
+    @State var near = false
+    @State var pace: Float = 1
+    @State var angle: Float = 0
+    @State var last = 0.0
+    @State var pointed = -1
+    @Timeline var launch = Launch()
+    @Timeline var turning = Turning()
+
+    let goal = open ? 1.0 : 0.0
+    let out = launch.time > 0 ? from + (goal - from) * (open ? spring(launch.p) : launch.p) : goal
+    let shown = clamp(out * 1.6 - 0.3, 0, 1)
+    let count = len(items)
+
+    ZStack {
+        // The orbit.
+        Canvas { ctx, size in
+            if out > 0.02 {
+                let rx = radius * out
+                ctx.drawLayer(opacity: 0.4 * shown) {
+                    ctx.stroke(Path.ellipse(x: size.width / 2 - rx, y: size.height / 2 - rx * tilt, width: 2 * rx, height: 2 * rx * tilt), .Gray, lineWidth: 1, dash: [2, 5], lineCap: .round)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        if out > 0.02 {
+            ForEach(items) { item, i in
+                let a = angle + i * 2 * pi / count - pi / 2
+                // Those in front are nearer: larger, and drawn above.
+                let depth = sin(a)
+                VStack(spacing: 2) {
+                    Button(item.title, systemImage: item.symbol) {
+                        from = out
+                        open = false
+                        pointed = -1
+                        turning.pause()
+                        launch.stop()
+                        launch.play()
+                        emit select(i)
+                    }
+                    .labelStyle(.iconOnly)
+                }
+                .scaleEffect((0.4 + 0.6 * shown) * (1 + 0.14 * depth))
+                .opacity(shown * (0.86 + 0.14 * depth))
+                .onHover { inside in pointed = inside ? i : pointed == i ? -1 : pointed }
+                .offset(radius * out * cos(a), radius * out * tilt * depth)
+                .zIndex(depth)
+                .id(i)
+            }
+            if open && near && pointed >= 0 && pointed < count {
+                Text(items[pointed].title)
+                    .font(.footnote)
+                    .offset(0, radius * tilt + 34)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        Button(open ? "Close" : title, systemImage: open ? "xmark" : symbol) {
+            from = out
+            open.toggle()
+            launch.stop()
+            launch.play()
+            if open {
+                turning.play()
+            } else {
+                turning.pause()
+            }
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.prominent)
+        .zIndex(0)
+    }
+    .frame(2 * radius + 56, 2 * radius * tilt + 88)
+    .onContinuousHover { p in
+        // Near is on the ring: on the button, in the middle, the planets still turn.
+        let x = (p.location.x - radius - 28) / radius
+        let y = (p.location.y - radius * tilt - 44) / (radius * tilt)
+        near = p.active && x * x + y * y > 0.3
+    }
+    .onChange(of: turning.time) { now in
+        // Never a long step: the loop may have held still.
+        let dt = clamp(now - last, 0, 0.05)
+        last = now
+        pace = pace + ((near ? 0 : 1) - pace) * min(1, dt * 5)
+        angle = angle + dt * pace * speed * 2 * pi / 60
+    }
+    .onKeyPress(.escape) {
+        if open {
+            from = out
+            open = false
+            turning.pause()
+            launch.stop()
+            launch.play()
+        }
+    }
+}

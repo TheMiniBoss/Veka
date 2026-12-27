@@ -1,0 +1,122 @@
+// A send button that folds itself into a paper plane and flies away, then comes back to say it is done.
+// The button, the sheet and the plane are the same two polygons, moved from one shape to the next.
+
+timeline Flight(length: 2.6) {
+    track sheet { 0: 0 .easeOut ; 0.16: 1 }
+    track fold { 0.12: 0 .easeInOut ; 0.6: 1 }
+    track fly { 0.66: 0 .easeIn ; 1.9: 1 }
+    track back { 2: 0 .easeOut ; 2.3: 1 }
+}
+
+func mix(a: [Float], b: [Float], p: Float) -> [Float] {
+    [lerp(a[0], b[0], p), lerp(a[1], b[1], p)]
+}
+
+// One half of the sheet: its four corners go from the button to the wing.
+func wing(from: [[Float]], to: [[Float]], p: Float) {
+    // The front corners fold first.
+    let front = clamp(p * 1.8, 0, 1)
+    let rear = clamp(p * 1.8 - 0.8, 0, 1)
+    Path.polygon((0..<4).map { i in mix(from[i], to[i], i == 1 || i == 2 ? front : rear) })
+}
+
+// The way of the plane: straight on, a loop, then up and away. `far` is how far it goes.
+func way(q: Float, far: Float) -> [Float] {
+    let a = (q - 0.3) / 0.4 * 2 * pi
+    let p = (q - 0.7) / 0.3
+    q < 0.3 ? [far * q, 0] : q < 0.7 ? [far * 0.3 + 26 * sin(a), 26 * cos(a) - 26] : [far * (0.3 + 0.7 * p), -88 * p * p]
+}
+
+view PaperPlane {
+    @Param var title: String = "Send"
+    @Param var sent: String = "Sent"
+    @Param var tint = .Accent
+    @Param var width: Float = 116
+    @Param var height: Float = 40
+    // How far the plane flies to the right, over what is there.
+    @Param var distance: Float = 240
+    @Event send
+    @State var done = false
+    @State var over = false
+    @State var presses = 0
+    @Timeline var flight = Flight()
+
+    let gone = flight.isPlaying && flight.time < 2
+    let w = width / 2
+    let h = height / 2
+
+    ZStack {
+        // What the keyboard and screen readers find: behind the drawing, so that a click shows no focus ring.
+        Capsule()
+            .fill(.clear)
+            .frame(width, height)
+            .onTapGesture { presses += 1 }
+            .focusable()
+            .onKeyPress(.return) { presses += 1 }
+            .onKeyPress(.space) { presses += 1 }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(done ? sent : title)
+            .accessibilityAddTraits(.isButton)
+        // The button at rest, and when it comes back.
+        HStack(spacing: 6) {
+            SystemImage(done ? "checkmark" : "paperplane.fill")
+            Text(done ? sent : title)
+        }
+        .font(.headline)
+        .foregroundStyle(.white)
+        .frame(width, height)
+        .background(tint, shape: .capsule)
+        .brightness(over ? 0.06 : 0)
+        .scaleEffect(flight.isPlaying && !gone ? 0.8 + 0.2 * flight.back : 1)
+        .opacity(gone ? 0 : flight.isPlaying ? flight.back : 1)
+        .onHover { inside in over = inside }
+        .onTapGesture { presses += 1 }
+        .accessibilityHidden(true)
+        if gone {
+            Canvas { ctx, size in
+                ctx.translate(x: w, y: h)
+                let q = flight.fly
+                // The way behind it, in dashes that fade.
+                if q > 0.02 {
+                    ctx.drawLayer(opacity: 0.55 * min(1, (1 - q) * 3)) {
+                        ctx.stroke(Path.polyline((0...40).map { i in way(max(0, q - 0.05) * i / 40.0, distance) }), tint, lineWidth: 1.6, dash: [1, 6], lineCap: .round)
+                    }
+                }
+                let at = way(q, distance)
+                let next = way(min(1, q + 0.01), distance)
+                let before = way(max(0, q - 0.01), distance)
+                let turn = q > 0 ? atan2(next[1] - before[1], next[0] - before[0]) * 180 / pi : 0
+                ctx.drawLayer(opacity: min(1, (1 - q) * 5)) {
+                    ctx.translate(x: at[0], y: at[1])
+                    // It leans back a little before it goes.
+                    ctx.rotate(degrees: turn - 8 * flight.fold * (1 - min(1, q * 8)))
+                    let f = flight.fold
+                    if f <= 0 {
+                        // The capsule becomes a sheet.
+                        ctx.fill(Path.roundedRect(x: -w, y: -h, width: width, height: height, cornerRadius: h * (1 - flight.sheet) + 1), tint)
+                    } else {
+                        // The keel, the far wing, then the near one.
+                        ctx.fill(wing([[-w, 0], [w, 0], [w, 0], [-w, 0]], [[-9, 1], [23, 0], [23, 0], [-13, 9]], f), tint)
+                        ctx.fill(wing([[-w, 0], [w, 0], [w, 0], [-w, 0]], [[-9, 1], [23, 0], [23, 0], [-13, 9]], f), .black.opacity(0.4))
+                        ctx.fill(wing([[-w, -h], [w, -h], [w, 0], [-w, 0]], [[-21, -15], [23, 0], [23, 0], [-9, 1]], f), tint)
+                        ctx.fill(wing([[-w, -h], [w, -h], [w, 0], [-w, 0]], [[-21, -15], [23, 0], [23, 0], [-9, 1]], f), .white.opacity(0.32 * f))
+                        ctx.fill(wing([[-w, 0], [w, 0], [w, h], [-w, h]], [[-9, 1], [23, 0], [23, 0], [-17, 12]], f), tint)
+                        ctx.fill(wing([[-w, 0], [w, 0], [w, h], [-w, h]], [[-9, 1], [23, 0], [23, 0], [-17, 12]], f), .black.opacity(0.14 * f))
+                    }
+                }
+            }
+            .frame(width, height)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+    .frame(width, height)
+    .onChange(of: presses) {
+        if !flight.isPlaying {
+            done = true
+            flight.stop()
+            flight.play()
+            emit send
+        }
+    }
+}

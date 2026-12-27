@@ -16,6 +16,8 @@ Use `.animation(.quick, value: count)` for ease-in-out or `.animation(.linear(du
 
 A loop in the content area is appropriate only while work is in progress. Stop it on success, failure and cancellation. A progress label such as “Copying 4 of 12 files” must remain readable throughout. Keep any slow ambient drift behind the content and pause it when the window loses focus.
 
+In `.vk`, give that drift to a looping `timeline`, which pauses by itself; a `@Clock` goes on. A decoration such as Koi Pond or Fireflies suits a welcome, a pause or an empty state, one at a time, and never sits under text to read or work in progress.
+
 ### VG-MOTION-02 (should) Use at most one celebration per completed action.
 
 For a first successful publish, a single symbol bounce can draw attention to the result. Keep the confirmation visible after it settles. A routine autosave only needs a quiet change from “Saving…” to “Saved”. Reopening the window should never replay the celebration.

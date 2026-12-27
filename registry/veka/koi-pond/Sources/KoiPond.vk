@@ -1,0 +1,200 @@
+// A pond under your content: koi swim about, and come to eat where you click. The fish are a list of
+// records in a state, moved a little at each tick of a loop (`.onChange(of: water.time)`).
+
+// A loop holds still by itself with reduced motion and behind another window.
+timeline Water(loop: true, length: 3600) {
+    track x { 0: 0 }
+}
+
+// The shortest way from one angle to another.
+func turnTo(from: Float, to: Float) -> Float {
+    let d = to - from
+    d - 2 * pi * Float(round(d / (2 * pi)))
+}
+
+func distance(ax: Float, ay: Float, bx: Float, by: Float) -> Float {
+    sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by))
+}
+
+// The nearest crumb, as `[x, y, distance]`, or an empty list.
+func nearest(f: Any, crumbs: [Any]) {
+    let near = crumbs.map { c in [c.x, c.y, distance(f.x, f.y, c.x, c.y)] }
+    let best = near.filter { a in near.allSatisfy { b in a[2] <= b[2] } }
+    best.isEmpty ? [] : best[0]
+}
+
+// One fish, `dt` seconds later.
+func swim(f: Any, t: Float, dt: Float, crumbs: [Any], w: Float, h: Float) {
+    let food = nearest(f, crumbs)
+    let hungry = !food.isEmpty
+    let edge = f.x < 34 || f.x > w - 34 || f.y < 30 || f.y > h - 30
+    let want = hungry ? atan2(food[1] - f.y, food[0] - f.x) : edge ? atan2(h / 2 - f.y, w / 2 - f.x) : f.angle + sin(t * 0.6 + f.id * 2.4) * 0.7
+    let turn = clamp(turnTo(f.angle, want) * (hungry ? 4 : 1.6), hungry ? -3.4 : -1.3, hungry ? 3.4 : 1.3)
+    let speed = f.speed + ((hungry ? 78 : 20 + 9 * sin(t * 0.37 + f.id)) - f.speed) * min(1, dt * 2)
+    let angle = f.angle + turn * dt
+    {
+        id: f.id,
+        x: clamp(f.x + cos(angle) * speed * dt, 8, w - 8),
+        y: clamp(f.y + sin(angle) * speed * dt, 8, h - 8),
+        angle: angle,
+        speed: speed,
+        bend: f.bend + (turn - f.bend) * min(1, dt * 5),
+        beat: f.beat + dt * (2.4 + speed * 0.11),
+    }
+}
+
+// The line of the back, from the nose (`s` 0) to the tail (1): the wave grows towards the tail.
+func back(s: Float, long: Float, beat: Float, bend: Float) -> [Float] {
+    [long * (0.42 - s), (sin(beat - s * 3.6) * 0.09 - bend * 0.13) * s * s * long]
+}
+
+func girth(s: Float, long: Float) -> Float {
+    long * 0.135 * pow(sin(pi * min(1, 0.1 + s * 0.86)), 0.75)
+}
+
+func body(long: Float, beat: Float, bend: Float) {
+    let line = (0...14).map { i in back(i / 14.0, long, beat, bend) + [girth(i / 14.0, long)] }
+    Path.polygon(line.map { p in [p[0], p[1] - p[2]] } + line.reversed().map { p in [p[0], p[1] + p[2]] })
+}
+
+func tail(long: Float, beat: Float, bend: Float) {
+    let a = back(0.93, long, beat, bend)
+    let b = back(1.3, long, beat, bend)
+    Path.polygon([a, [b[0], b[1] - long * 0.13], [b[0] + long * 0.1, b[1]], [b[0], b[1] + long * 0.13]])
+}
+
+// A lily pad: a disc with a notch.
+func pad(r: Float) {
+    Path.polygon([[0, 0]] + (0...30).map { i in [r * cos(0.25 + i / 30.0 * 5.75), r * sin(0.25 + i / 30.0 * 5.75)] })
+}
+
+view KoiPond {
+    @Param var fish: Int = 6
+    @Param var size: Float = 54
+    @Param var width: Float = 420
+    @Param var height: Float = 260
+    @Param var cornerRadius: Float = 20
+    @Param var shallow = #2B8A8C
+    @Param var deep = #0F4152
+    // The body of each koi, then its patches.
+    @Param var colors = [[#FFF6EA, #F2662B], [#F58A2E, #FFE9CF], [#FDFBF7, #2C3036], [#FFD166, #F5A623], [#FFF6EA, #D93A2B]]
+    @Slot content
+    @State var school = (0..<fish).map { i in { id: i, x: width * (0.15 + 0.7 * random(i + 3)), y: height * (0.2 + 0.6 * random(i + 41)), angle: random(i + 80) * 2 * pi, speed: 22.0, bend: 0.0, beat: random(i + 7) * 6 } }
+    @State var crumbs = []
+    @State var rings = []
+    @State var last = 0.0
+    @State var dropped = 0
+    @Timeline var water = Water(autoplay: true)
+
+    let t = water.time
+    ZStack {
+        Canvas { ctx, area in
+            ctx.fill(Path.rect(x: 0, y: 0, width: width, height: height), LinearGradient([shallow, deep], from: .topLeading, to: .bottomTrailing))
+            // The light on the bottom.
+            ForEach(0..<7) { i in
+                let r = 34 + 40 * random(i + 11)
+                let x = width * random(i + 21) + 16 * sin(t * 0.23 + i)
+                let y = height * random(i + 31) + 10 * cos(t * 0.31 + i * 2)
+                ctx.fill(Path.circle(x: x, y: y, radius: r), RadialGradient([#8FF0DC2E, #8FF0DC00], r))
+            }
+            // Their shadows, then the fish.
+            ForEach(school) { f in
+                ctx.drawLayer {
+                    ctx.translate(x: f.x + size * 0.14, y: f.y + size * 0.22)
+                    ctx.rotate(degrees: f.angle * 180 / pi)
+                    ctx.fill(body(size, f.beat, f.bend), .black.opacity(0.17))
+                    ctx.fill(tail(size, f.beat, f.bend), .black.opacity(0.12))
+                }
+            }
+            ForEach(crumbs) { c in
+                ctx.fill(Path.circle(x: c.x, y: c.y, radius: 2), #F3D9A4)
+            }
+            ForEach(school) { f in
+                let look = colors[f.id % len(colors)]
+                ctx.drawLayer {
+                    ctx.translate(x: f.x, y: f.y)
+                    ctx.rotate(degrees: f.angle * 180 / pi)
+                    // The fins, see-through.
+                    ctx.drawLayer(opacity: 0.6) {
+                        ctx.fill(tail(size, f.beat, f.bend), look[0])
+                        ForEach([-1, 1]) { side in
+                            ctx.drawLayer {
+                                ctx.translate(x: size * 0.16, y: side * size * 0.1)
+                                ctx.rotate(degrees: side * (128 + 14 * sin(f.beat * 0.7)))
+                                ctx.fill(Path.ellipse(x: 0, y: -size * 0.05, width: size * 0.24, height: size * 0.1), look[0])
+                            }
+                        }
+                    }
+                    ctx.fill(body(size, f.beat, f.bend), look[0])
+                    // The patches follow the line of the back.
+                    ForEach([0.2, 0.46, 0.72]) { s, k in
+                        let p = back(s, size, f.beat, f.bend)
+                        let g = girth(s, size) * (0.66 + 0.3 * random(f.id * 10 + k))
+                        let aside = g * 0.3 * (random(f.id * 10 + k + 5) - 0.5)
+                        ctx.fill(Path.ellipse(x: p[0] - g * 1.15, y: p[1] - g + aside, width: g * 2.3, height: g * 2), look[1])
+                    }
+                    ForEach([-1, 1]) { side in
+                        ctx.fill(Path.circle(x: size * 0.33, y: side * size * 0.062, radius: size * 0.018), #1B1E22)
+                    }
+                }
+            }
+            // The rings of a click.
+            ForEach(rings) { r in
+                ForEach(0..<3) { k in
+                    let age = t - r.t - k * 0.22
+                    if age > 0 && age < 1.8 {
+                        ctx.drawLayer(opacity: 0.5 * (1 - age / 1.8)) {
+                            ctx.stroke(Path.circle(x: r.x, y: r.y, radius: 4 + age * 34), .white, lineWidth: 1.4)
+                        }
+                    }
+                }
+            }
+            // The lily pads, above the fish.
+            ForEach([[0.1, 0.16, 25], [0.21, 0.07, 16], [0.9, 0.84, 30], [0.79, 0.96, 19], [0.95, 0.63, 14]]) { p, i in
+                ctx.drawLayer {
+                    ctx.translate(x: p[0] * width + 2 * sin(t * 0.5 + i), y: p[1] * height + 2 * cos(t * 0.4 + i))
+                    ctx.rotate(degrees: i * 77 + 3 * sin(t * 0.3 + i))
+                    ctx.drawLayer {
+                        ctx.translate(x: 3, y: 5)
+                        ctx.fill(pad(p[2]), .black.opacity(0.16))
+                    }
+                    ctx.fill(pad(p[2]), i % 2 == 0 ? #5DA465 : #75B56C)
+                    ForEach(0..<7) { k in
+                        let a = 0.6 + k * 0.84
+                        ctx.stroke(Path.line(from: [0, 0], to: [p[2] * 0.82 * cos(a), p[2] * 0.82 * sin(a)]), .white.opacity(0.16), lineWidth: 1)
+                    }
+                    if i == 2 {
+                        ForEach([[8, 11, #F4A9C0], [6, 7, #FBD3DF]]) { ring in
+                            ForEach(0..<ring[0]) { k in
+                                ctx.drawLayer {
+                                    ctx.rotate(degrees: k * 360 / ring[0])
+                                    ctx.fill(Path.ellipse(x: 0, y: -2.6, width: ring[1], height: 5.2), ring[2])
+                                }
+                            }
+                        }
+                        ctx.fill(Path.circle(x: 0, y: 0, radius: 2.6), #FFD166)
+                    }
+                }
+            }
+        }
+        .frame(width, height)
+        .accessibilityHidden(true)
+        Slot(content)
+    }
+    .frame(width, height)
+    .cornerRadius(cornerRadius)
+    .gesture(SpatialTapGesture().onEnded { v in
+        rings = rings.filter { r in t - r.t < 2.4 } + [{ id: dropped, x: v.location.x, y: v.location.y, t: t }]
+        crumbs = crumbs + (0..<5).map { i in { id: dropped * 5 + i, x: v.location.x + random(dropped * 5 + i, -16, 16), y: v.location.y + random(dropped * 5 + i + 1000, -16, 16) } }
+        dropped += 1
+    })
+    .onChange(of: water.time) { now in
+        // Never a long step: the loop may have held still.
+        let dt = clamp(now - last, 0, 0.05)
+        last = now
+        school = school.map { f in swim(f, now, dt, crumbs, width, height) }
+        if !crumbs.isEmpty {
+            crumbs = crumbs.filter { c in school.allSatisfy { f in distance(f.x + cos(f.angle) * size * 0.4, f.y + sin(f.angle) * size * 0.4, c.x, c.y) > 9 } }
+        }
+    }
+}

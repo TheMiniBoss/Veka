@@ -1,0 +1,12 @@
+{
+    id: "veka/ink",
+    name: "Ink",
+    version: "1.0.0",
+    veka: "^0.126",
+    description: "Drops of ink that spread on wet paper and mix, one for each click.",
+    author: "Veka",
+    license: "MIT",
+    category: "effects",
+    entry: "Sources/Ink.vk",
+    platforms: ["windows", "macos", "web"],
+}
