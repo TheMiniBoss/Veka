@@ -337,6 +337,9 @@ view ProjectCard {
         .frame(maxWidth: .infinity)
         .frame(height: 128)
         .background(LinearGradient(colors: project.missing ? [.gray.opacity(0.3), .gray.opacity(0.3)] : covers[project.cover], from: .topLeading, to: .bottomTrailing))
+        // Inside the edge of the card, which stays whole around it, with corners that follow it.
+        .cornerRadius(.medium)
+        .padding(.xs)
         HStack(spacing: .small) {
             VStack(alignment: .leading, spacing: .xxs) {
                 // The name is the button the keyboard and screen readers find.
@@ -382,7 +385,6 @@ view ProjectCard {
         }
         .padding(.medium)
     }
-    .cornerRadius(.large)
     .material(.panel(elastic: true))
     .help(project.path)
     .scaleEffect(project.opening ? 1.03 : 1)
