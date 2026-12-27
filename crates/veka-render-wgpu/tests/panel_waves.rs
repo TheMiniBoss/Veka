@@ -245,9 +245,17 @@ fn no_letters_show_through_a_floating_panel() {
     }
 }
 
-/// The label of a secondary button takes the color of the theme's text, whatever picture the button lies on.
+/// The label of a secondary button and the text of a field take the color of the theme's text, whatever picture they
+/// lie on.
 #[test]
-fn the_label_of_a_button_reads_on_the_opposite_of_its_theme() {
+fn buttons_and_fields_read_on_the_opposite_of_their_theme() {
+    reads_on_the_opposite_of_its_theme("button", || Button("          ", || {}));
+    reads_on_the_opposite_of_its_theme("field", || {
+        TextField("", State::new(String::new())).frame(160, 32)
+    });
+}
+
+fn reads_on_the_opposite_of_its_theme(name: &str, view: fn() -> Element) {
     let gpu = match Gpu::headless() {
         Ok(gpu) => gpu,
         Err(e) => {
@@ -260,9 +268,7 @@ fn the_label_of_a_button_reads_on_the_opposite_of_its_theme() {
         (ColorScheme::Light, Color::Black, 0.0),
     ] {
         let mut s = Surface::new(component(move || {
-            Button("          ", || {})
-                .frame(W as f32, H as f32)
-                .background(behind)
+            view().frame(W as f32, H as f32).background(behind)
         }));
         s.set_system_appearance(scheme, None);
         s.resize(Size::new(W as f32, H as f32), 2.0);
@@ -283,6 +289,62 @@ fn the_label_of_a_button_reads_on_the_opposite_of_its_theme() {
         .to_linear_premultiplied();
         let l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
         let contrast = (f32::max(l, text) + 0.05) / (f32::min(l, text) + 0.05);
-        assert!(contrast >= 4.5, "{scheme:?}: {contrast}");
+        assert!(contrast >= 4.5, "{name}, {scheme:?}: {contrast}");
+    }
+}
+
+/// The placeholder of a field is faint, and shows on any picture about as well as on a window.
+#[test]
+fn a_placeholder_shows_on_the_opposite_of_its_theme() {
+    let gpu = match Gpu::headless() {
+        Ok(gpu) => gpu,
+        Err(e) => {
+            eprintln!("no GPU, test skipped: {e:?}");
+            return;
+        }
+    };
+    let contrast = |scheme: ColorScheme, behind: Paint| {
+        let mut s = Surface::new(component(move || {
+            TextField("HHHHHHHH", State::new(String::new()))
+                .frame(160, 32)
+                .frame(W as f32, H as f32)
+                .background(behind.clone())
+        }));
+        s.set_system_appearance(scheme, None);
+        s.resize(Size::new(W as f32, H as f32), 2.0);
+        s.frame();
+        let list = s.frame().clone();
+        let frame = FrameInfo {
+            width: W * 2,
+            height: H * 2,
+            scale: 2.0,
+        };
+        let img = render_to_rgba(&gpu, &list, frame);
+        // The line through the middle of the letters, inside the field.
+        let (mut least, mut most) = (1.0f32, 0.0f32);
+        for x in (W - 140)..(W + 100) {
+            let i = ((H * W * 2 + x) * 4) as usize;
+            let [r, g, b, _] = Color::rgb(
+                f32::from(img[i]) / 255.0,
+                f32::from(img[i + 1]) / 255.0,
+                f32::from(img[i + 2]) / 255.0,
+            )
+            .to_linear_premultiplied();
+            let l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            (least, most) = (least.min(l), most.max(l));
+        }
+        (most + 0.05) / (least + 0.05)
+    };
+    for (scheme, behind) in [
+        (ColorScheme::Dark, Color::White),
+        (ColorScheme::Light, Color::Black),
+    ] {
+        let window = contrast(scheme, Token::WindowBackground.into());
+        let picture = contrast(scheme, behind.into());
+        println!("{scheme:?}: window {window}, picture {picture}");
+        assert!(
+            picture >= 0.8 * window,
+            "{scheme:?}: {picture}, {window} on a window"
+        );
     }
 }

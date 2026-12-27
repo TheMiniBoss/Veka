@@ -6,7 +6,7 @@
 
 use veka::prelude::*;
 use veka::ui::{InputEvent, PointerButton};
-use veka_graphics::{BackdropEffect, DrawCommand, DrawList};
+use veka_graphics::{BackdropEffect, DrawCommand, DrawList, MaterialKind};
 use veka_render_wgpu::{FrameInfo, Gpu, render_to_rgba};
 
 const W: u32 = 760;
@@ -74,15 +74,16 @@ fn surface(style: ControlStyle, scheme: ColorScheme) -> Surface {
     s
 }
 
+/// The surfaces with waves. A field at rest has none: only a flat limit that keeps its text readable.
 fn matter_rects(list: &DrawList) -> Vec<veka::foundation::Rect> {
     list.commands
         .iter()
         .filter_map(|c| match c {
             DrawCommand::Backdrop {
-                effect: BackdropEffect::Material(_),
+                effect: BackdropEffect::Material(m),
                 rect,
                 ..
-            } => Some(*rect),
+            } if !matches!(&m.kind, MaterialKind::AbstractWaves(w) if w.intensity == 0.0) => Some(*rect),
             _ => None,
         })
         .collect()
