@@ -158,5 +158,6 @@ fn a_drawn_switch_says_whether_it_is_on() {
         assert_eq!(node.role(), Role::Switch);
         assert_eq!(node.toggled(), Some(state));
         assert_eq!(node.is_selected(), None);
+        assert!(node.supports_action(veka_ui::access::accesskit::Action::Click));
     }
 }

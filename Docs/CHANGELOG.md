@@ -2,6 +2,11 @@
 
 Le plus récent en premier.
 
+## 0.126.9: Screen readers press what has a tap
+### Changed
+- A screen reader can press a view with `.onTapGesture` (VO+Space with VoiceOver), as a button. It was refused, so a
+  control of one's own, as Day & Night or Paper Plane of the library, could be read but not used.
+
 ## 0.126.8: Hover through what takes no pointer
 ### Changed
 - `.onHover` and drops reach a view behind another with `.allowsHitTesting(false)`, whatever modifiers are around that one,

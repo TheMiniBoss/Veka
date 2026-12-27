@@ -13,7 +13,7 @@ use crate::access::{AccessInfo, AccessRequest};
 use crate::tree::NodeId;
 use crate::views::{
     AccessibilityAdjustmentDirection, AccessibilityChildBehavior, AccessibilityPrim, AccessibilityTraits,
-    PickerPrim, PickerStyle,
+    HitTestingPrim, PickerPrim, PickerStyle, TapGesture,
 };
 
 fn ak_id(id: NodeId) -> AkId {
@@ -83,6 +83,29 @@ impl Surface {
             && of(self, id).is_none()
             && self.tree.live_children_iter(id).count() == 1
             && !self.access_says(id)
+    }
+
+    /// The `.on_tap` of the element `view`, under or over it through plain modifiers and accessibility ones:
+    /// what a screen reader's press runs.
+    fn access_tap(&self, view: NodeId) -> Option<crate::Action> {
+        let any = |n: NodeId| self.tree.nodes[n].prim.as_ref() as &dyn std::any::Any;
+        let down = std::iter::successors(Some(view), |&n| {
+            self.access_plain(n)
+                .then(|| self.tree.live_children_iter(n).next())
+                .flatten()
+        });
+        let up = std::iter::successors(self.tree.nodes[view].parent, |&n| self.tree.nodes[n].parent)
+            .take_while(|&n| of(self, n).is_some() || self.access_plain(n));
+        let mut tap = None;
+        for n in down.chain(up) {
+            if any(n).downcast_ref::<HitTestingPrim>().is_some_and(|h| !h.allows) {
+                return None;
+            }
+            if tap.is_none() {
+                tap = any(n).downcast_ref::<TapGesture>().map(|t| t.action.clone());
+            }
+        }
+        tap
     }
 
     fn access_says(&self, id: NodeId) -> bool {
@@ -371,6 +394,9 @@ impl Surface {
             for a in &info.actions {
                 n.add_action(*a);
             }
+            if self.access_tap(view).is_some() {
+                n.add_action(AkAction::Click);
+            }
             if mods.adjustable.is_some() {
                 n.add_action(AkAction::Increment);
                 n.add_action(AkAction::Decrement);
@@ -435,6 +461,17 @@ impl Surface {
         let prim = node.prim.clone();
         let req = match (request.action, &request.data) {
             (AkAction::Click, _) => {
+                let own = prim
+                    .accessibility(node.state.as_ref(), &node.env)
+                    .is_some_and(|i| i.actions.contains(&AkAction::Click));
+                if !own && let Some(a) = self.access_tap(id) {
+                    if node.env.disabled {
+                        return false;
+                    }
+                    crate::undo::for_surface(self.id).group("", || a.call());
+                    self.needs_layout = true;
+                    return true;
+                }
                 let p = self.tree.to_window(id).apply(node.rect.center());
                 let button = crate::PointerButton::Primary;
                 self.handle(crate::InputEvent::PointerMoved { position: p });
