@@ -4416,6 +4416,13 @@ fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Resu
                 _ => Err("`replacing(\"a\", with: \"b\")` : deux textes attendus".into()),
             }
         }
+        // `prefix(n)`: the first `n` characters, as Swift.
+        Val::Str(s) if name == "prefix" => match args.unwrap_or_default().as_slice() {
+            [(None, Val::Int(n))] if *n >= 0 => Ok(Val::Str(Rc::from(
+                s.chars().take(*n as usize).collect::<String>(),
+            ))),
+            _ => Err("`prefix(n)` takes a whole number, 0 or more".into()),
+        },
         Val::Str(s) if name == "first" && args.is_none() => Ok(Val::Str(Rc::from(
             s.chars().next().map(String::from).unwrap_or_default(),
         ))),

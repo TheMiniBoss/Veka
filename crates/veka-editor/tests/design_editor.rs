@@ -376,29 +376,61 @@ fn the_preview_fits_a_small_canvas() {
 /// In the smallest window, the navigator, the canvas and the Inspector are whole side by side.
 #[test]
 fn the_smallest_window_holds_the_inspector() {
-    let src = "view App {\n    Text(\"first\")\n}\n";
-    let (project, _, mut s) = design_project("smallest", src);
+    veka_editor::load_strings();
+    // On a Mac, with the room of the traffic lights, in French and with a warning: the widest toolbar.
+    let mac = EDITOR_VK.replace("if model == \"macos\" {", "if true {");
+    assert_ne!(mac, EDITOR_VK);
+    let src = "view App {\n    VStack {\n        Text(\"first\")\n        Image(systemName: \"star\")\n    }\n    .padding(16)\n}\n";
+    let (project, _, mut s) = design_project_in(&mac, "smallest", src, &[]);
+    veka::ui::UserDefaults::standard().set("editorLanguage", &"fr".to_string());
     let mut clock = 0;
-    for width in [1280., 800., 760.] {
+    for (width, code) in [(1280., false), (800., false), (760., false), (760., true)] {
         s.resize(Size::new(width, 500.), 1.);
         s.frame();
-        click_label(&mut s, "first");
+        if code {
+            press(&mut s, KeyEquivalent::Character('2'), Modifiers::COMMAND);
+        } else {
+            click_label(&mut s, "first");
+        }
         for _ in 0..20 {
             clock += 100_000_000;
             s.frame_at(veka::foundation::Instant::from_nanos(clock));
         }
-        dump(&s, &format!("smallest-{width}"));
-        assert!(s.texts().iter().any(|t| t == "More options"));
+        dump(&s, &format!("smallest-{width}-{code}"));
+        // The toolbar is as wide as the window, and its warning is whole.
+        let bar = s.rects_of("OverflowStack")[0];
+        assert!(bar.x() >= 0.0 && bar.max_x() <= width, "{width} {code}: {bar:?}");
+        let warning = if width < 860. { "1" } else { "1 avertissement" };
+        assert!(s.texts().iter().any(|t| t == warning), "{width} {code}");
         let panels = s.rects_of("Panel");
+        assert!(
+            panels.iter().all(|p| p.x() >= 0.0 && p.max_x() <= width),
+            "{width} {code}: {panels:?}"
+        );
+        // Nor does the name of the project go under Run.
+        let menu = s.rects_of("Picker")[0];
+        let run = button(&s, "Lancer");
+        assert!(menu.max_x() <= run.x(), "{width} {code}: {menu:?} {run:?}");
+        let window = s.rects_of("windowPreview")[0];
+        assert!(window.max_x() <= width, "{width} {code}: {window:?}");
+        // The canvas doesn't cover the edge of the navigator.
+        let navigator = panels.iter().min_by(|a, b| a.x().total_cmp(&b.x())).unwrap();
+        assert!(
+            navigator.max_x() + 8.0 <= window.x(),
+            "{width} {code}: {navigator:?} {window:?}"
+        );
+        if code {
+            continue;
+        }
+        assert!(
+            s.texts()
+                .iter()
+                .any(|t| t == "Plus d’options" || t == "Plus d'options")
+        );
         let inspector = panels
             .iter()
             .max_by(|a, b| a.max_x().total_cmp(&b.max_x()))
             .unwrap();
-        assert!(
-            inspector.max_x() <= f64::from(width) as f32,
-            "{width}: {panels:?}"
-        );
-        let window = s.rects_of("windowPreview")[0];
         assert!(
             window.max_x() <= inspector.x(),
             "{width}: {window:?} {inspector:?}"

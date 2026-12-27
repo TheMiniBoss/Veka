@@ -46,7 +46,13 @@ pub fn view_symbol(name: &str) -> &'static str {
         "MarkdownView" => "markdown",
         "Image" | "AsyncImage" => "photo",
         "SystemImage" | "SymbolTile" => "star",
-        "Chart" => "chart.bar",
+        "Chart" | "BarMark" => "chart.bar",
+        "LineMark" => "chart.line",
+        "PointMark" => "chart.dots",
+        "AreaMark" => "chart.area",
+        "RectangleMark" => "chart.grid.dots",
+        "RuleMark" => "line.dashed",
+        "SectorMark" => "chart.pie",
         "Canvas" => "paintbrush",
         // Controls.
         "Button" => "hand.tap",
@@ -104,7 +110,8 @@ mod tests {
 
     #[test]
     fn every_view_of_veka_has_a_symbol_that_exists() {
-        let schema = veka_ui::schema::Schema::builtin();
+        // With the marks of the charts, as the programs have.
+        let schema = veka_charts::schema::schema();
         for e in schema
             .entries()
             .filter(|e| e.kind == veka_ui::schema::EntryKind::Primitive)
