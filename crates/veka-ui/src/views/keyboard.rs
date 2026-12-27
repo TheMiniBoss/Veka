@@ -19,7 +19,8 @@ pub enum KeyPressResult {
 /// Une touche, telle que la reçoit `.on_key_press`.
 pub type KeyPress = KeyEvent;
 
-/// Le primitive de `.focusable()` : la vue prend le focus et l'anneau d'accent l'entoure.
+/// Le primitive de `.focusable()` : la vue prend le focus et l'anneau d'accent l'entoure. The ring is for
+/// the keyboard: a click gives the focus without it, until a key is used.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Focusable;
 
@@ -43,7 +44,7 @@ impl Primitive for Focusable {
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         cx.paint_children();
-        if cx.is_focused() {
+        if cx.shows_focus() {
             paint_focus_ring(cx, rect);
         }
     }

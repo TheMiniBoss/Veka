@@ -50,7 +50,7 @@ view App {
 
 ## Compose the view
 
-The block in braces depends on the component. For `VStack`, it holds the children of the stack. For `Button`, it holds the action to run on click. Add a modifier after the view with a dot. In `TextField("Name", text: $name)`, the `$` prefix makes a binding that lets the field change the state.
+The block in braces depends on the component. For `VStack`, it holds the children of the stack. For `Button`, it holds the action to run on click. A button can show its own views instead of a title: `Button { play() } label: { Circle() }`. Add a modifier after the view with a dot. In `TextField("Name", text: $name)`, the `$` prefix makes a binding that lets the field change the state.
 
 Use `if` to show children under a condition and `ForEach` to build one view per item. When items can move, give them a stable identity with `.id(…)`. A range such as `0..<3` goes from 0 to 2. `0...3` includes 3.
 

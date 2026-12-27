@@ -10,7 +10,9 @@ Use `Link` for a destination and `NavigationLink` for a step in the current navi
 
 ### VG-BUTTON-02 (must) Give every icon-only action a meaningful name.
 
-Keep a text label in the design even when a compact layout shows only its symbol. Provide a short hint for pointer users. If the symbol is unfamiliar or the action is destructive, show the label. See [current accessibility limits](accessibility.md).
+Keep a text label in the design even when a compact layout shows only its symbol. Provide a short hint for pointer users. If the symbol is unfamiliar or the action is destructive, show the label. A button with its own drawing, `Button { … } label: { … }`, needs a text in it or an `.accessibilityLabel(…)`. See [current accessibility limits](accessibility.md).
+
+Draw the label yourself only when the drawing is the point, such as a tile, a card or an illustration. Use `.buttonStyle(.plain)` so that no capsule sits behind it, and keep a title or a symbol for ordinary commands.
 
 ### VG-BUTTON-04 (should) Show an icon-only action as a circle.
 

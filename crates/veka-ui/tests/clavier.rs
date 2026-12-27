@@ -79,6 +79,26 @@ fn un_clic_donne_et_retire_le_focus() {
     assert_eq!(s.focused_rect(), None);
 }
 
+/// The ring is for the keyboard: a click gives the focus without it, a key shows it again.
+#[test]
+fn the_focus_ring_waits_for_the_keyboard() {
+    let mut s = surface(component(|| HStack![spacing: 20; case(1), case(2)]));
+    let c = s.rects_of("focusable")[0];
+    let ring = |s: &Surface| s.draw_list().to_string().contains("stroke");
+    click(&mut s, c.center());
+    assert_eq!(s.focused_rect(), Some(c));
+    assert!(!ring(&s));
+    // A shortcut is not a use of the view.
+    press(&mut s, KeyEquivalent::Character('c'), Modifiers::COMMAND);
+    assert!(!ring(&s));
+    press(&mut s, KeyEquivalent::ArrowUp, Modifiers::NONE);
+    assert!(ring(&s));
+    click(&mut s, c.center());
+    assert!(!ring(&s));
+    press(&mut s, KeyEquivalent::Tab, Modifiers::NONE);
+    assert!(ring(&s));
+}
+
 #[test]
 fn la_touche_remonte_jusqu_a_qui_la_prend() {
     let log = Rc::new(RefCell::new(Vec::<&str>::new()));

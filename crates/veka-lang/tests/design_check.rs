@@ -118,3 +118,21 @@ fn separate_tabs_and_member_animation() {
  }"#;
     assert_eq!(rules(src), ["VG-MOTION-01"]);
 }
+
+/// A button with its own drawing needs a name: a text in it, or `.accessibilityLabel`.
+#[test]
+fn a_drawn_button_needs_a_name() {
+    let button = |label: &str, after: &str| {
+        rules(&format!(
+            "view App {{\n Button {{ }} label: {{\n {label}\n }}{after}\n}}"
+        ))
+    };
+    assert_eq!(button("Circle()", ""), ["VG-BUTTON-02"]);
+    assert_eq!(
+        button("ZStack { Circle() }", ".buttonStyle(.plain)"),
+        ["VG-BUTTON-02"]
+    );
+    assert!(button("HStack { Circle()\n Text(\"Play\") }", "").is_empty());
+    assert!(button("Circle()", ".accessibilityLabel(\"Play\")").is_empty());
+    assert!(button("Circle()", ".buttonStyle(.plain).accessibilityLabel(\"Play\")").is_empty());
+}

@@ -3205,7 +3205,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "Button",
             kind: Primitive,
             children: Many,
-            doc: "a button (its label is `title` or a child)",
+            doc: "a button: `Button(\"Save\") { … }`, or with its own drawing `Button { … } label: { … }`",
             params: const {
                 &[
                     p("title", ValueType::String, false, "label"),

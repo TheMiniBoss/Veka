@@ -586,6 +586,11 @@ impl PaintCx<'_> {
         self.tree.focused == Some(self.node)
     }
 
+    /// This node has the focus and shows it: not after a click, as long as no key is used.
+    pub fn shows_focus(&self) -> bool {
+        self.is_focused() && !self.tree.focus_by_pointer
+    }
+
     /// Ce nœud ou l'un de ses descendants a le focus (le cadre d'un `TextEditor`).
     pub fn contains_focus(&self) -> bool {
         let mut n = self.tree.focused;

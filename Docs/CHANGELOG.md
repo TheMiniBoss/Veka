@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.126.3: Draw your own buttons
+### Added
+- `.vk`: a button can show its own views instead of a title, as in SwiftUI: `Button { … } label: { … }`. The design
+  check asks for a text in it or an `.accessibilityLabel`.
+- `.vk`: `.opacity(…)` works on every color: one received in a parameter, a token (`.Accent.opacity(0.5)`) and a
+  gradient. In Rust, `Token::Accent.opacity(0.5)`.
+- `.vk`: a parameter or a state of type `Color` takes `.blue` and `.Accent`, not only `#0A84FF`.
+### Changed
+- A `.focusable()` view shows its focus ring when the keyboard is in use, no longer after a plain click.
+
 ## Ten living add-ons in the Library
 ### Added
 - Library: ten add-ons in the spirit of Fireworks, written only in `.vk`. Bonsai (a progress that grows and blossoms),
