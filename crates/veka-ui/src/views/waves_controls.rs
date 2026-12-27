@@ -231,7 +231,11 @@ pub(crate) fn button(
                 None => w,
             }
         }
-        _ => w.chroma(rest_chroma(&env)),
+        _ => AbstractWaves {
+            // Its label stays readable on a white picture in dark mode.
+            legible: 1.0,
+            ..w.chroma(rest_chroma(&env))
+        },
     };
     // Neutral at rest, it takes its colors under the press.
     w.touched = press.clamp(0.0, 1.0);
@@ -516,6 +520,7 @@ pub(crate) fn menu_button(cx: &mut PaintCx<'_>, bar: Rect, active: bool, hovered
     let env = cx.env().clone();
     let tu = tune(&env, ControlKind::MenuButton);
     let mut w = control_matter(&env).chroma(rest_chroma(&env));
+    w.legible = 1.0;
     w.touched = f32::from(u8::from(active));
     w.intensity += if active {
         0.35
@@ -555,7 +560,7 @@ fn morph_look(
     } else {
         based(veil.with_alpha(veil.a * dense), &tu)
     };
-    let mut menu = tuned(over_matter(env).blur(3.0), &tu);
+    let mut menu = tuned(over_matter(env).blur(5.0), &tu);
     if kind == ControlKind::Sheet {
         // Bent or lit at the edge, the dimmed window draws a second frame inside the sheet.
         menu.tuning.edge_refraction = 0.0;
