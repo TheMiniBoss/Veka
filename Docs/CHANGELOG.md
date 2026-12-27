@@ -2,6 +2,10 @@
 
 Le plus récent en premier.
 
+## 0.126.6: Softer behind menus
+### Changed
+- Menus, popovers, sheets and floating panels blur what is behind a little more. Their waves stay as strong.
+
 ## 0.126.4: Menus read well on every screen
 ### Changed
 - On a screen that is not Retina, menus and popovers no longer let the letters behind them show whole among their own:

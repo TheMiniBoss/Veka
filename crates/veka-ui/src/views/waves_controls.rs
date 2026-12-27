@@ -560,7 +560,7 @@ fn morph_look(
     } else {
         based(veil.with_alpha(veil.a * dense), &tu)
     };
-    let mut menu = tuned(over_matter(env).blur(5.0), &tu);
+    let mut menu = tuned(over_matter(env).blur(8.0), &tu);
     if kind == ControlKind::Sheet {
         // Bent or lit at the edge, the dimmed window draws a second frame inside the sheet.
         menu.tuning.edge_refraction = 0.0;
@@ -1007,7 +1007,7 @@ pub(crate) fn sheet(cx: &mut PaintCx<'_>, window: Rect, panel: Rect, alert: bool
 /// How much more a sheet blurs what is behind: an alert more than another, since it opens over anything and its short
 /// message must read at once, without letters behind it.
 fn sheet_blur(alert: bool) -> f32 {
-    if alert { 1.8 } else { 1.0 }
+    if alert { 1.4 } else { 1.0 }
 }
 
 /// The body of a drop that turns into a panel: a soft shadow and a thin veil of the window's color under its matter.
