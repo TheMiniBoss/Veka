@@ -320,6 +320,10 @@ fn a_placeholder_shows_on_the_opposite_of_its_theme() {
             s.handle(InputEvent::PointerMoved { position });
             s.handle(InputEvent::PointerDown { position, button });
             s.handle(InputEvent::PointerUp { position, button });
+            // Until the ring and the matter are there.
+            for i in 1..60 {
+                s.frame_at(veka::foundation::Instant::from_nanos(i * 16_666_667));
+            }
         }
         let list = s.frame().clone();
         let frame = FrameInfo {

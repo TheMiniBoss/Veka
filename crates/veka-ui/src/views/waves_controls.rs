@@ -907,9 +907,9 @@ pub(crate) fn field_radius(env: &Environment, rect: Rect) -> f32 {
 }
 
 /// A text field's frame in Abstract Waves: a flat, soft well (no hard border: a hairline only, so it stays
-/// visible on a light window). It stays the same with the focus, so that nothing moves or takes color behind
-/// what is typed: only a ring of the spectrum comes around it, in place of the focus ring, which closes in on
-/// the field as `ring` goes from 0 to 1. `themed`: the theme's background for the field's state, if any.
+/// visible on a light window). With the focus it takes the matter of a menu, whose waves only bend and blur what is
+/// behind, so that no color comes under what is typed, and a ring of the spectrum in place of the focus ring. Both
+/// come as `ring` goes from 0 to 1. `themed`: the theme's background for the field's state, if any.
 pub(crate) fn field(cx: &mut PaintCx<'_>, rect: Rect, focused: bool, ring: f32, themed: Option<Color>) {
     use veka_graphics::CornerRadii;
     let env = cx.env().clone();
@@ -921,6 +921,15 @@ pub(crate) fn field(cx: &mut PaintCx<'_>, rect: Rect, focused: bool, ring: f32, 
     // A theme's color is kept as it is. Without transparency, a matter would be one more flat tone.
     if themed.is_none() && !super::material::no_transparency(&env) {
         paint_matter(cx, shape, rect, &text_limit());
+        // Comes and goes with the ring.
+        let shown = ring.clamp(0.0, 1.0);
+        if shown > 0.0 {
+            let mut w = over_matter(&env).blur(4.0).highlight(0.4);
+            // The placeholder is fainter than the text of a menu.
+            w.legible = 2.0;
+            w.opacity = shown;
+            paint_matter(cx, shape, rect, &tuned(w, &tu));
+        }
     }
     let fg = env.color(&env.foreground);
     cx.list().stroke(shape, rect, fg.with_alpha(fg.a * 0.08), 1.0);

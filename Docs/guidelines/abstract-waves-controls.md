@@ -25,7 +25,7 @@ A menu picker checks its current value. An action menu groups related commands w
 
 ### VG-WAVES-03 (must) Distinguish focus, selection and press.
 
-A focused text field has a visible ring that closes in on it and keeps its plain background, without waves or color behind what is typed. A selected tab stays marked after the pointer leaves and a press ends on release. Keep a secure field masked during focus changes. A sheet dims the parent window while keeping the sheet's own controls fully legible.
+A focused text field has a visible ring that closes in on it and stays neutral: its waves only bend and blur what is behind it, and no color comes under what is typed. A selected tab stays marked after the pointer leaves and a press ends on release. Keep a secure field masked during focus changes. A sheet dims the parent window while keeping the sheet's own controls fully legible.
 
 `.focus` chroma responds to keyboard focus or a press within the surface. Window activation is a separate state. Test a selected control in an inactive window and a focused control that has never been pressed.
 
