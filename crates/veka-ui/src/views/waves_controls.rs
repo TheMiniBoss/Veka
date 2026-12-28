@@ -898,10 +898,10 @@ pub(crate) fn field_radius(env: &Environment, rect: Rect) -> f32 {
     (radius * tune(env, ControlKind::TextField).radius).min(half)
 }
 
-/// A text field's frame in Abstract Waves. At rest a flat, soft well (no hard border: a hairline only,
-/// so it stays visible on a light window). With the focus it turns into a thin pane of matter over the
-/// window's color (calm, so the text stays readable) with a ring of the spectrum around it, in place of
-/// the focus ring, which closes in on the field as `ring` goes from 0 to 1. `themed`: the theme's background for the field's state, if any.
+/// A text field's frame in Abstract Waves: a flat, soft well (no hard border: a hairline only, so it stays
+/// visible on a light window). It stays the same with the focus, so that nothing moves or takes color behind
+/// what is typed: only a ring of the spectrum comes around it, in place of the focus ring, which closes in on
+/// the field as `ring` goes from 0 to 1. `themed`: the theme's background for the field's state, if any.
 pub(crate) fn field(cx: &mut PaintCx<'_>, rect: Rect, focused: bool, ring: f32, themed: Option<Color>) {
     use veka_graphics::CornerRadii;
     let env = cx.env().clone();
@@ -909,38 +909,10 @@ pub(crate) fn field(cx: &mut PaintCx<'_>, rect: Rect, focused: bool, ring: f32, 
     let radius = field_radius(&env, rect);
     let shape = Shape::RoundedRectangle(CornerRadii::all(radius));
     let fill = themed.unwrap_or_else(|| based(track_fill(&env), &tu));
+    cx.list().fill(shape, rect, fill);
     // A theme's color is kept as it is. Without transparency, a matter would be one more flat tone.
-    let limited = themed.is_none() && !super::material::no_transparency(&env);
-    if focused {
-        // Under the field's color, so that its waves look the same as on a window.
-        if limited {
-            paint_matter(cx, shape, rect, &text_limit());
-        }
-        let mut bg = env.color(&Paint::from(Token::TextFieldBackground));
-        if bg.a == 0.0 {
-            bg = env.color(&Paint::from(Token::Background));
-        }
-        // Mostly the field's color, so the text reads; the matter shows a little through it. A theme's
-        // color is kept as it is.
-        let bg = themed.unwrap_or(based(bg.with_alpha(bg.a * 0.85), &tu));
-        cx.list().fill(shape, rect, bg);
-        let w = control_matter(&env)
-            .chroma(Chroma::Monochrome)
-            .intensity(0.45)
-            .magnification(0.0)
-            .highlight(0.45)
-            .interactive(false);
-        // The colors come with the ring.
-        let w = AbstractWaves {
-            touched: ring.clamp(0.0, 1.0),
-            ..w
-        };
-        paint_matter(cx, shape, rect, &tuned(w, &tu));
-    } else {
-        cx.list().fill(shape, rect, fill);
-        if limited {
-            paint_matter(cx, shape, rect, &text_limit());
-        }
+    if themed.is_none() && !super::material::no_transparency(&env) {
+        paint_matter(cx, shape, rect, &text_limit());
     }
     let fg = env.color(&env.foreground);
     cx.list().stroke(shape, rect, fg.with_alpha(fg.a * 0.08), 1.0);

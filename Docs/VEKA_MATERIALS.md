@@ -192,7 +192,7 @@ Button("Save") { save() }.buttonStyle(.prominent)
 | `Stepper` | Flat capsule | The held half turns into colored matter |
 | `Picker` (segmented) | A capsule of neutral waves, the selection a lighter drop under its label | The selection takes the colors of the app and swells while it is held or slides, stretched toward the chosen segment |
 | `Picker` (menu) | A capsule of matter | More relief |
-| `TextField`, `SecureField`, `TextEditor` | A flat, rounded well, a hairline around it | With the focus: a thin pane of calm, colored matter over the field's color, a ring of the spectrum around it |
+| `TextField`, `SecureField`, `TextEditor` | A flat, rounded well, a hairline around it | With the focus: the same well, a ring of the spectrum around it |
 | `TabView` | The tabs are a segmented capsule, centered over the content | As the segmented `Picker` |
 | `ColorPicker` | Round swatches; its panel is a popover of matter | The panel grows out of the picker |
 | Scroll bars | A thin flat capsule | The dragged thumb turns into matter |

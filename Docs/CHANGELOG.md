@@ -2,6 +2,11 @@
 
 Le plus récent en premier.
 
+## 0.126.11: Nothing behind what you type
+### Changed
+- A text field or a text editor keeps its plain, neutral background while it is edited. The colored waves behind the text
+  are gone, and the ring around it still shows where you type.
+
 ## 0.126.10: Focused fields read on any picture
 ### Changed
 - A text field stays readable while it is edited, on a white picture in dark mode and on a black one in light mode.
