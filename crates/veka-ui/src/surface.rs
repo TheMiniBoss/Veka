@@ -1638,7 +1638,7 @@ impl Surface {
     }
 
     /// Les couches ouvertes (menus), de la plus basse à la plus haute.
-    fn in_menu(&self, id: NodeId) -> bool {
+    pub(crate) fn in_menu(&self, id: NodeId) -> bool {
         std::iter::successors(Some(id), |&n| self.tree.nodes[n].parent)
             .any(|n| self.tree.nodes[n].prim.name() == "Menu" && self.tree.nodes[n].prim.is_overlay())
     }
@@ -2728,6 +2728,9 @@ impl Surface {
                 tree::place(&mut self.tree, &mut self.text, id, rect);
                 crate::anim::after_layout(&mut self.tree, id, None, now);
                 self.revalidate_pointer();
+                if self.captured.is_none() && self.in_menu(id) {
+                    self.menu_scrolled(&mut actions);
+                }
             }
             if r.moved || r.repaint {
                 self.needs_paint = true;
@@ -2749,6 +2752,30 @@ impl Surface {
         }
     }
 
+    /// The lines of a menu moved under a still pointer: the one it is over now is highlighted.
+    fn menu_scrolled(&mut self, actions: &mut Vec<crate::Action>) {
+        let Some(position) = self.pointer else {
+            return;
+        };
+        let Some(hit) = self.hit_test(position).filter(|&h| self.in_menu(h)) else {
+            return;
+        };
+        if self.hovered == Some(hit) {
+            return;
+        }
+        if let Some(old) = self.hovered.replace(hit) {
+            self.send(old, PointerEvent::Leave, actions);
+        }
+        self.send(
+            hit,
+            PointerEvent::Move {
+                position,
+                inside: true,
+            },
+            actions,
+        );
+    }
+
     /// Fait défiler les vues qui contiennent `target` pour le montrer (de la plus proche à la plus haute).
     fn reveal(&mut self, target: NodeId, anchor: Option<veka_colora::UnitPoint>, animated: bool) {
         let rect = self.tree.nodes[target].layout_rect;
@@ -2757,6 +2784,8 @@ impl Surface {
 
     /// Montre la partie du nœud qu'il choisit ([`Primitive::reveal_rect`]), ou tout le nœud.
     fn reveal_part(&mut self, target: NodeId, animated: bool) {
+        // A menu shows its highlighted line.
+        let target = crate::views::highlighted_row(&self.tree, target).unwrap_or(target);
         let node = &self.tree.nodes[target];
         let rect = node
             .prim
@@ -2766,7 +2795,7 @@ impl Surface {
     }
 
     /// Fait défiler les vues qui contiennent `target` pour montrer `rect` (en coordonnées de la fenêtre).
-    fn reveal_from(
+    pub(crate) fn reveal_from(
         &mut self,
         target: NodeId,
         mut rect: Rect,
@@ -2777,6 +2806,10 @@ impl Surface {
         while let Some(id) = n {
             n = self.tree.nodes[id].parent;
             let node = &mut self.tree.nodes[id];
+            // A layer (a menu, a sheet) is over the window: the page behind does not scroll for it.
+            if node.prim.is_overlay() {
+                break;
+            }
             let Some(st) = node.state.downcast_mut::<crate::views::ScrollState>() else {
                 continue;
             };

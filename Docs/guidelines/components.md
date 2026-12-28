@@ -47,7 +47,7 @@ Use one size per group. A label that needs more room, such as two lines, makes i
 | `ColorPicker` | Choosing a color with a live sample | The available choices are named themes |
 | `ShortcutRecorder` | Assigning a keyboard shortcut | People only need to see the current shortcut |
 
-Use segments for two to four short choices that fit side by side. Switch to a menu picker as labels grow or choices multiply. Keep the current value visible when the menu closes.
+Use segments for two to four short choices that fit side by side. Switch to a menu picker as labels grow or choices multiply. Keep the current value visible when the menu closes. A menu taller than its window scrolls by itself and opens on the current value: do not put a `ScrollView` in it. Past about twenty choices, offer a [search](search.md) instead.
 
 ### VG-DATA-01 (should) Choose a structure that supports the comparison people need.
 

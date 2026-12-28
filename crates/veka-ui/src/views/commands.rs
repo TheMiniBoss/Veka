@@ -32,7 +32,7 @@ use crate::primitive::{
     DismissOverlay, EventCx, EventResult, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal,
 };
 use crate::state::State;
-use crate::views::controls::hide;
+use crate::views::controls::{hide, menu_size};
 use crate::views::data_flow::EnvironmentKey;
 use crate::views::menu::{Actions, flatten, menu_rows};
 use crate::views::{
@@ -747,7 +747,7 @@ impl Primitive for MenuBarPrim {
                 (true, Some(t)) => {
                     // Under its title, inside the window.
                     let win = cx.window_rect();
-                    let s = cx.measure(menu, Proposal::new(None, None));
+                    let s = menu_size(cx, menu, (win.max_y() - rect.max_y()).max(80.0));
                     let w = s.width.max(160.0);
                     let x = t.x().min(win.max_x() - w).max(win.x());
                     let r = Rect::new(x, rect.max_y(), w, s.height);

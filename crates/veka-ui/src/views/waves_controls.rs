@@ -614,8 +614,9 @@ pub(crate) const MENU_RADIUS: f32 = super::corners::MEDIUM;
 /// A menu in Abstract Waves: a translucent surface of matter over a veil of the menu's color, so its rows
 /// stay readable on any window. When its control announced a morph, the surface grows out of the control
 /// (see [`super::morph`]) and the rows come once it is mostly there. `highlight`: the row under the
-/// pointer or the arrows, a soft pill.
-pub(crate) fn menu(cx: &mut PaintCx<'_>, rect: Rect, highlight: Option<Rect>) {
+/// pointer or the arrows, a soft pill, kept inside `cut` when the row is partly scrolled away.
+pub(crate) fn menu(cx: &mut PaintCx<'_>, rect: Rect, highlight: Option<Rect>, cut: Option<Rect>) {
+    let highlight = highlight.map(|h| (h, cut));
     surface(cx, ControlKind::Menu, rect, MENU_RADIUS, highlight, 1.0);
 }
 
@@ -646,7 +647,7 @@ fn surface(
     kind: ControlKind,
     rect: Rect,
     to_radius: f32,
-    highlight: Option<Rect>,
+    highlight: Option<(Rect, Option<Rect>)>,
     softer: f32,
 ) {
     use veka_graphics::{CornerRadii, DrawCommand};
@@ -688,7 +689,7 @@ fn surface(
             cx.list().push(DrawCommand::PushTransform(t));
         }
         let inside = cx.list().commands.len();
-        if let Some(h) = highlight {
+        if let Some((h, cut)) = highlight {
             let mut a = env.accent_for(Token::MenuAccent);
             if a.a == 0.0 {
                 a = env.color(&env.accent);
@@ -696,7 +697,14 @@ fn surface(
             // As far from the menu's corners as from its sides.
             let corner = super::corners::nested(to_radius, h.x() - rect.x(), h);
             let row = Shape::RoundedRectangle(CornerRadii::all(corner));
+            if let Some(rect) = cut {
+                let shape = Shape::Rectangle;
+                cx.list().push(DrawCommand::PushClip { shape, rect });
+            }
             hover_matter(cx, row, h, a.with_alpha(a.a * 0.24), 0.75, &tune(&env, kind));
+            if cut.is_some() {
+                cx.list().push(DrawCommand::PopClip);
+            }
         }
         cx.paint_children();
         // Kept for the way back, when the layer is gone.

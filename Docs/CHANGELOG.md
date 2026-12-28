@@ -7,6 +7,13 @@ Le plus récent en premier.
 - A text field or a text editor keeps its plain, neutral background while it is edited. The colored waves behind the text
   are gone, and the ring around it still shows where you type.
 
+## 0.126.11: Long menus scroll
+### Changed
+- A menu with more lines than the window has room for stays in the window and scrolls, with the wheel, the trackpad, its
+  bar or the arrows. It was cut at the edge. This is for menu pickers, `Menu`, context menus, submenus and `MenuBar`.
+- A long menu picker opens on its current choice.
+- The wheel over an open menu no longer scrolls the page behind it.
+
 ## 0.126.10: Focused fields read on any picture
 ### Changed
 - A text field stays readable while it is edited, on a white picture in dark mode and on a black one in light mode.

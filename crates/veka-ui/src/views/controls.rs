@@ -1338,13 +1338,7 @@ pub fn picker_of(label: String, choices: Vec<Element>, index: Bind<Option<usize>
             )
         })
         .collect();
-    children.push(Element::new(
-        MenuPrim {
-            current,
-            inert: Vec::new(),
-        },
-        items,
-    ));
+    children.push(menu_layer(current, Vec::new(), items));
     Element::new(
         PickerPrim {
             index,
@@ -1865,7 +1859,7 @@ impl Primitive for PickerPrim {
                 if open {
                     // Sous le bouton, ou au-dessus s'il n'y a pas la place ; jamais hors de la fenêtre.
                     let win = cx.window_rect();
-                    let s = cx.measure(menu, Proposal::new(None, None));
+                    let s = menu_size(cx, menu, win.height());
                     let w = s.width.max(bar.width());
                     let mut y = bar.max_y() + 4.0;
                     if waves {
@@ -1877,6 +1871,7 @@ impl Primitive for PickerPrim {
                     } else if y + s.height > win.max_y() && bar.y() - 4.0 - s.height >= win.y() {
                         y = bar.y() - 4.0 - s.height;
                     }
+                    let y = menu_y(win, y, s.height);
                     // The menu starts where its button does: on its right side, right to left.
                     let shown = on_screen(cx.env(), rect, bar);
                     let x = if cx.env().layout_direction == crate::LayoutDirection::RightToLeft {
@@ -2169,13 +2164,92 @@ impl MenuPrim {
     }
 }
 
+/// The room a menu too tall for its window keeps from the window's edges.
+const MENU_EDGE: f32 = 8.0;
+
+/// The layer of a menu: its lines, in a view that scrolls when the window has no room for all of them.
+pub(crate) fn menu_layer(current: Option<usize>, inert: Vec<bool>, rows: Vec<Element>) -> Element {
+    let rows = Element::new(MenuRowsPrim, rows);
+    let scroll = crate::views::scroll_view(crate::views::ScrollAxes::VERTICAL, rows);
+    Element::new(MenuPrim { current, inert }, vec![scroll])
+}
+
+/// The size of the open menu `menu` where it has `room` points of height: its own, or less, and it scrolls.
+pub(crate) fn menu_size(cx: &mut LayoutCx<'_>, menu: crate::tree::NodeId, room: f32) -> Size {
+    let s = cx.measure(menu, Proposal::new(None, None));
+    if s.height <= room {
+        s
+    } else {
+        Size::new(s.width, (room - 2.0 * MENU_EDGE).max(room * 0.5))
+    }
+}
+
+/// The top of a menu of this `height` that would like to be at `y`: inside the window, as far from its top as
+/// from its bottom when the menu fills it.
+pub(crate) fn menu_y(win: Rect, y: f32, height: f32) -> f32 {
+    let free = win.height() - height;
+    let edge = if free <= 2.0 * MENU_EDGE { free * 0.5 } else { 0.0 };
+    y.min(win.max_y() - edge - height).max(win.y() + edge)
+}
+
+/// The lines of a menu, one under the other: what scrolls in it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MenuRowsPrim;
+
+impl Primitive for MenuRowsPrim {
+    fn name(&self) -> &'static str {
+        "MenuRows"
+    }
+
+    fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
+        // Its menu is closed.
+        if p.width.is_some_and(|w| w <= 0.0) {
+            return Size::ZERO;
+        }
+        let (mut w, mut h) = (0.0f32, 0.0);
+        for c in cx.children() {
+            let s = cx.measure(c, Proposal::new(None, None));
+            w = w.max(s.width);
+            h += s.height;
+        }
+        Size::new(p.width.unwrap_or(w), h)
+    }
+
+    fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
+        let mut y = rect.y();
+        for c in cx.children() {
+            if rect.width() <= 0.0 {
+                hide(cx, c, rect.origin);
+                continue;
+            }
+            let h = cx.measure(c, Proposal::new(None, None)).height;
+            let r = Rect::new(rect.x(), y, rect.width(), h);
+            cx.measure(c, Proposal::exact(r.size));
+            cx.place(c, r);
+            y += h;
+        }
+    }
+}
+
+/// The line that the open menu `menu` highlights, to be shown when the arrows reach it.
+pub(crate) fn highlighted_row(
+    tree: &crate::tree::Tree,
+    menu: crate::tree::NodeId,
+) -> Option<crate::tree::NodeId> {
+    let i = tree.nodes[menu].state.downcast_ref::<MenuState>()?.highlight?;
+    let scroll = tree.live_children_iter(menu).next()?;
+    let rows = tree.live_children_iter(scroll).next()?;
+    tree.live_children_iter(rows).nth(i)
+}
+
 /// L'état d'un menu : l'élément surligné et la place des éléments.
 #[derive(Default)]
 pub struct MenuState {
     highlight: Option<usize>,
+    /// Where the lines are from the top of the first one, however the menu is scrolled.
     rows: Vec<Rect>,
     was_open: bool,
-    /// Where the highlight is drawn while it slides to another line, and the last tick.
+    /// Where the highlight is drawn while it slides to another line (as `rows`), and the last tick.
     glide: Option<Rect>,
     last: Option<f64>,
 }
@@ -2222,40 +2296,49 @@ impl Primitive for MenuPrim {
     }
 
     fn size_that_fits(&self, cx: &mut LayoutCx<'_>, _p: Proposal) -> Size {
-        let mut w: f32 = 0.0;
-        let mut h = 0.0;
-        for c in cx.children() {
-            let s = cx.measure(c, Proposal::new(None, None));
-            w = w.max(s.width);
-            h += s.height;
-        }
-        Size::new(w + 2.0 * MENU_PADDING, h + 2.0 * MENU_PADDING)
+        let s = match cx.children().first() {
+            Some(&scroll) => cx.measure(scroll, Proposal::new(None, None)),
+            None => Size::ZERO,
+        };
+        Size::new(s.width + 2.0 * MENU_PADDING, s.height + 2.0 * MENU_PADDING)
     }
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
         let open = rect.width() > 0.0 && rect.height() > 0.0;
+        let current = self.current;
+        let opens = cx.state_and_text::<MenuState, _>(|st, _, _| open && !st.was_open);
         let mut rows = Vec::new();
-        let mut y = rect.y() + MENU_PADDING;
-        for c in cx.children() {
+        if let Some(&scroll) = cx.children().first() {
             if open {
-                let s = cx.measure(c, Proposal::new(None, None));
-                let r = Rect::new(
-                    rect.x() + MENU_PADDING,
-                    y,
-                    rect.width() - 2.0 * MENU_PADDING,
-                    s.height,
-                );
-                cx.measure(c, Proposal::exact(r.size));
-                cx.place(c, r);
-                rows.push(r);
-                y += s.height;
+                let inner = rect.inset(veka_foundation::Insets::all(MENU_PADDING));
+                cx.measure(scroll, Proposal::exact(inner.size));
+                cx.place(scroll, inner);
+                if let Some(&content) = cx.children_of(scroll).first() {
+                    let origin = cx.tree.nodes[content].layout_rect.origin;
+                    rows = cx
+                        .children_of(content)
+                        .iter()
+                        .map(|&c| {
+                            let r = cx.tree.nodes[c].layout_rect;
+                            Rect::new(r.x() - origin.x, r.y() - origin.y, r.width(), r.height())
+                        })
+                        .collect();
+                }
+                if opens {
+                    // From the top, or with the current choice in the middle.
+                    let row = current.and_then(|i| rows.get(i));
+                    let y = row.map_or(0.0, |r| r.center().y - inner.height() * 0.5);
+                    if let Some(st) = cx.child_state::<crate::views::ScrollState>(scroll) {
+                        st.go_to(veka_foundation::Vector::new(0.0, y), false);
+                    }
+                    cx.place(scroll, inner);
+                }
             } else {
-                hide(cx, c, rect.origin);
+                hide(cx, scroll, rect.origin);
             }
         }
-        let current = self.current;
         cx.state_and_text::<MenuState, _>(|st, _, _| {
-            if open && !st.was_open {
+            if opens {
                 st.highlight = current;
             }
             if !open {
@@ -2276,13 +2359,23 @@ impl Primitive for MenuPrim {
             return;
         }
         let env = cx.env().clone();
+        // The lines show where the scroll has moved them.
+        let scroll = cx.children().first().copied();
+        let content = scroll.and_then(|s| cx.tree.live_children_iter(s).next());
+        let origin = content.map_or(rect.origin, |c| cx.rect_of(c).origin);
         let st = cx.state::<MenuState>();
         let hl = st
             .highlight
             .and_then(|i| st.rows.get(i).copied())
-            .map(|r| st.glide.unwrap_or(r));
+            .map(|r| st.glide.unwrap_or(r))
+            .map(|r| Rect::new(r.x() + origin.x, r.y() + origin.y, r.width(), r.height()));
+        // The highlight of a line partly scrolled away is cut with it.
+        let view = rect.inset(veka_foundation::Insets::all(MENU_PADDING));
+        let cut = hl
+            .filter(|h| h.y() < view.y() - 0.5 || h.max_y() > view.max_y() + 0.5)
+            .map(|_| view);
         if env.waves_controls() {
-            super::waves_controls::menu(cx, rect, hl);
+            super::waves_controls::menu(cx, rect, hl, cut);
             return;
         }
         let shape = Shape::RoundedRectangle(CornerRadii::all(8.0));
@@ -2306,11 +2399,20 @@ impl Primitive for MenuPrim {
             if a.a == 0.0 {
                 a = env.color(&env.accent);
             }
+            if let Some(rect) = cut {
+                cx.list().push(veka_graphics::DrawCommand::PushClip {
+                    shape: Shape::Rectangle,
+                    rect,
+                });
+            }
             cx.list().fill(
                 Shape::RoundedRectangle(CornerRadii::all(8.0 - MENU_PADDING)),
                 r,
                 a.with_alpha(a.a * 0.22),
             );
+            if cut.is_some() {
+                cx.list().push(veka_graphics::DrawCommand::PopClip);
+            }
         }
         cx.paint_children();
     }
@@ -2341,6 +2443,28 @@ impl Primitive for MenuPrim {
             handled: true,
             ..Default::default()
         }
+    }
+
+    // A menu too tall for its window always says that it scrolls. The settings of the scroll views around its
+    // control are not about it.
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
+        env.scroll_indicators = crate::views::ScrollIndicators::Visible;
+        env.scroll_disabled = false;
+        env.scroll_bounce = crate::views::ScrollBounce::BasedOnSize;
+        env.scroll_anchor = None;
+        env.scroll_target_behavior = None;
+        env.scroll_clip_disabled = false;
+        env.content_margins = veka_foundation::Insets::all(0.0);
+        true
+    }
+
+    // What its lines do not scroll stays in the menu: neither the page nor the menu under it moves.
+    fn scroll(
+        &self,
+        _cx: &mut EventCx<'_>,
+        _event: &crate::primitive::ScrollEvent,
+    ) -> crate::primitive::ScrollResult {
+        crate::primitive::ScrollResult::Consumed
     }
 
     fn message(&self, cx: &mut EventCx<'_>, message: &dyn Any) -> EventResult {
@@ -2379,10 +2503,12 @@ impl Primitive for MenuPrim {
             K::ArrowDown => {
                 let to = self.step(st.highlight, true, n);
                 r.animate = st.go(to, motion);
+                r.reveal = true;
             }
             K::ArrowUp => {
                 let to = self.step(st.highlight, false, n);
                 r.animate = st.go(to, motion);
+                r.reveal = true;
             }
             K::Enter | K::Character(' ') => match st.highlight {
                 Some(h) => r.message = Some(Rc::new(MenuMessage::Choose(h))),
