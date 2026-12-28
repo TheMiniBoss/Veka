@@ -110,6 +110,7 @@ pub use control_styles::{
     ControlSize, ControlSizePrim, ControlStyles, DatePickerStyle, DatePickerStyleKey, FormStyle, GaugeStyle,
     LabelStyle, ProgressViewStyle, StyleModifier,
 };
+pub(crate) use controls::highlighted_row;
 pub use controls::{
     Bind, DIVIDER_THICKNESS, Divider, DividerPrim, MenuItemPrim, MenuMessage, MenuPrim, MenuState, Picker,
     PickerPrim, PickerState, PickerStyle, Slider, SliderPrim, SliderState, Stepper, StepperPrim,

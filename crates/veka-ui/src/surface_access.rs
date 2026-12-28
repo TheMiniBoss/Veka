@@ -197,7 +197,14 @@ impl Surface {
         let info = node
             .prim
             .accessibility(node.state.as_ref(), &node.env)
-            .filter(|i| i.role != Role::Image || mods.label.is_some() || i.label.is_some());
+            .filter(|i| i.role != Role::Image || mods.label.is_some() || i.label.is_some())
+            // The lines of a menu are right in it, not in the view that scrolls them.
+            .filter(|i| {
+                let up = node
+                    .parent
+                    .map(|p| self.tree.nodes[p].prim.as_ref() as &dyn std::any::Any);
+                i.role != Role::ScrollView || !up.is_some_and(|p| p.is::<crate::views::MenuPrim>())
+            });
         let modified = mods.label.is_some()
             || mods.value.is_some()
             || mods.add_traits != AccessibilityTraits::NONE
@@ -472,7 +479,12 @@ impl Surface {
                     self.needs_layout = true;
                     return true;
                 }
-                let p = self.tree.to_window(id).apply(node.rect.center());
+                // A line scrolled out of its menu is shown first: it is pressed where it is.
+                if self.in_menu(id) {
+                    let rect = node.layout_rect;
+                    self.reveal_from(id, rect, None, false);
+                }
+                let p = self.tree.to_window(id).apply(self.tree.nodes[id].rect.center());
                 let button = crate::PointerButton::Primary;
                 self.handle(crate::InputEvent::PointerMoved { position: p });
                 self.handle(crate::InputEvent::PointerDown { position: p, button });
