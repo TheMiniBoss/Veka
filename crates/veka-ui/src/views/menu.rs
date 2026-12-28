@@ -24,10 +24,10 @@ use crate::env::Font;
 use crate::layout::{Axis, Flex};
 use crate::primitive::{DismissOverlay, EventCx, EventResult, LayoutCx, PaintCx, Primitive, Proposal};
 use crate::tree::{NodeId, Tree};
-use crate::views::controls::hide;
+use crate::views::controls::{hide, menu_layer, menu_size, menu_y};
 use crate::views::{
-    Bind, ButtonPrim, Divider, DividerPrim, MenuItemPrim, MenuMessage, MenuPrim, PickerPrim, PickerStyle,
-    Rectangle, Spacer, TextPrim, stack,
+    Bind, ButtonPrim, Divider, DividerPrim, MenuItemPrim, MenuMessage, PickerPrim, PickerStyle, Rectangle,
+    Spacer, TextPrim, stack,
 };
 
 /// Les actions des lignes d'un menu : `None` pour un filet ou un texte.
@@ -296,7 +296,7 @@ pub(crate) fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
             rows.push(last.wrap(h));
         }
     }
-    let menu = Element::new(MenuPrim { current: None, inert }, rows);
+    let menu = menu_layer(None, inert, rows);
     (menu, Rc::new(actions))
 }
 
@@ -438,16 +438,21 @@ impl Primitive for SubmenuPrim {
                 s.height,
             ),
         );
-        let open = !self.disabled && rect.width() > 0.0 && line_highlighted(cx.tree, cx.node, self.index);
+        // Scrolled out of its menu, the line takes its submenu away.
+        let shown = cx
+            .scroll_ancestor()
+            .is_none_or(|s| s.viewport().intersection(&rect).is_some());
+        let open =
+            !self.disabled && shown && rect.width() > 0.0 && line_highlighted(cx.tree, cx.node, self.index);
         if open {
             // On the trailing side of the line, or the leading side if the window ends first.
             let win = cx.window_rect();
-            let m = cx.measure(menu, Proposal::new(None, None));
+            let m = menu_size(cx, menu, win.height());
             let mut x = rect.max_x() + 2.0;
             if x + m.width > win.max_x() {
                 x = (rect.x() - m.width - 2.0).max(win.x());
             }
-            let y = (rect.y() - 4.0).min(win.max_y() - m.height).max(win.y());
+            let y = menu_y(win, rect.y() - 4.0, m.height);
             let r = Rect::new(x, y, m.width, m.height);
             cx.measure(menu, Proposal::exact(r.size));
             cx.place(menu, r);
@@ -685,9 +690,9 @@ impl Primitive for ContextMenuPrim {
         if open {
             // Au point du clic, sans sortir de la fenêtre.
             let win = cx.window_rect();
-            let s = cx.measure(menu, Proposal::new(None, None));
+            let s = menu_size(cx, menu, win.height());
             let x = anchor.x.min(win.max_x() - s.width).max(win.x());
-            let y = anchor.y.min(win.max_y() - s.height).max(win.y());
+            let y = menu_y(win, anchor.y, s.height);
             let r = Rect::new(x, y, s.width, s.height);
             cx.measure(menu, Proposal::exact(r.size));
             cx.place(menu, r);

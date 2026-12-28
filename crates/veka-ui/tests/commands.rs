@@ -316,6 +316,36 @@ fn la_barre_dessinee_par_veka() {
 }
 
 #[test]
+fn a_long_menu_of_the_bar_stays_in_the_window_and_scrolls() {
+    let chosen = Rc::new(Cell::new(0));
+    let c = chosen.clone();
+    let lines = (0..40)
+        .map(|i| {
+            let c = c.clone();
+            Button(format!("Line {i}"), move || c.set(i))
+        })
+        .collect();
+    let body = VStack![MenuBarWith(false), Text("Body"), Spacer()].into_element();
+    let mut s = surface(body.commands(vec![CommandMenu("Lines", lines)]));
+    click(&mut s, "Lines");
+    let menu = *s.rects_of("Menu").iter().find(|r| r.width() > 0.0).unwrap();
+    assert!(menu.y() >= shown(&s, "Lines").unwrap().max_y(), "under its title");
+    assert!(menu.max_y() <= 500.0, "{menu:?}");
+    assert!(!in_menu(&s, "Line 39"));
+    s.handle(InputEvent::Scroll {
+        position: menu.center(),
+        delta: Vector::new(0.0, 5000.0),
+        phase: ScrollPhase::Wheel,
+    });
+    for i in 1..=60 {
+        s.frame_at(veka_foundation::Instant::from_nanos(i * 1_000_000_000 / 60));
+    }
+    assert!(in_menu(&s, "Line 39"));
+    click(&mut s, "Line 39");
+    assert_eq!(chosen.get(), 39);
+}
+
+#[test]
 fn la_barre_de_titre_de_windows_montre_les_menus() {
     let (v, _) = notes(
         VStack![
