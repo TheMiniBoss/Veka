@@ -89,3 +89,24 @@ fn a_document_group_has_no_main_view_of_its_own() {
         Some("Editor")
     );
 }
+
+#[test]
+fn the_guide_goes_in_a_project_or_a_rust_app_only() {
+    use veka_run::Command;
+    let run = |a: &[&str]| veka_run::parse_command(args(a));
+    assert_eq!(run(&["guide"]).unwrap(), Command::Guide(".".into()));
+    assert_eq!(run(&["guide", "App"]).unwrap(), Command::Guide("App".into()));
+    assert!(run(&["guide", "--x"]).is_err());
+
+    let dir = std::env::temp_dir().join(format!("veka-guide-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    assert!(veka_run::guide(&dir).is_err());
+    assert!(!dir.join("AGENTS.md").exists());
+    std::fs::write(dir.join("Cargo.toml"), "[package]\nname = \"a\"\n").unwrap();
+    std::fs::write(dir.join("CLAUDE.md"), "Mine.\n").unwrap();
+    veka_run::guide(&dir).unwrap();
+    let guide = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
+    assert!(guide.contains("```rust") && !guide.contains("```vk"));
+    assert_eq!(std::fs::read_to_string(dir.join("CLAUDE.md")).unwrap(), "Mine.\n");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

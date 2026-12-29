@@ -31,6 +31,7 @@ Every component of Veka follows one scale, so that two surfaces of the same size
 | Menu, popover, search suggestions | 12 points |
 | Sheet | 16 points |
 | Panel, sidebar | 24 points |
+| Tile of a mosaic, hero | 24 to 32 points |
 | Card in the page: `GroupBox`, group of a form or of an inset list, tip | `radius.large` (16 points) |
 
 What is highlighted inside a surface follows its corners: a menu has 12 points and its rows are 4 points inside, so

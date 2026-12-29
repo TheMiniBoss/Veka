@@ -16,6 +16,8 @@ Use Colora theme colors to replace either appearance. Check contrast against the
 
 Beyond the primary action and selection, keep at most one visible surface in `.always`. Try a monochrome toolbar over a document with one selected item and a prominent Save button. If a floating panel needs emphasis, give that panel the remaining color and leave its individual controls quiet.
 
+This limits what stays colored among the controls. It doesn't ask for a gray app: the backdrop or the hero tile of a screen can be vivid ([VG-MODERN-02](modern-apps.md)), and a symbol can wear the color of its category.
+
 ### VG-COLOR-02 (must) Use one accent and one spectrum for the app.
 
 Choose a single identity, such as a system accent and the ocean spectrum. Use it consistently for interactive emphasis and selection. Success, Warning and Danger retain their own meanings. A photograph, a color sample or a chart can contain its own colors. Keep those data colors separate from app commands.

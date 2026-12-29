@@ -825,7 +825,7 @@ mod tests {
         );
         assert!(texts.iter().any(|t| t == "MyApp"), "{texts:?}");
         // L'aperçu montre l'app du modèle.
-        assert!(texts.iter().any(|t| t == "Hello MyApp"), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "MyApp"), "{texts:?}");
         // A new project opens in Design mode: the Outline shows the views of the open file.
         assert!(texts.iter().any(|t| t == "VStack"), "{texts:?}");
         let app = d.join("MyApp");

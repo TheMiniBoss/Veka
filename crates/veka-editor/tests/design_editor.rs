@@ -1010,6 +1010,7 @@ fn new_screen_writes_each_template_as_a_screen_that_reads() {
     let (project, _, mut s) = design_project("screens", src);
     let templates = [
         ("Blank", ".font(.title)"),
+        ("Overview", ".font(size: 96)"),
         ("List", "List {"),
         ("Detail", "LabeledContent(\"Created\""),
         ("Form", "Section(header: \"Contact\")"),

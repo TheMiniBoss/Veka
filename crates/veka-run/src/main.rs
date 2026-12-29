@@ -41,6 +41,13 @@ fn main() {
                 std::process::exit(1);
             }
         },
+        Command::Guide(folder) => match veka_run::guide(&folder) {
+            Ok(done) => println!("{done}"),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        },
         Command::Editor(files) => editor(&files),
         Command::Mcp(args) => match veka_mcp::parse_args(args) {
             Ok(Some(config)) => veka_mcp::serve(&config),

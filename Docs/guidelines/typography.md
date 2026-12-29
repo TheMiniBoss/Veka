@@ -4,6 +4,8 @@
 
 Use LargeTitle for the screen name, Headline for a group and Body for reading. Let the existing Font roles respond to the reader's text size setting.
 
+One text of a screen can be far larger than the roles: the figure or the sentence people came for, from 40 to 112 points (`.font(size: 76)`), in `.semibold`. Use it once ([VG-MODERN-01](modern-apps.md)).
+
 Use `.monospaced()` for code: Veka's apps set it in the system's monospaced font, and `set_monospace_font` picks another. Use `.numeric()` for counters and aligned amounts. It selects the configured monospaced family for the whole run, so keep units and prose in a separate label when they should remain proportional.
 
 ## Choosing a style
@@ -26,7 +28,7 @@ These are the base sizes at the default text scale. Body is the default. Headlin
 
 ### VG-TYPE-02 (should) Limit a view to three levels of text hierarchy.
 
-For a recent projects screen, try a title, body text for project names and secondary captions for dates. Place the dates on a common edge. Before adding another size or weight, try grouping related rows more closely.
+The one giant text of a screen (VG-TYPE-01) comes on top of these three levels. For a recent projects screen, try a title, body text for project names and secondary captions for dates. Place the dates on a common edge. Before adding another size or weight, try grouping related rows more closely.
 
 ### VG-TYPE-03 (must) Preserve meaning when text grows.
 
