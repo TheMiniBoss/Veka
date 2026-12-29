@@ -44,6 +44,11 @@ const INDICATOR_THIN: f32 = 6.0;
 const INDICATOR_WIDE: f32 = 10.0;
 const INDICATOR_MARGIN: f32 = 2.0;
 const INDICATOR_MIN: f32 = 24.0;
+/// What a scroll bar takes on the side of a view that keeps its content beside it (a menu).
+pub(crate) const INDICATOR_GUTTER: f32 = INDICATOR_WIDE + INDICATOR_MARGIN;
+/// The speed of the finger is measured over at least this long: moves handled together, when the app was busy,
+/// are almost at the same instant and would read as a huge speed.
+const VELOCITY_SAMPLE: f64 = 0.004;
 /// Une page au clavier laisse ce recouvrement.
 const PAGE_OVERLAP: f32 = 40.0;
 /// Marge gardée autour d'une vue qu'on fait apparaître (focus, `scroll_to`).
@@ -478,6 +483,8 @@ struct Gesture {
     /// Le système dit quand le geste finit (macOS) : l'élan part de `Ended`.
     phased: bool,
     last: f64,
+    /// How far the finger went since `last`, on each axis, not counted in the speed yet.
+    travel: [f32; 2],
 }
 
 impl ScrollState {
@@ -1285,6 +1292,7 @@ impl Primitive for ScrollViewPrim {
                 st.gesture = Some(Gesture {
                     phased: true,
                     last: now,
+                    travel: [0.0; 2],
                 });
                 for a in &mut st.axes {
                     let raw = a.raw_of(a.pos);
@@ -1297,9 +1305,15 @@ impl Primitive for ScrollViewPrim {
                 let g = st.gesture.get_or_insert(Gesture {
                     phased: false,
                     last: now,
+                    travel: [0.0; 2],
                 });
+                g.travel[0] += event.delta.x;
+                g.travel[1] += event.delta.y;
                 let dt = (now - g.last) as f32;
-                g.last = now;
+                let travel = (now - g.last >= VELOCITY_SAMPLE).then(|| {
+                    g.last = now;
+                    std::mem::take(&mut g.travel)
+                });
                 for i in 0..2 {
                     let a = &mut st.axes[i];
                     if !axes.has(i) {
@@ -1317,11 +1331,12 @@ impl Primitive for ScrollViewPrim {
                     let raw = if env_bounce[i] { raw } else { a.pos };
                     a.motion = Motion::Drag { raw };
                     // La vitesse du doigt, lissée.
-                    if dt > 0.0 && dt < 0.1 {
-                        let inst = d / dt;
-                        a.vel = 0.6 * inst + 0.4 * a.vel;
-                    } else {
-                        a.vel = 0.0;
+                    if let Some(travel) = travel {
+                        a.vel = if dt < 0.1 {
+                            0.6 * travel[i] / dt + 0.4 * a.vel
+                        } else {
+                            0.0
+                        };
                     }
                 }
             }

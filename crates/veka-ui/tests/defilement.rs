@@ -145,6 +145,32 @@ fn le_pave_suit_le_doigt_puis_l_elan_continue() {
 }
 
 #[test]
+fn moves_handled_together_do_not_read_as_a_huge_speed() {
+    // The same gesture, each move alone, then two by two at almost the same instant (a busy app).
+    let throw = |late: bool| {
+        let mut t = T::new(component(|| ScrollView![lignes(500)]));
+        t.scroll(0.0, ScrollPhase::Began);
+        for i in 0..10 {
+            t.t += 1.0 / 120.0;
+            if late && i % 2 == 0 {
+                // Handled with the next one, 10 µs before it.
+                t.t += 1.0 / 120.0 - 1e-5;
+                t.scroll(10.0, ScrollPhase::Changed);
+                t.t += 1e-5 - 1.0 / 120.0;
+            } else {
+                t.scroll(10.0, ScrollPhase::Changed);
+            }
+        }
+        t.scroll(0.0, ScrollPhase::Ended);
+        t.run(4.0);
+        t.offset()
+    };
+    let (alone, together) = (throw(false), throw(true));
+    assert!(alone > 300.0, "{alone}");
+    assert!((together - alone).abs() < alone * 0.2, "{together}, {alone}");
+}
+
+#[test]
 fn les_doigts_posés_arretent_l_elan() {
     let mut t = T::new(component(liste));
     t.scroll(0.0, ScrollPhase::Began);

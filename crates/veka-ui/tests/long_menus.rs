@@ -252,3 +252,33 @@ fn a_screen_reader_presses_a_line_scrolled_away() {
     s.frame();
     assert_eq!(*log.borrow(), [38]);
 }
+
+#[test]
+fn the_scroll_bar_is_beside_the_lines() {
+    for direction in [LayoutDirection::LeftToRight, LayoutDirection::RightToLeft] {
+        // The width a line needs, in a menu that does not scroll.
+        let log = Rc::new(RefCell::new(Vec::new()));
+        let mut widths = Vec::new();
+        for n in [3, 40] {
+            let mut s = surface(
+                Text("Here")
+                    .frame(300, 200)
+                    .context_menu(
+                        vec![Button("The widest line of all", || {})]
+                            .into_iter()
+                            .chain(actions(n, &log))
+                            .collect(),
+                    )
+                    .layout_direction(direction)
+                    .control_style(ControlStyle::Classic),
+            );
+            click_with(&mut s, Point::new(100.0, 100.0), PointerButton::Secondary);
+            let (m, line) = (menu(&s), s.rects_of("MenuItem")[0]);
+            widths.push(line.width());
+            assert_eq!(line.x(), m.x() + 4.0);
+            let free = m.max_x() - line.max_x();
+            assert_eq!(free > 12.0, n == 40, "{free} points on the right of {n} lines");
+        }
+        assert!((widths[0] - widths[1]).abs() < 0.01, "no text is cut: {widths:?}");
+    }
+}
