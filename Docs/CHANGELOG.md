@@ -2,6 +2,11 @@
 
 Le plus récent en premier.
 
+## 0.127.6: Waves at rest really cost less
+### Changed
+- Abstract Waves at their default speed are drawn 30 to 40 times a second at rest, as announced in 0.127.5. Only slower
+  waves were.
+
 ## 0.127.5: Waves at rest cost less
 ### Changed
 - Colored Abstract Waves that nobody touches are drawn 30 to 40 times a second, no longer at the rate of the display.

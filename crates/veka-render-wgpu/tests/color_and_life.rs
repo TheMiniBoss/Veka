@@ -294,11 +294,13 @@ fn waves_at_rest_do_not_draw_at_the_rate_of_the_display() {
         let w = s.frame_at(at(t)).waves;
         w.time - w.paused
     };
-    let make = |speed: f32, working: bool| {
+    let make = |speed: Option<f32>, working: bool| {
+        let waves = Material::abstract_waves();
+        let waves = speed.map_or(waves.clone(), |s| waves.speed(s));
         let mut s = Surface::new(veka::ui::component(move || {
             Text("Waves")
                 .frame(200, 80)
-                .material(Material::abstract_waves().speed(speed))
+                .material(waves.clone())
                 .working(working)
         }));
         s.resize(Size::new(300.0, 200.0), 1.0);
@@ -306,7 +308,7 @@ fn waves_at_rest_do_not_draw_at_the_rate_of_the_display() {
         s.frame_at(at(10.0));
         s
     };
-    let mut s = make(1.0, false);
+    let mut s = make(None, false);
     assert!(!s.needs_frame_now());
     assert_eq!(s.next_frame_delay(at(10.0)), Some(veka::ui::FLOW_STEP));
     // A host that knows nothing of the delay still draws.
@@ -334,8 +336,8 @@ fn waves_at_rest_do_not_draw_at_the_rate_of_the_display() {
     s.frame_at(at(90.6));
     assert!(s.needs_frame_now());
 
-    assert!(make(3.0, false).needs_frame_now(), "fast waves");
-    let mut busy = make(1.0, true);
+    assert!(make(Some(3.0), false).needs_frame_now(), "fast waves");
+    let mut busy = make(None, true);
     window(&mut busy, false);
     busy.frame_at(at(11.0));
     assert!(busy.needs_frame_now(), "work shows in any window");
