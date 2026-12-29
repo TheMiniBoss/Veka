@@ -50,7 +50,20 @@ fn param_type(ty: ValueType) -> (&'static str, Vec<String>) {
         ValueType::Action => ("action", vec![]),
         ValueType::Animation => ("animation", vec![]),
         ValueType::Transition => ("transition", vec![]),
-        ValueType::Material => ("material", vec!["abstractWaves".to_string(), "panel".to_string()]),
+        ValueType::Material => (
+            "material",
+            [
+                "ultraThin",
+                "thin",
+                "regular",
+                "thick",
+                "ultraThick",
+                "panel",
+                "abstractWaves",
+            ]
+            .map(str::to_string)
+            .to_vec(),
+        ),
         ValueType::Binding => ("binding", vec![]),
         ValueType::Any => ("any", vec![]),
         ValueType::Weight => (

@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.126.14: Modern apps by default, even when an AI writes them
+## 0.127.1: Modern apps by default, even when an AI writes them
 ### Added
 - Veka Guidelines: **Modern apps**, a page that says what an app of today does instead of a form from 2010, with three
   complete screens to copy (Immersive, Bento, Quiet) and one in Rust (`cargo run --example modern_app`). Every surface is
@@ -19,6 +19,20 @@ Le plus récent en premier.
 - The MCP server gives the modern screens first in `design_screen`, and asks to look at a screen before it is said done.
 - Design Check accepts one very large text (40 points or more), the wide corners of a tile (more than 16 points) and a
   spacing of 0.
+
+## 0.127.0: A blurred Abstract Waves material
+### Added
+- The look of the menus is now a material for any view, in five levels from the clearest to the most opaque:
+  `.material(.ultraThin)`, `.thin`, `.regular`, `.thick` and `.ultraThick`, or as SwiftUI writes them,
+  `.background(.regularMaterial, shape: .capsule)`. In Rust: `Material::regular()`. Its neutral waves only bend and blur
+  what is behind, and text on it stays readable over any content.
+
+### Changed
+- `.material(.thin)`, `.material(.regular)` and `.material(.thick)` were colored waves, more or less transparent. They
+  take this new look, as does `.material_thickness(…)`. For the colored waves, write `.material(.abstractWaves())`.
+- In a theme, `material.thin`, `material.regular` and `material.thick` set how much the level covers what is behind,
+  no longer the opacity of colored waves. Their defaults are now 0.14, 0.34 and 0.57.
+- The ten living add-ons have a new version for Veka 0.127. A project that uses one asks to update it in the Library.
 
 ## CI: macOS tests are not repeated after a merge
 ### Changed
