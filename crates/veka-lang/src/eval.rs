@@ -192,7 +192,7 @@ pub(crate) const DATA_MODIFIERS: &[&str] = &[
 
 /// Une fonction système ou `source(…)` : leur résultat dépend du disque ou de l'hôte, jamais constant.
 fn is_system(n: &str) -> bool {
-    n == "source" || SYSTEM_FNS.contains(&n) || EFFECT_FNS.contains(&n)
+    n == "source" || n == "screens" || SYSTEM_FNS.contains(&n) || EFFECT_FNS.contains(&n)
 }
 
 /// The built-in functions that act, or read what changes outside the file: each call runs again, even
