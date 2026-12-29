@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## CI: macOS tests are not repeated after a merge
+### Changed
+- A merge into `main` no longer repeats the macOS tests when its pull request already passed them with the exact same
+  contents. The project's Mac goes straight to the disk image, so a Release is out about 8 minutes earlier. When the
+  contents differ in any way, the tests run as before. Windows and Linux are always tested on `main`.
+
 ## 0.126.13: Calm fields while you type
 ### Changed
 - A text field or a text editor has no color behind the text while it is edited. It takes the look of the menus: its
