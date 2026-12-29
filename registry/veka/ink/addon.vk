@@ -1,8 +1,8 @@
 {
     id: "veka/ink",
     name: "Ink",
-    version: "1.0.1",
-    veka: "^0.126.5",
+    version: "1.0.2",
+    veka: "^0.127",
     description: "Drops of ink that spread on wet paper and mix, one for each click.",
     author: "Veka",
     license: "MIT",

@@ -1,4 +1,4 @@
-use veka_graphics::DrawCommand;
+use veka_graphics::{BackdropEffect, CornerRadii, DrawCommand, MaterialKind, Shape};
 use veka_lang::Program;
 use veka_ui::prelude::*;
 
@@ -51,11 +51,10 @@ fn vk_resolves_local_tokens_at_layout_and_paint() {
     let a = s.rects_of("Rectangle")[0];
     let b = s.rects_of("RoundedRectangle")[0];
     assert_eq!(b.y() - a.y() - a.height(), 23.);
-    assert!(
-        s.draw_list().commands.iter().any(|cmd| {
-            matches!(cmd, DrawCommand::PushLayer { opacity } if (*opacity - 0.41).abs() < 0.001)
-        })
-    );
+    assert!(s.draw_list().commands.iter().any(|cmd| {
+        matches!(cmd, DrawCommand::Backdrop { effect: BackdropEffect::Material(m), .. }
+                if matches!(&m.kind, MaterialKind::AbstractWaves(w) if (w.tuning.veil - 0.41).abs() < 0.001))
+    }));
     for radius in [13., 7.] {
         assert!(s.draw_list().commands.iter().any(|cmd| {
             matches!(cmd, DrawCommand::PushClip { shape: Shape::RoundedRectangle(r), .. }
@@ -85,6 +84,60 @@ fn foundations_example_builds() {
     surface.resize(Size::new(300.0, 200.0), 1.0);
     surface.frame();
     assert_eq!(surface.rects_of("Text").len(), 2);
+}
+
+/// The waves of the surfaces a view draws.
+fn waves(body: &str) -> Vec<(Shape, veka_graphics::AbstractWavesMaterial)> {
+    let p = Program::new(&format!("view Vue {{ {body} }}"));
+    assert!(p.errors().is_empty(), "{body}: {:?}", p.errors());
+    let mut s = Surface::new(p.view("Vue"));
+    s.resize(Size::new(200., 200.), 1.);
+    s.frame();
+    let of = |c: &DrawCommand| match c {
+        DrawCommand::Backdrop {
+            shape,
+            effect: BackdropEffect::Material(m),
+            ..
+        } => match &m.kind {
+            MaterialKind::AbstractWaves(w) => Some((*shape, *w)),
+            _ => None,
+        },
+        _ => None,
+    };
+    s.draw_list().commands.iter().filter_map(of).collect()
+}
+
+#[test]
+fn the_levels_of_the_blurred_material_cover_more_and_more() {
+    let mut last = (0.0, 0.0);
+    for level in ["ultraThin", "thin", "regular", "thick", "ultraThick"] {
+        let m = waves(&format!("Text(\"A\").material(.{level})"));
+        let [(_, w)] = m.as_slice() else {
+            panic!("{level}: {m:?}")
+        };
+        // Neutral, still, and seen only by what it bends.
+        assert_eq!(
+            (w.chroma, w.speed, w.tuning.fold_light),
+            (0.0, 0.0, 0.0),
+            "{level}"
+        );
+        assert!(w.blur > last.0 && w.tuning.veil > last.1, "{level}: {last:?}");
+        last = (w.blur, w.tuning.veil);
+        // As SwiftUI writes it: the same material, square, or in a shape.
+        let b = waves(&format!("Text(\"A\").background(.{level}Material)"));
+        assert_eq!((b[0].0, b[0].1), (Shape::Rectangle, *w), "{level}");
+        let c = waves(&format!(
+            "Text(\"A\").background(.{level}Material, shape: .capsule)"
+        ));
+        assert_eq!(c[0].0, Shape::Capsule, "{level}");
+    }
+}
+
+#[test]
+fn a_blurred_material_takes_settings() {
+    let m = waves("Text(\"A\").material(.regular(cornerRadius: 24, blur: 3))");
+    assert_eq!(m[0].0, Shape::RoundedRectangle(CornerRadii::all(24.)));
+    assert_eq!(m[0].1.blur, 3.0);
 }
 
 #[test]
