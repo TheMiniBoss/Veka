@@ -31,7 +31,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime};
 
 pub mod host;
@@ -1022,7 +1022,7 @@ impl App {
             doc_kinds: self.doc_kinds,
             docs: HashMap::new(),
             backup_due: Arc::new(AtomicBool::new(false)),
-            drift_timer: Arc::new(AtomicBool::new(false)),
+            drift_timer: FrameTimer::default(),
             launching: self.launching,
             on_screens_change: self.on_screens_change,
             #[cfg(debug_assertions)]
@@ -1367,6 +1367,40 @@ impl veka_system::Dialogs for SystemDialogs {
     }
 }
 
+/// Wakes the loop for the next frame of what moves slowly. One wait at a time, unless a sooner one is asked: a window
+/// that drifts every 100 ms must not hold back the waves of another.
+#[derive(Clone)]
+struct FrameTimer(Arc<AtomicU64>);
+
+impl Default for FrameTimer {
+    fn default() -> Self {
+        Self(Arc::new(AtomicU64::new(u64::MAX)))
+    }
+}
+
+impl FrameTimer {
+    /// Calls `waker` `delay` after `now` (nanoseconds), unless a wait ends by then.
+    fn start(&self, now: u64, delay: Duration, waker: veka_platform::Waker) {
+        let end = now + delay.as_nanos() as u64;
+        if self.0.load(Ordering::Acquire) <= end {
+            return;
+        }
+        self.0.store(end, Ordering::Release);
+        let pending = self.0.clone();
+        let started = std::thread::Builder::new()
+            .name("veka-drift".into())
+            .spawn(move || {
+                std::thread::sleep(delay);
+                // Kept when a sooner wait took its place.
+                let _ = pending.compare_exchange(end, u64::MAX, Ordering::AcqRel, Ordering::Acquire);
+                waker();
+            });
+        if started.is_err() {
+            self.0.store(u64::MAX, Ordering::Release);
+        }
+    }
+}
+
 struct HostWindow {
     surface: Surface,
     /// The title it opened with, to name it in the console.
@@ -1487,7 +1521,7 @@ struct Host {
     /// Raised every 30 seconds: time to copy the edited documents.
     backup_due: Arc<AtomicBool>,
     /// A timer runs for the next frame of a slow drift ([`Host::schedule_drift`]).
-    drift_timer: Arc<AtomicBool>,
+    drift_timer: FrameTimer,
     /// [`App::while_launching`], until it is done.
     launching: Option<LaunchStep>,
     on_screens_change: Vec<ScreensChange>,
@@ -1980,23 +2014,8 @@ impl Host {
             }
         }
         let Some(delay) = next else { return };
-        if self.drift_timer.swap(true, Ordering::AcqRel) {
-            return;
-        }
-        let Some(waker) = ctx.waker() else {
-            self.drift_timer.store(false, Ordering::Release);
-            return;
-        };
-        let pending = self.drift_timer.clone();
-        let started = std::thread::Builder::new()
-            .name("veka-drift".into())
-            .spawn(move || {
-                std::thread::sleep(delay);
-                pending.store(false, Ordering::Release);
-                waker();
-            });
-        if started.is_err() {
-            self.drift_timer.store(false, Ordering::Release);
+        if let Some(waker) = ctx.waker() {
+            self.drift_timer.start(now.0, delay, waker);
         }
     }
 
@@ -3025,5 +3044,32 @@ mod banner_tests {
         assert!(!banner.add(std::slice::from_ref(&compile)));
         assert!(!banner.add(&[args]));
         assert!(!banner.add(&[compile]));
+    }
+}
+
+#[cfg(test)]
+mod frame_timer_tests {
+    use super::*;
+    use std::sync::mpsc;
+
+    /// Seen on a real Mac: a dock with waves fell to 9 pictures a second beside a window whose background drifts.
+    #[test]
+    fn a_long_wait_does_not_hold_back_a_short_one() {
+        let timer = FrameTimer::default();
+        let (rung, rings) = mpsc::channel();
+        let waker = |name: &'static str| -> veka_platform::Waker {
+            let rung = Mutex::new(rung.clone());
+            Arc::new(move || rung.lock().unwrap().send(name).unwrap())
+        };
+        timer.start(0, Duration::from_millis(400), waker("long"));
+        timer.start(0, Duration::from_millis(20), waker("short"));
+        // A wait that ends later than the one in progress starts nothing.
+        timer.start(0, Duration::from_millis(300), waker("useless"));
+        assert_eq!(rings.recv(), Ok("short"));
+        // The next one starts, though the long one is still there.
+        timer.start(20_000_000, Duration::from_millis(20), waker("next"));
+        assert_eq!(rings.recv(), Ok("next"));
+        assert_eq!(rings.recv(), Ok("long"));
+        assert!(rings.recv_timeout(Duration::from_millis(50)).is_err());
     }
 }

@@ -9,6 +9,10 @@ use veka_graphics::WaveField;
 const EASE: f64 = 8.0;
 /// A pulse is invisible after this age (it decays as e^(−1.95t) at the slowest, the prototype's decay).
 const PULSE_LIFE: f64 = 4.0;
+/// The most the waves move from one frame to the next, in seconds.
+const LONGEST_FLOW: f64 = 0.1;
+/// Past this wait between two frames, in seconds, the window was not drawn: the waves stood still.
+const AWAY: f64 = 0.5;
 
 #[derive(Debug, Default)]
 pub(crate) struct FieldDriver {
@@ -40,13 +44,18 @@ impl FieldDriver {
         self.pressed || self.pressure > 0.002 || self.pulse_start.is_some_and(|s| now - s < PULSE_LIFE)
     }
 
-    /// Brings `field` to `now`. Waves that did not move since the last frame start again from where they stopped.
+    /// Brings `field` to `now`. Waves that did not move since the last frame start again from where they stopped, and
+    /// so do those of a window that was not drawn for a while (hidden, behind another one).
     pub fn update(&mut self, field: &mut WaveField, now: f64, reduce_motion: bool) {
         let epoch = *self.epoch.get_or_insert(now);
         let dt = (now - self.last.unwrap_or(now)).clamp(0.0, 0.1);
-        if !(field.flowing || field.animated) {
-            field.paused += (now - self.last.unwrap_or(now)).max(0.0) as f32;
-        }
+        let elapsed = (now - self.last.unwrap_or(now)).max(0.0);
+        let flowed = if (field.flowing || field.animated) && elapsed < AWAY {
+            elapsed.min(LONGEST_FLOW)
+        } else {
+            0.0
+        };
+        field.paused += (elapsed - flowed) as f32;
         self.last = Some(now);
         let target = if self.pressed && !reduce_motion { 1.0 } else { 0.0 };
         let k = if reduce_motion {

@@ -4,8 +4,10 @@ Le plus récent en premier.
 
 ## 0.127.6: Waves at rest really cost less
 ### Changed
-- Abstract Waves at their default speed are drawn 30 to 40 times a second at rest, as announced in 0.127.5. Only slower
-  waves were.
+- Abstract Waves at their default speed are drawn 30 to 48 times a second at rest, as announced in 0.127.5. Only slower
+  waves were. Their pictures are evenly spaced.
+- The waves of a window that comes back in front no longer jump by the time it was away.
+- A slow ambient background in one window no longer slows down the waves of another, such as a dock.
 
 ## 0.127.5: Waves at rest cost less
 ### Changed
