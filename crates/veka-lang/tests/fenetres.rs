@@ -144,6 +144,42 @@ fn replacing_remplace_comme_swift() {
 }
 
 #[test]
+fn a_dock_is_moved_hidden_and_shown_by_its_name() {
+    let p = ok(r#"
+        view Main {
+            Button("Go") {
+                setWindowFrame(id: "Dock", x: 10, y: 20.5, width: 400, height: 80)
+                hideWindow(id: "Dock")
+                showWindow(id: "Dock")
+            }
+        }
+        window Dock(level: .floating, activates: false, inTaskSwitcher: false, visible: false, x: 5, y: 6) {
+            Text("Dock")
+        }
+        window Half(x: 5) { Text("Half") }
+        "#);
+    let args = p.window_args("Dock").unwrap().unwrap();
+    let w = veka_lang::window_settings("Dock", &args).unwrap();
+    assert_eq!(w.level, veka_ui::WindowLevel::Floating);
+    assert!(!w.activates && !w.in_task_switcher && !w.visible);
+    assert_eq!(w.position, Some(veka_ui::Point::new(5.0, 6.0)));
+    let half = p.window_args("Half").unwrap().unwrap();
+    assert!(veka_lang::window_settings("Half", &half).is_err());
+
+    let _ = take_window_requests();
+    let mut s = surface(p.view("Main"));
+    click_button(&mut s, 0);
+    assert_eq!(
+        take_window_requests(),
+        vec![
+            WindowRequest::SetFrame("Dock".into(), veka_ui::Rect::new(10.0, 20.5, 400.0, 80.0)),
+            WindowRequest::Hide("Dock".into()),
+            WindowRequest::Show("Dock".into()),
+        ]
+    );
+}
+
+#[test]
 fn open_window_et_dismiss_window_demandent_a_l_hote() {
     let p = ok(APP);
     let _ = take_window_requests();

@@ -64,11 +64,11 @@ use veka_render_wgpu::SurfaceOptions;
 use veka_ui::window::WindowRequest;
 use veka_ui::{
     Axis, BackdropQuality, Color, Document, Element, FileDocument, Font, InputEvent, PointerButton, State,
-    Surface, TextInput, View, WindowAction, component, views,
+    Surface, TextInput, View, WindowAction, WindowInfo, component, views,
 };
 use veka_ui::{ExternalDrag, views::DragItem, views::Payload};
 
-pub use veka_platform::{ActivationPolicy, Chrome, Size, SystemBackdrop, WindowDesc};
+pub use veka_platform::{ActivationPolicy, Chrome, Size, SystemBackdrop, WindowDesc, WindowLevel};
 
 /// Les réglages d'une fenêtre : `Window::new("Titre").size(…).chrome(Chrome::custom())`.
 pub type Window = WindowDesc;
@@ -369,7 +369,8 @@ fn settings_command() -> Element {
 
 /// Les réglages d'une `window` du `.vk` : `title:`, `width:`, `height:`, `minWidth:`, `minHeight:`,
 /// `resizable:`, `chrome: .system / .hidden / .custom / .transparent`,
-/// `backdrop: .none / .mica / .micaAlt / .acrylic`.
+/// `backdrop: .none / .mica / .micaAlt / .acrylic`, `level: .desktop / .normal / .floating`, `activates:`,
+/// `inTaskSwitcher:`, `visible:`, `x:` and `y:`.
 fn vk_window_desc(id: &str, args: &[(Option<String>, Val)]) -> Result<WindowDesc, String> {
     use veka_ui::window::{PreviewBackdrop, PreviewChrome};
     // The same reading as the window previews of `VkPreview`.
@@ -396,6 +397,11 @@ fn vk_window_desc(id: &str, args: &[(Option<String>, Val)]) -> Result<WindowDesc
         PreviewBackdrop::MicaAlt => SystemBackdrop::MicaAlt,
         PreviewBackdrop::Acrylic => SystemBackdrop::Acrylic,
     };
+    desc.level = w.level;
+    desc.activates = w.activates;
+    desc.in_task_switcher = w.in_task_switcher;
+    desc.visible = w.visible;
+    desc.position = w.position;
     Ok(desc)
 }
 
@@ -451,6 +457,25 @@ impl App {
     }
 
     /// Comme [`window`](Self::window), avec tous les réglages de la fenêtre.
+    ///
+    /// With an [`id`](WindowDesc::id), the app moves, hides and shows it by that name. A dock:
+    ///
+    /// ```no_run
+    /// use veka_app::{App, Chrome, Size, Window, WindowLevel};
+    /// use veka_ui::prelude::*;
+    ///
+    /// let dock = Window::new("Dock")
+    ///     .id("dock")
+    ///     .size(Size::new(400.0, 80.0))
+    ///     .chrome(Chrome::transparent())
+    ///     .level(WindowLevel::Floating)
+    ///     .activates(false)
+    ///     .in_task_switcher(false);
+    /// App::new()
+    ///     .window_with(dock, || Button("Hide", || hide_window("dock")))
+    ///     .run()
+    ///     .unwrap();
+    /// ```
     pub fn window_with<F, V>(mut self, desc: WindowDesc, view: F) -> Self
     where
         F: Fn() -> V + 'static,
@@ -1301,6 +1326,15 @@ struct HostWindow {
     group: Option<String>,
     /// A floating window declared by a view of another window (`Element::floating_window`).
     floating: Option<Floating>,
+    /// `WindowDesc::activates`.
+    activates: bool,
+}
+
+/// What the views know of a window. One that never takes the keyboard is not « in the background »: its
+/// ambient background and its controls stay lit.
+fn info_for_views(mut info: WindowInfo, activates: bool) -> WindowInfo {
+    info.active |= !activates;
+    info
 }
 
 /// What ties a floating window to the window whose view declares it.
@@ -1566,6 +1600,7 @@ impl Host {
             root
         };
         let click_through = desc.chrome.is_transparent();
+        let activates = desc.activates;
         let title = desc.title.clone();
         startup::mark("create window");
         let id = ctx.create_window(desc).map_err(AppError::Platform)?;
@@ -1580,7 +1615,7 @@ impl Host {
         }
         surface.resize(window.size(), window.scale());
         surface.set_waker(window.redraw_requester());
-        surface.set_window_info(window.info());
+        surface.set_window_info(info_for_views(window.info(), activates));
         let appearance = ctx.appearance();
         surface.set_system_appearance(appearance.scheme, appearance.accent);
         surface.set_reduce_motion(appearance.reduce_motion);
@@ -1624,6 +1659,7 @@ impl Host {
                 ime_area: None,
                 group,
                 floating: None,
+                activates,
             },
         );
         Ok(id)
@@ -2055,15 +2091,29 @@ impl Host {
         }
         for request in veka_ui::window::take_window_requests() {
             match request {
-                WindowRequest::Open(id) => {
+                WindowRequest::Hide(id) => {
+                    if let Some(open) = self.find(&id) {
+                        ctx.window(open).set_visible(false);
+                    }
+                }
+                WindowRequest::SetFrame(id, frame) => {
+                    if let Some(open) = self.find(&id) {
+                        ctx.window(open).set_frame(frame);
+                    }
+                }
+                WindowRequest::Open(id) | WindowRequest::Show(id) => {
                     if let Some(open) = self.find(&id) {
                         ctx.window(open).perform(WindowAction::Activate);
+                        // Its content may have changed while it was hidden.
+                        ctx.window(open).request_redraw();
                         continue;
                     }
-                    let Some((desc, root)) = self.declared(&id) else {
+                    let Some((mut desc, root)) = self.declared(&id) else {
                         eprintln!("Veka : `open_window(\"{id}\")` : aucune fenêtre déclarée sous ce nom");
                         continue;
                     };
+                    // Asked for now: `visible: false` is for the launch.
+                    desc.visible = true;
                     if let Err(e) = self.open(ctx, desc, root, Some(id.clone()), &id) {
                         eprintln!(
                             "Veka : `open_window` : {}",
@@ -2141,8 +2191,22 @@ impl Host {
         self.handle_event(ctx, event);
         self.notifications(ctx);
         self.file_dialogs(ctx, redraw);
+        self.late_requests(ctx, redraw);
         self.close_dismissed(ctx, redraw);
         self.sync_status_item(ctx, false);
+    }
+
+    /// The window requests made outside an input (`.onAppear`, `.onChange`, `App::while_launching`…). Not while
+    /// a frame is drawn: the loop is woken, and they are done at the next event.
+    fn late_requests(&mut self, ctx: &mut dyn PlatformContext, drawing: bool) {
+        if !veka_ui::window::has_window_requests() {
+            return;
+        }
+        if drawing && let Some(wake) = ctx.waker() {
+            wake();
+            return;
+        }
+        self.requests(ctx);
     }
 
     /// Closes the windows dismissed while a frame was built. Not while it is drawn: the loop is woken, and
@@ -2253,7 +2317,17 @@ impl Host {
                     self.sync_status_item(ctx, true);
                 }
                 for (i, (desc, root)) in std::mem::take(&mut self.pending).into_iter().enumerate() {
-                    if let Err(e) = self.open(ctx, desc, root, None, &format!("window-{}", i + 1)) {
+                    let id = desc.id.clone();
+                    // Named, it opens again by its name once closed.
+                    if let Some(id) = id.clone() {
+                        let (desc, root) = (desc.clone(), root.clone());
+                        self.groups.push(Group {
+                            id,
+                            desc,
+                            view: Rc::new(move || root.clone()),
+                        });
+                    }
+                    if let Err(e) = self.open(ctx, desc, root, id, &format!("window-{}", i + 1)) {
                         self.error = Some(e);
                         ctx.exit();
                         return;
@@ -2496,7 +2570,7 @@ impl Host {
             }
             PlatformEvent::WindowStateChanged { window, info } => {
                 if let Some(w) = self.windows.get_mut(&window) {
-                    w.surface.set_window_info(info);
+                    w.surface.set_window_info(info_for_views(info, w.activates));
                     if w.surface.needs_frame() {
                         ctx.window(window).request_redraw();
                     }

@@ -322,14 +322,17 @@ impl Driver {
                     let (w, pw) = (&host.windows[id], ctx.window(*id));
                     let (size, info) = (pw.size(), pw.info());
                     format!(
-                        "{} “{}” {}×{} at scale {}{}{}",
+                        "{} “{}” {}×{} at scale {}{}{}{}{}",
                         id.0,
                         w.title,
                         size.width,
                         size.height,
                         pw.scale(),
+                        pw.position()
+                            .map_or(String::new(), |p| format!(", at {},{}", p.x, p.y)),
                         if info.active { ", active" } else { "" },
                         if w.floating.is_some() { ", floating" } else { "" },
+                        if pw.is_visible() { "" } else { ", hidden" },
                     )
                 });
                 lines.collect::<Vec<_>>().join("\n")

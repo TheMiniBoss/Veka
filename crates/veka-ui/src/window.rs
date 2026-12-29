@@ -11,7 +11,9 @@
 
 use std::cell::RefCell;
 
-use veka_foundation::{Color, Rect, RegionKind, Size, Transform2D, WindowAction, WindowControl};
+use veka_foundation::{
+    Color, Point, Rect, RegionKind, Size, Transform2D, WindowAction, WindowControl, WindowLevel,
+};
 use veka_graphics::{DrawCommand, Shape};
 
 use crate::element::{Action, Element};
@@ -34,12 +36,18 @@ pub(crate) fn take_actions() -> Vec<WindowAction> {
 }
 
 /// Une demande faite à l'application : ouvrir ou fermer une fenêtre déclarée par son nom.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum WindowRequest {
     /// `open_window("Reglages")` : l'ouvre, ou la passe devant si elle est déjà ouverte.
     Open(String),
     /// `dismiss_window_id("Reglages")` : la ferme si elle est ouverte.
     Dismiss(String),
+    /// `show_window("dock")`.
+    Show(String),
+    /// `hide_window("dock")`.
+    Hide(String),
+    /// `set_window_frame("dock", frame)`.
+    SetFrame(String, Rect),
 }
 
 thread_local! {
@@ -66,6 +74,30 @@ pub(crate) fn take_force_close() -> bool {
 /// Ferme la fenêtre déclarée sous le nom `id`, si elle est ouverte (`dismissWindow(id:)`).
 pub fn dismiss_window_id(id: impl Into<String>) {
     REQUESTS.with(|r| r.borrow_mut().push(WindowRequest::Dismiss(id.into())));
+}
+
+/// Shows the window named `id` again after [`hide_window`], in front of the others, as it was: its views
+/// kept their states. Opens it if it is not open, as [`open_window`]. A window made with `activates(false)`
+/// comes without taking the keyboard.
+pub fn show_window(id: impl Into<String>) {
+    REQUESTS.with(|r| r.borrow_mut().push(WindowRequest::Show(id.into())));
+}
+
+/// Hides the window named `id` without closing it: its views keep their states, and the app keeps running
+/// even with every window hidden. No effect if it is not open.
+pub fn hide_window(id: impl Into<String>) {
+    REQUESTS.with(|r| r.borrow_mut().push(WindowRequest::Hide(id.into())));
+}
+
+/// Moves and sizes the content of the open window named `id`: `frame` is in points, from the top-left corner
+/// of the main screen. Never under the window's minimum size.
+pub fn set_window_frame(id: impl Into<String>, frame: Rect) {
+    REQUESTS.with(|r| r.borrow_mut().push(WindowRequest::SetFrame(id.into(), frame)));
+}
+
+/// Whether a view, or code run on the main thread, asked for something since [`take_window_requests`].
+pub fn has_window_requests() -> bool {
+    REQUESTS.with(|r| !r.borrow().is_empty())
 }
 
 /// Les demandes faites depuis le dernier appel, à traiter par l'hôte.
@@ -1105,6 +1137,13 @@ pub struct PreviewWindow {
     pub resizable: bool,
     pub chrome: PreviewChrome,
     pub backdrop: PreviewBackdrop,
+    /// `level:`, `activates:`, `inTaskSwitcher:`, `visible:`, `x:` and `y:`: for the real window, a
+    /// preview does not show them.
+    pub level: WindowLevel,
+    pub activates: bool,
+    pub in_task_switcher: bool,
+    pub visible: bool,
+    pub position: Option<Point>,
     /// The look of the title bar and its buttons.
     pub style: TitleBarStyle,
 }
@@ -1120,6 +1159,11 @@ impl PreviewWindow {
             resizable: true,
             chrome: PreviewChrome::System,
             backdrop: PreviewBackdrop::None,
+            level: WindowLevel::Normal,
+            activates: true,
+            in_task_switcher: true,
+            visible: true,
+            position: None,
             style: TitleBarStyle::native(),
         }
     }

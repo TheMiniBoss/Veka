@@ -171,6 +171,16 @@ typedef enum VekaSystemBackdrop {
   VEKA_SYSTEM_BACKDROP_ACRYLIC,
 } VekaSystemBackdrop;
 
+// Where a window stands among the windows of every app.
+typedef enum VekaWindowLevel {
+  // Among the other windows: the one used last is in front.
+  VEKA_WINDOW_LEVEL_NORMAL,
+  // In front of the ordinary windows of every app: a dock, a bar, a palette.
+  VEKA_WINDOW_LEVEL_FLOATING,
+  // Behind the windows of every app, over the desktop.
+  VEKA_WINDOW_LEVEL_DESKTOP,
+} VekaWindowLevel;
+
 // Whether the app shows in the Dock (macOS).
 typedef enum VekaActivationPolicy {
   // An ordinary app, in the Dock and the app switcher.
@@ -1034,6 +1044,21 @@ typedef struct VekaWindowDesc {
   // Matériau du système derrière le contenu (Mica, Acrylic, vibrancy macOS).
   enum VekaSystemBackdrop backdrop;
 } VekaWindowDesc;
+
+// What makes a window a dock or a bar, next to its [`VekaWindowDesc`].
+typedef struct VekaShellWindow {
+  enum VekaWindowLevel level;
+  // `false`: a click works in the window without taking the keyboard from the app in use.
+  bool activates;
+  // `false`: not in the taskbar nor in Alt+Tab.
+  bool in_task_switcher;
+  // `false`: it opens hidden, until `veka_show_window`.
+  bool visible;
+  // `true`: the content's top-left corner goes to `x`, `y`, in points from the main screen's.
+  bool has_position;
+  float x;
+  float y;
+} VekaShellWindow;
 
 // Builds the view of a phase. `image` is the loaded image (consumed: use it in the view or give it to
 // `veka_element_free`), NULL in the other phases; `error` (UTF-8, valid during the call) is NULL unless it
@@ -2242,6 +2267,37 @@ int32_t veka_app_settings(struct VekaApp *app,
                           VekaSetupFn setup,
                           VekaBodyFn body,
                           void *user);
+
+// An ordinary window: `VEKA_WINDOW_LEVEL_NORMAL`, takes the keyboard, in the task switcher, visible, where
+// the system puts it.
+struct VekaShellWindow veka_shell_window_default(void);
+
+// Adds a window opened at launch, as `veka_app_add_window_ex`, with a name and the settings of a dock or a
+// bar. `veka_set_window_frame`, `veka_hide_window`, `veka_show_window` and `veka_open_window` know it by
+// `id`. Returns 0, or -1 on error.
+int32_t veka_app_add_shell_window(struct VekaApp *app,
+                                  const char *id,
+                                  const struct VekaWindowDesc *desc,
+                                  const struct VekaShellWindow *shell,
+                                  VekaSetupFn setup,
+                                  VekaBodyFn body,
+                                  void *user);
+
+// Shows the window named `id` again after `veka_hide_window`, or opens it. Call it in an action. Returns 0,
+// or -1 on error.
+int32_t veka_show_window(const char *id);
+
+// Hides the window named `id` without closing it: its views keep their states. Call it in an action.
+// Returns 0, or -1 on error.
+int32_t veka_hide_window(const char *id);
+
+// Moves and sizes the content of the open window named `id`, in points from the main screen's top-left
+// corner. Call it in an action. Returns 0, or -1 on error.
+int32_t veka_set_window_frame(const char *id,
+                              float x,
+                              float y,
+                              float width,
+                              float height);
 
 // Ouvre la fenêtre déclarée sous le nom `id` (`veka_app_window_group`, ou `window` d'un `.vk`), ou
 // la passe devant si elle est déjà ouverte. À appeler dans une action. Renvoie 0, ou -1 en cas

@@ -2,6 +2,25 @@
 
 Le plus récent en premier.
 
+## Docks and bars
+### Added
+- A window can be a dock or a bar: `Window::new("Dock").level(WindowLevel::Floating).activates(false).in_task_switcher(false)`.
+  It stays in front of the other apps (`Floating`) or behind them all (`Desktop`), a click in it does not take the
+  keyboard from the app in use, and it is not in the taskbar nor in Alt+Tab. On macOS, it is not in Mission Control nor
+  in the Window menu.
+- `set_window_frame("dock", frame)`, `hide_window("dock")` and `show_window("dock")` move, size, hide and show an open
+  window. A hidden window keeps the states of its views, and the app keeps running. `.visible(false)` opens it hidden.
+- `Window::new(…).id("dock")` names a window opened at launch, so that these functions and `open_window` find it.
+- In `.vk`: `window Dock(level: .floating, activates: false, inTaskSwitcher: false, visible: false, x: 0, y: 0)`,
+  `showWindow(id:)`, `hideWindow(id:)` and `setWindowFrame(id:, x:, y:, width:, height:)`.
+- In C: `veka_app_add_shell_window`, `veka_show_window`, `veka_hide_window` and `veka_set_window_frame`.
+- Test driver: `windows` also gives where each window is, and which are hidden.
+### Changed
+- A window that never takes the keyboard keeps its ambient background and its controls lit, as the window in front.
+- Opening or closing a window from `.onAppear` or `.onChange` works right after the frame. It waited for the next click.
+### Known issues
+- With screens of different scales, a position on another screen than the main one may be off.
+
 ## CI: macOS tests are not repeated after a merge
 ### Changed
 - A merge into `main` no longer repeats the macOS tests when its pull request already passed them with the exact same

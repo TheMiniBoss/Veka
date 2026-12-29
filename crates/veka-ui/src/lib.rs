@@ -134,7 +134,8 @@ pub use veka_colora::{
     Theme, Thickness, Token, UnitPoint,
 };
 pub use veka_foundation::{
-    Color, Insets, Point, Rect, RegionKind, Size, WindowAction, WindowControl, WindowInfo, WindowRegion,
+    Color, Insets, Point, Rect, RegionKind, Size, WindowAction, WindowControl, WindowInfo, WindowLevel,
+    WindowRegion,
 };
 pub use veka_graphics::{
     BlendMode, CornerRadii, DrawList, FillRule, Image as ImageData, LineCap, LineJoin, MAX_SHADER_ARGS, Path,
@@ -149,8 +150,8 @@ pub mod prelude {
     pub use crate::views::*;
     pub use crate::window::{
         TitleBar, TitleBarStyle, TitleBarWith, WindowActionExt, WindowButton, WindowButtonWith,
-        WindowControls, WindowControlsOf, WindowControlsWith, dismiss_window, dismiss_window_id, open_window,
-        perform_window_action,
+        WindowControls, WindowControlsOf, WindowControlsWith, dismiss_window, dismiss_window_id, hide_window,
+        open_window, perform_window_action, set_window_frame, show_window,
     };
     pub use crate::{
         Alignment, AngularGradient, AppStorage, Axis, BackdropQuality, BlendMode, Color, ColorScheme,
@@ -160,7 +161,8 @@ pub mod prelude {
         LinearGradient, Locale, LocalizedStringKey, MeshGradient, Notification, Notifications, Paint, Path,
         Point, RadialGradient, Radius, Rect, SceneStorage, Shader, Shape, ShareItem, Shared, Size, Spacing,
         State, Stop, StrokeStyle, Surface, Theme, Thickness, Time, Token, UndoManager, UnitPoint,
-        UserDefaults, Verbatim, View, Weekday, Weight, WindowAction, WindowControl, WindowInfo, component,
+        UserDefaults, Verbatim, View, Weekday, Weight, WindowAction, WindowControl, WindowInfo, WindowLevel,
+        component,
     };
     pub use crate::{Animation, Curve, Edge, Keyframe, Timeline, TimelineState, Transition, with_animation};
     pub use crate::{

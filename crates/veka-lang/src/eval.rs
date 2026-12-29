@@ -3988,6 +3988,51 @@ impl Cx {
                 }
                 Ok(())
             }
+            ExprKind::Ident(n) if n == "showWindow" || n == "hideWindow" => {
+                match self.args(args)?.as_slice() {
+                    [(Some(l), Val::Str(id))] if l == "id" => {
+                        if n == "showWindow" {
+                            veka_ui::window::show_window(id.to_string());
+                        } else {
+                            veka_ui::window::hide_window(id.to_string());
+                        }
+                        Ok(())
+                    }
+                    _ => Err(err(
+                        span,
+                        format!("`{n}(id: \"Nom\")` : le nom d'une `window` attendu"),
+                    )),
+                }
+            }
+            ExprKind::Ident(n) if n == "setWindowFrame" => {
+                let args = self.args(args)?;
+                let num = |i: usize, label: &str| {
+                    let (l, v) = args.get(i)?;
+                    (l.as_deref() == Some(label))
+                        .then(|| v.as_f64())?
+                        .map(|n| n as f32)
+                };
+                let frame = (args.len() == 5)
+                    .then(|| {
+                        Some(veka_ui::Rect::new(
+                            num(1, "x")?,
+                            num(2, "y")?,
+                            num(3, "width")?,
+                            num(4, "height")?,
+                        ))
+                    })
+                    .flatten();
+                match (args.first(), frame) {
+                    (Some((Some(l), Val::Str(id))), Some(frame)) if l == "id" => {
+                        veka_ui::window::set_window_frame(id.to_string(), frame);
+                        Ok(())
+                    }
+                    _ => Err(err(
+                        span,
+                        "`setWindowFrame(id: \"Nom\", x: 0, y: 0, width: 400, height: 80)` attendu",
+                    )),
+                }
+            }
             ExprKind::Member { recv, name } => {
                 let ExprKind::Ident(state) = &recv.kind else {
                     return Err(err(span, "une méthode d'état attendue (`liste.append(x)`)"));

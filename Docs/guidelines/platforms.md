@@ -22,3 +22,9 @@ Closing a panel should leave the document open. Closing a document should accoun
 ### VG-PLATFORM-03 (should) Test the same task on both platforms.
 
 Open two windows with different selections. Switch between them and check the active menu, shortcut target, focus ring and selection. Open a sheet, press Escape and verify that the intended window regains focus. Repeat after changing the system appearance. Check [dialog order](presentations.md) separately from the keyboard default.
+
+### VG-PLATFORM-04 (must) Keep a dock or a bar out of the way of the app in use.
+
+Make a dock, a bar or a floating palette with `.level(WindowLevel::Floating)`, `.activates(false)` and `.in_task_switcher(false)`: a click in it leaves the keyboard where it was. Ask for no typing there. A search field or a form opens in a window of its own that takes the keyboard. Keep `Floating` for what people need over every app, and leave an ordinary window at its normal level.
+
+Give a hidden window a way back that stays on screen, such as a status item, a shortcut or another window. Never hide the last one without it.

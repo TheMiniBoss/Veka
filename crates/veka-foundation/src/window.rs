@@ -74,6 +74,18 @@ pub struct WindowRegion {
     pub kind: RegionKind,
 }
 
+/// Where a window stands among the windows of every app, as SwiftUI's `WindowLevel`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum WindowLevel {
+    /// Behind the windows of every app, over the desktop.
+    Desktop,
+    /// Among the other windows: the one used last is in front.
+    #[default]
+    Normal,
+    /// In front of the ordinary windows of every app: a dock, a bar, a palette.
+    Floating,
+}
+
 /// L'état d'une fenêtre, tel que les vues peuvent le lire.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WindowInfo {

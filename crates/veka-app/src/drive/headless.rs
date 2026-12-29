@@ -22,6 +22,9 @@ struct Window {
     id: WindowId,
     size: Cell<Size>,
     min_size: Size,
+    /// Its content's top-left corner on the screen.
+    at: Cell<Point>,
+    visible: Cell<bool>,
     redraw: Rc<Cell<bool>>,
     /// Waits for the event in progress.
     events: mpsc::Sender<PlatformEvent>,
@@ -66,13 +69,14 @@ impl PlatformWindow for Window {
     }
     fn set_regions(&self, _regions: &[WindowRegion]) {}
     fn position(&self) -> Option<Point> {
-        Some(Point::ZERO)
+        Some(self.at.get())
     }
     fn set_frame(&self, frame: Rect) {
         let size = Size::new(
             frame.width().max(self.min_size.width),
             frame.height().max(self.min_size.height),
         );
+        self.at.set(frame.origin);
         self.size.set(size);
         let (width, height) = self.pixel_size();
         let _ = self.events.send(PlatformEvent::WindowResized {
@@ -82,14 +86,25 @@ impl PlatformWindow for Window {
             height,
         });
     }
+    fn set_visible(&self, visible: bool) {
+        self.visible.set(visible);
+        self.redraw.set(self.redraw.get() || visible);
+    }
+    fn is_visible(&self) -> bool {
+        self.visible.get()
+    }
     fn info(&self) -> WindowInfo {
         WindowInfo::default()
     }
     fn perform(&self, action: WindowAction) {
-        if action == WindowAction::Close {
-            let _ = self
-                .events
-                .send(PlatformEvent::CloseRequested { window: self.id });
+        match action {
+            WindowAction::Close => {
+                let _ = self
+                    .events
+                    .send(PlatformEvent::CloseRequested { window: self.id });
+            }
+            WindowAction::Activate => self.set_visible(true),
+            _ => {}
         }
     }
 }
@@ -110,6 +125,8 @@ impl PlatformContext for Ctx {
             id,
             size: Cell::new(desc.size),
             min_size: desc.min_size.unwrap_or(Size::new(1.0, 1.0)),
+            at: Cell::new(desc.position.unwrap_or(Point::ZERO)),
+            visible: Cell::new(desc.visible),
             redraw: Rc::new(Cell::new(true)),
             events: self.events.clone(),
         };
@@ -152,7 +169,7 @@ impl Platform for Headless {
         app.event(&mut ctx, PlatformEvent::Resumed);
         while !ctx.exit {
             // A frame at 60 Hz for the windows that asked for one; asleep at rest.
-            let asked = ctx.windows.values().any(|w| w.redraw.get());
+            let asked = ctx.windows.values().any(|w| w.visible.get() && w.redraw.get());
             let event = if asked {
                 received.recv_timeout(Duration::from_millis(16)).ok()
             } else {
@@ -165,7 +182,7 @@ impl Platform for Headless {
             let due: Vec<WindowId> = ctx
                 .windows
                 .values()
-                .filter(|w| w.redraw.replace(false))
+                .filter(|w| w.visible.get() && w.redraw.replace(false))
                 .map(|w| w.id)
                 .collect();
             for window in due {

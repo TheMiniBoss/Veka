@@ -1,13 +1,14 @@
 //! The settings of a `.vk` `window`: read once here, for the windows of `veka-app` and for the window
 //! previews of `VkPreview`.
 
-use veka_foundation::Size;
+use veka_foundation::{Point, Size, WindowLevel};
 use veka_ui::window::{PreviewBackdrop, PreviewChrome, PreviewWindow};
 
 use crate::value::Val;
 
 /// The settings of a `window` (`title:`, `width:`, `height:`, `minWidth:`, `minHeight:`, `resizable:`,
-/// `chrome: .system / .hidden / .custom / .transparent`, `backdrop: .none / .mica / .micaAlt / .acrylic`),
+/// `chrome: .system / .hidden / .custom / .transparent`, `backdrop: .none / .mica / .micaAlt / .acrylic`,
+/// `level: .desktop / .normal / .floating`, `activates:`, `inTaskSwitcher:`, `visible:`, `x:` and `y:`),
 /// over the defaults of [`PreviewWindow::new`] with the title `id`. `style` stays the platform's.
 pub fn window_settings(id: &str, args: &[(Option<String>, Val)]) -> Result<PreviewWindow, String> {
     let mut w = PreviewWindow::new(id);
@@ -20,6 +21,8 @@ pub fn window_settings(id: &str, args: &[(Option<String>, Val)]) -> Result<Previ
         Val::Sym(s) => Ok(s.name.clone()),
         _ => Err(format!("`{l}:` : un `.nom` attendu")),
     };
+    let flag = |l: &str, v: &Val| v.as_bool().ok_or_else(|| format!("`{l}:` : `true` ou `false`"));
+    let (mut x, mut y) = (None, None);
     for (label, v) in args {
         let Some(l) = label.as_deref() else {
             return Err("chaque réglage a un nom (`title: \"…\"`)".into());
@@ -33,7 +36,24 @@ pub fn window_settings(id: &str, args: &[(Option<String>, Val)]) -> Result<Previ
             "height" => w.size.height = num(l, v)?,
             "minWidth" => w.min_size.width = num(l, v)?,
             "minHeight" => w.min_size.height = num(l, v)?,
-            "resizable" => w.resizable = v.as_bool().ok_or("`resizable:` : `true` ou `false`")?,
+            "resizable" => w.resizable = flag(l, v)?,
+            "x" => x = Some(num(l, v)?),
+            "y" => y = Some(num(l, v)?),
+            "activates" => w.activates = flag(l, v)?,
+            "inTaskSwitcher" => w.in_task_switcher = flag(l, v)?,
+            "visible" => w.visible = flag(l, v)?,
+            "level" => {
+                w.level = match sym(l, v)?.as_str() {
+                    "desktop" => WindowLevel::Desktop,
+                    "normal" => WindowLevel::Normal,
+                    "floating" => WindowLevel::Floating,
+                    n => {
+                        return Err(format!(
+                            "`level: .{n}` inconnu (`.desktop`, `.normal`, `.floating`)"
+                        ));
+                    }
+                }
+            }
             "chrome" => {
                 w.chrome = match sym(l, v)?.as_str() {
                     "system" => PreviewChrome::System,
@@ -62,11 +82,16 @@ pub fn window_settings(id: &str, args: &[(Option<String>, Val)]) -> Result<Previ
             }
             _ => {
                 return Err(format!(
-                    "réglage `{l}:` inconnu (`title`, `width`, `height`, `minWidth`, `minHeight`, `resizable`, `chrome`, `backdrop`)"
+                    "réglage `{l}:` inconnu (`title`, `width`, `height`, `minWidth`, `minHeight`, `resizable`, `chrome`, `backdrop`, `x`, `y`, `level`, `activates`, `inTaskSwitcher`, `visible`)"
                 ));
             }
         }
     }
+    w.position = match (x, y) {
+        (None, None) => None,
+        (Some(x), Some(y)) => Some(Point::new(x, y)),
+        _ => return Err("`x:` et `y:` vont ensemble".into()),
+    };
     Ok(w)
 }
 
