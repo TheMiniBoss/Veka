@@ -2180,7 +2180,9 @@ pub(crate) fn menu_size(cx: &mut LayoutCx<'_>, menu: crate::tree::NodeId, room: 
     if s.height <= room {
         s
     } else {
-        Size::new(s.width, (room - 2.0 * MENU_EDGE).max(room * 0.5))
+        // Its scroll bar is beside its lines.
+        let width = s.width + super::scroll::INDICATOR_GUTTER;
+        Size::new(width, (room - 2.0 * MENU_EDGE).max(room * 0.5))
     }
 }
 
@@ -2217,13 +2219,23 @@ impl Primitive for MenuRowsPrim {
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
         let mut y = rect.y();
+        // The scroll bar, on the right in both directions, is beside the lines, not over the highlighted one.
+        let scrolls = cx.scroll_ancestor().is_some_and(|s| s.max_offset().y > 0.0);
+        let gutter = if scrolls {
+            super::scroll::INDICATOR_GUTTER
+        } else {
+            0.0
+        };
+        let rtl = cx.env().layout_direction == crate::LayoutDirection::RightToLeft;
+        let x = rect.x() + if rtl { gutter } else { 0.0 };
+        let width = (rect.width() - gutter).max(0.0);
         for c in cx.children() {
             if rect.width() <= 0.0 {
                 hide(cx, c, rect.origin);
                 continue;
             }
             let h = cx.measure(c, Proposal::new(None, None)).height;
-            let r = Rect::new(rect.x(), y, rect.width(), h);
+            let r = Rect::new(x, y, width, h);
             cx.measure(c, Proposal::exact(r.size));
             cx.place(c, r);
             y += h;

@@ -2,6 +2,12 @@
 
 Le plus récent en premier.
 
+## 0.126.13: Steadier momentum
+### Changed
+- A flick on the trackpad keeps its speed when the app is busy: moves handled together no longer throw a list or a menu
+  to its end.
+- The scroll bar of a long menu is beside its lines, no longer over the highlighted one.
+
 ## 0.126.11: Long menus scroll
 ### Changed
 - A menu with more lines than the window has room for stays in the window and scrolls, with the wheel, the trackpad, its
