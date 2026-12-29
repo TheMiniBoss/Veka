@@ -13,6 +13,7 @@ mod backdrop;
 mod external;
 pub mod gpu_views;
 mod group;
+pub mod live;
 mod offscreen;
 mod painter;
 mod ramps;

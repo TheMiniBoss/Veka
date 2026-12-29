@@ -39,7 +39,8 @@ pub use dialog::{choose_folder_dialog, open_file_dialog, open_files_dialog, save
 pub use fetch::{FetchDone, fetch_url};
 #[cfg(target_os = "macos")]
 pub use mac::{
-    MacPlatform, MacWindow, clipboard_rtf, clipboard_text, open_url, set_clipboard_rtf, set_clipboard_text,
+    MacPlatform, MacWindow, clipboard_rtf, clipboard_text, open_url, screens, set_clipboard_rtf,
+    set_clipboard_text,
 };
 #[cfg(target_os = "macos")]
 pub use print::print_pdf;

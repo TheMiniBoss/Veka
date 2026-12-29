@@ -254,3 +254,48 @@ fn l_exemple_fenetres_se_charge() {
     let s = surface(p.view("Fenetres"));
     assert_eq!(s.rects_of("Button").len(), 4);
 }
+
+#[test]
+fn a_dock_goes_to_a_screen_and_follows_the_screens() {
+    let screen = |id: &str, x: f32, primary: bool| veka_ui::Screen {
+        id: id.into(),
+        name: format!("Screen {id}"),
+        frame: Rect::new(x, 0.0, 1920.0, 1080.0),
+        work_area: Rect::new(x, 0.0, 1920.0, 1032.0),
+        scale: 1.5,
+        primary,
+    };
+    veka_ui::window::set_screens(vec![screen("a", 0.0, true)]);
+    let p = ok(r#"
+        view Main {
+            VStack {
+                ForEach(screens()) { s in
+                    Text("\(s.name) \(s.workArea.height) \(s.primary)")
+                }
+                Button("Go") {
+                    let s = screens()[screens().count - 1]
+                    setWindowFrame(id: "Dock", x: s.frame.x, y: s.frame.height - 60, width: s.frame.width, height: 60, screen: s.id)
+                }
+            }
+        }
+        "#);
+    let _ = take_window_requests();
+    let mut s = surface(p.view("Main"));
+    assert_eq!(s.texts()[0], "Screen a 1032.0 true");
+    // The view is evaluated again by itself.
+    assert!(veka_ui::window::set_screens(vec![
+        screen("a", 0.0, true),
+        screen("b", 1920.0, false)
+    ]));
+    s.frame();
+    assert_eq!(s.texts()[1], "Screen b 1032.0 false");
+    click_button(&mut s, 0);
+    assert_eq!(
+        take_window_requests(),
+        vec![WindowRequest::SetFrameOn(
+            "Dock".into(),
+            "b".into(),
+            Rect::new(1920.0, 1020.0, 1920.0, 60.0)
+        )]
+    );
+}

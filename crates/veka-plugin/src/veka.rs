@@ -199,6 +199,34 @@ pub struct VekaShellWindow {
     pub x: f32,
     pub y: f32,
 }
+#[doc = " A screen of the computer (`veka_screens`). Its rectangles are in points on the desktop, from the top-left"]
+#[doc = " corner of the main screen, y down. On Windows, where each screen has its own scale, they are the pixels of"]
+#[doc = " the desktop divided by the scale of this screen: place a window with `veka_set_window_frame_on`."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaScreen {
+    #[doc = " What the system calls it (`\\\\\\\\.\\\\DISPLAY1` on Windows, the number of the display on macOS), UTF-8, ended"]
+    #[doc = " by 0."]
+    pub id: [c_char; 64],
+    #[doc = " Its name for the user, UTF-8, ended by 0, cut if it is longer."]
+    pub name: [c_char; 128],
+    #[doc = " The whole screen."]
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    #[doc = " What the system's own bars (taskbar, menu bar, Dock) leave free."]
+    pub work_x: f32,
+    pub work_y: f32,
+    pub work_width: f32,
+    pub work_height: f32,
+    #[doc = " Pixels per point."]
+    pub scale: f32,
+    #[doc = " The main screen: the one of the taskbar, or of the menu bar."]
+    pub primary: bool,
+}
+#[doc = " What `veka_app_on_screens_change` calls."]
+pub type VekaScreensFn = Option<unsafe extern "C" fn(user: *mut c_void)>;
 #[doc = " Whether the app shows in the Dock (macOS)."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1346,6 +1374,13 @@ pub struct VekaElement {
 pub struct VekaContext {
     _private: [u8; 0],
 }
+#[doc = " An image whose pixels are in textures that other code fills, as often as it likes (a capture of a window, a"]
+#[doc = " video), shown by the windows of an app without copy. Opaque; free it with `veka_live_image_free`."]
+pub struct VekaLiveImage {
+    _private: [u8; 0],
+}
+#[doc = " What `veka_run_on_main_thread` calls."]
+pub type VekaMainThreadFn = Option<unsafe extern "C" fn(user: *mut c_void)>;
 #[doc = " Where the three colors of Abstract Waves come from."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -4594,4 +4629,60 @@ pub struct VekaApi {
     #[doc = " corner. Call it in an action. Returns 0, or -1 on error."]
     pub set_window_frame:
         unsafe extern "C" fn(id: *const c_char, x: f32, y: f32, width: f32, height: f32) -> i32,
+    #[doc = " Writes the screens of the computer to `out`, the main one first, at most `capacity`, and gives how many"]
+    #[doc = " there are. `out` may be NULL to count them. Known once the app exists; a view that calls it is built again"]
+    #[doc = " when they change. On the main thread."]
+    pub screens: unsafe extern "C" fn(out: *mut VekaScreen, capacity: usize) -> usize,
+    #[doc = " Calls `f(user)` when the screens change: one plugged in or unplugged, another resolution or scale, a"]
+    #[doc = " taskbar that moves. Read them with `veka_screens`. Returns 0, or -1 on error."]
+    pub app_on_screens_change:
+        unsafe extern "C" fn(app: *mut VekaApp, f: VekaScreensFn, user: *mut c_void) -> i32,
+    #[doc = " As `veka_set_window_frame`, onto the screen whose id is `screen` (`VekaScreen.id`): the frame is in the"]
+    #[doc = " coordinates of that screen's rectangle. Returns 0, or -1 if there is no such screen."]
+    pub set_window_frame_on: unsafe extern "C" fn(
+        id: *const c_char,
+        screen: *const c_char,
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    ) -> i32,
+    #[doc = " The system's handle of the open window named `id`: its `HWND` on Windows, its `NSView*` on macOS. For what"]
+    #[doc = " Veka does not do itself: an app bar, a thumbnail of DWM. NULL if it is not open, or off the main thread. The"]
+    #[doc = " window stays Veka's: do not destroy it, nor replace its procedure."]
+    pub window_native_handle: unsafe extern "C" fn(id: *const c_char) -> *mut c_void,
+    #[doc = " The GPU that draws the open window named `id`: the LUID of its adapter on Windows (`HighPart` in the high 32"]
+    #[doc = " bits), the `registryID` of its device on macOS. The textures of a live image must come from it. 0 if the"]
+    #[doc = " window is not open."]
+    pub window_gpu: unsafe extern "C" fn(id: *const c_char) -> u64,
+    #[doc = " Makes a live image of `width` x `height` pixels from `count` native textures of that size (one mip level,"]
+    #[doc = " one sample, alpha premultiplied). Give two or three, filled in turn, so that none is written while a window"]
+    #[doc = " reads it."]
+    #[doc = ""]
+    #[doc = " Windows: NT handles of shared textures. Direct3D 11: made with `D3D11_RESOURCE_MISC_SHARED |"]
+    #[doc = " D3D11_RESOURCE_MISC_SHARED_NTHANDLE` (no keyed mutex), then `IDXGIResource1::CreateSharedHandle`. Direct3D"]
+    #[doc = " 12: made with `D3D12_HEAP_FLAG_SHARED` and `D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS`, then"]
+    #[doc = " `ID3D12Device::CreateSharedHandle`. Veka keeps its own copies: close your handles when you like. They must"]
+    #[doc = " come from the GPU of the window (`veka_window_gpu`). macOS: `id<MTLTexture>` of the system's default"]
+    #[doc = " device, retained by Veka."]
+    #[doc = ""]
+    #[doc = " Nothing is drawn until the first `veka_live_image_show`. NULL on error."]
+    pub live_image_new: unsafe extern "C" fn(
+        textures: *const u64,
+        count: usize,
+        width: u32,
+        height: u32,
+        format: VekaTextureFormat,
+    ) -> *mut VekaLiveImage,
+    #[doc = " An image view that shows the live image. Same modifiers as other images (`\"resizable\"`, `\"aspectRatio\"`…)."]
+    pub image_live: unsafe extern "C" fn(live: *const VekaLiveImage) -> *mut VekaElement,
+    #[doc = " Texture number `texture` (from 0) holds a new frame: only the windows that show the image draw again. From"]
+    #[doc = " any thread. The GPU must be done writing the texture (wait for your fence, or for a `D3D11_QUERY_EVENT`)."]
+    pub live_image_show: unsafe extern "C" fn(live: *const VekaLiveImage, texture: usize),
+    #[doc = " Lets the textures go; the views that still show the image draw nothing. Call it once no thread calls"]
+    #[doc = " `veka_live_image_show` for it."]
+    pub live_image_free: unsafe extern "C" fn(live: *mut VekaLiveImage),
+    #[doc = " Calls `f(user)` on the main thread, soon, from any thread: it may change what the views read, open a"]
+    #[doc = " window… `user` must live until then. What is given before the app runs waits for it."]
+    pub run_on_main_thread: unsafe extern "C" fn(f: VekaMainThreadFn, user: *mut c_void),
 }

@@ -646,6 +646,16 @@ typedef struct VekaApi {
     int32_t (*show_window)(const char *id);
     int32_t (*hide_window)(const char *id);
     int32_t (*set_window_frame)(const char *id, float x, float y, float width, float height);
+    size_t (*screens)(struct VekaScreen *out, size_t capacity);
+    int32_t (*app_on_screens_change)(struct VekaApp *app, VekaScreensFn f, void *user);
+    int32_t (*set_window_frame_on)(const char *id, const char *screen, float x, float y, float width, float height);
+    void *(*window_native_handle)(const char *id);
+    uint64_t (*window_gpu)(const char *id);
+    struct VekaLiveImage *(*live_image_new)(const uint64_t *textures, size_t count, uint32_t width, uint32_t height, enum VekaTextureFormat format);
+    struct VekaElement *(*image_live)(const struct VekaLiveImage *live);
+    void (*live_image_show)(const struct VekaLiveImage *live, size_t texture);
+    void (*live_image_free)(struct VekaLiveImage *live);
+    void (*run_on_main_thread)(VekaMainThreadFn f, void *user);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

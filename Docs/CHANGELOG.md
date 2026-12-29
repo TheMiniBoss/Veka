@@ -2,6 +2,27 @@
 
 Le plus récent en premier.
 
+## 0.127.4: Screens and live previews
+### Added
+- `screens()` lists the screens: name, frame, area left free by the taskbar or the Dock, scale, main one. A view that reads
+  them follows their changes, and `App::on_screens_change` calls a function, even when every window is hidden. In `.vk`:
+  `screens()`; in C: `veka_screens` and `veka_app_on_screens_change`.
+- `set_window_frame_on("dock", &screen, frame)` places a window on a given screen (`setWindowFrame(…, screen: s.id)` in
+  `.vk`, `veka_set_window_frame_on` in C).
+- `LiveImage` shows textures that other code fills (a preview of a window, a video, a camera) in the windows of an app,
+  without copy: shared Direct3D 11 or 12 textures on Windows, Metal textures on macOS. `show` announces a new frame from any
+  thread, and only the windows that show the picture draw again. In C: `veka_live_image_new`, `veka_image_live` and
+  `veka_live_image_show`.
+- `window_handle("dock")` gives the system's handle of an open window (`HWND`, `NSView`), and `window_gpu("dock")` the GPU
+  that draws it. In C: `veka_window_native_handle` and `veka_window_gpu`.
+- Another thread can change what the views read: `shared.remote()` gives a handle to a `Shared`, and `run_on_main_thread`
+  runs a function on the main thread (`veka_run_on_main_thread` in C).
+- Veka Guidelines: VG-PLATFORM-05, a dock keeps its edge when the screens change.
+- Test driver: `screens` gives the screens, or plays other ones.
+### Changed
+- On Windows, with screens of different scales, a window opened or moved to another screen than the main one goes where it
+  is asked to.
+
 ## 0.127.3: The Immersive screen fits a small window
 ### Changed
 - Veka Guidelines: the Immersive screen of Modern apps fits a window of 800 × 600, the size of a new project. Its cards

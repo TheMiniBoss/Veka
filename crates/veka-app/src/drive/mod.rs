@@ -337,6 +337,39 @@ impl Driver {
                 });
                 lines.collect::<Vec<_>>().join("\n")
             }),
+            ("screens", []) => self.ask(|_, _| {
+                let screens = veka_ui::window::screens();
+                let lines = screens.iter().map(|s| {
+                    let (f, w) = (s.frame, s.work_area);
+                    format!(
+                        "{} “{}” {}×{} at {},{} at scale {}, free {}×{} at {},{}{}",
+                        s.id,
+                        s.name,
+                        f.width(),
+                        f.height(),
+                        f.x(),
+                        f.y(),
+                        s.scale,
+                        w.width(),
+                        w.height(),
+                        w.x(),
+                        w.y(),
+                        if s.primary { ", main" } else { "" },
+                    )
+                });
+                lines.collect::<Vec<_>>().join("\n")
+            }),
+            // As if these screens were the ones of the computer: `x,y,width,height,scale`, the main one first.
+            ("screens", given) => {
+                let screens = given
+                    .iter()
+                    .enumerate()
+                    .map(|(i, text)| screen(i, text))
+                    .collect::<Result<Vec<_>, _>>()?;
+                self.ask(|_, ctx| ctx.post_event(PlatformEvent::ScreensChanged { screens }))?;
+                self.settle(SETTLE)?;
+                done
+            }
             ("tree", []) => {
                 let views = self.views(self.window()?)?;
                 Ok(views
@@ -704,4 +737,20 @@ fn write_png(file: &Path, width: u32, height: u32, rgba: &[u8]) -> Result<(), St
     png.write_header()
         .and_then(|mut w| w.write_image_data(rgba))
         .map_err(|e| e.to_string())
+}
+
+/// The screen number `i`, given as `x,y,width,height,scale`.
+fn screen(i: usize, text: &str) -> Result<veka_ui::Screen, String> {
+    let numbers: Vec<f32> = text.split(',').filter_map(|n| n.trim().parse().ok()).collect();
+    let [x, y, width, height, scale] = numbers[..] else {
+        return Err(format!("“{text}”: a screen is x,y,width,height,scale"));
+    };
+    Ok(veka_ui::Screen {
+        id: format!("screen-{}", i + 1),
+        name: format!("Screen {}", i + 1),
+        frame: Rect::new(x, y, width, height),
+        work_area: Rect::new(x, y, width, height),
+        scale,
+        primary: i == 0,
+    })
 }

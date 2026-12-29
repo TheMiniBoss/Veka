@@ -16,6 +16,7 @@ cargo xtask drive [--session NAME] <command>
   log                    what it wrote
 
   windows                the open windows; [--window ID|TITLE] before a command chooses one
+  screens [SCREEN…]      the screens; with x,y,width,height,scale for each: as if the computer had these
   tree                   the views, with their names, states and places
   click VIEW [KEYS]      also double-click, right-click; KEYS held: shift, cmd+shift…
   move VIEW              press VIEW and release VIEW: a click in two times

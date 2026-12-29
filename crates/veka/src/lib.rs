@@ -30,7 +30,8 @@
 pub use veka_app as app;
 #[cfg(feature = "app")]
 pub use veka_app::{
-    ActivationPolicy, App, Chrome, ImageRenderer, PaperSize, PrintOptions, SystemBackdrop, Window, print,
+    ActivationPolicy, App, Chrome, HostFormat, ImageRenderer, LiveImage, PaperSize, PrintOptions,
+    SystemBackdrop, Window, print, window_gpu, window_handle,
 };
 pub use veka_charts as charts;
 pub use veka_foundation as foundation;

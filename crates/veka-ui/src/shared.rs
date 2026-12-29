@@ -1,9 +1,14 @@
 //! Data shared between views, as SwiftUI's `@Observable`: Veka notes which views read it while they are
 //! evaluated, and evaluates only those again when it changes.
 
+use std::any::Any;
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::fmt;
+use std::marker::PhantomData;
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::state::{self, Owner};
 
@@ -140,6 +145,84 @@ impl<T: 'static> Shared<T> {
     /// Its registrar, to note or announce a part of it.
     pub fn registrar(&self) -> &ObservationRegistrar {
         &self.0.registrar
+    }
+}
+
+thread_local! {
+    /// The values that have a [`SharedRemote`], by its number.
+    static REMOTES: RefCell<HashMap<u64, Rc<dyn Any>>> = RefCell::new(HashMap::new());
+}
+
+impl<T: 'static> Shared<T> {
+    /// A handle that other threads change the value with. Call it on the main thread.
+    ///
+    /// ```
+    /// # use veka_ui::Shared;
+    /// let windows = Shared::new(Vec::<String>::new());
+    /// let remote = windows.remote();
+    /// std::thread::spawn(move || {
+    ///     // … a window opened on the desktop.
+    ///     remote.update(|list| list.push("Notes".into()));
+    /// });
+    /// ```
+    pub fn remote(&self) -> SharedRemote<T> {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        REMOTES.with(|r| r.borrow_mut().insert(id, Rc::new(self.clone())));
+        SharedRemote(Arc::new(RemoteId {
+            id,
+            value: PhantomData,
+        }))
+    }
+}
+
+struct RemoteId<T> {
+    id: u64,
+    value: PhantomData<fn(T)>,
+}
+
+impl<T> Drop for RemoteId<T> {
+    fn drop(&mut self) {
+        let id = self.id;
+        // The value belongs to the main thread, which forgets it.
+        crate::run_on_main_thread(move || {
+            let gone = REMOTES.with(|r| r.borrow_mut().remove(&id));
+            drop(gone);
+        });
+    }
+}
+
+/// Changes a [`Shared`] from any thread (see [`Shared::remote`]). The change is made on the main thread,
+/// soon, in the order of the calls.
+pub struct SharedRemote<T>(Arc<RemoteId<T>>);
+
+impl<T> Clone for SharedRemote<T> {
+    fn clone(&self) -> Self {
+        SharedRemote(self.0.clone())
+    }
+}
+
+impl<T> fmt::Debug for SharedRemote<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "SharedRemote#{}", self.0.id)
+    }
+}
+
+impl<T: 'static> SharedRemote<T> {
+    pub fn update(&self, f: impl FnOnce(&mut T) + Send + 'static) {
+        let id = self.0.id;
+        crate::run_on_main_thread(move || {
+            let value = REMOTES.with(|r| r.borrow().get(&id).cloned());
+            if let Some(shared) = value.as_ref().and_then(|v| v.downcast_ref::<Shared<T>>()) {
+                shared.update(f);
+            }
+        });
+    }
+}
+
+impl<T: Send + 'static> SharedRemote<T> {
+    pub fn set(&self, value: T) {
+        self.update(move |v| *v = value);
     }
 }
 

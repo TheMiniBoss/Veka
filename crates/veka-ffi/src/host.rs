@@ -661,7 +661,7 @@ pub enum VekaTextureFormat {
 }
 
 impl VekaTextureFormat {
-    fn host(self) -> veka_app::host::HostFormat {
+    pub(crate) fn host(self) -> veka_app::host::HostFormat {
         use veka_app::host::HostFormat as F;
         match self {
             VekaTextureFormat::Rgba8Unorm => F::Rgba8Unorm,

@@ -117,6 +117,10 @@ static VekaElement *editor(VekaContext *cx, void *user) {
 - In `.vk`, an `@Observable class` describes the model. `Document(title: "Plan")` creates an object, `doc.pages += 1` changes it in an action, and tracking is done field by field: changing `pages` does not re-evaluate a view that only reads `title`.
 - In C, the data stays in your structures. `veka_shared_new` creates the tracking, `veka_shared_read` (or `veka_shared_read_key` for a field) notes the view that reads, and `veka_shared_changed` (or `veka_shared_changed_key`) re-evaluates those that have read. `veka_view` creates a view evaluated on its own, like `component` in Rust.
 
+## From another thread
+
+`doc.remote()` gives a handle that other threads can keep. `remote.update(|d| d.pages += 1)` or `remote.set(…)` makes the change on the main thread, soon, and the views that read the model follow. For anything else, `run_on_main_thread(|| …)` runs a function there. In C, it is `veka_run_on_main_thread(f, user)`.
+
 ## The environment
 
 - `.environment_object(doc)` (in `.vk`, `.environment(doc)`) puts a model in the environment of the subtree, and `Environment::object::<Document>()` (in `.vk`, `@Environment(Document.self) var doc`) finds it in a view, without passing it through every level.

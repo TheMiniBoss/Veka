@@ -7,7 +7,7 @@ use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
 use veka_app::{App, Chrome, Size, Window, WindowLevel};
-use veka_ui::prelude::{Button, State, VStack, View};
+use veka_ui::prelude::{Button, Shared, State, Text, VStack, View, component};
 use veka_ui::{Rect, window};
 
 const APP: &str = r#"
@@ -81,9 +81,27 @@ fn dock_app() {
             Button("Hide", || window::hide_window("dock")),
             Button("Show", || window::show_window("dock")),
             Button("Close", || window::dismiss_window_id("dock")),
+            component(others),
         ]
         // Asked while a frame is built, without any input.
-        .on_appear(|| window::set_window_frame("dock", Rect::new(25.0, 30.0, 400.0, 80.0)))
+        .on_appear(|| {
+            window::set_window_frame("dock", Rect::new(25.0, 30.0, 400.0, 80.0));
+            // Another thread changes what a view reads.
+            COUNT.with(|c| {
+                let remote = c.remote();
+                std::thread::spawn(move || remote.update(|n| *n += 7));
+            });
+        })
+    }
+    thread_local! {
+        static COUNT: Shared<i32> = Shared::new(0);
+    }
+    fn others() -> impl View {
+        let seen = COUNT.with(|c| c.get());
+        VStack![
+            Text(format!("Counted {seen}")),
+            Text(format!("{} screens", window::screens().len())),
+        ]
     }
     fn dock_view() -> impl View {
         let count = State::new(0);
@@ -104,6 +122,13 @@ fn dock_app() {
     App::new()
         .window_with(main, main_view)
         .window_with(dock, dock_view)
+        // At the bottom of the last screen.
+        .on_screens_change(|screens| {
+            if let Some(s) = screens.last() {
+                let f = s.frame;
+                window::set_window_frame_on("dock", s, Rect::new(f.x(), f.max_y() - 80.0, 450.0, 80.0));
+            }
+        })
         .run()
         .unwrap();
 }
@@ -298,6 +323,23 @@ fn a_dock_is_driven_by_its_name() {
     app.done(&["--window", &main, "click", "Show"]);
     assert_eq!(id_of(&line(&mut app).unwrap()), id);
     assert!(app.done(&["--window", &id, "tree"]).contains("Clicked 1"));
+
+    // The screens: known, and told when they change, even to a hidden dock.
+    app.done(&["--window", &main, "wait", "200"]);
+    assert!(app.done(&["--window", &main, "tree"]).contains("Counted 7"));
+    assert!(app.done(&["screens"]).contains(", main"));
+    app.done(&["--window", &main, "click", "Hide"]);
+    app.done(&["screens", "0,0,1440,900,2", "1440,0,1000,700,2"]);
+    assert!(app.done(&["--window", &main, "tree"]).contains("2 screens"));
+    // A real system looks for the screen it is told, and has not this one.
+    #[cfg(target_os = "linux")]
+    {
+        let moved = line(&mut app).unwrap();
+        assert!(
+            moved.contains("450×80") && moved.contains("at 1440,620"),
+            "{moved}"
+        );
+    }
 
     // Closed, it opens again by its name, visible.
     app.done(&["--window", &main, "click", "Close"]);
