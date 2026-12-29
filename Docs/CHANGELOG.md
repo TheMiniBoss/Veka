@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.127.3: Waves at rest cost less
+### Changed
+- Colored Abstract Waves that nobody touches are drawn 30 to 40 times a second, no longer at the rate of the display.
+  A press, an animation or work in progress still takes every picture.
+- They stop in a window that is not in front, and start again from where they were. A dock or a bar that never takes the
+  keyboard keeps moving, and so does a view at work (`.working(true)`).
+
 ## 0.127.2: Docks and bars
 ### Added
 - A window can be a dock or a bar: `Window::new("Dock").level(WindowLevel::Floating).activates(false).in_task_switcher(false)`.

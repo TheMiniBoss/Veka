@@ -348,6 +348,9 @@ pub struct ChromaFocus {
 pub struct WaveField {
     /// Time of the field, in seconds.
     pub time: f32,
+    /// How long the waves have stood still since the field began, in seconds: they flow with
+    /// `time - paused`, so that they start again from where they stopped.
+    pub paused: f32,
     /// A press dents the field under the pointer ([`crate::DrawList::pointer`]), from 0 to 1.
     pub pressure: f32,
     /// Origin of the last pulse (a ring that spreads out from an interaction).
@@ -358,6 +361,9 @@ pub struct WaveField {
     pub previous_origin: Point,
     /// A surface of the list animates the field: the host must draw new frames.
     pub animated: bool,
+    /// The waves of the list only flow, at rest: a picture every so often shows it, and the host need not draw at
+    /// the display's rate.
+    pub flowing: bool,
     /// Something of the list drifts so slowly (the ambient background) that a few frames a second
     /// show it: the host draws again after a short delay instead of every frame.
     pub drifting: bool,
@@ -369,11 +375,13 @@ impl Default for WaveField {
     fn default() -> Self {
         Self {
             time: 0.0,
+            paused: 0.0,
             pressure: 0.0,
             pulse_origin: Point::new(-1e5, -1e5),
             pulse_age: 10.0,
             previous_origin: Point::new(-1e5, -1e5),
             animated: false,
+            flowing: false,
             drifting: false,
             settling_until: 0.0,
         }

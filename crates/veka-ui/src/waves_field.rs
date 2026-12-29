@@ -40,10 +40,13 @@ impl FieldDriver {
         self.pressed || self.pressure > 0.002 || self.pulse_start.is_some_and(|s| now - s < PULSE_LIFE)
     }
 
-    /// Brings `field` to `now`.
+    /// Brings `field` to `now`. Waves that did not move since the last frame start again from where they stopped.
     pub fn update(&mut self, field: &mut WaveField, now: f64, reduce_motion: bool) {
         let epoch = *self.epoch.get_or_insert(now);
         let dt = (now - self.last.unwrap_or(now)).clamp(0.0, 0.1);
+        if !(field.flowing || field.animated) {
+            field.paused += (now - self.last.unwrap_or(now)).max(0.0) as f32;
+        }
         self.last = Some(now);
         let target = if self.pressed && !reduce_motion { 1.0 } else { 0.0 };
         let k = if reduce_motion {

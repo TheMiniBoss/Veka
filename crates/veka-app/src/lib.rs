@@ -1904,19 +1904,20 @@ impl Host {
         }
     }
 
-    /// A window that draws nothing every frame but drifts slowly (its ambient background) gets its next
+    /// A window that draws nothing every frame but moves slowly (waves at rest, its ambient background) gets its next
     /// frame from a timer: the loop sleeps in between instead of drawing at the display's rate.
     fn schedule_drift(&self, ctx: &mut dyn PlatformContext) {
         let now = ctx.now();
-        let Some(delay) = self
-            .windows
-            .values()
-            .filter(|w| !w.surface.needs_frame())
-            .filter_map(|w| w.surface.next_frame_delay(now))
-            .min()
-        else {
-            return;
-        };
+        let mut next: Option<Duration> = None;
+        for (&id, w) in self.windows.iter().filter(|(_, w)| !w.surface.needs_frame_now()) {
+            if Self::drift_due(w, now) {
+                // Its frame sets the next timer. A hidden window gets none, and must not keep the loop awake.
+                ctx.window(id).request_redraw();
+            } else if let Some(delay) = w.surface.next_frame_delay(now) {
+                next = Some(next.map_or(delay, |n| n.min(delay)));
+            }
+        }
+        let Some(delay) = next else { return };
         if self.drift_timer.swap(true, Ordering::AcqRel) {
             return;
         }
@@ -2035,7 +2036,7 @@ impl Host {
             .surface
             .take_app_commands()
             .contains(&veka_platform::menu::StandardCommand::Quit);
-        if w.surface.needs_frame() {
+        if w.surface.needs_frame_now() {
             ctx.window(id).request_redraw();
         }
         // Après le traitement : une action peut fermer la fenêtre.
@@ -2284,7 +2285,7 @@ impl Host {
         let dirty: Vec<WindowId> = self
             .windows
             .iter()
-            .filter(|(_, w)| w.surface.needs_frame())
+            .filter(|(_, w)| w.surface.needs_frame_now())
             .map(|(id, _)| *id)
             .collect();
         for id in dirty {
@@ -2374,7 +2375,7 @@ impl Host {
                     p.set_model(p.model());
                 }
                 for (&id, w) in self.windows.iter() {
-                    if w.surface.needs_frame() {
+                    if w.surface.needs_frame_now() {
                         ctx.window(id).request_redraw();
                     }
                 }
@@ -2398,7 +2399,7 @@ impl Host {
                 let gpu = veka_render_wgpu::gpu_views::wants_frame();
                 let now = ctx.now();
                 for (&id, w) in self.windows.iter() {
-                    if gpu || w.surface.needs_frame() || Self::drift_due(w, now) {
+                    if gpu || w.surface.needs_frame_now() || Self::drift_due(w, now) {
                         ctx.window(id).request_redraw();
                     }
                 }
@@ -2513,7 +2514,7 @@ impl Host {
                         ctx.exit();
                     }
                 }
-                if w.surface.needs_frame() || veka_render_wgpu::gpu_views::wants_frame() {
+                if w.surface.needs_frame_now() || veka_render_wgpu::gpu_views::wants_frame() {
                     ctx.window(window).request_redraw();
                 } else {
                     self.schedule_drift(ctx);
@@ -2571,7 +2572,7 @@ impl Host {
             PlatformEvent::WindowStateChanged { window, info } => {
                 if let Some(w) = self.windows.get_mut(&window) {
                     w.surface.set_window_info(info_for_views(info, w.activates));
-                    if w.surface.needs_frame() {
+                    if w.surface.needs_frame_now() {
                         ctx.window(window).request_redraw();
                     }
                 }
@@ -2592,7 +2593,7 @@ impl Host {
                         appearance.increase_contrast,
                         appearance.differentiate_without_color,
                     );
-                    if w.surface.needs_frame() {
+                    if w.surface.needs_frame_now() {
                         ctx.window(id).request_redraw();
                     }
                 }

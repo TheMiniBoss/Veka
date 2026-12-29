@@ -20,6 +20,8 @@ Move a floating panel across a bright image, a dark image and a detailed pattern
 
 ### VG-MATERIAL-04 (should) Group surfaces that behave as one object.
 
+Waves that flow keep the window drawing, though less often while nobody touches them, and not at all in a window that is not in front. Keep them for one or two surfaces, and lay the others on still matter (`.panel` or a level of the blurred material), which costs nothing at rest.
+
 Use a material group when neighboring controls should merge as they approach. Keep an independently draggable thumb distinct from its parent panel. Reduce local backdrop quality if a dense group slows resizing or scrolling. Check the effect at normal window size before changing the quality of the whole app.
 
 ### VG-MATERIAL-05 (should) Lay sidebars, cards and toolbar capsules on still, neutral matter.
@@ -36,6 +38,6 @@ Every Abstract Waves surface refracts at its edge with the same strength, and it
 
 ### VG-MATERIAL-08 (should) Let what is behind show through what lies over it.
 
-Menus, popovers, sheets and floating panels are clear: the content under them keeps its colors, bent by the waves and softly blurred, over a thin veil (a sheet has a denser one, since people read it longer). An alert blurs more, since it opens over anything and must read at once. Don't fill one with an opaque background, which hides the material. Text on them stays readable without it: in dark mode what is seen through never gets too light, and in light mode never too dark, so that text in the foreground color keeps a contrast of at least 4.5 over any content. `.material(.panel)`, secondary buttons, menu buttons and text fields have the same limit. Letters behind never keep their shape, on a screen of any density. For a surface of your own over content, use a level of the blurred material (VG-MATERIAL-01), which is the same matter. Use the foreground color for what must be read there, and keep secondary text for what can be missed. A tooltip stays solid: it is small and shows over text. With transparency reduced, all of them are solid.
+Menus, popovers, sheets and floating panels are clear: the content under them keeps its colors, bent by the waves and softly blurred, over a thin veil (a sheet has a denser one, since people read it longer). An alert blurs more, since it opens over anything and must read at once. Don't fill one with an opaque background, which hides the material. Text on them stays readable without it: in dark mode what is seen through never gets too light, and in light mode never too dark, so that text in the foreground color keeps a contrast of at least 4.5 over any content. `.material(.panel)`, secondary buttons, menu buttons and text fields have the same limit. Text of ordinary size behind never keeps its shape, on a screen of any density; the large letters of a title can still be made out through `.ultraThin` and `.thin`, so take `.regular` or thicker over one. For a surface of your own over content, use a level of the blurred material (VG-MATERIAL-01), which is the same matter. Use the foreground color for what must be read there, and keep secondary text for what can be missed. A tooltip stays solid: it is small and shows over text. With transparency reduced, all of them are solid.
 
 See [control states](abstract-waves-controls.md) for what should change during a gesture.
