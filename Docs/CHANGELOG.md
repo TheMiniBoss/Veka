@@ -2,6 +2,24 @@
 
 Le plus récent en premier.
 
+## 0.126.14: Modern apps by default, even when an AI writes them
+### Added
+- Veka Guidelines: **Modern apps**, a page that says what an app of today does instead of a form from 2010, with three
+  complete screens to copy (Immersive, Bento, Quiet) and one in Rust (`cargo run --example modern_app`). Every surface is
+  made of Abstract Waves, unless the person who asks for the app wants another look (VG-MODERN-09).
+- A new project has an `AGENTS.md` with this page, which ChatGPT Codex, Claude Code and other assistants read before they
+  write code. A Rust app gets it when Veka is added from the hub. `veka guide [folder]` writes or updates it in an existing
+  project or Rust app, and keeps the lines that are already there. It never goes in an exported app.
+- Design Check reports what looks dated: titled buttons repeated on every row (VG-MODERN-03), a wall of buttons
+  (VG-MODERN-04), a screen cut by lines (VG-MODERN-05), flat gray boxes (VG-MODERN-06), and another look than Abstract Waves
+  (VG-MODERN-09). The first three are also reported when an app written in Rust runs in a debug build.
+- Editor: **New screen…** has an **Overview** template, one large figure with tiles under it.
+### Changed
+- The first screen of a new project has a large title on the ambient background, in place of a small centered one.
+- The MCP server gives the modern screens first in `design_screen`, and asks to look at a screen before it is said done.
+- Design Check accepts one very large text (40 points or more), the wide corners of a tile (more than 16 points) and a
+  spacing of 0.
+
 ## CI: macOS tests are not repeated after a merge
 ### Changed
 - A merge into `main` no longer repeats the macOS tests when its pull request already passed them with the exact same

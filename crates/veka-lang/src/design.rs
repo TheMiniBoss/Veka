@@ -610,6 +610,16 @@ impl Pass<'_> {
                 None,
             );
         }
+        if matches!(name, "glass" | "glassGroup" | "frostedGlass" | "backdropBlur")
+            || (name == "controlStyle" && value == Some("classic"))
+        {
+            self.warn(
+                "VG-MODERN-09",
+                at,
+                "Abstract Waves is the look of a Veka app. Use .material(.panel) or .material(.abstractWaves()), unless another look was asked for.",
+                None,
+            );
+        }
         let body = trailing.as_ref().map_or(&[][..], |c| c.body.as_slice());
         self.dated(name, body);
         if name == "Button" {

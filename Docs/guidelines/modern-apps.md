@@ -9,7 +9,13 @@ An app can follow every other rule and still look ten years old: a title, a row 
 | One task or one question: notes, a timer, a tool, an assistant | [Quiet](#quiet) |
 | Places to browse, with a list and a detail: files, mail, settings | `NavigationSplitView`, with the hierarchy and the rows of this page |
 
-Change the words, the colors and what dominates, so that two apps don't look the same. Keep the structure.
+The kind of app decides the structure, the colors and what dominates: a game's launcher, a bank and a notes app don't look the same. The matter doesn't change: every one is made of Abstract Waves (VG-MODERN-09).
+
+### VG-MODERN-09 (must) Make every surface of Abstract Waves, unless another look is asked for.
+
+Abstract Waves is what makes an app a Veka app, whatever its style. It is the default: don't ask, use it. The controls already have it. Lay panels, tiles, cards and navigation on `.material(.panel(cornerRadius: 24))`, still and neutral, and give the hero and the one main action the colored waves, `.material(.abstractWaves(chroma: .always))`. Keep text above the waves, never behind them: in a `.background { … }`, or before them in a `ZStack`.
+
+Only the person who asks for the app can choose something else: flat, `.glass`, the classic controls. Then say it once in the project, in `veka.toml`: `[design]` and `allow = ["VG-MODERN-09"]`.
 
 ### VG-MODERN-01 (should) Decide what dominates before placing anything.
 
@@ -19,7 +25,9 @@ Say what a figure means rather than listing figures: “€42 a day until Friday
 
 ### VG-MODERN-02 (should) Give the window a depth and one strong surface.
 
-Never leave content on the bare white or black window. Choose one: a full `MeshGradient` behind everything (Immersive), a tinted page with lighter tiles (Bento), or a warm neutral page with one word in color (Quiet). Give each color its light and its dark value in a theme. One surface is vivid, the hero; the others are calm. Tiles have corners of 24 to 32 points and a margin of `.xl`, controls keep their capsule.
+Never leave content on the bare white or black window. Choose one: a full, vivid `MeshGradient` behind everything (Immersive), a tinted page with tiles (Bento), or a warm neutral page with one word in color (Quiet). Give each color its light and its dark value in a theme. One surface is vivid, the hero; the others are calm. Tiles have corners of 24 to 32 points and a margin of `.xl`, controls keep their capsule.
+
+Give the hero a volume that means something: the level of a liquid for what is left, a dial for the time, a stack for what waits. Light comes from the top, an edge is thin and bright, and a glow has the color of its object. A hard white oval on a ball, or a thick bevel, is the gloss of 2007.
 
 ### VG-MODERN-03 (should) Make the row itself the button.
 
@@ -35,7 +43,7 @@ Use `.large` between rows and `.xl` or `.xxl` between groups. A `Divider` under 
 
 ### VG-MODERN-06 (should) Lay groups on matter or on a color of the theme, never on flat gray.
 
-`.material(.panel(cornerRadius: 24))` over a colored backdrop, a tile color of the theme on a tinted page. `.background(.gray.opacity(0.2))` with square corners is the look of a disabled control.
+`.material(.panel(cornerRadius: 24))`, over a backdrop or a page of the theme. A color of the theme can go behind the panel of one tile. `.background(.gray.opacity(0.2))` with square corners is the look of a disabled control.
 
 ### VG-MODERN-07 (should) Let navigation and actions float over the content.
 
@@ -49,99 +57,161 @@ Render it, in light and in dark, at the size of the window (`render_vk` with `ve
 
 ```vk
 theme Immersive {
-    Tint: #0A78FF / #3D9BFF
-    Backdrop: MeshGradient(3, 3, [#BFE0FF, #D8E9FF, #E9E4FF, #A9F0E4, #EAF6FF, #FFE3EC, #F3FBFF, #F7F8FC, #FFF3E6]) / MeshGradient(3, 3, [#0A2A6B, #14194A, #3A1857, #045E66, #0B1330, #40163F, #061020, #080B18, #120C1E])
-    Food: #E87400 / #FF9F0A
-    Travel: #0A78FF / #3D9BFF
-    Leisure: #A23BE0 / #BF5AF2
+    Tint: #5CC8FF / #5CC8FF
+    Backdrop: MeshGradient(3, 3, [#4C7BFF, #5A4BF0, #A24BE8, #22B8F0, #3F5BF2, #C44FD8, #19D3C5, #3A6CF0, #7A45E6]) / MeshGradient(3, 3, [#1B2C8F, #241A78, #4B1A78, #0A5C92, #1A2170, #5A1C70, #08605F, #141C58, #2A1458])
+    Ink: #FFFFFF / #FFFFFF
+    Vessel: #FFFFFF24 / #FFFFFF14
+    Clear: #FFFFFF00 / #FFFFFF00
+    Picked: #FFFFFF38 / #FFFFFF2E
+    QuietInk: #FFFFFFC4 / #FFFFFFB0
 }
 
 view App {
-    @State var place = "home"
-    @State var days = [0.35, 0.6, 0.25, 0.9, 0.45, 0.7, 0.3, 0.55, 0.8, 0.4, 0.2, 0.65, 0.5, 1.0]
-    @State var expenses = [
-        { id: 1, name: "Groceries", day: "Today, 18:42", price: "€54.20", symbol: "cart", color: .Food },
-        { id: 2, name: "Train to Lyon", day: "Yesterday", price: "€32.00", symbol: "tram", color: .Travel },
-        { id: 3, name: "Cinema", day: "Saturday", price: "€11.50", symbol: "film", color: .Leisure }
+    @State var place = "Budget"
+    let places = [
+        { name: "Budget", symbol: "drop", top: #63E6FF, bottom: #0A6CFF },
+        { name: "Trends", symbol: "chart.pie", top: #FFB36B, bottom: #FF5A5F },
+        { name: "Calendar", symbol: "calendar", top: #FF9AD5, bottom: #C63BE8 },
+        { name: "Goals", symbol: "star", top: #FFE27A, bottom: #FF9500 }
+    ]
+    let expenses = [
+        { id: 1, name: "Groceries", price: "€54", symbol: "cart", top: #FFC56B, bottom: #FF7A1A },
+        { id: 2, name: "Train to Lyon", price: "€32", symbol: "tram", top: #7BE0FF, bottom: #1677FF },
+        { id: 3, name: "Cinema", price: "€11", symbol: "film", top: #F3A2FF, bottom: #9B3BF0 }
     ]
 
     ZStack {
         Rectangle().fill(.Backdrop)
-        VStack(spacing: .xxl) {
-            HStack {
-                Text("December").font(.headline)
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: .xs) {
+                ForEach(places) { p in
+                    Button {
+                        place = p.name
+                    } label: {
+                        HStack(spacing: .medium) {
+                            Gem(symbol: p.symbol, top: p.top, bottom: p.bottom, side: 30)
+                            Text(p.name).fontWeight(.medium)
+                            Spacer()
+                        }
+                        .foregroundStyle(.Ink)
+                        .padding(.small)
+                        .background(place == p.name ? .Picked : .Clear)
+                        .cornerRadius(.large)
+                    }
+                    .buttonStyle(.plain)
+                }
                 Spacer()
-                Button("Search", systemImage: "magnifyingglass") {}
-                    .labelStyle(.iconOnly)
-                    .help("Search")
             }
-            Spacer()
-            VStack(spacing: .xs) {
-                Text("Left this month").foregroundStyle(.Foreground.secondary)
-                Text("€298").font(size: 112).fontWeight(.semibold)
-                Text("€42 a day until Friday").font(.title3).foregroundStyle(.Foreground.secondary)
-            }
-            HStack(alignment: .bottom, spacing: .small) {
-                ForEach(0..<days.count) { i in
-                    Capsule()
-                        .fill(i == days.count - 1 ? .Tint : .Foreground.quaternary)
-                        .frame(width: 22, height: 96 * days[i])
+            .padding(.medium)
+            .frame(width: 208, maxHeight: .infinity)
+            .material(.panel(cornerRadius: 26))
+            .padding(.medium)
+            VStack(spacing: .large) {
+                Spacer()
+                Orb(value: "€298", share: 0.75)
+                VStack(spacing: .xs) {
+                    Text("€42 a day until Friday").font(.largeTitle).fontWeight(.semibold)
+                    Text("You have spent €101 of €400 in December.").font(.title3).foregroundStyle(.QuietInk)
                 }
-            }
-            .accessibilityLabel("Spending of the last 14 days")
-            HStack(spacing: .medium) {
-                ForEach(expenses) { e in
-                    ExpenseCard(expense: e)
-                }
-            }
-            .frame(maxWidth: 820)
-            Spacer()
-            HStack(spacing: .small) {
-                HStack(spacing: .xs) {
-                    ForEach([["home", "house"], ["trends", "chart.pie"], ["calendar", "calendar"]]) { p in
-                        Button(p[0], systemImage: p[1]) { place = p[0] }
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.borderless)
-                            .tint(place == p[0] ? .Tint : .Foreground)
-                            .help(p[0])
+                HStack(spacing: .medium) {
+                    ForEach(expenses) { e in
+                        HStack(spacing: .medium) {
+                            Gem(symbol: e.symbol, top: e.top, bottom: e.bottom, side: 44)
+                            VStack(alignment: .leading, spacing: .xxs) {
+                                Text(e.price).font(.title3).fontWeight(.semibold)
+                                Text(e.name).font(.footnote).foregroundStyle(.QuietInk)
+                            }
+                            Spacer()
+                        }
+                        .padding(.medium)
+                        .frame(width: 212)
+                        .material(.panel(cornerRadius: 24, elastic: true))
+                        .onTapGesture {}
+                        .contextMenu {
+                            Button("Edit") {}
+                            Button("Delete", role: .destructive) {}
+                        }
                     }
                 }
-                .padding(.xs)
-                .material(.panel(shape: .capsule))
-                Button("Add expense", systemImage: "plus", role: .primary) {}
-                    .controlSize(.large)
+                Spacer()
+                RoundButton(title: "Add")
+                    .on(press) {}
             }
+            .padding(.large)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.xl)
+        // The backdrop is vivid in both appearances: what lies on it is always light on dark.
+        .foregroundStyle(.Ink)
+        .colorScheme(.dark)
     }
     .theme(Immersive)
 }
 
-view ExpenseCard {
-    @Param var expense
+// A symbol with volume: light from the top, a thin bright edge, a soft shadow of its own color.
+view Gem {
+    @Param var symbol
+    @Param var top
+    @Param var bottom
+    @Param var side = 44.0
 
-    VStack(alignment: .leading, spacing: .large) {
-        HStack {
-            SystemImage(expense.symbol)
-                .font(.title3)
-                .foregroundStyle(.white)
-                .frame(width: 40, height: 40)
-                .background(expense.color, shape: .circle)
-            Spacer()
-            Text(expense.price).font(.title3).fontWeight(.semibold)
-        }
-        VStack(alignment: .leading, spacing: .xxs) {
-            Text(expense.name).fontWeight(.medium)
-            Text(expense.day).font(.footnote).foregroundStyle(.Foreground.secondary)
-        }
+    ZStack {
+        RoundedRectangle(cornerRadius: side * 0.3).fill(LinearGradient(colors: [top, bottom], from: .topLeading, to: .bottomTrailing))
+        RoundedRectangle(cornerRadius: side * 0.3).stroke(LinearGradient(colors: [#FFFFFFB0, #FFFFFF10], from: .top, to: .bottom), lineWidth: 1)
+        SystemImage(symbol).font(size: side * 0.5).foregroundStyle(.white)
     }
-    .padding(.large)
-    .frame(maxWidth: .infinity)
-    .material(.panel(cornerRadius: 24, elastic: true))
-    .onTapGesture {}
-    .contextMenu {
-        Button("Edit") {}
-        Button("Delete", role: .destructive) {}
+    .frame(width: side, height: side)
+    .background {
+        Circle().fill(RadialGradient([bottom.opacity(0.6), bottom.opacity(0.2), bottom.opacity(0)], side * 0.8)).frame(width: side * 1.6, height: side * 1.6).offset(y: side * 0.14)
+    }
+}
+
+// What is left, as a liquid of Abstract Waves in a ball: its level is the share. It bends under a press.
+view Orb {
+    @Param var value: String
+    @Param var share = 0.5
+
+    ZStack {
+        VStack(spacing: 0) {
+            Spacer()
+            Rectangle()
+                .fill(LinearGradient(colors: [#4FE3FF, #1F8BFF, #4B3BF0], from: .top, to: .bottom))
+                .frame(height: 264 * share)
+        }
+        Circle()
+            .fill(.Clear)
+            .material(.abstractWaves(shape: .circle, chroma: .always))
+        Text(value).font(size: 84).fontWeight(.semibold)
+    }
+    .frame(width: 264, height: 264)
+    .background(.Vessel)
+    .cornerRadius(132)
+    .background {
+        Circle()
+            .fill(RadialGradient([#39C8FF80, #39C8FF38, #39C8FF10, #39C8FF00], 230))
+            .frame(width: 460, height: 460)
+    }
+}
+
+// The one main action: large, round and lit.
+view RoundButton {
+    @Param var title: String
+    @Event press
+
+    Button {
+        emit press
+    } label: {
+        Text(title)
+            .font(.headline)
+            .foregroundStyle(.Ink)
+            .frame(width: 88, height: 88)
+            .material(.abstractWaves(shape: .circle, chroma: .always, elastic: true))
+            .background(LinearGradient(colors: [#49D6FF, #1468FF], from: .top, to: .bottom), shape: .circle)
+    }
+    .buttonStyle(.plain)
+    .background {
+        Circle()
+            .fill(RadialGradient([#33B8FFA0, #33B8FF60, #33B8FF14, #33B8FF00], 80))
+            .frame(width: 160, height: 160)
     }
 }
 ```
@@ -152,9 +222,9 @@ view ExpenseCard {
 theme Bento {
     Tint: #0A78FF / #3D9BFF
     Page: #EFF1F6 / #0B0C10
-    Tile: #FFFFFF / #17191F
     Hero: MeshGradient(3, 2, [#0A5CFF, #1E90FF, #12B4FF, #3B2BD9, #0A78FF, #00D8D0]) / MeshGradient(3, 2, [#0A4AD0, #1670E0, #0E8FD0, #2E20B0, #0A60D8, #00A8A0])
     OnHero: #FFFFFF / #FFFFFF
+    Clear: #FFFFFF00 / #FFFFFF00
     Insight: #C9F5E3 / #0E3328
     OnInsight: #0B5C43 / #7BE8C0
     Food: #E87400 / #FF9F0A
@@ -206,7 +276,10 @@ view App {
                 .foregroundStyle(.OnHero)
                 .padding(.xl)
                 .frame(maxWidth: .infinity, height: 280)
-                .background(.Hero)
+                .background {
+                    Rectangle().fill(.Hero)
+                    Rectangle().fill(.Clear).material(.abstractWaves(cornerRadius: 32, chroma: .always))
+                }
                 .cornerRadius(32)
                 VStack(alignment: .leading, spacing: .small) {
                     Text("This week").foregroundStyle(.Foreground.secondary)
@@ -225,8 +298,7 @@ view App {
                 }
                 .padding(.xl)
                 .frame(width: 280, height: 280, alignment: .leading)
-                .background(.Tile)
-                .cornerRadius(32)
+                .material(.panel(cornerRadius: 32))
             }
             HStack(spacing: .large) {
                 VStack(alignment: .leading, spacing: .large) {
@@ -237,8 +309,7 @@ view App {
                 }
                 .padding(.xl)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.Tile)
-                .cornerRadius(32)
+                .material(.panel(cornerRadius: 32))
                 VStack(alignment: .leading, spacing: .small) {
                     SystemImage("sparkles").font(.title3)
                     Spacer()
@@ -247,6 +318,7 @@ view App {
                 .foregroundStyle(.OnInsight)
                 .padding(.xl)
                 .frame(width: 280, maxHeight: .infinity, alignment: .leading)
+                .material(.panel(cornerRadius: 32))
                 .background(.Insight)
                 .cornerRadius(32)
             }
@@ -262,7 +334,7 @@ view ExpenseRow {
 
     HStack(spacing: .medium) {
         SystemImage(expense.symbol)
-            .foregroundStyle(.white)
+            .foregroundStyle(.OnHero)
             .frame(width: 40, height: 40)
             .background(expense.color, shape: .circle)
         VStack(alignment: .leading, spacing: .xxs) {
@@ -351,10 +423,10 @@ The same ideas with `veka::prelude::*`: a theme with a light and a dark value fo
 ```rust
 //! A modern screen: a mosaic of tiles where one thing dominates. `cargo run --example modern_app`
 
+use veka::graphics::CornerRadii;
 use veka::prelude::*;
 
 const PAGE: &str = "App.Page";
-const TILE: &str = "App.Tile";
 const HERO: &str = "App.Hero";
 
 fn theme() -> Theme {
@@ -362,7 +434,6 @@ fn theme() -> Theme {
     Theme::new("App")
         .color(Token::Tint, Color::hex(0x0A78FF), Color::hex(0x3D9BFF))
         .color(Token::custom(PAGE), Color::hex(0xEFF1F6), Color::hex(0x0B0C10))
-        .color(Token::custom(TILE), Color::hex(0xFFFFFF), Color::hex(0x17191F))
         .color(
             Token::custom(HERO),
             hero([0x0A5CFF, 0x1E90FF, 0x12B4FF, 0x3B2BD9, 0x0A78FF, 0x00D8D0]),
@@ -370,15 +441,19 @@ fn theme() -> Theme {
         )
 }
 
-/// A tile: its own color, a wide margin and wide corners. No border and no line.
-fn tile(content: impl View, color: &'static str) -> Element {
+/// A tile of Abstract Waves, still and neutral, with a wide margin and wide corners. No border and no line.
+fn tile(content: impl View) -> Element {
+    fill(content.into_element().padding(Spacing::Xl)).material(Material::panel().shape(corners()))
+}
+
+fn corners() -> Shape {
+    Shape::RoundedRectangle(CornerRadii::all(32.0))
+}
+
+fn fill(content: Element) -> Element {
     content
-        .into_element()
-        .padding(Spacing::Xl)
         .frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY))
         .frame_alignment(Alignment2D::TOP_LEADING)
-        .background(Token::custom(color))
-        .corner_radius(32.0)
 }
 
 /// The one thing people came to see, far larger than the rest.
@@ -394,7 +469,13 @@ fn hero() -> Element {
         Text("€42 a day until Friday").font(Font::Title3),
     ]
     .foreground(Color::White);
-    tile(content, HERO)
+    // The strong surface of the screen: colored waves over a gradient, behind the content.
+    let waves = Rectangle()
+        .fill(Color::Clear)
+        .material(Material::abstract_waves().shape(corners()).chroma(Chroma::Always));
+    fill(content.padding(Spacing::Xl))
+        .background_view(ZStack![Rectangle().fill(Token::custom(HERO)), waves])
+        .corner_radius(32.0)
 }
 
 /// A row is a button itself: its actions are in its context menu, not beside it.
@@ -422,7 +503,7 @@ pub fn app() -> impl View {
         row("film", "Cinema", "Saturday", "€11.50"),
         Spacer(),
     ];
-    VStack![spacing: Spacing::Large; hero(), tile(latest, TILE)]
+    VStack![spacing: Spacing::Large; hero(), tile(latest)]
         .padding(Spacing::Large)
         .background(Token::custom(PAGE))
         .theme(theme())

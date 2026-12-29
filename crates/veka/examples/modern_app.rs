@@ -1,9 +1,9 @@
 //! A modern screen: a mosaic of tiles where one thing dominates. `cargo run --example modern_app`
 
+use veka::graphics::CornerRadii;
 use veka::prelude::*;
 
 const PAGE: &str = "App.Page";
-const TILE: &str = "App.Tile";
 const HERO: &str = "App.Hero";
 
 fn theme() -> Theme {
@@ -11,7 +11,6 @@ fn theme() -> Theme {
     Theme::new("App")
         .color(Token::Tint, Color::hex(0x0A78FF), Color::hex(0x3D9BFF))
         .color(Token::custom(PAGE), Color::hex(0xEFF1F6), Color::hex(0x0B0C10))
-        .color(Token::custom(TILE), Color::hex(0xFFFFFF), Color::hex(0x17191F))
         .color(
             Token::custom(HERO),
             hero([0x0A5CFF, 0x1E90FF, 0x12B4FF, 0x3B2BD9, 0x0A78FF, 0x00D8D0]),
@@ -19,15 +18,19 @@ fn theme() -> Theme {
         )
 }
 
-/// A tile: its own color, a wide margin and wide corners. No border and no line.
-fn tile(content: impl View, color: &'static str) -> Element {
+/// A tile of Abstract Waves, still and neutral, with a wide margin and wide corners. No border and no line.
+fn tile(content: impl View) -> Element {
+    fill(content.into_element().padding(Spacing::Xl)).material(Material::panel().shape(corners()))
+}
+
+fn corners() -> Shape {
+    Shape::RoundedRectangle(CornerRadii::all(32.0))
+}
+
+fn fill(content: Element) -> Element {
     content
-        .into_element()
-        .padding(Spacing::Xl)
         .frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY))
         .frame_alignment(Alignment2D::TOP_LEADING)
-        .background(Token::custom(color))
-        .corner_radius(32.0)
 }
 
 /// The one thing people came to see, far larger than the rest.
@@ -43,7 +46,13 @@ fn hero() -> Element {
         Text("€42 a day until Friday").font(Font::Title3),
     ]
     .foreground(Color::White);
-    tile(content, HERO)
+    // The strong surface of the screen: colored waves over a gradient, behind the content.
+    let waves = Rectangle()
+        .fill(Color::Clear)
+        .material(Material::abstract_waves().shape(corners()).chroma(Chroma::Always));
+    fill(content.padding(Spacing::Xl))
+        .background_view(ZStack![Rectangle().fill(Token::custom(HERO)), waves])
+        .corner_radius(32.0)
 }
 
 /// A row is a button itself: its actions are in its context menu, not beside it.
@@ -71,7 +80,7 @@ pub fn app() -> impl View {
         row("film", "Cinema", "Saturday", "€11.50"),
         Spacer(),
     ];
-    VStack![spacing: Spacing::Large; hero(), tile(latest, TILE)]
+    VStack![spacing: Spacing::Large; hero(), tile(latest)]
         .padding(Spacing::Large)
         .background(Token::custom(PAGE))
         .theme(theme())

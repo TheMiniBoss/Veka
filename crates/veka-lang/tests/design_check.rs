@@ -206,3 +206,18 @@ fn what_only_resembles_a_dated_screen_is_not() {
         rules(&src)
     );
 }
+
+#[test]
+fn another_look_than_abstract_waves_is_asked_for() {
+    let src = r#"view App {
+ @State var classic = false
+ VStack {
+  Text("A").glass()
+  Text("B").material(.panel)
+  Text("C").material(.abstractWaves(chroma: .always))
+ }
+ .controlStyle(.classic)
+}"#;
+    assert_eq!(rules(src), ["VG-MODERN-09", "VG-MODERN-09"]);
+    assert!(check(src, &["VG-MODERN-09".into()]).is_empty());
+}

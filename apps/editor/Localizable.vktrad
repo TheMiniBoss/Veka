@@ -263,6 +263,16 @@
         }
       }
     },
+    "Abstract Waves is the look of a Veka app. Use .material(.panel) or .material(.abstractWaves()), unless another look was asked for.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abstract Waves est le style d'une app Veka. Utiliser .material(.panel) ou .material(.abstractWaves()), sauf si un autre style a été demandé."
+          }
+        }
+      }
+    },
     "Accept suggestion": {
       "localizations": {
         "fr": {

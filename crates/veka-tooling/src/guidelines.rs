@@ -91,6 +91,7 @@ const CHECKED: &[&str] = &[
     "VG-MODERN-04",
     "VG-MODERN-05",
     "VG-MODERN-06",
+    "VG-MODERN-09",
     "VG-MOTION-01",
     "VG-MOTION-02",
     "VG-MOTION-03",

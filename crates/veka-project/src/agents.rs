@@ -26,6 +26,7 @@ pub fn guide(language: AppLanguage) -> String {
              `Sources/App.vk`.\n\n\
              - Before the first screen, choose one of the complete screens below, and adapt it. Don't start from a plain \
              stack with a title, fields and buttons.\n\
+             - Every surface is made of Abstract Waves, Veka's material. Use another look only if the person asks for it.\n\
              - Check the code with `veka check --design`, and fix every warning.\n\
              - Look at each screen, in light and in dark, before saying it is done. With MCP, run `veka mcp`: `render_vk` \
              shows a screen, `list_components` and `describe_component` give the views that exist, `get_guideline` the \
@@ -35,6 +36,7 @@ pub fn guide(language: AppLanguage) -> String {
             "This app is written in Rust with Veka (`use veka::prelude::*;`), whose views are close to SwiftUI's.\n\n\
              - Before the first screen, read the example below, and adapt its structure. Don't start from a plain stack \
              with a title, fields and buttons.\n\
+             - Every surface is made of Abstract Waves, Veka's material. Use another look only if the person asks for it.\n\
              - Run the app in a debug build: Veka prints its design warnings in the console. Fix every one.\n\
              - Look at each screen, in light and in dark, before saying it is done."
         }
@@ -117,7 +119,7 @@ mod tests {
     #[test]
     fn each_language_gets_its_screens() {
         let vk = guide(AppLanguage::Vk);
-        assert!(vk.contains("theme Bento {") && vk.contains("VG-MODERN-08"));
+        assert!(vk.contains("theme Bento {") && vk.contains("VG-MODERN-08") && vk.contains("VG-MODERN-09"));
         assert!(!vk.contains("```rust"));
         let rust = guide(AppLanguage::Rust);
         assert!(rust.contains("use veka::prelude::*;\n") && rust.contains("VG-MODERN-08"));

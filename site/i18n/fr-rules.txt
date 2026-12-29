@@ -139,3 +139,4 @@ VG-MODERN-05 = Séparer par l’espace et des tuiles, pas par des lignes.
 VG-MODERN-06 = Poser les groupes sur de la matière ou une couleur du thème, jamais sur un gris plat.
 VG-MODERN-07 = Laisser la navigation et les actions flotter au-dessus du contenu.
 VG-MODERN-08 = Regarder l’écran avant de dire qu’il est fini.
+VG-MODERN-09 = Construire chaque surface en Abstract Waves, sauf si un autre style est demandé.
