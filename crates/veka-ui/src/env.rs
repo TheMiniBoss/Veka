@@ -360,6 +360,12 @@ pub struct Environment {
     pub drop_accepts: Option<crate::views::DropAccepts>,
     /// `.drop_hint`: the label of the drop destinations inside, next to the pointer.
     pub drop_hint: Option<crate::views::DropHintFn>,
+    /// `.drop_operation`: what a drop does on the drop destinations inside.
+    pub drop_operation: Option<crate::views::DropOperationFn>,
+    /// `.drag_operations`: what a drop can do with the views dragged from inside.
+    pub drag_operations: Option<veka_foundation::DropOperations>,
+    /// `.on_drag_ended`: told what became of the views dragged from inside.
+    pub drag_ended: Option<crate::views::DragEndedFn>,
     /// `.on_drop_move`: the drop destinations inside tell each move of a drag they take.
     pub drop_move: Option<crate::views::DropMoveFn>,
     /// `.symbol_variant(…)`: the variants added to the symbols of the subtree.
@@ -519,6 +525,9 @@ impl Default for Environment {
             drop_accepts: None,
             drop_hint: None,
             drop_move: None,
+            drop_operation: None,
+            drag_operations: None,
+            drag_ended: None,
             symbol_variants: Default::default(),
             symbol_rendering_mode: Default::default(),
             symbol_color_rendering_mode: Default::default(),

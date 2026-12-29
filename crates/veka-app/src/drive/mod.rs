@@ -17,7 +17,8 @@ use std::time::{Duration, Instant};
 use veka_foundation::{ColorScheme, Key, Modifiers, ScrollPhase, Vector, parse_shortcut_id};
 use veka_platform::menu::{MenuBar, MenuItem};
 use veka_platform::{
-    DragData, MouseButton, PlatformContext, PlatformEvent, Point, Rect, Size, Waker, WindowAction, WindowId,
+    DragData, DropOffer, DropOperations, MouseButton, PlatformContext, PlatformEvent, Point, Rect, Size,
+    Waker, WindowAction, WindowId,
 };
 
 use crate::Host;
@@ -456,16 +457,23 @@ impl Driver {
                 let window = self.window()?;
                 let position = self.locate(window, target)?;
                 let items: Vec<DragData> = files.iter().map(|f| DragData::File(f.into())).collect();
+                // As the file manager of the system: a copy, a move or a link.
+                let offer = DropOffer {
+                    allowed: DropOperations::ALL,
+                    requested: None,
+                };
                 self.post(PlatformEvent::DragOver {
                     window,
                     position,
                     items: items.clone(),
+                    offer,
                 })?;
                 self.frame()?;
                 self.post(PlatformEvent::Dropped {
                     window,
                     position,
                     items,
+                    offer,
                 })?;
                 done
             }

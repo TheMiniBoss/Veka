@@ -12,9 +12,9 @@ pub use accesskit;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 pub use veka_foundation::menu;
 pub use veka_foundation::{
-    Color, ColorScheme, Instant, Key, Modifiers, Notification, NotificationAction, NotificationResponse,
-    Point, Rect, RegionKind, Screen, ScrollPhase, Size, Vector, WindowAction, WindowControl, WindowInfo,
-    WindowLevel, WindowRegion,
+    Color, ColorScheme, DropOffer, DropOperation, DropOperations, Instant, Key, Modifiers, Notification,
+    NotificationAction, NotificationResponse, Point, Rect, RegionKind, Screen, ScrollPhase, Size, Vector,
+    WindowAction, WindowControl, WindowInfo, WindowLevel, WindowRegion,
 };
 
 /// L'apparence choisie dans les réglages du système.
@@ -443,11 +443,12 @@ pub enum PlatformEvent {
         phase: ScrollPhase,
     },
     /// A drag from another app came over the window, or moved on it. The app says whether it takes it
-    /// there with [`PlatformContext::set_drop_accepted`].
+    /// there, and what a drop would do, with [`PlatformContext::set_drop_operation`].
     DragOver {
         window: WindowId,
         position: Point,
         items: Vec<DragData>,
+        offer: DropOffer,
     },
     /// The drag from another app left the window, or was cancelled.
     DragLeft {
@@ -458,6 +459,13 @@ pub enum PlatformEvent {
         window: WindowId,
         position: Point,
         items: Vec<DragData>,
+        offer: DropOffer,
+    },
+    /// The drag that [`PlatformWindow::start_drag`] carried out of the window is over: what the drop did, or
+    /// `None` when it was cancelled or refused.
+    DragEnded {
+        window: WindowId,
+        operation: Option<DropOperation>,
     },
     /// Une touche appuyée ou relâchée (étape 9). `repeat` : répétition d'une touche tenue.
     Key {
@@ -558,9 +566,10 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
         let _ = area;
     }
     /// Starts a drag of `items` to other apps, from the press in progress in the window (the pointer left
-    /// the window while dragging a view). Returns `false` when the platform does not know how.
-    fn start_drag(&self, items: Vec<DragData>) -> bool {
-        let _ = items;
+    /// the window while dragging a view); a drop can do one of `operations`, and
+    /// [`PlatformEvent::DragEnded`] tells which. Returns `false` when the platform does not know how.
+    fn start_drag(&self, items: Vec<DragData>, operations: DropOperations) -> bool {
+        let _ = (items, operations);
         false
     }
     /// Where the content's top-left corner is on the screen, in points (see [`WindowDesc::position`]);
@@ -619,10 +628,10 @@ pub trait PlatformContext {
     fn locale(&self) -> Option<LocaleInfo> {
         None
     }
-    /// During a [`PlatformEvent::DragOver`] or [`PlatformEvent::Dropped`]: whether a view takes the drag
-    /// there (the system shows a copy cursor, and the drop goes through).
-    fn set_drop_accepted(&mut self, accepted: bool) {
-        let _ = accepted;
+    /// During a [`PlatformEvent::DragOver`] or [`PlatformEvent::Dropped`]: what the drop does there, one of
+    /// those [allowed](DropOffer::allowed) (the system shows its cursor). `None`: no view takes the drag.
+    fn set_drop_operation(&mut self, operation: Option<DropOperation>) {
+        let _ = operation;
     }
     /// De quoi réveiller la boucle depuis un autre fil, si la plateforme le sait.
     fn waker(&self) -> Option<Waker> {

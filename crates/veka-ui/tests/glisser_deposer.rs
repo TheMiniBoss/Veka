@@ -6,7 +6,7 @@ use std::rc::Rc;
 use veka_foundation::Instant;
 use veka_graphics::DrawCommand;
 use veka_ui::prelude::*;
-use veka_ui::{ExternalDrag, InputEvent, PointerButton};
+use veka_ui::{DropOffer, DropOperations, ExternalDrag, InputEvent, PointerButton};
 
 type Log = Rc<RefCell<Vec<String>>>;
 
@@ -470,4 +470,152 @@ fn a_button_in_a_draggable_view_starts_the_drag_once_the_pointer_moves() {
     ev(&mut s, "down", b.x, b.y);
     ev(&mut s, "up", b.x, b.y);
     assert_eq!(*l.borrow(), ["clicked"]);
+}
+
+/// A source that can be moved or linked, and a destination with these `operations`.
+fn operations_scene(
+    l: &Log,
+    source: &'static [DropOperation],
+    destination: Option<&'static [DropOperation]>,
+) -> Element {
+    let (a, b) = (l.clone(), l.clone());
+    let target = Rectangle()
+        .frame(80, 80)
+        .drop_destination(&["text", "file"], move |_, _| {
+            a.borrow_mut().push(format!("drop {}", drop_operation().name()));
+        });
+    HStack![spacing: 100;
+        Text("source")
+            .frame(80, 80)
+            .draggable(Payload::text("hi"))
+            .drag_operations(source)
+            .on_drag_ended(move |o| {
+                b.borrow_mut().push(format!("ended {}", o.map_or("none", |o| o.name())));
+            }),
+        match destination {
+            Some(o) => target.drop_operations(o),
+            None => target,
+        }
+        .drop_hint(|_, _| Some(DropHint::Label(drop_operation().name().into()))),
+    ]
+}
+
+/// Drags the source over the destination, holding `keys`, and drops it there.
+fn drag_with(s: &mut Surface, keys: Modifiers) -> Option<DropHint> {
+    let src = s.rects_of("draggable")[0].center();
+    let dst = s.rects_of("dropDestination")[0].center();
+    ev(s, "down", src.x, src.y);
+    ev(s, "move", src.x + 10.0, src.y);
+    ev(s, "move", dst.x, dst.y);
+    s.handle(InputEvent::Modifiers(keys));
+    let hint = s.drop_hint_shown();
+    ev(s, "up", dst.x, dst.y);
+    s.handle(InputEvent::Modifiers(Modifiers::NONE));
+    hint
+}
+
+#[test]
+fn a_drop_moves_or_links_and_the_source_learns_it() {
+    use DropOperation::{Copy, Link, Move};
+    // The keys that ask for a link on every system.
+    let link = if cfg!(target_os = "macos") {
+        Modifiers::CONTROL
+    } else {
+        Modifiers::ALT
+    };
+    let l = log();
+    let mut s = surface(operations_scene(&l, &[Move, Link], Some(&[Copy, Move, Link])));
+    drag_with(&mut s, Modifiers::NONE);
+    assert_eq!(l.take(), ["drop move", "ended move"]);
+    // The keys pressed over the destination change the operation, and its label, without a move of the pointer.
+    assert_eq!(drag_with(&mut s, link), Some(DropHint::Label("link".into())));
+    assert_eq!(l.take(), ["drop link", "ended link"]);
+    // Cancelled.
+    let src = s.rects_of("draggable")[0].center();
+    ev(&mut s, "down", src.x, src.y);
+    ev(&mut s, "move", src.x + 10.0, src.y);
+    assert!(s.cancel_drag());
+    assert_eq!(l.take(), ["ended none"]);
+}
+
+#[test]
+fn a_drop_copies_unless_both_sides_say_otherwise() {
+    use DropOperation::{Copy, Move};
+    let l = log();
+    // The destination says nothing: a copy, even if the source can be moved.
+    let mut s = surface(operations_scene(&l, &[Move, Copy], None));
+    drag_with(&mut s, Modifiers::NONE);
+    assert_eq!(l.take(), ["drop copy", "ended copy"]);
+    // Nothing in common: refused.
+    let mut s = surface(operations_scene(&l, &[Copy], Some(&[Move])));
+    drag_with(&mut s, Modifiers::NONE);
+    assert_eq!(l.take(), ["ended none"]);
+}
+
+#[test]
+fn operations_go_to_and_come_from_other_apps() {
+    use DropOperation::{Copy, Link, Move};
+    let l = log();
+    let mut s = surface(operations_scene(&l, &[Move, Copy], Some(&[Move, Copy])));
+    let src = s.rects_of("draggable")[0].center();
+    ev(&mut s, "down", src.x, src.y);
+    ev(&mut s, "move", src.x + 10.0, src.y);
+    ev(&mut s, "move", -20.0, src.y);
+    assert!(s.take_external_drag().is_some());
+    assert_eq!(s.external_drag_operations(), Move | Copy);
+    assert!(l.borrow().is_empty(), "it goes on in the system");
+    s.external_drag_ended(Some(Move));
+    s.external_drag_ended(None);
+    assert_eq!(l.take(), ["ended move"], "told once");
+
+    let position = s.rects_of("dropDestination")[0].center();
+    let payload = Payload::files(["/tmp/a.png"]);
+    let over = ExternalDrag::Over {
+        position,
+        payload: payload.clone(),
+    };
+    let mut offer = DropOffer {
+        allowed: DropOperations::ALL,
+        requested: None,
+    };
+    assert_eq!(s.external_drag_offer(over.clone(), offer), Some(Move));
+    offer.requested = Some(Copy);
+    assert_eq!(s.external_drag_offer(over.clone(), offer), Some(Copy));
+    offer.allowed = Link.into();
+    assert_eq!(s.external_drag_offer(over, offer), None);
+    offer.allowed = DropOperations::ALL;
+    let dropped = ExternalDrag::Dropped { position, payload };
+    assert_eq!(s.external_drag_offer(dropped, offer), Some(Copy));
+    assert_eq!(l.take(), ["drop copy"]);
+}
+
+#[test]
+fn a_destination_chooses_for_each_drag() {
+    let l = log();
+    let a = l.clone();
+    let mut s = surface(
+        Rectangle()
+            .frame(200, 80)
+            .drop_destination(&["file"], move |_, _| {
+                a.borrow_mut().push(drop_operation().name().into())
+            })
+            .drop_operation(|p| {
+                let same_disk = p.items[0].as_text()?.starts_with("/a/");
+                Some(match p.offer.requested {
+                    Some(o) => o,
+                    None if same_disk => DropOperation::Move,
+                    None => DropOperation::Copy,
+                })
+            }),
+    );
+    let position = s.rects_of("dropDestination")[0].center();
+    let offer = DropOffer {
+        allowed: DropOperations::ALL,
+        requested: None,
+    };
+    for path in ["/a/x", "/b/x"] {
+        let payload = Payload::files([path]);
+        s.external_drag_offer(ExternalDrag::Dropped { position, payload }, offer);
+    }
+    assert_eq!(l.take(), ["move", "copy"]);
 }

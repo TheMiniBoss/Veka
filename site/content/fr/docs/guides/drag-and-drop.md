@@ -110,6 +110,33 @@ Label("Bouton", systemImage: "rectangle.fill")
 
 En Rust, `draggable_preview(payload, apercu)` fait de même. L'aperçu garde sa taille idéale et se centre sur le pointeur pendant le glisser.
 
+## Copier, déplacer ou créer un lien
+
+Un dépôt copie : l'élément reste où il était. Une source qui le laisse partir l'indique avec `.dragOperations` et apprend ce qu'il est devenu avec `.onDragEnded`. Une destination donne ce qu'elle sait faire avec `.dropOperations` : les touches tenues choisissent dans la liste et, sans touche, c'est la première opération que la source autorise.
+
+```vk
+Text(name)
+    .draggable(name)
+    .dragOperations(["move", "copy"])
+    .onDragEnded { operation in
+        if operation == "move" { remove(name) }
+    }
+
+Column()
+    .dropDestination(for: ["text"]) { items, location, operation in
+        add(items[0])
+    }
+    .dropOperations(["move", "copy"])
+```
+
+Les touches sont celles du système. Sur Windows, Ctrl copie, Maj déplace, Alt ou Ctrl+Maj crée un lien. Sur macOS, ⌥ copie, ⌘ déplace, ⌃ ou ⌥⌘ crée un lien. Le pointeur montre l'opération au-dessus des autres apps, et `.dropHint` peut la nommer dans la vôtre.
+
+`.dropOperation { items, location, requested, allowed in … }` choisit pour chaque glisser, par exemple un déplacement sur le même disque et une copie vers un autre. La fermeture rend `"copy"`, `"move"`, `"link"`, ou `"none"` pour refuser le glisser à cet endroit.
+
+Cela marche aussi avec les autres apps, dans les deux sens. Quand des **fichiers** sont déplacés, c'est l'app qui les reçoit qui les déplace sur le disque, et la source met seulement à jour ce qu'elle affiche. Une destination qui prend un `file` avec un déplacement doit donc déplacer le fichier elle-même. Pour le reste, la source retire son élément.
+
+En Rust : `drag_operations(&[DropOperation::Move])`, `on_drag_ended(|operation| …)`, `drop_operations(&[…])` et `drop_operation(|proposal| …)`. La fonction de la destination lit `drop_operation()`. En C : `veka_drag_operations`, `veka_on_drag_ended`, `veka_drop_operations`, `veka_drop_operation_with` et `veka_drop_operation`.
+
 ## Déposez sur un aperçu
 
 Un éditeur qui montre un fichier `.vk` dans un `VkPreview` peut recevoir un dépôt sur les vues de ce fichier avec `.onSourceDrop`. Pendant le glisser, la vue visée est entourée et une ligne d'insertion montre où le dépôt arrivera. L'app prévisualisée ne reçoit jamais le glisser :

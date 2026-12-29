@@ -91,6 +91,7 @@ VG-FORM-03 = Garder les données saisies jusqu’à la réussite de l’opérati
 VG-FEEDBACK-01 = Confirmer le résultat là où l’action a eu lieu.
 VG-DRAG-01 = Montrer ce que transporte un glisser et où il peut être déposé.
 VG-DRAG-02 = Permettre d’annuler un glisser sans rien changer.
+VG-DRAG-03 = Déplacer, copier ou créer un lien comme le système.
 VG-SETTINGS-01 = Placer un réglage là où son effet se comprend le mieux.
 VG-SETTINGS-02 = Dire clairement quand un changement prend effet.
 VG-SETTINGS-03 = Permettre de revenir aux valeurs par défaut à une portée prévisible.

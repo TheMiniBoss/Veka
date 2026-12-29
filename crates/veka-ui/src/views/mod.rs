@@ -126,10 +126,12 @@ pub use date_picker::{
     CalendarPrim, CalendarState, DateComponent, DateFieldPrim, DateFieldState, DatePicker,
     DatePickerComponents, DatePickerPrim, DatePickerValue, DatePickerView, FirstWeekday, format_date,
 };
+pub(crate) use drag::with_drop_operation;
 pub use drag::{
-    DragItem, DraggablePrim, DropAccepts, DropAcceptsPrim, DropDestinationPrim, DropEvent, DropHint,
-    DropHintFn, DropHintPrim, DropMoveFn, DropMovePrim, FILE_KIND, HELP_DELAY, HelpContent, HelpPrim,
-    Payload, TEXT_KIND, cancel_drag, help_rect,
+    DragEndedFn, DragItem, DragSourcePrim, DraggablePrim, DropAccepts, DropAcceptsPrim, DropDestinationPrim,
+    DropEvent, DropHint, DropHintFn, DropHintPrim, DropMoveFn, DropMovePrim, DropOperationFn,
+    DropOperationPrim, DropProposal, FILE_KIND, HELP_DELAY, HelpContent, HelpPrim, Payload, TEXT_KIND,
+    cancel_drag, drop_operation, help_rect,
 };
 pub use effects::{BackdropBlur, CompositingGroup, Glass, GlassGroup, GlassPrim, LiquidDistortion};
 pub use form::{

@@ -208,6 +208,9 @@ pub struct Surface {
     /// A right press whose context menu opens on release, if the pointer stays put: where, and the view.
     context_press: Option<(Point, NodeId)>,
     external_out: Option<crate::views::Payload>,
+    /// What a drop can do with it, and who learns what it did.
+    external_operations: veka_foundation::DropOperations,
+    external_ended: Option<crate::views::DragEndedFn>,
     /// The tooltip.
     help: drag::Help,
 }
@@ -296,6 +299,8 @@ impl Surface {
             drag: None,
             context_press: None,
             external_out: None,
+            external_operations: Default::default(),
+            external_ended: None,
             help: Default::default(),
             modifiers: veka_foundation::Modifiers::NONE,
             button: PointerButton::Primary,
@@ -1517,6 +1522,7 @@ impl Surface {
             return;
         }
         self.modifiers = m;
+        self.drag_again(actions);
         let Some(id) = self.hovered.filter(|h| self.tree.nodes.contains_key(*h)) else {
             return;
         };
@@ -2077,6 +2083,7 @@ impl Surface {
         if event.key == veka_foundation::Key::Escape && self.cancel_drag_into(actions) {
             return;
         }
+        self.drag_again(actions);
         let up = |from: Option<NodeId>| {
             std::iter::successors(from.filter(|&n| self.tree.nodes.contains_key(n)), |&n| {
                 self.tree.nodes[n].parent

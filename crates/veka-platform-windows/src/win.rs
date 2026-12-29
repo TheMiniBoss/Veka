@@ -15,22 +15,23 @@ use raw_window_handle::{
     WindowHandle,
 };
 use veka_platform::{
-    Appearance, Chrome, Color, ColorScheme, DragData, Ime, Instant, Key, Modifiers, MouseButton, Platform,
-    PlatformApp, PlatformContext, PlatformError, PlatformEvent, PlatformWindow, Point, Rect, RegionKind,
-    Result, Screen, ScrollPhase, Size, SystemBackdrop, Vector, WindowAction, WindowControl, WindowDesc,
-    WindowId, WindowInfo, WindowLevel, WindowRegion,
+    Appearance, Chrome, Color, ColorScheme, DragData, DropOperation, DropOperations, Ime, Instant, Key,
+    Modifiers, MouseButton, Platform, PlatformApp, PlatformContext, PlatformError, PlatformEvent,
+    PlatformWindow, Point, Rect, RegionKind, Result, Screen, ScrollPhase, Size, SystemBackdrop, Vector,
+    WindowAction, WindowControl, WindowDesc, WindowId, WindowInfo, WindowLevel, WindowRegion,
 };
 use windows::Win32::Foundation::{
     ERROR_CLASS_ALREADY_EXISTS, GetLastError, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
 };
 use windows::Win32::Graphics::Dwm::{
-    DWMSBT_MAINWINDOW, DWMSBT_TABBEDWINDOW, DWMSBT_TRANSIENTWINDOW, DWMWA_SYSTEMBACKDROP_TYPE,
-    DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND,
-    DWMWCP_ROUNDSMALL, DwmExtendFrameIntoClientArea, DwmSetWindowAttribute,
+    DWM_WINDOW_CORNER_PREFERENCE, DWMSBT_MAINWINDOW, DWMSBT_TABBEDWINDOW, DWMSBT_TRANSIENTWINDOW,
+    DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DEFAULT,
+    DWMWCP_DONOTROUND, DWMWCP_ROUND, DWMWCP_ROUNDSMALL, DwmExtendFrameIntoClientArea, DwmSetWindowAttribute,
 };
 use windows::Win32::Graphics::Gdi::{
     ClientToScreen, CombineRgn, CreateRectRgn, CreateSolidBrush, DeleteObject, FillRect, GetDC,
-    InvalidateRect, RGN_OR, ReleaseDC, ScreenToClient, SetWindowRgn, ValidateRect,
+    GetMonitorInfoW, InvalidateRect, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow, RGN_OR,
+    ReleaseDC, ScreenToClient, SetWindowRgn, ValidateRect,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Ole::{OleInitialize, RevokeDragDrop};
@@ -51,26 +52,26 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CREATESTRUCTW, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow,
-    DispatchMessageW, GWL_EXSTYLE, GWL_STYLE, GetClientRect, GetMessageW, GetWindowLongW, GetWindowRect,
-    HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCAPTION, HTCLIENT, HTLEFT, HTMAXBUTTON, HTNOWHERE, HTRIGHT,
-    HTTOP, HTTOPLEFT, HTTOPRIGHT, HWND_BOTTOM, HWND_TOP, IDC_ARROW, IsIconic, IsWindowVisible, IsZoomed,
-    LoadCursorW, LoadIconW, MA_NOACTIVATE, MINMAXINFO, MSG, NCCALCSIZE_PARAMS, PostMessageW, PostQuitMessage,
-    PostThreadMessageW, RegisterClassExW, SIZE_MAXIMIZED, SIZE_MINIMIZED, SM_CXFRAME, SM_CXPADDEDBORDER,
-    SM_CYFRAME, SPI_GETCLIENTAREAANIMATION, SPI_GETHIGHCONTRAST, SPI_GETWHEELSCROLLCHARS,
-    SPI_GETWHEELSCROLLLINES, SW_HIDE, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOW, SW_SHOWNA,
-    SW_SHOWNOACTIVATE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-    SYSTEM_PARAMETERS_INFO_ACTION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetForegroundWindow, SetWindowPos,
-    SetWindowTextW, ShowWindow, SystemParametersInfoW, TranslateMessage, WA_INACTIVE, WINDOW_EX_STYLE,
-    WINDOW_STYLE, WINDOWPOS, WM_ACTIVATE, WM_APP, WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_DESTROY,
-    WM_DISPLAYCHANGE, WM_DPICHANGED, WM_DWMCOLORIZATIONCOLORCHANGED, WM_ERASEBKGND, WM_GETMINMAXINFO,
-    WM_GETOBJECT, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION,
-    WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
-    WM_MOUSEACTIVATE, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE,
-    WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE,
-    WM_PAINT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETFOCUS, WM_SETTINGCHANGE, WM_SIZE, WM_SYSKEYDOWN,
-    WM_SYSKEYUP, WM_WINDOWPOSCHANGING, WNDCLASSEXW, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
-    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_MAXIMIZEBOX, WS_OVERLAPPEDWINDOW,
-    WS_THICKFRAME,
+    DispatchMessageW, GWL_EXSTYLE, GWL_STYLE, GetClientRect, GetMessageW, GetWindowLongW, GetWindowPlacement,
+    GetWindowRect, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCAPTION, HTCLIENT, HTLEFT, HTMAXBUTTON,
+    HTNOWHERE, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, HWND_BOTTOM, HWND_TOP, IDC_ARROW, IsIconic,
+    IsWindowVisible, IsZoomed, LoadCursorW, LoadIconW, MA_NOACTIVATE, MINMAXINFO, MSG, NCCALCSIZE_PARAMS,
+    PostMessageW, PostQuitMessage, PostThreadMessageW, RegisterClassExW, SIZE_MAXIMIZED, SIZE_MINIMIZED,
+    SM_CXFRAME, SM_CXPADDEDBORDER, SM_CYFRAME, SPI_GETCLIENTAREAANIMATION, SPI_GETHIGHCONTRAST,
+    SPI_GETWHEELSCROLLCHARS, SPI_GETWHEELSCROLLLINES, SW_HIDE, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOW,
+    SW_SHOWNA, SW_SHOWNOACTIVATE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+    SYSTEM_PARAMETERS_INFO_ACTION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetForegroundWindow, SetWindowLongW,
+    SetWindowPlacement, SetWindowPos, SetWindowTextW, ShowWindow, SystemParametersInfoW, TranslateMessage,
+    WA_INACTIVE, WINDOW_EX_STYLE, WINDOW_STYLE, WINDOWPLACEMENT, WINDOWPOS, WM_ACTIVATE, WM_APP,
+    WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED,
+    WM_DWMCOLORIZATIONCOLORCHANGED, WM_ERASEBKGND, WM_GETMINMAXINFO, WM_GETOBJECT, WM_IME_COMPOSITION,
+    WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEHWHEEL,
+    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCHITTEST, WM_NCLBUTTONDBLCLK,
+    WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WM_PAINT, WM_RBUTTONDOWN,
+    WM_RBUTTONUP, WM_SETFOCUS, WM_SETTINGCHANGE, WM_SIZE, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_WINDOWPOSCHANGING,
+    WNDCLASSEXW, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW,
+    WS_EX_TOPMOST, WS_MAXIMIZEBOX, WS_OVERLAPPEDWINDOW, WS_THICKFRAME, WS_VISIBLE,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -124,8 +125,20 @@ struct WinData {
     level: WindowLevel,
     /// `WindowDesc::activates`.
     activates: bool,
+    /// Where the window was before it took the whole screen. `None`: not in full screen.
+    before_fullscreen: Cell<Option<BeforeFullscreen>>,
+    /// How its corners are rounded out of the full screen.
+    corners: DWM_WINDOW_CORNER_PREFERENCE,
     /// Screen readers: the window's UI Automation provider (AccessKit).
     access: RefCell<Option<accesskit_windows::Adapter>>,
+}
+
+/// What [`set_fullscreen`] gives back to the window when it leaves the full screen.
+#[derive(Clone, Copy, Debug)]
+struct BeforeFullscreen {
+    style: i32,
+    placement: WINDOWPLACEMENT,
+    maximized: bool,
 }
 
 /// Une fenêtre Win32 ouverte par Veka.
@@ -238,8 +251,8 @@ impl PlatformWindow for Win32Window {
         unsafe { crate::text::set_ime_area(self.hwnd(), area, self.data.scale.get()) };
     }
 
-    fn start_drag(&self, items: Vec<DragData>) -> bool {
-        crate::drag::request(self.hwnd(), items);
+    fn start_drag(&self, items: Vec<DragData>, operations: DropOperations) -> bool {
+        crate::drag::request(self.hwnd(), items, operations);
         true
     }
 
@@ -308,6 +321,11 @@ impl PlatformWindow for Win32Window {
                     let _ = ShowWindow(hwnd, SW_MINIMIZE);
                 }
                 WindowAction::ToggleMaximize => {
+                    // The button of a window in full screen gives it back its size.
+                    if self.data.before_fullscreen.get().is_some() {
+                        set_fullscreen(hwnd, &self.data, false);
+                        return;
+                    }
                     let cmd = if IsZoomed(hwnd).as_bool() {
                         SW_RESTORE
                     } else {
@@ -318,8 +336,9 @@ impl PlatformWindow for Win32Window {
                 WindowAction::Close => {
                     let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
                 }
-                // Plein écran : pas encore sur Windows.
-                WindowAction::ToggleFullscreen => {}
+                WindowAction::ToggleFullscreen => {
+                    set_fullscreen(hwnd, &self.data, self.data.before_fullscreen.get().is_none());
+                }
                 WindowAction::Activate => {
                     let activates = self.data.activates;
                     if IsIconic(hwnd).as_bool() {
@@ -338,6 +357,108 @@ impl PlatformWindow for Win32Window {
                 }
             }
         }
+    }
+}
+
+/// Covers the screen of the window with its content, without a frame (Windows then hides the taskbar), or puts
+/// the window back as it was.
+///
+/// # Safety
+/// `hwnd` must be the window of `data`.
+unsafe fn set_fullscreen(hwnd: HWND, data: &WinData, on: bool) {
+    // SAFETY: a valid HWND (contract), and pointers to local variables.
+    unsafe {
+        if on {
+            if data.before_fullscreen.get().is_some() {
+                return;
+            }
+            // A maximized window keeps the taskbar: it is restored first, and maximized again after.
+            let maximized = IsZoomed(hwnd).as_bool();
+            if maximized || IsIconic(hwnd).as_bool() {
+                let _ = ShowWindow(hwnd, SW_RESTORE);
+            }
+            let mut placement = WINDOWPLACEMENT {
+                length: std::mem::size_of::<WINDOWPLACEMENT>() as u32,
+                ..Default::default()
+            };
+            if GetWindowPlacement(hwnd, &mut placement).is_err() {
+                return;
+            }
+            let style = GetWindowLongW(hwnd, GWL_STYLE);
+            data.before_fullscreen.set(Some(BeforeFullscreen {
+                style,
+                placement,
+                maximized,
+            }));
+            SetWindowLongW(hwnd, GWL_STYLE, style & !(WS_OVERLAPPEDWINDOW.0 as i32));
+            corners(hwnd, DWMWCP_DONOTROUND);
+            cover_screen(hwnd);
+        } else {
+            let Some(before) = data.before_fullscreen.take() else {
+                return;
+            };
+            // Hidden meanwhile, it stays hidden.
+            let shown = GetWindowLongW(hwnd, GWL_STYLE) & WS_VISIBLE.0 as i32;
+            SetWindowLongW(hwnd, GWL_STYLE, before.style & !(WS_VISIBLE.0 as i32) | shown);
+            corners(hwnd, data.corners);
+            let mut placement = before.placement;
+            placement.showCmd = if shown == 0 { SW_HIDE } else { SW_SHOWNA }.0 as u32;
+            let _ = SetWindowPlacement(hwnd, &placement);
+            let flags = SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE;
+            let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0, flags);
+            if before.maximized && shown != 0 {
+                let _ = ShowWindow(hwnd, SW_MAXIMIZE);
+            }
+        }
+        set_info(
+            data,
+            WindowInfo {
+                fullscreen: on,
+                ..data.info.get()
+            },
+        );
+    }
+}
+
+/// Puts a window in full screen over the whole screen it is on.
+///
+/// # Safety
+/// `hwnd` must be a valid window.
+unsafe fn cover_screen(hwnd: HWND) {
+    let mut info = MONITORINFO {
+        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: a valid HWND (contract), and a pointer to a local variable.
+    unsafe {
+        if GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mut info).as_bool() {
+            let r = info.rcMonitor;
+            let _ = SetWindowPos(
+                hwnd,
+                None,
+                r.left,
+                r.top,
+                r.right - r.left,
+                r.bottom - r.top,
+                SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            );
+        }
+    }
+}
+
+/// Rounds the corners of the window, or not (Windows 11; no effect before).
+///
+/// # Safety
+/// `hwnd` must be a valid window.
+unsafe fn corners(hwnd: HWND, corners: DWM_WINDOW_CORNER_PREFERENCE) {
+    // SAFETY: a valid HWND (contract), and a pointer to a local variable.
+    unsafe {
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            &corners as *const _ as *const c_void,
+            std::mem::size_of_val(&corners) as u32,
+        );
     }
 }
 
@@ -372,6 +493,8 @@ impl Win32Window {
     /// Moves and sizes the content to `frame`, in points of a screen whose scale is `scale`.
     fn place(&self, frame: Rect, scale: f32) {
         let d = &self.data;
+        // SAFETY: a valid HWND (see `window_handle`).
+        unsafe { set_fullscreen(self.hwnd(), d, false) };
         let dpi = (scale * BASE_DPI).round() as u32;
         let r = outer_rect(frame, d.style, d.ex_style, dpi, d.custom);
         // Going to a screen of another scale, the window takes the size Windows suggests (`WM_DPICHANGED`):
@@ -464,6 +587,8 @@ impl PlatformContext for Ctx {
             ex_style,
             level: desc.level,
             activates: desc.activates,
+            before_fullscreen: Cell::new(None),
+            corners: rounding(desc.chrome),
             access: RefCell::new(None),
         });
         let (w, h) = outer_size(desc.size, style, ex_style, dpi, custom);
@@ -617,8 +742,8 @@ impl PlatformContext for Ctx {
         push(event);
     }
 
-    fn set_drop_accepted(&mut self, accepted: bool) {
-        crate::drag::set_accepted(accepted);
+    fn set_drop_operation(&mut self, operation: Option<DropOperation>) {
+        crate::drag::set_answer(operation);
     }
 
     fn waker(&self) -> Option<veka_platform::Waker> {
@@ -630,20 +755,30 @@ impl PlatformContext for Ctx {
     }
 }
 
+/// How Windows rounds the corners of a window with this frame.
+fn rounding(chrome: Chrome) -> DWM_WINDOW_CORNER_PREFERENCE {
+    let radius = match chrome {
+        Chrome::Custom { corner_radius, .. } => corner_radius,
+        Chrome::System => return DWMWCP_DEFAULT,
+        _ => 8.0,
+    };
+    // Windows 11 has only two radii: small (about 4 px) or normal (about 8 px).
+    if radius <= 0.0 {
+        DWMWCP_DONOTROUND
+    } else if radius < 6.0 {
+        DWMWCP_ROUNDSMALL
+    } else {
+        DWMWCP_ROUND
+    }
+}
+
 /// Ombre et coins demandés à DWM pour une fenêtre sans décoration, puis recalcul du cadre.
 ///
 /// # Safety
 ///
 /// `hwnd` doit être une fenêtre valide.
 unsafe fn decorate(hwnd: HWND, chrome: Chrome) {
-    let (shadow, radius) = match chrome {
-        Chrome::Custom {
-            shadow,
-            corner_radius,
-            ..
-        } => (shadow, corner_radius),
-        _ => (true, 8.0),
-    };
+    let shadow = !matches!(chrome, Chrome::Custom { shadow: false, .. });
     // Une marge d'un pixel suffit pour que DWM dessine l'ombre ; ce pixel est recouvert par Veka.
     let margins = MARGINS {
         cxLeftWidth: 0,
@@ -651,24 +786,12 @@ unsafe fn decorate(hwnd: HWND, chrome: Chrome) {
         cyTopHeight: i32::from(shadow),
         cyBottomHeight: 0,
     };
-    // Windows 11 ne propose que deux rayons : petit (≈ 4 px) ou normal (≈ 8 px).
-    let corners = if radius <= 0.0 {
-        DWMWCP_DONOTROUND
-    } else if radius < 6.0 {
-        DWMWCP_ROUNDSMALL
-    } else {
-        DWMWCP_ROUND
-    };
+    let rounding = rounding(chrome);
     // SAFETY : HWND valide (contrat) et pointeurs vers des variables locales.
     unsafe {
         let _ = DwmExtendFrameIntoClientArea(hwnd, &margins);
         // Échoue sans conséquence sur Windows 10 (coins droits).
-        let _ = DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_WINDOW_CORNER_PREFERENCE,
-            &corners as *const _ as *const c_void,
-            std::mem::size_of_val(&corners) as u32,
-        );
+        corners(hwnd, rounding);
         let _ = SetWindowPos(
             hwnd,
             None,
@@ -948,7 +1071,7 @@ pub(crate) fn pump() {
 /// Carries out a drag asked during the events, then tells the window that the press is over (OLE took
 /// the button release).
 fn drag_out() {
-    let Some(hwnd) = crate::drag::run_pending() else {
+    let Some((hwnd, operation)) = crate::drag::run_pending() else {
         return;
     };
     let data = BY_HWND.with(|m| m.borrow().get(&(hwnd.0 as isize)).cloned());
@@ -959,6 +1082,10 @@ fn drag_out() {
             let _ = ReleaseCapture();
         }
         push(PlatformEvent::PointerLeft { window: data.id });
+        push(PlatformEvent::DragEnded {
+            window: data.id,
+            operation,
+        });
         pump();
     }
 }
@@ -1206,6 +1333,9 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 return DefWindowProcW(hwnd, msg, wparam, lparam);
             }
             WM_DISPLAYCHANGE => {
+                if data.before_fullscreen.get().is_some() {
+                    cover_screen(hwnd);
+                }
                 refresh_screens();
                 pump();
                 return DefWindowProcW(hwnd, msg, wparam, lparam);
@@ -1251,16 +1381,20 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 data.scale.set(scale);
                 push(PlatformEvent::ScaleChanged { window, scale });
                 refresh_screens();
-                let r = &*(lparam.0 as *const RECT);
-                let _ = SetWindowPos(
-                    hwnd,
-                    None,
-                    r.left,
-                    r.top,
-                    r.right - r.left,
-                    r.bottom - r.top,
-                    SWP_NOZORDER | SWP_NOACTIVATE,
-                );
+                if data.before_fullscreen.get().is_some() {
+                    cover_screen(hwnd);
+                } else {
+                    let r = &*(lparam.0 as *const RECT);
+                    let _ = SetWindowPos(
+                        hwnd,
+                        None,
+                        r.left,
+                        r.top,
+                        r.right - r.left,
+                        r.bottom - r.top,
+                        SWP_NOZORDER | SWP_NOACTIVATE,
+                    );
+                }
             }
             WM_GETMINMAXINFO => {
                 if let Some(min) = data.min_size {
@@ -1538,6 +1672,10 @@ unsafe fn client_point(hwnd: HWND, lparam: LPARAM, scale: f32) -> Point {
 /// `hwnd` doit être une fenêtre valide.
 unsafe fn hit_test(hwnd: HWND, data: &WinData, lparam: LPARAM) -> u32 {
     let scale = data.scale.get();
+    // In full screen, the window neither moves nor resizes.
+    if data.before_fullscreen.get().is_some() {
+        return HTCLIENT;
+    }
     // SAFETY : contrat de la fonction.
     let p = unsafe { client_point(hwnd, lparam, scale) };
     let (w, h) = data.pixels.get();
@@ -1574,4 +1712,92 @@ unsafe fn hit_test(hwnd: HWND, data: &WinData, lparam: LPARAM) -> u32 {
         }
     }
     HTCLIENT
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A window goes over its whole screen and comes back where it was, twice (the second time maximized).
+    #[test]
+    fn a_window_takes_the_whole_screen_and_comes_back() {
+        #[derive(Clone, Copy, Debug, PartialEq)]
+        struct Seen {
+            rect: [i32; 4],
+            info: (bool, bool),
+            style: u32,
+        }
+        struct App {
+            seen: Rc<RefCell<Vec<Seen>>>,
+        }
+        impl App {
+            fn look(&self, w: &dyn PlatformWindow, hwnd: HWND) {
+                let mut r = RECT::default();
+                // SAFETY: a live window of this thread.
+                let style = unsafe {
+                    GetWindowRect(hwnd, &mut r).unwrap();
+                    GetWindowLongW(hwnd, GWL_STYLE) as u32
+                };
+                self.seen.borrow_mut().push(Seen {
+                    rect: [r.left, r.top, r.right, r.bottom],
+                    info: (w.info().fullscreen, w.info().maximized),
+                    style: style & (WS_OVERLAPPEDWINDOW.0 | WS_VISIBLE.0),
+                });
+            }
+        }
+        impl PlatformApp for App {
+            fn event(&mut self, ctx: &mut dyn PlatformContext, event: PlatformEvent) {
+                if event != PlatformEvent::Resumed {
+                    return;
+                }
+                let id = ctx.create_window(WindowDesc::new("Fullscreen")).unwrap();
+                let w = ctx.window(id);
+                let Ok(RawWindowHandle::Win32(h)) = w.window_handle().map(|h| h.as_raw()) else {
+                    panic!("no handle");
+                };
+                let hwnd = HWND(h.hwnd.get() as *mut c_void);
+                self.look(w, hwnd);
+                w.perform(WindowAction::ToggleFullscreen);
+                self.look(w, hwnd);
+                // SAFETY: a live window of this thread.
+                self.seen.borrow_mut().push(unsafe {
+                    let mut m = MONITORINFO {
+                        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+                        ..Default::default()
+                    };
+                    assert!(
+                        GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mut m).as_bool()
+                    );
+                    let r = m.rcMonitor;
+                    Seen {
+                        rect: [r.left, r.top, r.right, r.bottom],
+                        info: (true, false),
+                        style: WS_VISIBLE.0,
+                    }
+                });
+                w.perform(WindowAction::ToggleFullscreen);
+                self.look(w, hwnd);
+                w.perform(WindowAction::ToggleMaximize);
+                self.look(w, hwnd);
+                w.perform(WindowAction::ToggleFullscreen);
+                self.look(w, hwnd);
+                w.perform(WindowAction::ToggleFullscreen);
+                self.look(w, hwnd);
+                ctx.exit();
+            }
+        }
+        let seen = Rc::new(RefCell::new(Vec::new()));
+        WindowsPlatform::new()
+            .run(Box::new(App { seen: seen.clone() }))
+            .unwrap();
+        let seen = seen.borrow();
+        let [before, full, screen, after, maximized, full_again, back] = seen[..] else {
+            panic!("{seen:?}");
+        };
+        assert_eq!(full, screen);
+        assert_eq!(after, before);
+        assert_eq!(maximized.info, (false, true));
+        assert_eq!(full_again, screen);
+        assert_eq!(back, maximized);
+    }
 }

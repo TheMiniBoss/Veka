@@ -24,7 +24,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use veka_foundation::{Point, Rect};
+use veka_foundation::{DropOffer, DropOperation, DropOperations, Point, Rect};
 use veka_graphics::Shape;
 
 use crate::element::{Action, Element};
@@ -124,6 +124,24 @@ pub fn cancel_drag() {
 /// Takes the request of [`cancel_drag`].
 pub(crate) fn take_drag_cancel() -> bool {
     CANCEL_DRAG.with(|c| c.replace(false))
+}
+
+thread_local! {
+    static DROP_OPERATION: std::cell::Cell<DropOperation> = const { std::cell::Cell::new(DropOperation::Copy) };
+}
+
+/// What the drop does (a copy, a move, a link): read it in the function of `.drop_destination`, in
+/// `.drop_hint` (to name the result) and in `.on_drop_move`.
+pub fn drop_operation() -> DropOperation {
+    DROP_OPERATION.with(|o| o.get())
+}
+
+/// Runs `f` with `operation` as [`drop_operation`].
+pub(crate) fn with_drop_operation<R>(operation: DropOperation, f: impl FnOnce() -> R) -> R {
+    let before = DROP_OPERATION.with(|o| o.replace(operation));
+    let r = f();
+    DROP_OPERATION.with(|o| o.set(before));
+    r
 }
 
 /// A drag over a drop destination.
@@ -290,6 +308,30 @@ impl Primitive for DropDestinationPrim {
         }
     }
 
+    fn drop_operation(
+        &self,
+        cx: &EventCx<'_>,
+        payload: &Payload,
+        at: Point,
+        offer: DropOffer,
+    ) -> Option<DropOperation> {
+        let items = payload.of_kinds(&self.kinds);
+        if items.is_empty() {
+            return None;
+        }
+        let Some(f) = &cx.env().drop_operation else {
+            // A destination that says nothing copies: a source must not lose what it gave.
+            return Some(DropOperation::Copy).filter(|o| offer.allowed.contains(*o));
+        };
+        let rect = cx.rect();
+        (f.0)(&DropProposal {
+            items: &items,
+            location: Point::new(at.x - rect.x(), at.y - rect.y()),
+            offer,
+        })
+        .filter(|o| offer.allowed.contains(*o))
+    }
+
     fn drop_hint(&self, cx: &EventCx<'_>, payload: &Payload, at: Point) -> Option<DropHint> {
         let f = cx.env().drop_hint.clone()?;
         let items = payload.of_kinds(&self.kinds);
@@ -304,6 +346,7 @@ impl Primitive for DropDestinationPrim {
         let rect = cx.rect();
         let st = cx.state::<DropState>();
         let targeted = matches!(event, DropEvent::Over(_));
+        let operation = drop_operation();
         let mut actions = Vec::new();
         if targeted != st.targeted {
             st.targeted = targeted;
@@ -322,7 +365,7 @@ impl Primitive for DropDestinationPrim {
             let at = Point::new(p.x - rect.x(), p.y - rect.y());
             actions.push(Action::new(move || {
                 if let Ok(mut f) = f.0.try_borrow_mut() {
-                    f(items.clone(), at);
+                    with_drop_operation(operation, || f(items.clone(), at));
                 }
             }));
         }
@@ -332,7 +375,7 @@ impl Primitive for DropDestinationPrim {
             let f = self.on_drop.clone();
             actions.push(Action::new(move || {
                 if let Ok(mut f) = f.try_borrow_mut() {
-                    f(items.clone(), at);
+                    with_drop_operation(operation, || f(items.clone(), at));
                 }
             }));
         }
@@ -430,6 +473,103 @@ impl Primitive for DropHintPrim {
 
     fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         env.drop_hint = Some(self.0.clone());
+        true
+    }
+}
+
+// --- `.drop_operation`, `.drag_operations`, `.on_drag_ended` -----------------------------------------
+
+/// A drag over a drop destination, for `.drop_operation`.
+#[derive(Clone, Copy, Debug)]
+pub struct DropProposal<'a> {
+    /// The items of the kinds the destination takes.
+    pub items: &'a [DragItem],
+    /// Where the pointer is in the destination.
+    pub location: Point,
+    /// What the source allows, and what the keys held ask for.
+    pub offer: DropOffer,
+}
+
+/// `.drop_operation(f)`: `f(proposal)` says what a drop does on the drop destinations inside.
+#[derive(Clone)]
+#[allow(clippy::type_complexity)]
+pub struct DropOperationFn(pub Rc<dyn Fn(&DropProposal<'_>) -> Option<DropOperation>>);
+
+impl PartialEq for DropOperationFn {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::fmt::Debug for DropOperationFn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("DropOperation")
+    }
+}
+
+/// The primitive of `.drop_operation(f)`.
+#[derive(Clone, Debug)]
+pub struct DropOperationPrim(pub DropOperationFn);
+
+impl Primitive for DropOperationPrim {
+    fn name(&self) -> &'static str {
+        "dropOperation"
+    }
+
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
+        env.drop_operation = Some(self.0.clone());
+        true
+    }
+}
+
+/// `.on_drag_ended(f)`: `f(operation)` when a drag that started inside is over.
+#[derive(Clone)]
+#[allow(clippy::type_complexity)]
+pub struct DragEndedFn(pub Rc<RefCell<dyn FnMut(Option<DropOperation>)>>);
+
+impl DragEndedFn {
+    pub(crate) fn action(&self, operation: Option<DropOperation>) -> Action {
+        let f = self.0.clone();
+        Action::new(move || {
+            if let Ok(mut f) = f.try_borrow_mut() {
+                f(operation);
+            }
+        })
+    }
+}
+
+impl PartialEq for DragEndedFn {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::fmt::Debug for DragEndedFn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("DragEnded")
+    }
+}
+
+/// The primitive of `.drag_operations(operations)` and `.on_drag_ended(f)`.
+#[derive(Clone, Debug)]
+pub enum DragSourcePrim {
+    Operations(DropOperations),
+    Ended(DragEndedFn),
+}
+
+impl Primitive for DragSourcePrim {
+    fn name(&self) -> &'static str {
+        match self {
+            DragSourcePrim::Operations(_) => "dragOperations",
+            DragSourcePrim::Ended(_) => "onDragEnded",
+        }
+    }
+
+    fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
+        match self {
+            DragSourcePrim::Operations(o) => env.drag_operations = Some(*o),
+            DragSourcePrim::Ended(f) => env.drag_ended = Some(f.clone()),
+        }
         true
     }
 }
@@ -594,6 +734,42 @@ impl Element {
     /// Put it after `.drop_destination`.
     pub fn drop_hint(self, f: impl Fn(&[DragItem], Point) -> Option<DropHint> + 'static) -> Element {
         self.wrap(DropHintPrim(DropHintFn(Rc::new(f))))
+    }
+
+    /// What a drop can do with the draggable views of the view, here or in another app: a copy (the default),
+    /// a move, a link. After a move, [`on_drag_ended`](Self::on_drag_ended) takes the item away from where it
+    /// was. Put it after `.draggable`.
+    pub fn drag_operations(self, operations: &[DropOperation]) -> Element {
+        self.wrap(DragSourcePrim::Operations(operations.iter().copied().collect()))
+    }
+
+    /// `f(operation)` when a drag of a draggable view of the view is over: what the drop did, in the window or
+    /// in another app, or `None` when it was cancelled or refused. After a `Move`, take the item away (a file
+    /// is already moved: the app that receives it moves it). Put it after `.draggable`.
+    pub fn on_drag_ended(self, f: impl FnMut(Option<DropOperation>) + 'static) -> Element {
+        self.wrap(DragSourcePrim::Ended(DragEndedFn(Rc::new(RefCell::new(f)))))
+    }
+
+    /// What a drop does on the drop destinations of the view: the operation asked with the keys held if it is
+    /// one of `operations` and the source allows it, or the first of them that the source allows. Without it,
+    /// a drop copies. The function of the destination reads it with
+    /// [`drop_operation()`](crate::views::drop_operation). Put it after `.drop_destination`.
+    pub fn drop_operations(self, operations: &[DropOperation]) -> Element {
+        let ours = operations.to_vec();
+        self.drop_operation(move |p| {
+            let fits = |o: &DropOperation| ours.contains(o) && p.offer.allowed.contains(*o);
+            p.offer
+                .requested
+                .filter(fits)
+                .or_else(|| ours.iter().copied().find(fits))
+        })
+    }
+
+    /// As [`drop_operations`](Self::drop_operations), chosen for each drag by `f(proposal)` (its items, the
+    /// location, what the source allows, what the keys ask for): a file manager moves on the same disk and
+    /// copies to another one. `None`, or an operation the source does not allow, refuses the drag there.
+    pub fn drop_operation(self, f: impl Fn(&DropProposal<'_>) -> Option<DropOperation> + 'static) -> Element {
+        self.wrap(DropOperationPrim(DropOperationFn(Rc::new(f))))
     }
 
     /// `f(items, location)` each time a drag that the drop destinations of the view take moves over them

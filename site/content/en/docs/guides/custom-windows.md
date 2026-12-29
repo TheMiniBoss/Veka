@@ -131,6 +131,7 @@ VekaElement *buttons = veka_window_controls();
 ```
 
 - On macOS, the pointer over a traffic light shows the symbols of all three. The green light goes full screen, and with ⌥ it shows "+" and zooms the window.
+- A view with `.windowControl("fullscreen")` puts the window in full screen and back, on both systems. On Windows, the window covers its whole screen, taskbar included, without a frame, and comes back where it was, maximized if it was. The Windows buttons have none for this: keep a visible way out in the view.
 - The lights turn gray when the window goes to the background. The green light stays gray if the window does not resize.
 - In Abstract Waves, the lights catch some light under the pointer, and the pressed light turns into the material of its color.
 - To show only some of the buttons: `WindowControlsOf(style, [WindowControl::Close])` in Rust, `WindowControls(minimize: false, zoom: .none)` in `.vk`.

@@ -656,6 +656,14 @@ typedef struct VekaApi {
     void (*live_image_show)(const struct VekaLiveImage *live, size_t texture);
     void (*live_image_free)(struct VekaLiveImage *live);
     void (*run_on_main_thread)(VekaMainThreadFn f, void *user);
+    struct VekaElement *(*drag_operations)(struct VekaElement *element, uint32_t operations);
+    struct VekaElement *(*on_drag_ended)(struct VekaElement *element, VekaDragEndedFn ended, void *user);
+    struct VekaElement *(*drop_operations)(struct VekaElement *element, const enum VekaDropOperation *operations, size_t count);
+    struct VekaElement *(*drop_operation_with)(struct VekaElement *element, VekaDropOperationFn choose, void *user);
+    enum VekaDropOperation (*drop_operation)(void);
+    int32_t (*host_external_drag_operation)(struct VekaHost *host, enum VekaExternalDragPhase phase, float x, float y, const struct VekaDragItem *items, size_t count, uint32_t allowed, enum VekaDropOperation requested);
+    uint32_t (*host_drag_operations)(struct VekaHost *host);
+    void (*host_drag_ended)(struct VekaHost *host, enum VekaDropOperation operation);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */
