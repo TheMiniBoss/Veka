@@ -31,9 +31,35 @@ jobs:
     # macOS runs on the project's own Mac (GitHub's macOS runners often never start). Fork PRs stay on
     # GitHub's runners: the repository is public.
     runs-on: ${{ matrix.os != 'macos-latest' && matrix.os || github.event.pull_request.head.repo.fork && matrix.os || fromJSON('["self-hosted","macOS","ARM64","veka-mac"]') }}
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
+      # The project's Mac runs one job at a time, so repeating on main what the PR already passed delays the
+      # disk image of the Release. Skipped only when the exact same contents (git tree) passed; anything else
+      # (main moved, PR merged before its tests ended or with failures, lookup error) runs the tests.
+      # Decided here, once the Mac is free: the tests of a PR merged early have ended by then.
+      - name: Same contents already tested on macOS?
+        id: tested
+        if: matrix.os == 'macos-latest' && runner.environment == 'self-hosted'
+        continue-on-error: true
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { proofName, alreadyTested } = require("./.github/scripts/tested_tree.js");
+            const { stdout } = await exec.getExecOutput("git", ["rev-parse", "HEAD^{tree}"]);
+            const name = proofName(stdout.trim());
+            core.setOutput("name", name);
+            if (context.eventName !== "push") return;
+            const { data } = await github.rest.actions.listArtifactsForRepo({ ...context.repo, name, per_page: 100 });
+            const proof = alreadyTested(data.artifacts, stdout.trim(), context.payload.repository.id);
+            if (!proof) return core.notice("These contents have not passed the macOS tests yet: running them.");
+            core.setOutput("skip", "true");
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${proof.workflow_run.id}`;
+            core.notice(`Same contents already passed the macOS tests: ${run}`);
       - name: Rust (version de rust-toolchain.toml)
+        if: steps.tested.outputs.skip != 'true'
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2
         # Not on the self-hosted Mac: it keeps its own ~/.cargo, which this action would prune.
@@ -44,14 +70,17 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: cargo fmt --all --check
       - name: Clippy
+        if: steps.tested.outputs.skip != 'true'
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: C plugin example (CMake), loaded by the plugins test
+        if: steps.tested.outputs.skip != 'true'
         shell: bash
         run: |
           cmake -S examples/plugin-c -B build/plugin-c
           cmake --build build/plugin-c --config Debug
           echo "VEKA_TEST_C_PLUGIN=${{ github.workspace }}/build/plugin-c/hello-c" >> "$GITHUB_ENV"
       - name: Tests
+        if: steps.tested.outputs.skip != 'true'
         env:
           # An empty user library: the tests must neither read nor change the one of the machine that runs
           # them (the Mac runner is also someone's computer).
@@ -63,12 +92,26 @@ jobs:
           cargo test -p veka --test mesure -- --ignored --nocapture
           cargo test -p veka --release --test mesure -- --ignored --nocapture
       - name: Exemple (sans fenêtre)
+        if: steps.tested.outputs.skip != 'true'
         run: cargo run --example compteur_sans_fenetre
       - name: Exemple C (CMake)
-        if: matrix.os != 'windows-latest'
+        if: matrix.os != 'windows-latest' && steps.tested.outputs.skip != 'true'
         run: |
           cmake -S examples/c -B build/c
           cmake --build build/c
+      # Last step: reached only when everything above passed.
+      - name: Record the tested contents
+        if: github.event_name == 'pull_request' && steps.tested.outputs.name != ''
+        continue-on-error: true
+        run: echo "$GITHUB_SHA" > "$RUNNER_TEMP/tested.txt"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request' && steps.tested.outputs.name != ''
+        continue-on-error: true
+        with:
+          name: ${{ steps.tested.outputs.name }}
+          path: ${{ runner.temp }}/tested.txt
+          retention-days: 14
+          overwrite: true
 
   examples-windows:
     # Separate from the tests so both run in parallel. Everything is built once, then each program is
@@ -158,6 +201,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Workflow scripts
+        run: node --test .github/scripts/test_tested_tree.js
       - run: cargo xtask check-core
       - name: veka.h à jour
         run: cargo xtask header --check
