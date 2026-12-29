@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.126.13: Steadier momentum
+## 0.126.12: Steadier momentum
 ### Changed
 - A flick on the trackpad keeps its speed when the app is busy: moves handled together no longer throw a list or a menu
   to its end.
