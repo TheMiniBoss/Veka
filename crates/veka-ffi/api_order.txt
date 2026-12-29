@@ -620,3 +620,8 @@ veka_on_option_click
 veka_control_size
 veka_transition_zoom
 veka_matched_transition_source
+veka_shell_window_default
+veka_app_add_shell_window
+veka_show_window
+veka_hide_window
+veka_set_window_frame

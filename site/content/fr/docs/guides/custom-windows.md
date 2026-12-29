@@ -135,6 +135,73 @@ VekaElement *boutons = veka_window_controls();
 - En Abstract Waves, les feux prennent un peu de lumière sous le pointeur, et le feu appuyé devient de la matière de sa couleur.
 - Pour n'afficher qu'une partie des boutons : `WindowControlsOf(style, [WindowControl::Close])` en Rust, `WindowControls(minimize: false, zoom: .none)` en `.vk`.
 
+## Faire un Dock ou une barre
+
+Un Dock reste devant les autres apps et ne prend jamais le clavier à celle que l'on utilise. Donnez un nom à la fenêtre : n'importe quelle action peut alors la déplacer, la cacher et la remontrer.
+
+```rust tab
+use veka::prelude::*;
+
+fn dock() -> impl View {
+    HStack![spacing: 8;
+        Button("Élargir", || set_window_frame("dock", Rect::new(200.0, 20.0, 600.0, 80.0))),
+        Button("Cacher", || hide_window("dock")),
+    ]
+    .padding(16)
+}
+
+fn main() {
+    let window = Window::new("Dock")
+        .id("dock")
+        .size(Size::new(400.0, 80.0))
+        .position(Point::new(200.0, 20.0))
+        .chrome(Chrome::transparent())
+        .level(WindowLevel::Floating)
+        .activates(false)
+        .in_task_switcher(false);
+    App::new().window_with(window, dock).run().unwrap();
+}
+```
+
+```vk tab
+view Accueil {
+    HStack(spacing: 8) {
+        Button("Montrer") { showWindow(id: "Dock") }
+        Button("Cacher") { hideWindow(id: "Dock") }
+        Button("Élargir") { setWindowFrame(id: "Dock", x: 200, y: 20, width: 600, height: 80) }
+    }
+}
+
+window Dock(width: 400, height: 80, x: 200, y: 20, chrome: .transparent,
+            level: .floating, activates: false, inTaskSwitcher: false) {
+    Text("Dock").padding(16)
+}
+```
+
+```c tab
+VekaWindowDesc desc = veka_window_desc_default("Dock");
+desc.width = 400;
+desc.height = 80;
+desc.chrome = VEKA_CHROME_CUSTOM;
+desc.transparent = true;
+VekaShellWindow shell = veka_shell_window_default();
+shell.level = VEKA_WINDOW_LEVEL_FLOATING;
+shell.activates = false;
+shell.in_task_switcher = false;
+veka_app_add_shell_window(app, "dock", &desc, &shell, NULL, dock, NULL);
+/* Plus tard, dans une action : */
+veka_set_window_frame("dock", 200, 20, 600, 80);
+veka_hide_window("dock");
+veka_show_window("dock");
+```
+
+- **Niveau** : `Floating` reste devant les fenêtres ordinaires, `Desktop` reste derrière toutes.
+- **`activates(false)`** : les clics marchent, mais on ne peut rien taper dans la fenêtre. Mettez un champ de recherche dans une fenêtre à part, qui prend le clavier.
+- **`in_task_switcher(false)`** : la fenêtre n'est ni dans la barre des tâches ni dans Alt+Tab. Sur macOS, elle n'est ni dans Mission Control ni dans le menu Fenêtre.
+- **`visible(false)`** : la fenêtre s'ouvre cachée, prête à être montrée.
+- Une fenêtre cachée garde les états de ses vues, et l'app continue de tourner. Prévoyez un autre moyen de la faire revenir.
+- Les positions sont en points, depuis le coin en haut à gauche de l'écran principal. macOS garde une fenêtre sous sa barre des menus.
+
 Le **chrome** désigne la décoration de la fenêtre, y compris son titre et ses boutons. Les exemples natifs du dépôt se lancent avec `cargo run --example fenetre_perso` ou `cargo run --example vk -- fenetres` sur Windows et macOS.
 
 Pour déplacer une donnée à l'intérieur d'une fenêtre, [ajoutez un glisser-déposer](@/docs/guides/drag-and-drop.md).

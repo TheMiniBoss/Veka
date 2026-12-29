@@ -18,7 +18,7 @@ use veka_platform::{
     Appearance, Chrome, Color, ColorScheme, DragData, Ime, Instant, Key, Modifiers, MouseButton, Platform,
     PlatformApp, PlatformContext, PlatformError, PlatformEvent, PlatformWindow, Point, Rect, RegionKind,
     Result, ScrollPhase, Size, SystemBackdrop, Vector, WindowAction, WindowControl, WindowDesc, WindowId,
-    WindowInfo, WindowRegion,
+    WindowInfo, WindowLevel, WindowRegion,
 };
 use windows::Win32::Foundation::{
     ERROR_CLASS_ALREADY_EXISTS, GetLastError, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
@@ -53,21 +53,23 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CREATESTRUCTW, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow,
     DispatchMessageW, GWL_EXSTYLE, GWL_STYLE, GetClientRect, GetMessageW, GetWindowLongW, GetWindowRect,
     HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCAPTION, HTCLIENT, HTLEFT, HTMAXBUTTON, HTNOWHERE, HTRIGHT,
-    HTTOP, HTTOPLEFT, HTTOPRIGHT, IDC_ARROW, IsIconic, IsZoomed, LoadCursorW, LoadIconW, MINMAXINFO, MSG,
-    NCCALCSIZE_PARAMS, PostMessageW, PostQuitMessage, PostThreadMessageW, RegisterClassExW, SIZE_MAXIMIZED,
-    SIZE_MINIMIZED, SM_CXFRAME, SM_CXPADDEDBORDER, SM_CYFRAME, SPI_GETCLIENTAREAANIMATION,
-    SPI_GETHIGHCONTRAST, SPI_GETWHEELSCROLLCHARS, SPI_GETWHEELSCROLLLINES, SW_MAXIMIZE, SW_MINIMIZE,
-    SW_RESTORE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+    HTTOP, HTTOPLEFT, HTTOPRIGHT, HWND_BOTTOM, HWND_TOP, IDC_ARROW, IsIconic, IsWindowVisible, IsZoomed,
+    LoadCursorW, LoadIconW, MA_NOACTIVATE, MINMAXINFO, MSG, NCCALCSIZE_PARAMS, PostMessageW, PostQuitMessage,
+    PostThreadMessageW, RegisterClassExW, SIZE_MAXIMIZED, SIZE_MINIMIZED, SM_CXFRAME, SM_CXPADDEDBORDER,
+    SM_CYFRAME, SPI_GETCLIENTAREAANIMATION, SPI_GETHIGHCONTRAST, SPI_GETWHEELSCROLLCHARS,
+    SPI_GETWHEELSCROLLLINES, SW_HIDE, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOW, SW_SHOWNA,
+    SW_SHOWNOACTIVATE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
     SYSTEM_PARAMETERS_INFO_ACTION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetForegroundWindow, SetWindowPos,
     SetWindowTextW, ShowWindow, SystemParametersInfoW, TranslateMessage, WA_INACTIVE, WINDOW_EX_STYLE,
-    WINDOW_STYLE, WM_ACTIVATE, WM_APP, WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_DPICHANGED,
-    WM_DWMCOLORIZATIONCOLORCHANGED, WM_ERASEBKGND, WM_GETMINMAXINFO, WM_GETOBJECT, WM_IME_COMPOSITION,
-    WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS,
-    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL,
-    WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP,
-    WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WM_PAINT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETFOCUS, WM_SETTINGCHANGE,
-    WM_SIZE, WM_SYSKEYDOWN, WM_SYSKEYUP, WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP, WS_MAXIMIZEBOX,
-    WS_OVERLAPPEDWINDOW, WS_THICKFRAME,
+    WINDOW_STYLE, WINDOWPOS, WM_ACTIVATE, WM_APP, WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_DESTROY,
+    WM_DPICHANGED, WM_DWMCOLORIZATIONCOLORCHANGED, WM_ERASEBKGND, WM_GETMINMAXINFO, WM_GETOBJECT,
+    WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_KEYDOWN,
+    WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE,
+    WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCHITTEST,
+    WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WM_PAINT,
+    WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETFOCUS, WM_SETTINGCHANGE, WM_SIZE, WM_SYSKEYDOWN, WM_SYSKEYUP,
+    WM_WINDOWPOSCHANGING, WNDCLASSEXW, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP,
+    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_MAXIMIZEBOX, WS_OVERLAPPEDWINDOW, WS_THICKFRAME,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -118,6 +120,9 @@ struct WinData {
     /// The styles it was made with, to turn a content frame into a window frame.
     style: WINDOW_STYLE,
     ex_style: WINDOW_EX_STYLE,
+    level: WindowLevel,
+    /// `WindowDesc::activates`.
+    activates: bool,
     /// Screen readers: the window's UI Automation provider (AccessKit).
     access: RefCell<Option<accesskit_windows::Adapter>>,
 }
@@ -264,6 +269,22 @@ impl PlatformWindow for Win32Window {
         }
     }
 
+    fn set_visible(&self, visible: bool) {
+        if visible {
+            self.perform(WindowAction::Activate);
+        } else {
+            // SAFETY : HWND valide (voir `window_handle`).
+            unsafe {
+                let _ = ShowWindow(self.hwnd(), SW_HIDE);
+            }
+        }
+    }
+
+    fn is_visible(&self) -> bool {
+        // SAFETY : HWND valide (voir `window_handle`).
+        unsafe { IsWindowVisible(self.hwnd()) }.as_bool()
+    }
+
     fn info(&self) -> WindowInfo {
         self.data.info.get()
     }
@@ -302,13 +323,34 @@ impl PlatformWindow for Win32Window {
                 // Plein écran : pas encore sur Windows.
                 WindowAction::ToggleFullscreen => {}
                 WindowAction::Activate => {
+                    let activates = self.data.activates;
                     if IsIconic(hwnd).as_bool() {
-                        let _ = ShowWindow(hwnd, SW_RESTORE);
+                        let _ = ShowWindow(hwnd, if activates { SW_RESTORE } else { SW_SHOWNOACTIVATE });
                     }
-                    let _ = SetForegroundWindow(hwnd);
+                    if !IsWindowVisible(hwnd).as_bool() {
+                        show(hwnd, activates);
+                    }
+                    if activates {
+                        let _ = SetForegroundWindow(hwnd);
+                    } else {
+                        // In front of the windows of its level (`WM_WINDOWPOSCHANGING` keeps the desktop's).
+                        let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+                        let _ = SetWindowPos(hwnd, Some(HWND_TOP), 0, 0, 0, 0, flags);
+                    }
                 }
             }
         }
+    }
+}
+
+/// Shows a hidden window, as large as it was, with the keyboard or without taking it (`SW_SHOWNA`).
+///
+/// # Safety
+/// `hwnd` must be a valid window.
+unsafe fn show(hwnd: HWND, activates: bool) {
+    // SAFETY : HWND valide (contrat).
+    unsafe {
+        let _ = ShowWindow(hwnd, if activates { SW_SHOW } else { SW_SHOWNA });
     }
 }
 
@@ -339,11 +381,23 @@ impl PlatformContext for Ctx {
             WS_OVERLAPPEDWINDOW & !(WS_THICKFRAME | WS_MAXIMIZEBOX)
         };
         // Fenêtre transparente : pas de surface GDI, le contenu vient de DirectComposition (wgpu).
-        let ex_style = if desc.is_transparent() {
+        let mut ex_style = if desc.is_transparent() {
             WS_EX_NOREDIRECTIONBITMAP
         } else {
             WINDOW_EX_STYLE(0)
         };
+        if desc.level == WindowLevel::Floating {
+            ex_style |= WS_EX_TOPMOST;
+        }
+        if !desc.activates {
+            ex_style |= WS_EX_NOACTIVATE;
+        }
+        // `WS_EX_NOACTIVATE` alone takes the window off the taskbar.
+        if !desc.in_task_switcher {
+            ex_style |= WS_EX_TOOLWINDOW;
+        } else if !desc.activates {
+            ex_style |= WS_EX_APPWINDOW;
+        }
         // SAFETY : appel sans pointeur.
         let dpi = unsafe { GetDpiForSystem() };
         let data = Rc::new(WinData {
@@ -371,6 +425,8 @@ impl PlatformContext for Ctx {
             nc_tracking: Cell::new(false),
             style,
             ex_style,
+            level: desc.level,
+            activates: desc.activates,
             access: RefCell::new(None),
         });
         let (w, h) = outer_size(desc.size, style, ex_style, dpi, custom);
@@ -435,7 +491,13 @@ impl PlatformContext for Ctx {
                 data.pixels
                     .set(((rect.right - rect.left) as u32, (rect.bottom - rect.top) as u32));
             }
-            let _ = ShowWindow(hwnd, SW_SHOW);
+            if desc.level == WindowLevel::Desktop {
+                let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+                let _ = SetWindowPos(hwnd, Some(HWND_BOTTOM), 0, 0, 0, 0, flags);
+            }
+            if desc.visible {
+                show(hwnd, desc.activates);
+            }
             // The swap chain covers it with the first frame.
             if let Some(c) = desc.first_color {
                 let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u32;
@@ -1156,6 +1218,15 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                     info.ptMinTrackSize.y = h;
                 }
                 return LRESULT(0);
+            }
+            // A click works without the window taking the keyboard.
+            WM_MOUSEACTIVATE if !data.activates => return LRESULT(MA_NOACTIVATE as isize),
+            // Whatever brings a window of the desktop to the front (a click, the system) leaves it behind.
+            WM_WINDOWPOSCHANGING if data.level == WindowLevel::Desktop => {
+                let pos = &mut *(lparam.0 as *mut WINDOWPOS);
+                pos.hwndInsertAfter = HWND_BOTTOM;
+                pos.flags &= !SWP_NOZORDER;
+                return DefWindowProcW(hwnd, msg, wparam, lparam);
             }
             WM_ACTIVATE => {
                 let active = (wparam.0 & 0xffff) as u32 != WA_INACTIVE;

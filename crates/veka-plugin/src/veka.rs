@@ -172,6 +172,33 @@ pub enum VekaSystemBackdrop {
     MicaAlt,
     Acrylic,
 }
+#[doc = " Where a window stands among the windows of every app."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaWindowLevel {
+    #[doc = " Among the other windows: the one used last is in front."]
+    Normal,
+    #[doc = " In front of the ordinary windows of every app: a dock, a bar, a palette."]
+    Floating,
+    #[doc = " Behind the windows of every app, over the desktop."]
+    Desktop,
+}
+#[doc = " What makes a window a dock or a bar, next to its [`VekaWindowDesc`]."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaShellWindow {
+    pub level: VekaWindowLevel,
+    #[doc = " `false`: a click works in the window without taking the keyboard from the app in use."]
+    pub activates: bool,
+    #[doc = " `false`: not in the taskbar nor in Alt+Tab."]
+    pub in_task_switcher: bool,
+    #[doc = " `false`: it opens hidden, until `veka_show_window`."]
+    pub visible: bool,
+    #[doc = " `true`: the content's top-left corner goes to `x`, `y`, in points from the main screen's."]
+    pub has_position: bool,
+    pub x: f32,
+    pub y: f32,
+}
 #[doc = " Whether the app shows in the Dock (macOS)."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -4542,4 +4569,29 @@ pub struct VekaApi {
     #[doc = " it enters, and goes back into it when it leaves."]
     pub matched_transition_source:
         unsafe extern "C" fn(element: *mut VekaElement, id: *const c_char) -> *mut VekaElement,
+    #[doc = " An ordinary window: `VEKA_WINDOW_LEVEL_NORMAL`, takes the keyboard, in the task switcher, visible, where"]
+    #[doc = " the system puts it."]
+    pub shell_window_default: unsafe extern "C" fn() -> VekaShellWindow,
+    #[doc = " Adds a window opened at launch, as `veka_app_add_window_ex`, with a name and the settings of a dock or a"]
+    #[doc = " bar. `veka_set_window_frame`, `veka_hide_window`, `veka_show_window` and `veka_open_window` know it by"]
+    #[doc = " `id`. Returns 0, or -1 on error."]
+    pub app_add_shell_window: unsafe extern "C" fn(
+        app: *mut VekaApp,
+        id: *const c_char,
+        desc: *const VekaWindowDesc,
+        shell: *const VekaShellWindow,
+        setup: VekaSetupFn,
+        body: VekaBodyFn,
+        user: *mut c_void,
+    ) -> i32,
+    #[doc = " Shows the window named `id` again after `veka_hide_window`, or opens it. Call it in an action. Returns 0,"]
+    #[doc = " or -1 on error."]
+    pub show_window: unsafe extern "C" fn(id: *const c_char) -> i32,
+    #[doc = " Hides the window named `id` without closing it: its views keep their states. Call it in an action."]
+    #[doc = " Returns 0, or -1 on error."]
+    pub hide_window: unsafe extern "C" fn(id: *const c_char) -> i32,
+    #[doc = " Moves and sizes the content of the open window named `id`, in points from the main screen's top-left"]
+    #[doc = " corner. Call it in an action. Returns 0, or -1 on error."]
+    pub set_window_frame:
+        unsafe extern "C" fn(id: *const c_char, x: f32, y: f32, width: f32, height: f32) -> i32,
 }

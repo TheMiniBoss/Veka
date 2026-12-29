@@ -3,7 +3,7 @@
 use std::ffi::{c_char, c_void};
 
 use veka_app::App;
-use veka_platform::{Chrome, Size, SystemBackdrop, WindowDesc};
+use veka_platform::{Chrome, Size, SystemBackdrop, WindowDesc, WindowLevel};
 use veka_ui::Element;
 use veka_ui::schema::Params;
 
@@ -268,6 +268,134 @@ pub unsafe extern "C" fn veka_app_settings(
         // SAFETY: the API's contract.
         let app = unsafe { &mut *app };
         app.app = std::mem::take(&mut app.app).settings(window_view(setup, body, user));
+        Ok(0)
+    })
+}
+
+/// Where a window stands among the windows of every app.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaWindowLevel {
+    /// Among the other windows: the one used last is in front.
+    Normal,
+    /// In front of the ordinary windows of every app: a dock, a bar, a palette.
+    Floating,
+    /// Behind the windows of every app, over the desktop.
+    Desktop,
+}
+
+/// What makes a window a dock or a bar, next to its [`VekaWindowDesc`].
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaShellWindow {
+    pub level: VekaWindowLevel,
+    /// `false`: a click works in the window without taking the keyboard from the app in use.
+    pub activates: bool,
+    /// `false`: not in the taskbar nor in Alt+Tab.
+    pub in_task_switcher: bool,
+    /// `false`: it opens hidden, until `veka_show_window`.
+    pub visible: bool,
+    /// `true`: the content's top-left corner goes to `x`, `y`, in points from the main screen's.
+    pub has_position: bool,
+    pub x: f32,
+    pub y: f32,
+}
+
+/// An ordinary window: `VEKA_WINDOW_LEVEL_NORMAL`, takes the keyboard, in the task switcher, visible, where
+/// the system puts it.
+#[unsafe(no_mangle)]
+pub extern "C" fn veka_shell_window_default() -> VekaShellWindow {
+    VekaShellWindow {
+        level: VekaWindowLevel::Normal,
+        activates: true,
+        in_task_switcher: true,
+        visible: true,
+        has_position: false,
+        x: 0.0,
+        y: 0.0,
+    }
+}
+
+/// Adds a window opened at launch, as `veka_app_add_window_ex`, with a name and the settings of a dock or a
+/// bar. `veka_set_window_frame`, `veka_hide_window`, `veka_show_window` and `veka_open_window` know it by
+/// `id`. Returns 0, or -1 on error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_app_add_shell_window(
+    app: *mut VekaApp,
+    id: *const c_char,
+    desc: *const VekaWindowDesc,
+    shell: *const VekaShellWindow,
+    setup: VekaSetupFn,
+    body: VekaBodyFn,
+    user: *mut c_void,
+) -> i32 {
+    guard(-1, || {
+        if app.is_null() || desc.is_null() || shell.is_null() {
+            return Err("application ou réglages NULL".into());
+        }
+        if body.is_none() {
+            return Err("veka_app_add_shell_window : body NULL".into());
+        }
+        // SAFETY : contrat de l'API.
+        let id = unsafe { string(id, "nom de la fenêtre") }?;
+        // SAFETY : contrat de l'API.
+        let (app, d, s) = unsafe { (&mut *app, *desc, *shell) };
+        let mut desc = unsafe { window_desc(&d) }?
+            .id(id)
+            .level(match s.level {
+                VekaWindowLevel::Normal => WindowLevel::Normal,
+                VekaWindowLevel::Floating => WindowLevel::Floating,
+                VekaWindowLevel::Desktop => WindowLevel::Desktop,
+            })
+            .activates(s.activates)
+            .in_task_switcher(s.in_task_switcher)
+            .visible(s.visible);
+        if s.has_position {
+            desc = desc.position(veka_ui::Point::new(s.x, s.y));
+        }
+        app.app = std::mem::take(&mut app.app).window_with(desc, window_view(setup, body, user));
+        Ok(0)
+    })
+}
+
+/// Shows the window named `id` again after `veka_hide_window`, or opens it. Call it in an action. Returns 0,
+/// or -1 on error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_show_window(id: *const c_char) -> i32 {
+    guard(-1, || {
+        // SAFETY : contrat de l'API.
+        let id = unsafe { string(id, "nom de la fenêtre") }?;
+        veka_ui::window::show_window(id);
+        Ok(0)
+    })
+}
+
+/// Hides the window named `id` without closing it: its views keep their states. Call it in an action.
+/// Returns 0, or -1 on error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_hide_window(id: *const c_char) -> i32 {
+    guard(-1, || {
+        // SAFETY : contrat de l'API.
+        let id = unsafe { string(id, "nom de la fenêtre") }?;
+        veka_ui::window::hide_window(id);
+        Ok(0)
+    })
+}
+
+/// Moves and sizes the content of the open window named `id`, in points from the main screen's top-left
+/// corner. Call it in an action. Returns 0, or -1 on error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_set_window_frame(
+    id: *const c_char,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+) -> i32 {
+    guard(-1, || {
+        // SAFETY : contrat de l'API.
+        let id = unsafe { string(id, "nom de la fenêtre") }?;
+        veka_ui::window::set_window_frame(id, veka_ui::Rect::new(x, y, width, height));
         Ok(0)
     })
 }

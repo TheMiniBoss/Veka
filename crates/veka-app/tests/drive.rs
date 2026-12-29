@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
-use veka_app::{App, Size, Window};
+use veka_app::{App, Chrome, Size, Window, WindowLevel};
+use veka_ui::prelude::{Button, State, VStack, View};
+use veka_ui::{Rect, window};
 
 const APP: &str = r#"
 view Main {
@@ -56,6 +58,9 @@ fn driven_app() {
     if std::env::var_os("VEKA_DRIVE").is_none() {
         return;
     }
+    if std::env::var_os("VEKA_TEST_DOCK").is_some() {
+        return dock_app();
+    }
     let mut app = App::new().hot_reload(false);
     let window = Window::new("Driven")
         .size(Size::new(480.0, 480.0))
@@ -63,6 +68,44 @@ fn driven_app() {
     let program = app.window_vk_source(window, APP, "Main");
     assert!(program.errors().is_empty(), "{:?}", program.errors());
     app.run().unwrap();
+}
+
+/// A window with its commands, and a dock moved, hidden and shown by its name.
+fn dock_app() {
+    fn main_view() -> impl View {
+        VStack![
+            Button("Move", || window::set_window_frame(
+                "dock",
+                Rect::new(40.0, 60.0, 500.0, 90.0)
+            )),
+            Button("Hide", || window::hide_window("dock")),
+            Button("Show", || window::show_window("dock")),
+            Button("Close", || window::dismiss_window_id("dock")),
+        ]
+        // Asked while a frame is built, without any input.
+        .on_appear(|| window::set_window_frame("dock", Rect::new(25.0, 30.0, 400.0, 80.0)))
+    }
+    fn dock_view() -> impl View {
+        let count = State::new(0);
+        Button(format!("Clicked {}", count.get()), move || {
+            count.update(|c| *c += 1)
+        })
+    }
+    let main = Window::new("Main").size(Size::new(300.0, 300.0));
+    let dock = Window::new("Dock")
+        .id("dock")
+        .size(Size::new(400.0, 80.0))
+        .chrome(Chrome::custom())
+        .position(veka_ui::Point::new(20.0, 30.0))
+        .level(WindowLevel::Floating)
+        .activates(false)
+        .in_task_switcher(false)
+        .visible(false);
+    App::new()
+        .window_with(main, main_view)
+        .window_with(dock, dock_view)
+        .run()
+        .unwrap();
 }
 
 struct Driven {
@@ -73,12 +116,17 @@ struct Driven {
 
 impl Driven {
     fn start(name: &str) -> Self {
+        Self::start_with(name, &[])
+    }
+
+    fn start_with(name: &str, env: &[(&str, &str)]) -> Self {
         let folder = std::env::temp_dir().join(format!("veka-drive-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         let app = Command::new(std::env::current_exe().unwrap())
             .args(["driven_app", "--exact", "--nocapture"])
             .env("VEKA_DRIVE", &folder)
+            .envs(env.iter().copied())
             .spawn()
             .unwrap();
         Driven { app, folder, sent: 0 }
@@ -214,6 +262,48 @@ fn an_app_is_tested_by_commands() {
 
     app.done(&["quit"]);
     app.ends();
+}
+
+/// A named window opened at launch is moved, hidden, shown, closed and opened again from another one.
+#[test]
+fn a_dock_is_driven_by_its_name() {
+    if cfg!(target_os = "linux") && veka_render_wgpu::Gpu::headless().is_err() {
+        eprintln!("no GPU here, not even a software one: skipped");
+        return;
+    }
+    let mut app = Driven::start_with("dock", &[("VEKA_TEST_DOCK", "1")]);
+    let line = |app: &mut Driven| {
+        let windows = app.done(&["windows"]);
+        windows.lines().find(|l| l.contains("“Dock”")).map(str::to_string)
+    };
+    let id_of = |line: &str| line.split(' ').next().unwrap().to_string();
+    let main = id_of(&app.done(&["windows"]));
+    app.done(&["--window", &main, "settle"]);
+    let dock = line(&mut app).unwrap();
+    assert!(dock.contains("400×80") && dock.contains("at 25,30"), "{dock}");
+    assert!(dock.ends_with(", hidden"), "{dock}");
+    let id = id_of(&dock);
+
+    app.done(&["--window", &main, "click", "Show"]);
+    assert!(!line(&mut app).unwrap().contains("hidden"));
+    app.done(&["--window", &id, "click", "Clicked 0"]);
+
+    app.done(&["--window", &main, "click", "Move"]);
+    let moved = line(&mut app).unwrap();
+    assert!(moved.contains("500×90") && moved.contains("at 40,60"), "{moved}");
+
+    // Hidden, then shown: the same window, with the states of its views.
+    app.done(&["--window", &main, "click", "Hide"]);
+    assert!(line(&mut app).unwrap().ends_with(", hidden"));
+    app.done(&["--window", &main, "click", "Show"]);
+    assert_eq!(id_of(&line(&mut app).unwrap()), id);
+    assert!(app.done(&["--window", &id, "tree"]).contains("Clicked 1"));
+
+    // Closed, it opens again by its name, visible.
+    app.done(&["--window", &main, "click", "Close"]);
+    assert_eq!(line(&mut app), None);
+    app.done(&["--window", &main, "click", "Show"]);
+    assert!(!line(&mut app).unwrap().contains("hidden"));
 }
 
 /// `dismissWindow()` from `.onChange` closes the window by itself, without waiting for the pointer to move.

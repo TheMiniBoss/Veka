@@ -135,6 +135,73 @@ VekaElement *buttons = veka_window_controls();
 - In Abstract Waves, the lights catch some light under the pointer, and the pressed light turns into the material of its color.
 - To show only some of the buttons: `WindowControlsOf(style, [WindowControl::Close])` in Rust, `WindowControls(minimize: false, zoom: .none)` in `.vk`.
 
+## Make a dock or a bar
+
+A dock stays in front of the other apps and never takes the keyboard from the one in use. Give the window a name, and any action can move it, hide it and show it again.
+
+```rust tab
+use veka::prelude::*;
+
+fn dock() -> impl View {
+    HStack![spacing: 8;
+        Button("Widen", || set_window_frame("dock", Rect::new(200.0, 20.0, 600.0, 80.0))),
+        Button("Hide", || hide_window("dock")),
+    ]
+    .padding(16)
+}
+
+fn main() {
+    let window = Window::new("Dock")
+        .id("dock")
+        .size(Size::new(400.0, 80.0))
+        .position(Point::new(200.0, 20.0))
+        .chrome(Chrome::transparent())
+        .level(WindowLevel::Floating)
+        .activates(false)
+        .in_task_switcher(false);
+    App::new().window_with(window, dock).run().unwrap();
+}
+```
+
+```vk tab
+view Home {
+    HStack(spacing: 8) {
+        Button("Show") { showWindow(id: "Dock") }
+        Button("Hide") { hideWindow(id: "Dock") }
+        Button("Widen") { setWindowFrame(id: "Dock", x: 200, y: 20, width: 600, height: 80) }
+    }
+}
+
+window Dock(width: 400, height: 80, x: 200, y: 20, chrome: .transparent,
+            level: .floating, activates: false, inTaskSwitcher: false) {
+    Text("Dock").padding(16)
+}
+```
+
+```c tab
+VekaWindowDesc desc = veka_window_desc_default("Dock");
+desc.width = 400;
+desc.height = 80;
+desc.chrome = VEKA_CHROME_CUSTOM;
+desc.transparent = true;
+VekaShellWindow shell = veka_shell_window_default();
+shell.level = VEKA_WINDOW_LEVEL_FLOATING;
+shell.activates = false;
+shell.in_task_switcher = false;
+veka_app_add_shell_window(app, "dock", &desc, &shell, NULL, dock, NULL);
+/* Later, in an action: */
+veka_set_window_frame("dock", 200, 20, 600, 80);
+veka_hide_window("dock");
+veka_show_window("dock");
+```
+
+- **Level**: `Floating` stays in front of ordinary windows, `Desktop` stays behind them all.
+- **`activates(false)`**: clicks work, but nothing can be typed in the window. Put a search field in a window of its own that takes the keyboard.
+- **`in_task_switcher(false)`**: the window is not in the taskbar nor in Alt+Tab. On macOS, it is not in Mission Control nor in the Window menu.
+- **`visible(false)`**: the window opens hidden, ready to be shown.
+- A hidden window keeps the states of its views, and the app keeps running. Give another way to bring it back.
+- Positions are in points, from the top-left corner of the main screen. macOS keeps a window below its menu bar.
+
 The **chrome** is the decoration of the window, including its title and buttons. The repository's native examples run with `cargo run --example fenetre_perso` or `cargo run --example vk -- fenetres` on Windows and macOS.
 
 To move data inside a window, [add drag and drop](@/docs/guides/drag-and-drop.md).

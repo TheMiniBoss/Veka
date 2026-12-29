@@ -13,7 +13,7 @@ use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 pub use veka_foundation::menu;
 pub use veka_foundation::{
     Color, ColorScheme, Instant, Key, Modifiers, Notification, NotificationAction, NotificationResponse,
-    Point, Rect, RegionKind, ScrollPhase, Size, Vector, WindowAction, WindowControl, WindowInfo,
+    Point, Rect, RegionKind, ScrollPhase, Size, Vector, WindowAction, WindowControl, WindowInfo, WindowLevel,
     WindowRegion,
 };
 
@@ -191,6 +191,9 @@ pub enum SystemBackdrop {
 /// Ce qu'il faut pour créer une fenêtre.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowDesc {
+    /// The name `open_window`, `show_window`, `hide_window` and `set_window_frame` know it by. `None`: a
+    /// window opened at launch has none, one of `App::window_group` has the name it was declared with.
+    pub id: Option<String>,
     pub title: String,
     /// Taille du contenu, en points.
     pub size: Size,
@@ -215,11 +218,22 @@ pub struct WindowDesc {
     /// The color of the window until its first frame, for an app that opens on an animation of its own
     /// color. `None`: the system's. With « reduce motion », the animation does not play: Veka ignores it.
     pub first_color: Option<Color>,
+    /// Where it stands among the windows of every app.
+    pub level: WindowLevel,
+    /// `false`: a click works in the window without taking the keyboard from the app in use, and showing
+    /// it does not either (a dock, a bar). Nothing can be typed in it.
+    pub activates: bool,
+    /// `false`: not in the taskbar nor in Alt+Tab (Windows), nor in Mission Control, the window cycle and
+    /// the Window menu (macOS).
+    pub in_task_switcher: bool,
+    /// `false`: it opens hidden, until `show_window`.
+    pub visible: bool,
 }
 
 impl WindowDesc {
     pub fn new(title: impl Into<String>) -> Self {
         Self {
+            id: None,
             title: title.into(),
             size: Size::new(480.0, 320.0),
             min_size: None,
@@ -231,7 +245,36 @@ impl WindowDesc {
             owner: None,
             window_buttons: None,
             first_color: None,
+            level: WindowLevel::Normal,
+            activates: true,
+            in_task_switcher: true,
+            visible: true,
         }
+    }
+
+    pub fn id(mut self, id: impl Into<String>) -> Self {
+        self.id = Some(id.into());
+        self
+    }
+
+    pub fn level(mut self, level: WindowLevel) -> Self {
+        self.level = level;
+        self
+    }
+
+    pub fn activates(mut self, activates: bool) -> Self {
+        self.activates = activates;
+        self
+    }
+
+    pub fn in_task_switcher(mut self, shown: bool) -> Self {
+        self.in_task_switcher = shown;
+        self
+    }
+
+    pub fn visible(mut self, visible: bool) -> Self {
+        self.visible = visible;
+        self
     }
 
     pub fn first_color(mut self, color: Color) -> Self {
@@ -523,6 +566,14 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     /// Moves and sizes the content to `frame`, in points on the screen (see [`WindowDesc::position`]).
     fn set_frame(&self, frame: Rect) {
         let _ = frame;
+    }
+    /// Shows the window, in front of those of its level (and gives it the keyboard, unless it was made
+    /// with [`WindowDesc::activates`] off), or hides it without closing it.
+    fn set_visible(&self, visible: bool) {
+        let _ = visible;
+    }
+    fn is_visible(&self) -> bool {
+        true
     }
     /// L'état actuel (agrandie, plein écran, active).
     fn info(&self) -> WindowInfo;

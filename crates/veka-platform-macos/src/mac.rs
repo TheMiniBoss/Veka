@@ -20,11 +20,12 @@ use objc2_app_kit::{
     NSApplicationActivationPolicy, NSApplicationDelegate, NSApplicationTerminateReply, NSBackingStoreType,
     NSColor, NSColorSpace, NSDragOperation, NSDraggingContext, NSDraggingDestination, NSDraggingInfo,
     NSDraggingItem, NSDraggingSession, NSDraggingSource, NSEvent, NSEventModifierFlags, NSEventPhase,
-    NSEventType, NSMenu, NSMenuItem, NSPasteboard, NSPasteboardTypeFileURL, NSPasteboardTypeRTF,
-    NSPasteboardTypeString, NSPasteboardWriting, NSResponder, NSRunningApplication, NSScreen,
-    NSSystemColorsDidChangeNotification, NSTextInputClient, NSTrackingArea, NSTrackingAreaOptions, NSView,
-    NSWindow, NSWindowButton, NSWindowDelegate, NSWindowStyleMask, NSWindowTabbingMode,
-    NSWindowTitleVisibility, NSWorkspace, NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
+    NSEventType, NSFloatingWindowLevel, NSMenu, NSMenuItem, NSNormalWindowLevel, NSPanel, NSPasteboard,
+    NSPasteboardTypeFileURL, NSPasteboardTypeRTF, NSPasteboardTypeString, NSPasteboardWriting, NSResponder,
+    NSRunningApplication, NSScreen, NSSystemColorsDidChangeNotification, NSTextInputClient, NSTrackingArea,
+    NSTrackingAreaOptions, NSView, NSWindow, NSWindowButton, NSWindowCollectionBehavior, NSWindowDelegate,
+    NSWindowStyleMask, NSWindowTabbingMode, NSWindowTitleVisibility, NSWorkspace,
+    NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
 };
 use objc2_foundation::{
     NSArray, NSAttributedString, NSAttributedStringKey, NSData, NSNotFound, NSNotification,
@@ -38,7 +39,8 @@ use raw_window_handle::{
 use veka_platform::{
     Appearance, Chrome, Color, ColorScheme, DragData, Ime, Instant, Key, Modifiers, MouseButton, Platform,
     PlatformApp, PlatformContext, PlatformError, PlatformEvent, PlatformWindow, Point, Rect, RegionKind,
-    Result, ScrollPhase, Size, Vector, WindowAction, WindowDesc, WindowId, WindowInfo, WindowRegion,
+    Result, ScrollPhase, Size, Vector, WindowAction, WindowDesc, WindowId, WindowInfo, WindowLevel,
+    WindowRegion,
 };
 
 /// Une ligne de molette, en points.
@@ -75,6 +77,8 @@ struct WinData {
     ime_area: Cell<Option<Rect>>,
     /// VoiceOver (AccessKit).
     access: crate::access::Access,
+    /// `WindowDesc::activates`.
+    activates: bool,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -578,6 +582,12 @@ fn other_button(event: &NSEvent) -> MouseButton {
 
 impl VekaView {
     fn new(mtm: MainThreadMarker, data: Rc<WinData>, frame: NSRect) -> Retained<Self> {
+        // A dock is never the key window: it follows the pointer whatever app is in front.
+        let active = if data.activates {
+            NSTrackingAreaOptions::ActiveInKeyWindow
+        } else {
+            NSTrackingAreaOptions::ActiveAlways
+        };
         let this = Self::alloc(mtm).set_ivars(ViewIvars {
             data,
             link: RefCell::new(None),
@@ -591,7 +601,7 @@ impl VekaView {
         // Survol et sortie, sur toute la vue quelle que soit sa taille.
         let options = NSTrackingAreaOptions::MouseEnteredAndExited
             | NSTrackingAreaOptions::MouseMoved
-            | NSTrackingAreaOptions::ActiveInKeyWindow
+            | active
             | NSTrackingAreaOptions::InVisibleRect;
         // SAFETY : la vue possède la zone de suivi et vit plus longtemps qu'elle.
         let area = unsafe {
@@ -953,6 +963,45 @@ struct DelegateIvars {
 }
 
 define_class!(
+    // SAFETY: NSPanel may be subclassed, and only what it answers changes; no `Drop`.
+    /// The window of `WindowDesc::activates(false)`. `becomesKeyOnlyIfNeeded` is not enough: a view that
+    /// takes keys, as Veka's, makes the panel the key window at the first click.
+    #[unsafe(super(NSPanel, NSWindow, NSResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "VekaPanel"]
+    #[derive(Debug)]
+    struct VekaPanel;
+
+    impl VekaPanel {
+        #[unsafe(method(canBecomeKeyWindow))]
+        fn can_become_key_window(&self) -> bool {
+            false
+        }
+
+        #[unsafe(method(canBecomeMainWindow))]
+        fn can_become_main_window(&self) -> bool {
+            false
+        }
+    }
+);
+
+impl VekaPanel {
+    fn new(mtm: MainThreadMarker, rect: NSRect, style: NSWindowStyleMask) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(());
+        // SAFETY: the designated initializer of NSWindow, on the main thread.
+        unsafe {
+            msg_send![
+                super(this),
+                initWithContentRect: rect,
+                styleMask: style | NSWindowStyleMask::NonactivatingPanel,
+                backing: NSBackingStoreType::Buffered,
+                defer: false,
+            ]
+        }
+    }
+}
+
+define_class!(
     // SAFETY : NSObject n'a pas d'exigence pour être sous-classé ; pas de `Drop`.
     #[unsafe(super(NSObject))]
     #[thread_kind = MainThreadOnly]
@@ -1148,6 +1197,7 @@ define_class!(
             NSApplication::sharedApplication(mtm).activate();
             push(PlatformEvent::Resumed);
             pump();
+            LAUNCHED.with(|l| l.set(true));
         }
 
         /// Double-clic sur un document de l'app dans le Finder, ou lien du schéma de l'app (`veka://…`),
@@ -1634,6 +1684,18 @@ impl PlatformWindow for MacWindow {
         self.data.access.update(tree);
     }
 
+    fn set_visible(&self, visible: bool) {
+        if visible {
+            self.perform(WindowAction::Activate);
+        } else {
+            self.window.orderOut(None);
+        }
+    }
+
+    fn is_visible(&self) -> bool {
+        self.window.isVisible()
+    }
+
     fn info(&self) -> WindowInfo {
         window_info(&self.window)
     }
@@ -1648,9 +1710,51 @@ impl PlatformWindow for MacWindow {
                 if self.window.isMiniaturized() {
                     self.window.deminiaturize(None);
                 }
-                self.window.makeKeyAndOrderFront(None);
+                show(&self.window, self.data.activates);
             }
         }
+    }
+}
+
+/// The app is handling a click or a key: it may come in front. A timer or another thread may not take the
+/// keyboard from the app in use.
+fn user_just_acted(app: &NSApplication) -> bool {
+    app.currentEvent().is_some_and(|e| {
+        let acts = matches!(
+            e.r#type(),
+            NSEventType::LeftMouseDown
+                | NSEventType::LeftMouseUp
+                | NSEventType::RightMouseDown
+                | NSEventType::RightMouseUp
+                | NSEventType::OtherMouseDown
+                | NSEventType::OtherMouseUp
+                | NSEventType::KeyDown
+        );
+        // `currentEvent` stays the last one between two events.
+        acts && NSProcessInfo::processInfo().systemUptime() - e.timestamp() < 1.0
+    })
+}
+
+/// Shows the window in front of those of its level, with the keyboard or without taking it.
+fn show(window: &NSWindow, activates: bool) {
+    if activates {
+        window.makeKeyAndOrderFront(None);
+        // Asked from a window that left another app in front (a dock): the app comes with its window. At
+        // launch, the system decides (`open -g` keeps the app behind).
+        let app = NSApplication::sharedApplication(MainThreadMarker::from(window));
+        if LAUNCHED.with(Cell::get) && !app.isActive() {
+            if user_just_acted(&app) {
+                // `activate` alone may be refused while another app is in front, and the window would come
+                // without the keyboard.
+                #[allow(deprecated)]
+                app.activateIgnoringOtherApps(true);
+            } else {
+                app.activate();
+            }
+            window.orderFrontRegardless();
+        }
+    } else {
+        window.orderFrontRegardless();
     }
 }
 
@@ -1714,14 +1818,33 @@ impl PlatformContext for Ctx {
         );
         // SAFETY : initialiseur désigné de NSWindow, sur le fil principal.
         let window = unsafe {
-            NSWindow::initWithContentRect_styleMask_backing_defer(
-                NSWindow::alloc(mtm),
-                rect,
-                style,
-                NSBackingStoreType::Buffered,
-                false,
-            )
+            if desc.activates {
+                NSWindow::initWithContentRect_styleMask_backing_defer(
+                    NSWindow::alloc(mtm),
+                    rect,
+                    style,
+                    NSBackingStoreType::Buffered,
+                    false,
+                )
+            } else {
+                // Only a panel can take clicks while another app keeps the keyboard.
+                let panel = VekaPanel::new(mtm, rect, style);
+                panel.setHidesOnDeactivate(false);
+                Retained::into_super(Retained::into_super(panel))
+            }
         };
+        match desc.level {
+            // Behind every ordinary window, over the icons of the desktop, where it still takes clicks.
+            WindowLevel::Desktop => window.setLevel(NSNormalWindowLevel - 1),
+            WindowLevel::Normal => window.setLevel(NSNormalWindowLevel),
+            WindowLevel::Floating => window.setLevel(NSFloatingWindowLevel),
+        }
+        if !desc.in_task_switcher {
+            window.setCollectionBehavior(
+                NSWindowCollectionBehavior::Transient | NSWindowCollectionBehavior::IgnoresCycle,
+            );
+            window.setExcludedFromWindowsMenu(true);
+        }
         // SAFETY : la fenêtre est retenue par `MacWindow` ; AppKit ne doit pas la libérer à la fermeture.
         unsafe { window.setReleasedWhenClosed(false) };
         window.setTitle(&NSString::from_str(&desc.title));
@@ -1755,6 +1878,7 @@ impl PlatformContext for Ctx {
             ime_area: Cell::new(None),
             transparent: desc.chrome.is_transparent(),
             buttons: desc.window_buttons,
+            activates: desc.activates,
             access: Default::default(),
         });
         let view = VekaView::new(mtm, data.clone(), rect);
@@ -1780,7 +1904,9 @@ impl PlatformContext for Ctx {
         }
         // La vue reçoit les touches.
         window.makeFirstResponder(Some(&view));
-        window.makeKeyAndOrderFront(None);
+        if desc.visible {
+            show(&window, desc.activates);
+        }
         // Once shown: AppKit lays the title bar out again then.
         if let Some(at) = desc.window_buttons {
             place_window_buttons(&window, at);
@@ -1903,6 +2029,8 @@ struct Runner {
 thread_local! {
     static RUNNER: RefCell<Option<Runner>> = const { RefCell::new(None) };
     static QUEUE: RefCell<VecDeque<PlatformEvent>> = const { RefCell::new(VecDeque::new()) };
+    /// The windows of the launch are open.
+    static LAUNCHED: Cell<bool> = const { Cell::new(false) };
     static APPEARANCE: Cell<Appearance> = Cell::new(Appearance::default());
 }
 

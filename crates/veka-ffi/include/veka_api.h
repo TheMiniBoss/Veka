@@ -641,6 +641,11 @@ typedef struct VekaApi {
     struct VekaElement *(*control_size)(struct VekaElement *element, enum VekaControlSize size);
     struct VekaTransition *(*transition_zoom)(const char *source_id);
     struct VekaElement *(*matched_transition_source)(struct VekaElement *element, const char *id);
+    struct VekaShellWindow (*shell_window_default)(void);
+    int32_t (*app_add_shell_window)(struct VekaApp *app, const char *id, const struct VekaWindowDesc *desc, const struct VekaShellWindow *shell, VekaSetupFn setup, VekaBodyFn body, void *user);
+    int32_t (*show_window)(const char *id);
+    int32_t (*hide_window)(const char *id);
+    int32_t (*set_window_frame)(const char *id, float x, float y, float width, float height);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */
