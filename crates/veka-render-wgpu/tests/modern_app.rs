@@ -28,3 +28,16 @@ fn the_app_to_copy_draws_and_follows_the_rules() {
         }
     }
 }
+
+/// Seen on a real Mac: its waves, at their default speed, took every picture of the display with nobody there.
+#[test]
+fn the_app_to_copy_does_not_take_every_frame_at_rest() {
+    let at = |t: f64| veka::foundation::Instant::from_nanos((t * 1e9) as u64);
+    let mut s = Surface::new(modern_app::app());
+    s.resize(Size::new(900.0, 640.0), 1.0);
+    for i in 0..300 {
+        s.frame_at(at(1.0 + f64::from(i) / 60.0));
+    }
+    assert!(!s.needs_frame_now());
+    assert!(s.frame_at(at(6.0)).waves.flowing, "it still flows");
+}

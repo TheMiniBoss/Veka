@@ -294,11 +294,20 @@ fn waves_at_rest_do_not_draw_at_the_rate_of_the_display() {
         let w = s.frame_at(at(t)).waves;
         w.time - w.paused
     };
-    let make = |speed: f32, working: bool| {
+    // Half a second, at the pace of waves at rest.
+    let half = |s: &mut Surface, from: f64| {
+        for i in 1..20 {
+            flow(s, from + f64::from(i) * 0.025);
+        }
+        flow(s, from + 0.5)
+    };
+    let make = |speed: Option<f32>, working: bool| {
+        let waves = Material::abstract_waves();
+        let waves = speed.map_or(waves.clone(), |s| waves.speed(s));
         let mut s = Surface::new(veka::ui::component(move || {
             Text("Waves")
                 .frame(200, 80)
-                .material(Material::abstract_waves().speed(speed))
+                .material(waves.clone())
                 .working(working)
         }));
         s.resize(Size::new(300.0, 200.0), 1.0);
@@ -306,16 +315,16 @@ fn waves_at_rest_do_not_draw_at_the_rate_of_the_display() {
         s.frame_at(at(10.0));
         s
     };
-    let mut s = make(1.0, false);
+    let mut s = make(None, false);
     assert!(!s.needs_frame_now());
     assert_eq!(s.next_frame_delay(at(10.0)), Some(veka::ui::FLOW_STEP));
     // A host that knows nothing of the delay still draws.
     assert!(s.needs_frame() && s.is_animating());
     // The pointer moving does not put the next picture off.
-    s.set_now(at(10.02));
-    assert!(s.next_frame_delay(at(10.02)).unwrap() < std::time::Duration::from_millis(6));
+    s.set_now(at(10.016));
+    assert!(s.next_frame_delay(at(10.016)).unwrap() < std::time::Duration::from_millis(3));
     let before = flow(&mut s, 11.0);
-    assert!((flow(&mut s, 11.5) - before - 0.5).abs() < 1e-3);
+    assert!((half(&mut s, 11.0) - before - 0.5).abs() < 1e-3);
 
     window(&mut s, false);
     let stopped = flow(&mut s, 11.5);
@@ -324,18 +333,26 @@ fn waves_at_rest_do_not_draw_at_the_rate_of_the_display() {
     assert!((flow(&mut s, 60.0) - stopped).abs() < 1e-3);
     window(&mut s, true);
     assert!((flow(&mut s, 90.0) - stopped).abs() < 1e-3, "no jump");
-    assert!((flow(&mut s, 90.5) - stopped - 0.5).abs() < 1e-3);
+    assert!((half(&mut s, 90.0) - stopped - 0.5).abs() < 1e-3);
+    // The menu bar of a Mac lays the views out as the window comes back, before its first frame.
+    window(&mut s, false);
+    let stopped = flow(&mut s, 90.5);
+    window(&mut s, true);
+    s.menu_bar_for(true);
+    assert!((flow(&mut s, 101.7) - stopped).abs() < 1e-3, "no jump");
+    // Nor for a window that was hidden, whose frames stopped on their own.
+    assert!((flow(&mut s, 120.0) - stopped).abs() < 1e-3, "no jump");
 
     // A press takes every frame.
     s.handle(InputEvent::PointerDown {
         position: Point::new(150.0, 100.0),
         button: PointerButton::Primary,
     });
-    s.frame_at(at(90.6));
+    s.frame_at(at(120.1));
     assert!(s.needs_frame_now());
 
-    assert!(make(3.0, false).needs_frame_now(), "fast waves");
-    let mut busy = make(1.0, true);
+    assert!(make(Some(3.0), false).needs_frame_now(), "fast waves");
+    let mut busy = make(None, true);
     window(&mut busy, false);
     busy.frame_at(at(11.0));
     assert!(busy.needs_frame_now(), "work shows in any window");

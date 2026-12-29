@@ -76,9 +76,10 @@ pub enum InputEvent {
     },
 }
 
-/// How often waves at rest are drawn: the display shows the next picture it can after this time, so 30 to 40 a
-/// second, evenly spaced on displays of 60, 75, 120 and 144 Hz.
-pub const FLOW_STEP: std::time::Duration = std::time::Duration::from_millis(25);
+/// How long after a frame a host asks for the next one, for waves at rest. The display shows it at its next refresh:
+/// 30 to 48 pictures a second. The time falls well before a refresh at 60, 75, 120 and 144 Hz, since a request a
+/// little late waits for the one after, and the pictures would not be evenly spaced.
+pub const FLOW_STEP: std::time::Duration = std::time::Duration::from_millis(18);
 
 /// How often a drifting ambient background is painted again: its points move a few pixels a second
 /// at most, so ten pictures a second show the same drift as sixty, for a sixth of the work.
