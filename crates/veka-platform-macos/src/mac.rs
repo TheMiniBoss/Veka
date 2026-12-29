@@ -957,6 +957,45 @@ struct DelegateIvars {
 }
 
 define_class!(
+    // SAFETY: NSPanel may be subclassed, and only what it answers changes; no `Drop`.
+    /// The window of `WindowDesc::activates(false)`. `becomesKeyOnlyIfNeeded` is not enough: a view that
+    /// takes keys, as Veka's, makes the panel the key window at the first click.
+    #[unsafe(super(NSPanel, NSWindow, NSResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "VekaPanel"]
+    #[derive(Debug)]
+    struct VekaPanel;
+
+    impl VekaPanel {
+        #[unsafe(method(canBecomeKeyWindow))]
+        fn can_become_key_window(&self) -> bool {
+            false
+        }
+
+        #[unsafe(method(canBecomeMainWindow))]
+        fn can_become_main_window(&self) -> bool {
+            false
+        }
+    }
+);
+
+impl VekaPanel {
+    fn new(mtm: MainThreadMarker, rect: NSRect, style: NSWindowStyleMask) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(());
+        // SAFETY: the designated initializer of NSWindow, on the main thread.
+        unsafe {
+            msg_send![
+                super(this),
+                initWithContentRect: rect,
+                styleMask: style | NSWindowStyleMask::NonactivatingPanel,
+                backing: NSBackingStoreType::Buffered,
+                defer: false,
+            ]
+        }
+    }
+}
+
+define_class!(
     // SAFETY : NSObject n'a pas d'exigence pour être sous-classé ; pas de `Drop`.
     #[unsafe(super(NSObject))]
     #[thread_kind = MainThreadOnly]
@@ -1152,6 +1191,7 @@ define_class!(
             NSApplication::sharedApplication(mtm).activate();
             push(PlatformEvent::Resumed);
             pump();
+            LAUNCHED.with(|l| l.set(true));
         }
 
         /// Double-clic sur un document de l'app dans le Finder, ou lien du schéma de l'app (`veka://…`),
@@ -1674,6 +1714,13 @@ impl PlatformWindow for MacWindow {
 fn show(window: &NSWindow, activates: bool) {
     if activates {
         window.makeKeyAndOrderFront(None);
+        // Asked from a window that left another app in front (a dock): the app comes with its window. At
+        // launch, the system decides (`open -g` keeps the app behind).
+        let app = NSApplication::sharedApplication(MainThreadMarker::from(window));
+        if LAUNCHED.with(Cell::get) && !app.isActive() {
+            app.activate();
+            window.orderFrontRegardless();
+        }
     } else {
         window.orderFrontRegardless();
     }
@@ -1749,16 +1796,9 @@ impl PlatformContext for Ctx {
                 )
             } else {
                 // Only a panel can take clicks while another app keeps the keyboard.
-                let panel = NSPanel::initWithContentRect_styleMask_backing_defer(
-                    NSPanel::alloc(mtm),
-                    rect,
-                    style | NSWindowStyleMask::NonactivatingPanel,
-                    NSBackingStoreType::Buffered,
-                    false,
-                );
-                panel.setBecomesKeyOnlyIfNeeded(true);
+                let panel = VekaPanel::new(mtm, rect, style);
                 panel.setHidesOnDeactivate(false);
-                Retained::into_super(panel)
+                Retained::into_super(Retained::into_super(panel))
             }
         };
         match desc.level {
@@ -1957,6 +1997,8 @@ struct Runner {
 thread_local! {
     static RUNNER: RefCell<Option<Runner>> = const { RefCell::new(None) };
     static QUEUE: RefCell<VecDeque<PlatformEvent>> = const { RefCell::new(VecDeque::new()) };
+    /// The windows of the launch are open.
+    static LAUNCHED: Cell<bool> = const { Cell::new(false) };
     static APPEARANCE: Cell<Appearance> = Cell::new(Appearance::default());
 }
 

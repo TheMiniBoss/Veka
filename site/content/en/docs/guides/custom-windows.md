@@ -200,7 +200,7 @@ veka_show_window("dock");
 - **`in_task_switcher(false)`**: the window is not in the taskbar nor in Alt+Tab. On macOS, it is not in Mission Control nor in the Window menu.
 - **`visible(false)`**: the window opens hidden, ready to be shown.
 - A hidden window keeps the states of its views, and the app keeps running. Give another way to bring it back.
-- Positions are in points, from the top-left corner of the main screen.
+- Positions are in points, from the top-left corner of the main screen. macOS keeps a window below its menu bar.
 
 The **chrome** is the decoration of the window, including its title and buttons. The repository's native examples run with `cargo run --example fenetre_perso` or `cargo run --example vk -- fenetres` on Windows and macOS.
 

@@ -200,7 +200,7 @@ veka_show_window("dock");
 - **`in_task_switcher(false)`** : la fenêtre n'est ni dans la barre des tâches ni dans Alt+Tab. Sur macOS, elle n'est ni dans Mission Control ni dans le menu Fenêtre.
 - **`visible(false)`** : la fenêtre s'ouvre cachée, prête à être montrée.
 - Une fenêtre cachée garde les états de ses vues, et l'app continue de tourner. Prévoyez un autre moyen de la faire revenir.
-- Les positions sont en points, depuis le coin en haut à gauche de l'écran principal.
+- Les positions sont en points, depuis le coin en haut à gauche de l'écran principal. macOS garde une fenêtre sous sa barre des menus.
 
 Le **chrome** désigne la décoration de la fenêtre, y compris son titre et ses boutons. Les exemples natifs du dépôt se lancent avec `cargo run --example fenetre_perso` ou `cargo run --example vk -- fenetres` sur Windows et macOS.
 
