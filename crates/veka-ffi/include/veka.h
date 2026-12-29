@@ -933,6 +933,10 @@ typedef struct VekaGpu VekaGpu;
 // Veka inside a host. Opaque.
 typedef struct VekaHost VekaHost;
 
+// An image whose pixels are in textures that other code fills, as often as it likes (a capture of a window, a
+// video), shown by the windows of an app without copy. Opaque; free it with `veka_live_image_free`.
+typedef struct VekaLiveImage VekaLiveImage;
+
 // An action that owns `user` (`veka_action_owned`). Opaque.
 typedef struct VekaOwnedAction VekaOwnedAction;
 
@@ -1059,6 +1063,34 @@ typedef struct VekaShellWindow {
   float x;
   float y;
 } VekaShellWindow;
+
+// A screen of the computer (`veka_screens`). Its rectangles are in points on the desktop, from the top-left
+// corner of the main screen, y down. On Windows, where each screen has its own scale, they are the pixels of
+// the desktop divided by the scale of this screen: place a window with `veka_set_window_frame_on`.
+typedef struct VekaScreen {
+  // What the system calls it (`\\\\.\\DISPLAY1` on Windows, the number of the display on macOS), UTF-8, ended
+  // by 0.
+  char id[64];
+  // Its name for the user, UTF-8, ended by 0, cut if it is longer.
+  char name[128];
+  // The whole screen.
+  float x;
+  float y;
+  float width;
+  float height;
+  // What the system's own bars (taskbar, menu bar, Dock) leave free.
+  float work_x;
+  float work_y;
+  float work_width;
+  float work_height;
+  // Pixels per point.
+  float scale;
+  // The main screen: the one of the taskbar, or of the menu bar.
+  bool primary;
+} VekaScreen;
+
+// What `veka_app_on_screens_change` calls.
+typedef void (*VekaScreensFn)(void *user);
 
 // Builds the view of a phase. `image` is the loaded image (consumed: use it in the view or give it to
 // `veka_element_free`), NULL in the other phases; `error` (UTF-8, valid during the call) is NULL unless it
@@ -1581,6 +1613,9 @@ typedef struct VekaGridItem {
   float min;
   float max;
 } VekaGridItem;
+
+// What `veka_run_on_main_thread` calls.
+typedef void (*VekaMainThreadFn)(void *user);
 
 // The finer constants of Abstract Waves (the Flow studio's). The defaults are Veka's look; the values in
 // parentheses are the Flow 6.0 prototype's.
@@ -2298,6 +2333,37 @@ int32_t veka_set_window_frame(const char *id,
                               float y,
                               float width,
                               float height);
+
+// Writes the screens of the computer to `out`, the main one first, at most `capacity`, and gives how many
+// there are. `out` may be NULL to count them. Known once the app exists; a view that calls it is built again
+// when they change. On the main thread.
+size_t veka_screens(struct VekaScreen *out,
+                    size_t capacity);
+
+// Calls `f(user)` when the screens change: one plugged in or unplugged, another resolution or scale, a
+// taskbar that moves. Read them with `veka_screens`. Returns 0, or -1 on error.
+int32_t veka_app_on_screens_change(struct VekaApp *app,
+                                   VekaScreensFn f,
+                                   void *user);
+
+// As `veka_set_window_frame`, onto the screen whose id is `screen` (`VekaScreen.id`): the frame is in the
+// coordinates of that screen's rectangle. Returns 0, or -1 if there is no such screen.
+int32_t veka_set_window_frame_on(const char *id,
+                                 const char *screen,
+                                 float x,
+                                 float y,
+                                 float width,
+                                 float height);
+
+// The system's handle of the open window named `id`: its `HWND` on Windows, its `NSView*` on macOS. For what
+// Veka does not do itself: an app bar, a thumbnail of DWM. NULL if it is not open, or off the main thread. The
+// window stays Veka's: do not destroy it, nor replace its procedure.
+void *veka_window_native_handle(const char *id);
+
+// The GPU that draws the open window named `id`: the LUID of its adapter on Windows (`HighPart` in the high 32
+// bits), the `registryID` of its device on macOS. The textures of a live image must come from it. 0 if the
+// window is not open.
+uint64_t veka_window_gpu(const char *id);
 
 // Ouvre la fenêtre déclarée sous le nom `id` (`veka_app_window_group`, ou `window` d'un `.vk`), ou
 // la passe devant si elle est déjà ouverte. À appeler dans une action. Renvoie 0, ou -1 en cas
@@ -3920,6 +3986,41 @@ struct VekaElement *veka_lazy_vgrid(const struct VekaGridItem *columns,
                                     float column_spacing,
                                     struct VekaElement *const *items,
                                     size_t count);
+
+// Makes a live image of `width` x `height` pixels from `count` native textures of that size (one mip level,
+// one sample, alpha premultiplied). Give two or three, filled in turn, so that none is written while a window
+// reads it.
+//
+// Windows: NT handles of shared textures. Direct3D 11: made with `D3D11_RESOURCE_MISC_SHARED |
+// D3D11_RESOURCE_MISC_SHARED_NTHANDLE` (no keyed mutex), then `IDXGIResource1::CreateSharedHandle`. Direct3D
+// 12: made with `D3D12_HEAP_FLAG_SHARED` and `D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS`, then
+// `ID3D12Device::CreateSharedHandle`. Veka keeps its own copies: close your handles when you like. They must
+// come from the GPU of the window (`veka_window_gpu`). macOS: `id<MTLTexture>` of the system's default
+// device, retained by Veka.
+//
+// Nothing is drawn until the first `veka_live_image_show`. NULL on error.
+struct VekaLiveImage *veka_live_image_new(const uint64_t *textures,
+                                          size_t count,
+                                          uint32_t width,
+                                          uint32_t height,
+                                          enum VekaTextureFormat format);
+
+// An image view that shows the live image. Same modifiers as other images (`"resizable"`, `"aspectRatio"`…).
+struct VekaElement *veka_image_live(const struct VekaLiveImage *live);
+
+// Texture number `texture` (from 0) holds a new frame: only the windows that show the image draw again. From
+// any thread. The GPU must be done writing the texture (wait for your fence, or for a `D3D11_QUERY_EVENT`).
+void veka_live_image_show(const struct VekaLiveImage *live,
+                          size_t texture);
+
+// Lets the textures go; the views that still show the image draw nothing. Call it once no thread calls
+// `veka_live_image_show` for it.
+void veka_live_image_free(struct VekaLiveImage *live);
+
+// Calls `f(user)` on the main thread, soon, from any thread: it may change what the views read, open a
+// window… `user` must live until then. What is given before the app runs waits for it.
+void veka_run_on_main_thread(VekaMainThreadFn f,
+                             void *user);
 
 // Adds the translations of the `.vktrad` (or `.xcstrings`) file at `path` (UTF-8). 0, or -1 with
 // `veka_last_error` when the file can't be read.

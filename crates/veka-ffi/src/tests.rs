@@ -3577,6 +3577,42 @@ mod fenetres_flottantes_en_c {
         }
     }
 
+    #[test]
+    fn the_screens_from_c() {
+        let rect = veka_ui::Rect::new(0.0, 0.0, 1920.0, 1080.0);
+        veka_ui::window::set_screens(vec![veka_ui::Screen {
+            id: r"\\.\DISPLAY1".into(),
+            name: "é".repeat(100),
+            frame: rect,
+            work_area: veka_ui::Rect::new(0.0, 0.0, 1920.0, 1032.0),
+            scale: 1.5,
+            primary: true,
+        }]);
+        let _ = veka_ui::window::take_window_requests();
+        unsafe {
+            assert_eq!(crate::app::veka_screens(std::ptr::null_mut(), 0), 1);
+            let mut out: [crate::app::VekaScreen; 2] = std::mem::zeroed();
+            assert_eq!(crate::app::veka_screens(out.as_mut_ptr(), 2), 1);
+            let s = out[0];
+            assert_eq!(
+                std::ffi::CStr::from_ptr(s.id.as_ptr()).to_str(),
+                Ok(r"\\.\DISPLAY1")
+            );
+            // Cut between two characters, and ended.
+            let name = std::ffi::CStr::from_ptr(s.name.as_ptr()).to_str().unwrap();
+            assert_eq!(name, "é".repeat(63));
+            assert_eq!(
+                (s.width, s.work_height, s.scale, s.primary),
+                (1920.0, 1032.0, 1.5, true)
+            );
+            let on = crate::app::veka_set_window_frame_on;
+            assert_eq!(on(c"dock".as_ptr(), s.id.as_ptr(), 0.0, 1020.0, 1920.0, 60.0), 0);
+            assert_eq!(on(c"dock".as_ptr(), c"gone".as_ptr(), 0.0, 0.0, 1.0, 1.0), -1);
+            assert!(crate::app::veka_window_native_handle(c"dock".as_ptr()).is_null());
+        }
+        assert_eq!(veka_ui::window::take_window_requests().len(), 1);
+    }
+
     unsafe extern "C" fn on_window(change: *const VekaWindowChange, _: *mut c_void) {
         let c = unsafe { &*change };
         let text = |p: *const std::ffi::c_char| {

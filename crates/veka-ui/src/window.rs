@@ -12,7 +12,7 @@
 use std::cell::RefCell;
 
 use veka_foundation::{
-    Color, Point, Rect, RegionKind, Size, Transform2D, WindowAction, WindowControl, WindowLevel,
+    Color, Point, Rect, RegionKind, Screen, Size, Transform2D, WindowAction, WindowControl, WindowLevel,
 };
 use veka_graphics::{DrawCommand, Shape};
 
@@ -20,6 +20,7 @@ use crate::element::{Action, Element};
 use crate::env::{Environment, Font};
 use crate::layout::{Axis, Spacer};
 use crate::primitive::{EventCx, EventResult, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal};
+use crate::shared::Shared;
 use crate::views::{Text, stack};
 
 thread_local! {
@@ -48,10 +49,13 @@ pub enum WindowRequest {
     Hide(String),
     /// `set_window_frame("dock", frame)`.
     SetFrame(String, Rect),
+    /// `set_window_frame_on("dock", &screen, frame)`: the window, the id of the screen, the frame.
+    SetFrameOn(String, String, Rect),
 }
 
 thread_local! {
     static FORCE_CLOSE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static SCREENS: Shared<Vec<Screen>> = Shared::default();
     static REQUESTS: RefCell<Vec<WindowRequest>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -93,6 +97,40 @@ pub fn hide_window(id: impl Into<String>) {
 /// of the main screen. Never under the window's minimum size.
 pub fn set_window_frame(id: impl Into<String>, frame: Rect) {
     REQUESTS.with(|r| r.borrow_mut().push(WindowRequest::SetFrame(id.into(), frame)));
+}
+
+/// As [`set_window_frame`], onto `screen`: `frame` is in the coordinates of `screen.frame`. To be preferred
+/// with several screens: on Windows, where each has its own scale, a point of the desktop alone may be on
+/// two of them.
+///
+/// ```
+/// # use veka_ui::prelude::*;
+/// for screen in screens().iter().filter(|s| s.primary) {
+///     let f = screen.work_area;
+///     set_window_frame_on("dock", screen, Rect::new(f.x(), f.max_y() - 64.0, f.width(), 64.0));
+/// }
+/// ```
+pub fn set_window_frame_on(id: impl Into<String>, screen: &Screen, frame: Rect) {
+    let request = WindowRequest::SetFrameOn(id.into(), screen.id.clone(), frame);
+    REQUESTS.with(|r| r.borrow_mut().push(request));
+}
+
+/// The screens of the computer, the main one first. A view that reads them is evaluated again when they
+/// change: a screen plugged in or unplugged, another resolution or scale, a taskbar that moves. Empty in a
+/// host that does not say.
+pub fn screens() -> Vec<Screen> {
+    SCREENS.with(Shared::get)
+}
+
+/// Gives the core the screens (the host). True if they changed.
+pub fn set_screens(screens: Vec<Screen>) -> bool {
+    SCREENS.with(|s| {
+        let changed = s.with_untracked(|old| *old != screens);
+        if changed {
+            s.set(screens);
+        }
+        changed
+    })
 }
 
 /// Whether a view, or code run on the main thread, asked for something since [`take_window_requests`].

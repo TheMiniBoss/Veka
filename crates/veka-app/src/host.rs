@@ -516,6 +516,8 @@ impl Host {
 
     /// `true` if something changed or animates. At rest it is `false`: Veka does no work.
     pub fn needs_frame(&self) -> bool {
+        // What other threads gave to this one.
+        veka_ui::run_main_thread();
         #[cfg(any(windows, target_os = "macos"))]
         if self.access.as_ref().is_some_and(|a| a.0.wants_tree()) {
             return true;

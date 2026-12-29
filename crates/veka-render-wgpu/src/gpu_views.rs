@@ -169,6 +169,13 @@ pub fn set_waker(waker: Arc<dyn Fn() + Send + Sync>) {
     with_requests(|r| r.waker = Some(waker));
 }
 
+/// Wakes the UI thread.
+pub(crate) fn wake() {
+    if let Some(w) = with_requests(|r| r.waker.clone()) {
+        w();
+    }
+}
+
 /// Whether a GPU view on screen wants a frame (an animation, or a request): the window draws again. A view
 /// that no window shows waits until one does: nothing would answer it, and the windows would draw for nothing.
 pub fn wants_frame() -> bool {

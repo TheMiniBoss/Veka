@@ -43,6 +43,7 @@ mod layout;
 mod locale;
 mod localization;
 pub mod macros;
+mod main_thread;
 mod notifications;
 mod open_url;
 mod primitive;
@@ -98,6 +99,7 @@ pub use localization::{
     add_string_catalog_to, clear_string_catalogs, format_pattern, has_string_catalogs, localized_format,
     localized_format_in, translation, untranslated, with_language,
 };
+pub use main_thread::{run_main_thread, run_on_main_thread, set_main_thread_waker};
 pub use notifications::{
     Notification, NotificationAction, NotificationRequest, NotificationResponse, Notifications,
     deliver_notification_authorization, deliver_notification_response, take_notification_requests,
@@ -108,7 +110,7 @@ pub use primitive::{
     ScrollResult, TextInput, TickResult,
 };
 pub use share::{ShareFn, ShareItem, ShareRequest, set_share, share, take_share_requests};
-pub use shared::{ObservationRegistrar, Shared};
+pub use shared::{ObservationRegistrar, Shared, SharedRemote};
 pub use spell::{
     SpellChecker, SpellMenu, SpellTarget, WordListChecker, ignore_spelling, learn_spelling, misspelled,
     set_spell_checker, spell_checker, suggestions as spelling_suggestions,
@@ -134,8 +136,8 @@ pub use veka_colora::{
     Theme, Thickness, Token, UnitPoint,
 };
 pub use veka_foundation::{
-    Color, Insets, Point, Rect, RegionKind, Size, WindowAction, WindowControl, WindowInfo, WindowLevel,
-    WindowRegion,
+    Color, Insets, Point, Rect, RegionKind, Screen, Size, WindowAction, WindowControl, WindowInfo,
+    WindowLevel, WindowRegion,
 };
 pub use veka_graphics::{
     BlendMode, CornerRadii, DrawList, FillRule, Image as ImageData, LineCap, LineJoin, MAX_SHADER_ARGS, Path,
@@ -151,7 +153,7 @@ pub mod prelude {
     pub use crate::window::{
         TitleBar, TitleBarStyle, TitleBarWith, WindowActionExt, WindowButton, WindowButtonWith,
         WindowControls, WindowControlsOf, WindowControlsWith, dismiss_window, dismiss_window_id, hide_window,
-        open_window, perform_window_action, set_window_frame, show_window,
+        open_window, perform_window_action, screens, set_window_frame, set_window_frame_on, show_window,
     };
     pub use crate::{
         Alignment, AngularGradient, AppStorage, Axis, BackdropQuality, BlendMode, Color, ColorScheme,
@@ -159,8 +161,8 @@ pub mod prelude {
         DateTime, Document, DurationToken, Element, EllipticalGradient, Environment, FillRule, Flex, Font,
         Formatted, Gradient, Hierarchy, ImageData, Ink, Insets, Key, LayoutDirection, LineCap, LineJoin,
         LinearGradient, Locale, LocalizedStringKey, MeshGradient, Notification, Notifications, Paint, Path,
-        Point, RadialGradient, Radius, Rect, SceneStorage, Shader, Shape, ShareItem, Shared, Size, Spacing,
-        State, Stop, StrokeStyle, Surface, Theme, Thickness, Time, Token, UndoManager, UnitPoint,
+        Point, RadialGradient, Radius, Rect, SceneStorage, Screen, Shader, Shape, ShareItem, Shared, Size,
+        Spacing, State, Stop, StrokeStyle, Surface, Theme, Thickness, Time, Token, UndoManager, UnitPoint,
         UserDefaults, Verbatim, View, Weekday, Weight, WindowAction, WindowControl, WindowInfo, WindowLevel,
         component,
     };

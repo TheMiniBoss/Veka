@@ -13,8 +13,8 @@ use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 pub use veka_foundation::menu;
 pub use veka_foundation::{
     Color, ColorScheme, Instant, Key, Modifiers, Notification, NotificationAction, NotificationResponse,
-    Point, Rect, RegionKind, ScrollPhase, Size, Vector, WindowAction, WindowControl, WindowInfo, WindowLevel,
-    WindowRegion,
+    Point, Rect, RegionKind, Screen, ScrollPhase, Size, Vector, WindowAction, WindowControl, WindowInfo,
+    WindowLevel, WindowRegion,
 };
 
 /// L'apparence choisie dans les réglages du système.
@@ -482,6 +482,11 @@ pub enum PlatformEvent {
     AppearanceChanged {
         appearance: Appearance,
     },
+    /// A screen was plugged in, unplugged, moved or resized, or the area the system leaves free changed:
+    /// all the screens, as [`PlatformContext::screens`].
+    ScreensChanged {
+        screens: Vec<Screen>,
+    },
     /// Un autre fil a appelé le [`Waker`] de la boucle (fichier relu, travail fini…).
     Wake,
     /// A line of the menu bar given by [`PlatformContext::set_menu_bar`] was chosen: its `id`.
@@ -567,6 +572,12 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn set_frame(&self, frame: Rect) {
         let _ = frame;
     }
+    /// As [`PlatformWindow::set_frame`], with `frame` in the coordinates of the screen of this id (see
+    /// [`Screen`]). On a screen that is gone, as `set_frame`.
+    fn set_frame_on(&self, screen: &str, frame: Rect) {
+        let _ = screen;
+        self.set_frame(frame);
+    }
     /// Shows the window, in front of those of its level (and gives it the keyboard, unless it was made
     /// with [`WindowDesc::activates`] off), or hides it without closing it.
     fn set_visible(&self, visible: bool) {
@@ -592,6 +603,10 @@ pub trait PlatformContext {
     /// La fenêtre `id`. Panique si elle n'existe pas (ou plus).
     fn window(&self, id: WindowId) -> &dyn PlatformWindow;
     fn close_window(&mut self, id: WindowId);
+    /// The screens of the computer, the main one first. Empty where the platform does not know.
+    fn screens(&self) -> Vec<Screen> {
+        Vec::new()
+    }
     /// Horloge monotone de la plateforme.
     fn now(&self) -> Instant;
     /// Quitte la boucle après l'événement en cours.

@@ -5,7 +5,7 @@
 #[repr(C)]
 pub struct VekaApiTable {
     pub size: usize,
-    pub functions: [*const (); 626usize],
+    pub functions: [*const (); 636usize],
 }
 unsafe impl Sync for VekaApiTable {}
 #[doc = r" The table given to plugins."]
@@ -638,5 +638,15 @@ pub static VEKA_API: VekaApiTable = VekaApiTable {
         crate::app::veka_show_window as *const (),
         crate::app::veka_hide_window as *const (),
         crate::app::veka_set_window_frame as *const (),
+        crate::app::veka_screens as *const (),
+        crate::app::veka_app_on_screens_change as *const (),
+        crate::app::veka_set_window_frame_on as *const (),
+        crate::app::veka_window_native_handle as *const (),
+        crate::app::veka_window_gpu as *const (),
+        crate::live::veka_live_image_new as *const (),
+        crate::live::veka_image_live as *const (),
+        crate::live::veka_live_image_show as *const (),
+        crate::live::veka_live_image_free as *const (),
+        crate::live::veka_run_on_main_thread as *const (),
     ],
 };

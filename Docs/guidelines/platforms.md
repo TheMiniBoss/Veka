@@ -28,3 +28,7 @@ Open two windows with different selections. Switch between them and check the ac
 Make a dock, a bar or a floating palette with `.level(WindowLevel::Floating)`, `.activates(false)` and `.in_task_switcher(false)`: a click in it leaves the keyboard where it was. Ask for no typing there. A search field or a form opens in a window of its own that takes the keyboard. Keep `Floating` for what people need over every app, and leave an ordinary window at its normal level.
 
 Give a hidden window a way back that stays on screen, such as a status item, a shortcut or another window. Never hide the last one without it.
+
+### VG-PLATFORM-05 (must) Keep a window of the edge at its edge when the screens change.
+
+Place a dock or a bar from `screens()`, with `set_window_frame_on`, and place it again in `on_screens_change`. Never keep a size or a position in the code: people plug in a projector, change the scale or move the taskbar. Put it against the `frame` of the screen when it replaces the system's bar, and inside the `work_area` otherwise. When its screen is gone, bring it to the main one.

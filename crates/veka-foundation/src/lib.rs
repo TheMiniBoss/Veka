@@ -20,4 +20,4 @@ pub use geometry::{Insets, Point, Rect, Size, Transform2D, Vector};
 pub use key::{Key, Modifiers, NAMED_KEYS, ScrollPhase, parse_shortcut_id, shortcut_id, shortcut_label};
 pub use notification::{Notification, NotificationAction, NotificationResponse};
 pub use time::Instant;
-pub use window::{RegionKind, WindowAction, WindowControl, WindowInfo, WindowLevel, WindowRegion};
+pub use window::{RegionKind, Screen, WindowAction, WindowControl, WindowInfo, WindowLevel, WindowRegion};

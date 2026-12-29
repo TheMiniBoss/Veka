@@ -51,7 +51,7 @@ Put the places of the app in a capsule of matter, at the bottom (Immersive) or o
 
 ### VG-MODERN-08 (should) Look at the screen before saying it is done.
 
-Render it, in light and in dark, at the size of the window (`render_vk` with `veka mcp`, or run the app and take a picture). Squint: one thing should stand out, and the rest should read as groups. Ask whether it could be a screenshot of an app released this year. If it looks like a form, go back to VG-MODERN-01 instead of adjusting margins.
+Render it, in light and in dark, at the size of the window and at 800 × 600, the window of a new project: nothing may cover the sidebar or leave the edges (`render_vk` with `veka mcp`, or run the app and take a picture). Squint: one thing should stand out, and the rest should read as groups. Ask whether it could be a screenshot of an app released this year. If it looks like a form, go back to VG-MODERN-01 instead of adjusting margins.
 
 ## Immersive
 
@@ -124,7 +124,7 @@ view App {
                             Spacer()
                         }
                         .padding(.medium)
-                        .frame(width: 212)
+                        .frame(maxWidth: 212)
                         .material(.panel(cornerRadius: 24, elastic: true))
                         .onTapGesture {}
                         .contextMenu {

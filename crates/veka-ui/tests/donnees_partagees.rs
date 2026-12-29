@@ -153,3 +153,43 @@ fn les_preferences_remontent() {
     s.frame();
     assert_eq!(*seen.borrow(), vec![3, 6]);
 }
+
+/// The only test that runs what other threads gave: the queue is the one of the whole process.
+#[test]
+fn another_thread_changes_a_shared_value() {
+    let count = Shared::new(1);
+    let shown = count.clone();
+    let mut s = surface(component(move || Text(format!("{}", shown.get()))));
+    let remote = count.remote();
+    let other = remote.clone();
+    std::thread::spawn(move || {
+        other.set(5);
+        other.update(|n| *n *= 2);
+    })
+    .join()
+    .unwrap();
+    // Nothing moves until the main thread takes it.
+    assert_eq!(count.get(), 1);
+    veka_ui::run_main_thread();
+    assert_eq!(count.get(), 10);
+    s.frame();
+    assert_eq!(s.texts(), vec!["10"]);
+
+    // Woken once for all the work that waits, and again after it is done.
+    let woken = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let w = woken.clone();
+    veka_ui::set_main_thread_waker(Some(std::sync::Arc::new(move || {
+        w.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    })));
+    let times = || woken.load(std::sync::atomic::Ordering::Relaxed);
+    remote.set(1);
+    remote.set(2);
+    assert_eq!(times(), 1);
+    veka_ui::run_main_thread();
+    assert_eq!(count.get(), 2);
+    // The last handle goes, from another thread: the value is let go here.
+    std::thread::spawn(move || drop(remote)).join().unwrap();
+    assert_eq!(times(), 2);
+    veka_ui::run_main_thread();
+    veka_ui::set_main_thread_waker(None);
+}

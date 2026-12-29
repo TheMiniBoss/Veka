@@ -17,8 +17,8 @@ use raw_window_handle::{
 use veka_platform::{
     Appearance, Chrome, Color, ColorScheme, DragData, Ime, Instant, Key, Modifiers, MouseButton, Platform,
     PlatformApp, PlatformContext, PlatformError, PlatformEvent, PlatformWindow, Point, Rect, RegionKind,
-    Result, ScrollPhase, Size, SystemBackdrop, Vector, WindowAction, WindowControl, WindowDesc, WindowId,
-    WindowInfo, WindowLevel, WindowRegion,
+    Result, Screen, ScrollPhase, Size, SystemBackdrop, Vector, WindowAction, WindowControl, WindowDesc,
+    WindowId, WindowInfo, WindowLevel, WindowRegion,
 };
 use windows::Win32::Foundation::{
     ERROR_CLASS_ALREADY_EXISTS, GetLastError, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
@@ -62,14 +62,15 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SYSTEM_PARAMETERS_INFO_ACTION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetForegroundWindow, SetWindowPos,
     SetWindowTextW, ShowWindow, SystemParametersInfoW, TranslateMessage, WA_INACTIVE, WINDOW_EX_STYLE,
     WINDOW_STYLE, WINDOWPOS, WM_ACTIVATE, WM_APP, WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_DESTROY,
-    WM_DPICHANGED, WM_DWMCOLORIZATIONCOLORCHANGED, WM_ERASEBKGND, WM_GETMINMAXINFO, WM_GETOBJECT,
-    WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_KEYDOWN,
-    WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE,
-    WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCHITTEST,
-    WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WM_PAINT,
-    WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETFOCUS, WM_SETTINGCHANGE, WM_SIZE, WM_SYSKEYDOWN, WM_SYSKEYUP,
-    WM_WINDOWPOSCHANGING, WNDCLASSEXW, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP,
-    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_MAXIMIZEBOX, WS_OVERLAPPEDWINDOW, WS_THICKFRAME,
+    WM_DISPLAYCHANGE, WM_DPICHANGED, WM_DWMCOLORIZATIONCOLORCHANGED, WM_ERASEBKGND, WM_GETMINMAXINFO,
+    WM_GETOBJECT, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION,
+    WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
+    WM_MOUSEACTIVATE, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE,
+    WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE,
+    WM_PAINT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETFOCUS, WM_SETTINGCHANGE, WM_SIZE, WM_SYSKEYDOWN,
+    WM_SYSKEYUP, WM_WINDOWPOSCHANGING, WNDCLASSEXW, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_MAXIMIZEBOX, WS_OVERLAPPEDWINDOW,
+    WS_THICKFRAME,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -252,20 +253,17 @@ impl PlatformWindow for Win32Window {
     }
 
     fn set_frame(&self, frame: Rect) {
-        let d = &self.data;
-        let dpi = (d.scale.get() * BASE_DPI).round() as u32;
-        let r = outer_rect(frame, d.style, d.ex_style, dpi, d.custom);
-        // SAFETY : HWND valide (voir `window_handle`).
-        unsafe {
-            let _ = SetWindowPos(
-                self.hwnd(),
-                None,
-                r.left,
-                r.top,
-                r.right - r.left,
-                r.bottom - r.top,
-                SWP_NOZORDER | SWP_NOACTIVATE,
-            );
+        let screens = crate::screens();
+        // SAFETY: a valid HWND (see `window_handle`).
+        let current = unsafe { crate::screen::id_of(self.hwnd()) };
+        let scale = Screen::at(&screens, frame.center(), current.as_deref()).map(|s| s.scale);
+        self.place(frame, scale.unwrap_or(self.data.scale.get()));
+    }
+
+    fn set_frame_on(&self, screen: &str, frame: Rect) {
+        match crate::screens().iter().find(|s| s.id == screen) {
+            Some(s) => self.place(frame, s.scale),
+            None => self.set_frame(frame),
         }
     }
 
@@ -370,7 +368,40 @@ struct Ctx {
     thread: u32,
 }
 
+impl Win32Window {
+    /// Moves and sizes the content to `frame`, in points of a screen whose scale is `scale`.
+    fn place(&self, frame: Rect, scale: f32) {
+        let d = &self.data;
+        let dpi = (scale * BASE_DPI).round() as u32;
+        let r = outer_rect(frame, d.style, d.ex_style, dpi, d.custom);
+        // Going to a screen of another scale, the window takes the size Windows suggests (`WM_DPICHANGED`):
+        // once it is there, the size asked for is given again.
+        for _ in 0..2 {
+            let before = d.scale.get();
+            // SAFETY: a valid HWND (see `window_handle`).
+            unsafe {
+                let _ = SetWindowPos(
+                    self.hwnd(),
+                    None,
+                    r.left,
+                    r.top,
+                    r.right - r.left,
+                    r.bottom - r.top,
+                    SWP_NOZORDER | SWP_NOACTIVATE,
+                );
+            }
+            if d.scale.get() == before {
+                break;
+            }
+        }
+    }
+}
+
 impl PlatformContext for Ctx {
+    fn screens(&self) -> Vec<Screen> {
+        crate::screens()
+    }
+
     fn create_window(&mut self, desc: WindowDesc) -> Result<WindowId> {
         let custom = desc.chrome != Chrome::System;
         let id = WindowId(self.next_id);
@@ -398,8 +429,14 @@ impl PlatformContext for Ctx {
         } else if !desc.activates {
             ex_style |= WS_EX_APPWINDOW;
         }
+        // The scale of the screen it opens on.
+        let there = desc.position.and_then(|p| {
+            let content = Rect::new(p.x, p.y, desc.size.width, desc.size.height);
+            let screens = crate::screens();
+            Screen::at(&screens, content.center(), None).map(|s| (s.scale * BASE_DPI).round() as u32)
+        });
         // SAFETY : appel sans pointeur.
-        let dpi = unsafe { GetDpiForSystem() };
+        let dpi = there.unwrap_or_else(|| unsafe { GetDpiForSystem() });
         let data = Rc::new(WinData {
             id,
             hwnd: Cell::new(HWND::default()),
@@ -729,6 +766,8 @@ thread_local! {
     static QUEUE: RefCell<VecDeque<PlatformEvent>> = const { RefCell::new(VecDeque::new()) };
     static BY_HWND: RefCell<HashMap<isize, Rc<WinData>>> = RefCell::new(HashMap::new());
     static APPEARANCE: Cell<Appearance> = Cell::new(Appearance::default());
+    /// The screens last given to the app by an event.
+    static SCREENS: RefCell<Vec<Screen>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Lit un DWORD de `HKEY_CURRENT_USER`.
@@ -873,6 +912,14 @@ fn refresh_appearance() {
             }
         });
         push(PlatformEvent::AppearanceChanged { appearance: now });
+    }
+}
+
+/// Tells the app the screens, if they changed.
+fn refresh_screens() {
+    let now = crate::screens();
+    if SCREENS.with(|s| s.replace(now.clone())) != now {
+        push(PlatformEvent::ScreensChanged { screens: now });
     }
 }
 
@@ -1153,6 +1200,13 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             }
             WM_SETTINGCHANGE | WM_DWMCOLORIZATIONCOLORCHANGED => {
                 refresh_appearance();
+                // The free area changes with the taskbar.
+                refresh_screens();
+                pump();
+                return DefWindowProcW(hwnd, msg, wparam, lparam);
+            }
+            WM_DISPLAYCHANGE => {
+                refresh_screens();
                 pump();
                 return DefWindowProcW(hwnd, msg, wparam, lparam);
             }
@@ -1196,6 +1250,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 let scale = dpi as f32 / BASE_DPI;
                 data.scale.set(scale);
                 push(PlatformEvent::ScaleChanged { window, scale });
+                refresh_screens();
                 let r = &*(lparam.0 as *const RECT);
                 let _ = SetWindowPos(
                     hwnd,
