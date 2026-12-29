@@ -2,10 +2,16 @@
 
 Le plus récent en premier.
 
-## 0.126.12: Calm fields while you type
+## 0.126.13: Calm fields while you type
 ### Changed
 - A text field or a text editor has no color behind the text while it is edited. It takes the look of the menus: its
   waves only bend and blur what is behind. The colored ring around it still shows where you type.
+
+## 0.126.12: Steadier momentum
+### Changed
+- A flick on the trackpad keeps its speed when the app is busy: moves handled together no longer throw a list or a menu
+  to its end.
+- The scroll bar of a long menu is beside its lines, no longer over the highlighted one.
 
 ## 0.126.11: Long menus scroll
 ### Changed
