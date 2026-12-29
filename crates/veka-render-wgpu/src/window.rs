@@ -46,6 +46,8 @@ pub struct WindowRenderer {
     time: f64,
     /// Tells this window's painter apart for the GPU views.
     id: usize,
+    /// The live images it shows.
+    live: crate::live::Shown,
 }
 
 impl std::fmt::Debug for WindowRenderer {
@@ -228,6 +230,7 @@ impl WindowRenderer {
             painter,
             frame,
             time: 0.0,
+            live: Default::default(),
             id: {
                 static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
                 NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
@@ -237,6 +240,11 @@ impl WindowRenderer {
 
     pub fn gpu(&self) -> &Gpu {
         &self.gpu
+    }
+
+    /// Whether a [`LiveImage`](crate::live::LiveImage) of its last frame has a new one to show.
+    pub fn wants_frame(&self) -> bool {
+        self.live.wants_frame()
     }
 
     /// Draws `list` as the window shows it, into a picture: its width, its height and its RGBA pixels
@@ -263,6 +271,7 @@ impl WindowRenderer {
             height,
             scale: self.frame.scale,
         };
+        self.live.prepare(&self.gpu, &mut self.painter, list);
         // The window's own painter: its GPU views and textures are in the picture.
         self.painter
             .draw(&self.gpu.device, &self.gpu.queue, list, frame, &view);
@@ -461,6 +470,7 @@ impl Renderer for WindowRenderer {
             frame.scale,
             self.time,
         );
+        self.live.prepare(&self.gpu, &mut self.painter, list);
         self.painter
             .draw(&self.gpu.device, &self.gpu.queue, list, frame, &view);
         self.gpu.queue.present(texture);

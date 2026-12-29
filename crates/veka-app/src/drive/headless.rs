@@ -10,7 +10,7 @@ use std::time::Duration;
 use raw_window_handle::{DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, WindowHandle};
 use veka_platform::{
     Instant, Platform, PlatformApp, PlatformContext, PlatformEvent, PlatformWindow, Point, Rect, Result,
-    Size, Waker, WindowAction, WindowDesc, WindowId, WindowInfo, WindowRegion,
+    Screen, Size, Waker, WindowAction, WindowDesc, WindowId, WindowInfo, WindowRegion,
 };
 
 /// Pixels per point: as on a Retina screen.
@@ -117,7 +117,22 @@ struct Ctx {
     exit: bool,
 }
 
+/// One screen, whose bottom is taken by a bar.
+pub(crate) fn screens() -> Vec<Screen> {
+    vec![Screen {
+        id: "screen-1".into(),
+        name: "Screen without a display".into(),
+        frame: Rect::new(0.0, 0.0, 1440.0, 900.0),
+        work_area: Rect::new(0.0, 0.0, 1440.0, 852.0),
+        scale: SCALE,
+        primary: true,
+    }]
+}
+
 impl PlatformContext for Ctx {
+    fn screens(&self) -> Vec<Screen> {
+        screens()
+    }
     fn create_window(&mut self, desc: WindowDesc) -> Result<WindowId> {
         self.next += 1;
         let id = WindowId(self.next);

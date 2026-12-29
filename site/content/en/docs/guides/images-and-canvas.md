@@ -76,4 +76,39 @@ Decoding accepts PNG and JPEG. `scaledToFit` keeps the whole image inside the fr
 
 The canvas drawing receives its width and height. With a line at mid-height and a 16-point frame, the marker stays centered when the width changes. For a drawing that depends on state, read the value when you build the view and pass it to the drawing. Try `cargo run --example vk -- canvas` to change the curve, its markers and labels.
 
+## Show a picture that changes all the time
+
+A preview of another window, a video or a camera already has its pixels in a texture of the GPU. `LiveImage` shows that texture without copy, in any window of the app.
+
+```rust tab
+use veka::prelude::*;
+use veka::{HostFormat, LiveImage};
+
+fn preview(live: &LiveImage) -> impl View {
+    Image(live.image()).resizable().scaled_to_fit().frame(240, 135)
+}
+
+/// `shared`: the handles of two shared textures of 1920 × 1080 pixels.
+fn open(shared: &[u64]) -> LiveImage {
+    // SAFETY: they are what `LiveImage::from_native` asks for.
+    unsafe { LiveImage::from_native(shared, 1920, 1080, HostFormat::Bgra8Unorm) }.unwrap()
+}
+```
+
+```c tab
+/* shared: the handles of two shared textures of 1920 x 1080 pixels. */
+VekaLiveImage *live = veka_live_image_new(shared, 2, 1920, 1080, VEKA_TEXTURE_FORMAT_BGRA8_UNORM);
+
+/* In a view: */
+VekaElement *preview = veka_modifier(veka_image_live(live), "scaledToFit", NULL, 0);
+
+/* In the thread of the capture, once the GPU has filled texture 0: */
+veka_live_image_show(live, 0);
+```
+
+- After each frame, call `live.show(0)` (or `show(1)` for the second texture), from any thread. Only the windows that show the picture draw again, and no view is evaluated.
+- Fill two or three textures in turn. Wait until the GPU is done with one before you call `show`.
+- On Windows, give the NT handles of Direct3D 11 or 12 shared textures, without keyed mutex. On macOS, give `MTLTexture`s. On a computer with two GPUs, create them on the one that `window_gpu` gives.
+- When the size changes, make another `LiveImage`.
+
 To add a function to your `.vk` files, [enable a plugin](@/docs/guides/plugins.md).

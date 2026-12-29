@@ -1,6 +1,6 @@
 //! Les notions de fenêtre partagées par l'interface et les plateformes (données seulement).
 
-use crate::Rect;
+use crate::{Point, Rect};
 
 /// Un bouton de fenêtre qu'une vue Veka peut jouer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -105,5 +105,72 @@ impl Default for WindowInfo {
             active: true,
             resizable: true,
         }
+    }
+}
+
+/// A screen of the computer.
+///
+/// Its rectangles are in points on the desktop, from the top-left corner of the main screen, y down: the
+/// coordinates of a window's position. On Windows, where each screen has its own scale, they are the pixels
+/// of the desktop divided by the scale of **this** screen, so the rectangles of two screens of different
+/// scales may leave a gap or overlap: place a window with the screen it goes to.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Screen {
+    /// What the system calls it (`\\\\.\\DISPLAY1` on Windows, the number of the display on macOS).
+    pub id: String,
+    /// Its name for the user.
+    pub name: String,
+    /// The whole screen.
+    pub frame: Rect,
+    /// What the system's own bars (taskbar, menu bar, Dock) leave free.
+    pub work_area: Rect,
+    /// Pixels per point.
+    pub scale: f32,
+    /// The main screen: the one of the taskbar, or of the menu bar.
+    pub primary: bool,
+}
+
+impl Screen {
+    /// The screen a point belongs to. Where the rectangles of two screens overlap (see [`Screen`]),
+    /// `current` wins, then the main screen.
+    pub fn at<'a>(screens: &'a [Screen], point: Point, current: Option<&str>) -> Option<&'a Screen> {
+        screens
+            .iter()
+            .filter(|s| s.frame.contains(point))
+            .max_by_key(|s| (current == Some(s.id.as_str()), s.primary))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn screen(id: &str, frame: Rect, scale: f32, primary: bool) -> Screen {
+        Screen {
+            id: id.into(),
+            name: id.into(),
+            frame,
+            work_area: frame,
+            scale,
+            primary,
+        }
+    }
+
+    #[test]
+    fn a_point_belongs_to_the_screen_that_holds_it() {
+        // 3840 x 2160 at 200 %, then 1920 x 1080 at 100 % to its left, then one at 150 % to its right,
+        // whose points begin at 2560 and end at 3840.
+        let screens = [
+            screen("left", Rect::new(-1920.0, 0.0, 1920.0, 1080.0), 1.0, false),
+            screen("main", Rect::new(0.0, 0.0, 1920.0, 1080.0), 2.0, true),
+            screen("right", Rect::new(2560.0, 0.0, 1280.0, 720.0), 1.5, false),
+            screen("above", Rect::new(1000.0, 0.0, 1000.0, 500.0), 1.0, false),
+        ];
+        let at = |x, current| Screen::at(&screens, Point::new(x, 100.0), current).map(|s| s.id.as_str());
+        assert_eq!(at(-10.0, None), Some("left"));
+        assert_eq!(at(3000.0, None), Some("right"));
+        assert_eq!(at(2200.0, None), None);
+        assert_eq!(at(1500.0, None), Some("main"));
+        assert_eq!(at(1500.0, Some("above")), Some("above"));
     }
 }

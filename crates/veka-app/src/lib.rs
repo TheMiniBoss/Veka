@@ -42,6 +42,7 @@ use veka_foundation::startup;
 mod documents;
 #[cfg(debug_assertions)]
 mod drive;
+mod handles;
 mod image_renderer;
 mod monospace;
 mod output;
@@ -68,7 +69,11 @@ use veka_ui::{
 };
 use veka_ui::{ExternalDrag, views::DragItem, views::Payload};
 
-pub use veka_platform::{ActivationPolicy, Chrome, Size, SystemBackdrop, WindowDesc, WindowLevel};
+pub use handles::{window_gpu, window_handle};
+pub use raw_window_handle::RawWindowHandle;
+pub use veka_platform::{ActivationPolicy, Chrome, Screen, Size, SystemBackdrop, WindowDesc, WindowLevel};
+pub use veka_render_wgpu::{HostFormat, live::LiveImage};
+pub use veka_ui::window::screens;
 
 /// Les réglages d'une fenêtre : `Window::new("Titre").size(…).chrome(Chrome::custom())`.
 pub type Window = WindowDesc;
@@ -122,7 +127,12 @@ pub struct App {
     drivable: bool,
     /// [`App::while_launching`].
     launching: Option<LaunchStep>,
+    /// [`App::on_screens_change`].
+    on_screens_change: Vec<ScreensChange>,
 }
+
+/// What [`App::on_screens_change`] calls.
+type ScreensChange = Box<dyn Fn(&[Screen])>;
 
 /// What [`App::while_launching`] calls after a frame.
 type LaunchStep = Box<dyn FnMut() -> bool>;
@@ -159,6 +169,10 @@ impl std::fmt::Debug for Refresher {
 
 impl Default for App {
     fn default() -> Self {
+        // Known before `run`, to place the windows of the launch.
+        if veka_ui::window::screens().is_empty() {
+            veka_ui::window::set_screens(system_screens());
+        }
         Self {
             windows: Vec::new(),
             groups: Vec::new(),
@@ -180,8 +194,23 @@ impl Default for App {
             doc_kinds: Vec::new(),
             drivable: true,
             launching: None,
+            on_screens_change: Vec::new(),
         }
     }
+}
+
+/// The screens, asked of the system without a loop.
+fn system_screens() -> Vec<Screen> {
+    #[cfg(windows)]
+    return veka_platform_windows::screens();
+    #[cfg(target_os = "macos")]
+    return veka_platform_macos::screens();
+    #[cfg(all(debug_assertions, not(any(windows, target_os = "macos"))))]
+    if drive::folder().is_some() {
+        return drive::headless::screens();
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    Vec::new()
 }
 
 /// On in debug builds, off in release; `VEKA_DESIGN_CHECK=0` turns it off, `=1` on.
@@ -642,6 +671,34 @@ impl App {
         self
     }
 
+    /// Calls `f` when the screens change: one plugged in or unplugged, another resolution or scale, a taskbar
+    /// that moves. The place to put a dock back at the edge of its screen, even hidden. A view that reads
+    /// [`screens`] is evaluated again without it.
+    ///
+    /// ```no_run
+    /// use veka_app::{App, Screen, WindowDesc};
+    /// use veka_ui::{Rect, prelude::*};
+    ///
+    /// fn place(screens: &[Screen]) {
+    ///     if let Some(s) = screens.iter().find(|s| s.primary) {
+    ///         let f = s.frame;
+    ///         set_window_frame_on("dock", s, Rect::new(f.x(), f.max_y() - 64.0, f.width(), 64.0));
+    ///     }
+    /// }
+    ///
+    /// App::new()
+    ///     .window_with(WindowDesc::new("Dock").id("dock"), || {
+    ///         Text("Dock").on_appear(|| place(&screens()))
+    ///     })
+    ///     .on_screens_change(place)
+    ///     .run()
+    ///     .unwrap();
+    /// ```
+    pub fn on_screens_change(mut self, f: impl Fn(&[Screen]) + 'static) -> Self {
+        self.on_screens_change.push(Box::new(f));
+        self
+    }
+
     /// A handle that re-evaluates the `.vk` views from another thread (see [`Refresher`]).
     pub fn refresher(&self) -> Refresher {
         self.refresher.clone()
@@ -967,6 +1024,7 @@ impl App {
             backup_due: Arc::new(AtomicBool::new(false)),
             drift_timer: Arc::new(AtomicBool::new(false)),
             launching: self.launching,
+            on_screens_change: self.on_screens_change,
             #[cfg(debug_assertions)]
             drivable,
             #[cfg(debug_assertions)]
@@ -1432,6 +1490,7 @@ struct Host {
     drift_timer: Arc<AtomicBool>,
     /// [`App::while_launching`], until it is done.
     launching: Option<LaunchStep>,
+    on_screens_change: Vec<ScreensChange>,
     #[cfg(debug_assertions)]
     drivable: bool,
     /// The jobs of the test driver (`VEKA_DRIVE`).
@@ -1646,6 +1705,9 @@ impl Host {
             }
         };
         startup::mark("renderer ready");
+        if let Some(name) = &group {
+            handles::opened(name, id, window, renderer.gpu());
+        }
         window.request_redraw();
         self.windows.insert(
             id,
@@ -1988,6 +2050,7 @@ impl Host {
             self.windows.remove(&c);
             ctx.close_window(c);
         }
+        handles::closed(id);
         // Le renderer d'abord, la fenêtre ensuite.
         self.windows.remove(&id);
         if let Some(d) = self.docs.remove(&id) {
@@ -2099,6 +2162,11 @@ impl Host {
                 WindowRequest::SetFrame(id, frame) => {
                     if let Some(open) = self.find(&id) {
                         ctx.window(open).set_frame(frame);
+                    }
+                }
+                WindowRequest::SetFrameOn(id, screen, frame) => {
+                    if let Some(open) = self.find(&id) {
+                        ctx.window(open).set_frame_on(&screen, frame);
                     }
                 }
                 WindowRequest::Open(id) | WindowRequest::Show(id) => {
@@ -2305,6 +2373,7 @@ impl Host {
     fn handle_event(&mut self, ctx: &mut dyn PlatformContext, event: PlatformEvent) {
         match event {
             PlatformEvent::Resumed => {
+                veka_ui::window::set_screens(ctx.screens());
                 if let Some(name) = ctx.app_name() {
                     veka_ui::views::set_app_name(name);
                 }
@@ -2351,6 +2420,7 @@ impl Host {
                     if let Ok(mut w) = self.refresher.waker.lock() {
                         *w = Some(waker.clone());
                     }
+                    veka_ui::set_main_thread_waker(Some(waker.clone()));
                     // A GPU view asks for a frame from another thread.
                     veka_render_wgpu::gpu_views::set_waker(waker.clone());
                     // A request made before the windows were open.
@@ -2379,6 +2449,19 @@ impl Host {
                     }
                 }
             }
+            PlatformEvent::ScreensChanged { screens } => {
+                if veka_ui::window::set_screens(screens) {
+                    let screens = veka_ui::window::screens();
+                    for f in &self.on_screens_change {
+                        f(&screens);
+                    }
+                    for (&id, w) in self.windows.iter() {
+                        if w.surface.needs_frame() {
+                            ctx.window(id).request_redraw();
+                        }
+                    }
+                }
+            }
             PlatformEvent::Wake => {
                 #[cfg(debug_assertions)]
                 if let Some(jobs) = &self.drive {
@@ -2389,6 +2472,7 @@ impl Host {
                 if self.backup_due.swap(false, Ordering::AcqRel) {
                     self.write_backups();
                 }
+                veka_ui::run_main_thread();
                 self.watch.reload();
                 if self.refresher.take() {
                     for p in &self.programs {
@@ -2398,7 +2482,7 @@ impl Host {
                 let gpu = veka_render_wgpu::gpu_views::wants_frame();
                 let now = ctx.now();
                 for (&id, w) in self.windows.iter() {
-                    if gpu || w.surface.needs_frame() || Self::drift_due(w, now) {
+                    if gpu || w.surface.needs_frame() || w.renderer.wants_frame() || Self::drift_due(w, now) {
                         ctx.window(id).request_redraw();
                     }
                 }
@@ -2513,7 +2597,10 @@ impl Host {
                         ctx.exit();
                     }
                 }
-                if w.surface.needs_frame() || veka_render_wgpu::gpu_views::wants_frame() {
+                if w.surface.needs_frame()
+                    || w.renderer.wants_frame()
+                    || veka_render_wgpu::gpu_views::wants_frame()
+                {
                     ctx.window(window).request_redraw();
                 } else {
                     self.schedule_drift(ctx);

@@ -117,6 +117,10 @@ static VekaElement *editeur(VekaContext *cx, void *user) {
 - En `.vk`, une `@Observable class` décrit le modèle. `Document(titre: "Plan")` crée un objet, `doc.pages += 1` le modifie dans une action, et le suivi se fait champ par champ : changer `pages` ne réévalue pas une vue qui ne lit que `titre`.
 - En C, les données restent dans vos structures. `veka_shared_new` crée le suivi, `veka_shared_read` (ou `veka_shared_read_key` pour un champ) note la vue qui lit, et `veka_shared_changed` (ou `veka_shared_changed_key`) réévalue celles qui ont lu. `veka_view` crée une vue évaluée seule, comme `component` en Rust.
 
+## Depuis un autre fil
+
+`doc.remote()` donne une poignée que d'autres fils peuvent garder. `remote.update(|d| d.pages += 1)` ou `remote.set(…)` fait le changement sur le fil principal, tout de suite après, et les vues qui lisent le modèle suivent. Pour le reste, `run_on_main_thread(|| …)` y exécute une fonction. En C, c'est `veka_run_on_main_thread(f, user)`.
+
 ## L'environnement
 
 - `.environment_object(doc)` (en `.vk`, `.environment(doc)`) met un modèle dans l'environnement du sous-arbre, et `Environment::object::<Document>()` (en `.vk`, `@Environment(Document.self) var doc`) le retrouve dans une vue, sans le passer à chaque niveau.

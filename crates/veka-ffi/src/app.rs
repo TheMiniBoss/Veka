@@ -400,6 +400,155 @@ pub unsafe extern "C" fn veka_set_window_frame(
     })
 }
 
+/// A screen of the computer (`veka_screens`). Its rectangles are in points on the desktop, from the top-left
+/// corner of the main screen, y down. On Windows, where each screen has its own scale, they are the pixels of
+/// the desktop divided by the scale of this screen: place a window with `veka_set_window_frame_on`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaScreen {
+    /// What the system calls it (`\\\\.\\DISPLAY1` on Windows, the number of the display on macOS), UTF-8, ended
+    /// by 0.
+    pub id: [c_char; 64],
+    /// Its name for the user, UTF-8, ended by 0, cut if it is longer.
+    pub name: [c_char; 128],
+    /// The whole screen.
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    /// What the system's own bars (taskbar, menu bar, Dock) leave free.
+    pub work_x: f32,
+    pub work_y: f32,
+    pub work_width: f32,
+    pub work_height: f32,
+    /// Pixels per point.
+    pub scale: f32,
+    /// The main screen: the one of the taskbar, or of the menu bar.
+    pub primary: bool,
+}
+
+/// `text` in a buffer of C, ended by 0, cut between two characters.
+fn c_text<const N: usize>(text: &str) -> [c_char; N] {
+    let mut out = [0; N];
+    let end = (0..=text.len().min(N - 1))
+        .rev()
+        .find(|&i| text.is_char_boundary(i));
+    for (o, b) in out.iter_mut().zip(text[..end.unwrap_or(0)].bytes()) {
+        *o = b as c_char;
+    }
+    out
+}
+
+fn c_screen(s: &veka_ui::Screen) -> VekaScreen {
+    VekaScreen {
+        id: c_text(&s.id),
+        name: c_text(&s.name),
+        x: s.frame.x(),
+        y: s.frame.y(),
+        width: s.frame.width(),
+        height: s.frame.height(),
+        work_x: s.work_area.x(),
+        work_y: s.work_area.y(),
+        work_width: s.work_area.width(),
+        work_height: s.work_area.height(),
+        scale: s.scale,
+        primary: s.primary,
+    }
+}
+
+/// Writes the screens of the computer to `out`, the main one first, at most `capacity`, and gives how many
+/// there are. `out` may be NULL to count them. Known once the app exists; a view that calls it is built again
+/// when they change. On the main thread.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_screens(out: *mut VekaScreen, capacity: usize) -> usize {
+    guard(0, || {
+        let screens = veka_ui::window::screens();
+        if !out.is_null() {
+            for (i, s) in screens.iter().take(capacity).enumerate() {
+                // SAFETY: contract of the API: `capacity` places at `out`.
+                unsafe { out.add(i).write(c_screen(s)) };
+            }
+        }
+        Ok(screens.len())
+    })
+}
+
+/// What `veka_app_on_screens_change` calls.
+pub type VekaScreensFn = Option<unsafe extern "C" fn(user: *mut c_void)>;
+
+/// Calls `f(user)` when the screens change: one plugged in or unplugged, another resolution or scale, a
+/// taskbar that moves. Read them with `veka_screens`. Returns 0, or -1 on error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_app_on_screens_change(
+    app: *mut VekaApp,
+    f: VekaScreensFn,
+    user: *mut c_void,
+) -> i32 {
+    guard(-1, || {
+        // SAFETY: contract of the API.
+        let app = unsafe { app.as_mut() }.ok_or("NULL app")?;
+        let f = f.ok_or("NULL function")?;
+        app.app = std::mem::take(&mut app.app).on_screens_change(move |_| {
+            // SAFETY: the caller's function, with its own pointer.
+            unsafe { f(user) }
+        });
+        Ok(0)
+    })
+}
+
+/// As `veka_set_window_frame`, onto the screen whose id is `screen` (`VekaScreen.id`): the frame is in the
+/// coordinates of that screen's rectangle. Returns 0, or -1 if there is no such screen.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_set_window_frame_on(
+    id: *const c_char,
+    screen: *const c_char,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+) -> i32 {
+    guard(-1, || {
+        // SAFETY: contract of the API.
+        let (id, screen) = unsafe { (string(id, "window name")?, string(screen, "screen id")?) };
+        let screens = veka_ui::window::screens();
+        let on = screens
+            .iter()
+            .find(|s| s.id == screen)
+            .ok_or_else(|| format!("no screen `{screen}`"))?;
+        veka_ui::window::set_window_frame_on(id, on, veka_ui::Rect::new(x, y, width, height));
+        Ok(0)
+    })
+}
+
+/// The system's handle of the open window named `id`: its `HWND` on Windows, its `NSView*` on macOS. For what
+/// Veka does not do itself: an app bar, a thumbnail of DWM. NULL if it is not open, or off the main thread. The
+/// window stays Veka's: do not destroy it, nor replace its procedure.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_window_native_handle(id: *const c_char) -> *mut c_void {
+    guard(std::ptr::null_mut(), || {
+        use veka_app::RawWindowHandle as H;
+        // SAFETY: contract of the API.
+        let id = unsafe { string(id, "window name") }?;
+        Ok(match veka_app::window_handle(id) {
+            Some(H::Win32(h)) => h.hwnd.get() as *mut c_void,
+            Some(H::AppKit(h)) => h.ns_view.as_ptr(),
+            _ => std::ptr::null_mut(),
+        })
+    })
+}
+
+/// The GPU that draws the open window named `id`: the LUID of its adapter on Windows (`HighPart` in the high 32
+/// bits), the `registryID` of its device on macOS. The textures of a live image must come from it. 0 if the
+/// window is not open.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_window_gpu(id: *const c_char) -> u64 {
+    guard(0, || {
+        // SAFETY: contract of the API.
+        let id = unsafe { string(id, "window name") }?;
+        Ok(veka_app::window_gpu(id).unwrap_or(0))
+    })
+}
+
 /// Ouvre la fenêtre déclarée sous le nom `id` (`veka_app_window_group`, ou `window` d'un `.vk`), ou
 /// la passe devant si elle est déjà ouverte. À appeler dans une action. Renvoie 0, ou -1 en cas
 /// d'erreur.

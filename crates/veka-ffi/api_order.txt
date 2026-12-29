@@ -625,3 +625,13 @@ veka_app_add_shell_window
 veka_show_window
 veka_hide_window
 veka_set_window_frame
+veka_screens
+veka_app_on_screens_change
+veka_set_window_frame_on
+veka_window_native_handle
+veka_window_gpu
+veka_live_image_new
+veka_image_live
+veka_live_image_show
+veka_live_image_free
+veka_run_on_main_thread

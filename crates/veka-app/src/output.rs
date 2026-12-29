@@ -4,8 +4,8 @@ use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use veka_graphics::DrawList;
 use veka_render::{FrameInfo, RenderError, Renderer};
 #[cfg(debug_assertions)]
-use veka_render_wgpu::{Gpu, OffscreenRenderer};
-use veka_render_wgpu::{SurfaceOptions, WindowRenderer};
+use veka_render_wgpu::OffscreenRenderer;
+use veka_render_wgpu::{Gpu, SurfaceOptions, WindowRenderer};
 
 pub(crate) enum Output {
     Screen(Box<WindowRenderer>),
@@ -37,6 +37,24 @@ impl Output {
             Self::Screen(r) => r.resize(frame),
             #[cfg(debug_assertions)]
             Self::Memory(_, f) => *f = frame,
+        }
+    }
+
+    pub fn gpu(&self) -> &Gpu {
+        match self {
+            Self::Screen(r) => r.gpu(),
+            #[cfg(debug_assertions)]
+            Self::Memory(r, _) => r.gpu(),
+        }
+    }
+
+    /// Whether a live image it shows has a new frame.
+    pub fn wants_frame(&self) -> bool {
+        match self {
+            Self::Screen(r) => r.wants_frame(),
+            // Drawn only when a picture is asked.
+            #[cfg(debug_assertions)]
+            Self::Memory(..) => false,
         }
     }
 

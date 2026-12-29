@@ -28,6 +28,8 @@ mod notify;
 #[cfg(windows)]
 mod print;
 #[cfg(windows)]
+mod screen;
+#[cfg(windows)]
 mod share;
 #[cfg(windows)]
 mod spell;
@@ -48,6 +50,8 @@ pub use fetch::{FetchDone, fetch_url};
 pub use locale::read_locale;
 #[cfg(windows)]
 pub use print::{RenderPage, print_bitmaps};
+#[cfg(windows)]
+pub use screen::screens;
 #[cfg(windows)]
 pub use share::share;
 #[cfg(windows)]

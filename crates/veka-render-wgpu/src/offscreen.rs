@@ -14,6 +14,7 @@ pub struct OffscreenRenderer {
     gpu: Gpu,
     painter: Painter,
     target: Option<(wgpu::Texture, u32, u32)>,
+    live: crate::live::Shown,
 }
 
 impl std::fmt::Debug for OffscreenRenderer {
@@ -31,6 +32,7 @@ impl OffscreenRenderer {
             gpu,
             painter,
             target: None,
+            live: Default::default(),
         }
     }
 
@@ -41,6 +43,11 @@ impl OffscreenRenderer {
 
     pub fn remove_texture(&mut self, id: u64) {
         self.painter.remove_texture(id);
+    }
+
+    /// Whether a [`LiveImage`](crate::live::LiveImage) of its last picture has a new frame.
+    pub fn wants_frame(&self) -> bool {
+        self.live.wants_frame()
     }
 
     pub fn gpu(&self) -> &Gpu {
@@ -79,6 +86,7 @@ impl OffscreenRenderer {
         }
         let (texture, _, _) = self.target.as_ref().expect("target");
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        self.live.prepare(&self.gpu, &mut self.painter, list);
         self.painter.draw(device, &self.gpu.queue, list, frame, &view);
         crate::read_back(&self.gpu, texture, w, h)
     }

@@ -202,6 +202,72 @@ veka_show_window("dock");
 - Une fenêtre cachée garde les états de ses vues, et l'app continue de tourner. Prévoyez un autre moyen de la faire revenir.
 - Les positions sont en points, depuis le coin en haut à gauche de l'écran principal. macOS garde une fenêtre sous sa barre des menus.
 
+## Placer une fenêtre sur un écran
+
+`screens()` liste les écrans, le principal en premier. Chacun a son cadre (`frame`), sa zone libre (`work_area`, `workArea` en `.vk`), c'est-à-dire ce que la barre des tâches ou le Dock laisse, son échelle (`scale`) et une marque `primary`. Une vue qui les lit est ré-évaluée quand ils changent.
+
+```rust tab
+use veka::prelude::*;
+
+fn dock() -> impl View {
+    Text("Dock").padding(16).on_appear(|| place(&screens()))
+}
+
+fn place(screens: &[Screen]) {
+    if let Some(s) = screens.iter().find(|s| s.primary) {
+        let f = s.frame;
+        set_window_frame_on("dock", s, Rect::new(f.x(), f.max_y() - 64.0, f.width(), 64.0));
+    }
+}
+
+fn main() {
+    App::new()
+        .window_with(Window::new("Dock").id("dock"), dock)
+        .on_screens_change(place)
+        .run()
+        .unwrap();
+}
+```
+
+```vk tab
+view Home {
+    VStack(spacing: 8) {
+        ForEach(screens()) { s in
+            Button(s.name) {
+                setWindowFrame(id: "Dock", x: s.frame.x, y: s.frame.y + s.frame.height - 64,
+                               width: s.frame.width, height: 64, screen: s.id)
+            }
+        }
+    }
+}
+
+window Dock(level: .floating, activates: false) {
+    Text("Dock").padding(16)
+}
+```
+
+```c tab
+static void place(void *user) {
+    (void)user;
+    VekaScreen all[8];
+    size_t count = veka_screens(all, 8);
+    if (count > 0) { /* L'écran principal est le premier. */
+        const VekaScreen *s = &all[0];
+        veka_set_window_frame_on("dock", s->id, s->x, s->y + s->height - 64, s->width, 64);
+    }
+}
+
+/* Avant veka_app_run : */
+veka_app_on_screens_change(app, place, NULL);
+```
+
+- Donnez l'écran avec le cadre : `set_window_frame_on`. Sur Windows, chaque écran compte ses points avec sa propre échelle, et un point seul peut donc être sur deux écrans.
+- `on_screens_change` est appelé quand un écran est branché ou débranché, change de définition ou d'échelle, ou quand la barre des tâches bouge. Il atteint aussi une fenêtre cachée.
+
+## Donner une fenêtre au système
+
+Pour ce que Veka ne fait pas lui-même, comme réserver un bord de l'écran, `window_handle("dock")` donne la poignée du système : le `HWND` sur Windows, la `NSView` sur macOS. En C, c'est `veka_window_native_handle`. La fenêtre doit être ouverte, et elle reste à Veka : ne la détruisez pas.
+
 Le **chrome** désigne la décoration de la fenêtre, y compris son titre et ses boutons. Les exemples natifs du dépôt se lancent avec `cargo run --example fenetre_perso` ou `cargo run --example vk -- fenetres` sur Windows et macOS.
 
 Pour déplacer une donnée à l'intérieur d'une fenêtre, [ajoutez un glisser-déposer](@/docs/guides/drag-and-drop.md).

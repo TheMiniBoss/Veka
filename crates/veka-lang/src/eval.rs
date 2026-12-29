@@ -4012,7 +4012,12 @@ impl Cx {
                         .then(|| v.as_f64())?
                         .map(|n| n as f32)
                 };
-                let frame = (args.len() == 5)
+                // `screen: s.id`, last: the screen whose coordinates these are.
+                let screen = match args.get(5) {
+                    Some((Some(l), Val::Str(s))) if l == "screen" => Some(s.to_string()),
+                    _ => None,
+                };
+                let frame = (args.len() == 5 + usize::from(screen.is_some()))
                     .then(|| {
                         Some(veka_ui::Rect::new(
                             num(1, "x")?,
@@ -4024,12 +4029,16 @@ impl Cx {
                     .flatten();
                 match (args.first(), frame) {
                     (Some((Some(l), Val::Str(id))), Some(frame)) if l == "id" => {
-                        veka_ui::window::set_window_frame(id.to_string(), frame);
+                        let screens = veka_ui::window::screens();
+                        match screen.and_then(|s| screens.iter().find(|o| o.id == s)) {
+                            Some(s) => veka_ui::window::set_window_frame_on(id.to_string(), s, frame),
+                            None => veka_ui::window::set_window_frame(id.to_string(), frame),
+                        }
                         Ok(())
                     }
                     _ => Err(err(
                         span,
-                        "`setWindowFrame(id: \"Nom\", x: 0, y: 0, width: 400, height: 80)` attendu",
+                        "`setWindowFrame(id: \"Nom\", x: 0, y: 0, width: 400, height: 80)` attendu (et `screen: s.id`, au choix)",
                     )),
                 }
             }
@@ -4537,6 +4546,7 @@ fn compare(a: &Val, b: &Val) -> std::cmp::Ordering {
 
 /// Les noms de la bibliothèque (pour « vouliez-vous dire »).
 const BUILTINS: &[&str] = &[
+    "screens",
     "openURL",
     "donateTipEvent",
     "invalidateTip",
@@ -5479,6 +5489,32 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                 ("code", Val::from(code.as_str())),
                 ("id", Val::from(id.as_str())),
             ])
+        }
+        // The screens: `for s in screens() { … s.frame.width … }`. The view is evaluated again when they change.
+        "screens" => {
+            let rect = |r: veka_ui::Rect| {
+                Val::record([
+                    ("x", Val::from(f64::from(r.x()))),
+                    ("y", Val::from(f64::from(r.y()))),
+                    ("width", Val::from(f64::from(r.width()))),
+                    ("height", Val::from(f64::from(r.height()))),
+                ])
+            };
+            Val::from(
+                veka_ui::window::screens()
+                    .into_iter()
+                    .map(|s| {
+                        Val::record([
+                            ("id", Val::from(s.id.as_str())),
+                            ("name", Val::from(s.name.as_str())),
+                            ("frame", rect(s.frame)),
+                            ("workArea", rect(s.work_area)),
+                            ("scale", Val::from(f64::from(s.scale))),
+                            ("primary", Val::Bool(s.primary)),
+                        ])
+                    })
+                    .collect::<Vec<_>>(),
+            )
         }
         "clipboardText" => Val::from(veka_ui::clipboard_text().unwrap_or_default()),
         "setClipboardText" => {

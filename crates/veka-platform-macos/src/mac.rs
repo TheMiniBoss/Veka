@@ -17,20 +17,21 @@ use objc2::{
 };
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplication,
-    NSApplicationActivationPolicy, NSApplicationDelegate, NSApplicationTerminateReply, NSBackingStoreType,
-    NSColor, NSColorSpace, NSDragOperation, NSDraggingContext, NSDraggingDestination, NSDraggingInfo,
-    NSDraggingItem, NSDraggingSession, NSDraggingSource, NSEvent, NSEventModifierFlags, NSEventPhase,
-    NSEventType, NSFloatingWindowLevel, NSMenu, NSMenuItem, NSNormalWindowLevel, NSPanel, NSPasteboard,
-    NSPasteboardTypeFileURL, NSPasteboardTypeRTF, NSPasteboardTypeString, NSPasteboardWriting, NSResponder,
-    NSRunningApplication, NSScreen, NSSystemColorsDidChangeNotification, NSTextInputClient, NSTrackingArea,
-    NSTrackingAreaOptions, NSView, NSWindow, NSWindowButton, NSWindowCollectionBehavior, NSWindowDelegate,
-    NSWindowStyleMask, NSWindowTabbingMode, NSWindowTitleVisibility, NSWorkspace,
+    NSApplicationActivationPolicy, NSApplicationDelegate, NSApplicationDidChangeScreenParametersNotification,
+    NSApplicationTerminateReply, NSBackingStoreType, NSColor, NSColorSpace, NSDragOperation,
+    NSDraggingContext, NSDraggingDestination, NSDraggingInfo, NSDraggingItem, NSDraggingSession,
+    NSDraggingSource, NSEvent, NSEventModifierFlags, NSEventPhase, NSEventType, NSFloatingWindowLevel,
+    NSMenu, NSMenuItem, NSNormalWindowLevel, NSPanel, NSPasteboard, NSPasteboardTypeFileURL,
+    NSPasteboardTypeRTF, NSPasteboardTypeString, NSPasteboardWriting, NSResponder, NSRunningApplication,
+    NSScreen, NSSystemColorsDidChangeNotification, NSTextInputClient, NSTrackingArea, NSTrackingAreaOptions,
+    NSView, NSWindow, NSWindowButton, NSWindowCollectionBehavior, NSWindowDelegate, NSWindowStyleMask,
+    NSWindowTabbingMode, NSWindowTitleVisibility, NSWorkspace,
     NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
 };
 use objc2_foundation::{
     NSArray, NSAttributedString, NSAttributedStringKey, NSData, NSNotFound, NSNotification,
-    NSNotificationCenter, NSObject, NSObjectProtocol, NSPoint, NSProcessInfo, NSRange, NSRangePointer,
-    NSRect, NSSize, NSString, NSUInteger, NSURL, NSUserDefaults,
+    NSNotificationCenter, NSNumber, NSObject, NSObjectProtocol, NSPoint, NSProcessInfo, NSRange,
+    NSRangePointer, NSRect, NSSize, NSString, NSUInteger, NSURL, NSUserDefaults, ns_string,
 };
 use raw_window_handle::{
     AppKitWindowHandle, DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, RawWindowHandle,
@@ -39,7 +40,7 @@ use raw_window_handle::{
 use veka_platform::{
     Appearance, Chrome, Color, ColorScheme, DragData, Ime, Instant, Key, Modifiers, MouseButton, Platform,
     PlatformApp, PlatformContext, PlatformError, PlatformEvent, PlatformWindow, Point, Rect, RegionKind,
-    Result, ScrollPhase, Size, Vector, WindowAction, WindowDesc, WindowId, WindowInfo, WindowLevel,
+    Result, Screen, ScrollPhase, Size, Vector, WindowAction, WindowDesc, WindowId, WindowInfo, WindowLevel,
     WindowRegion,
 };
 
@@ -203,6 +204,13 @@ define_class!(
         fn did_change_appearance(&self) {
             self.keep_buttons_in_place();
             refresh_appearance(MainThreadMarker::from(self));
+            pump();
+        }
+
+        /// A screen came, left or changed, or the Dock moved.
+        #[unsafe(method(vekaScreensChanged:))]
+        fn screens_changed(&self, _notification: &NSNotification) {
+            refresh_screens();
             pump();
         }
 
@@ -1114,6 +1122,43 @@ fn screen_height(mtm: MainThreadMarker) -> f64 {
         .map_or(0.0, |s| s.frame().size.height)
 }
 
+/// The screens of the computer, the main one first. Works before the app runs; empty off the main thread.
+pub fn screens() -> Vec<Screen> {
+    let Some(mtm) = MainThreadMarker::new() else {
+        return Vec::new();
+    };
+    let height = screen_height(mtm);
+    // From AppKit's coordinates, which count up from the bottom of the main screen.
+    let rect = |r: NSRect| {
+        Rect::new(
+            r.origin.x as f32,
+            (height - r.origin.y - r.size.height) as f32,
+            r.size.width as f32,
+            r.size.height as f32,
+        )
+    };
+    NSScreen::screens(mtm)
+        .iter()
+        .enumerate()
+        .map(|(i, s)| Screen {
+            id: screen_number(&s).unwrap_or(i as u32).to_string(),
+            name: s.localizedName().to_string(),
+            frame: rect(s.frame()),
+            work_area: rect(s.visibleFrame()),
+            scale: s.backingScaleFactor() as f32,
+            // AppKit puts the screen of the menu bar first.
+            primary: i == 0,
+        })
+        .collect()
+}
+
+/// The `CGDirectDisplayID` of a screen.
+fn screen_number(screen: &NSScreen) -> Option<u32> {
+    let description = screen.deviceDescription();
+    let number = description.objectForKey(ns_string!("NSScreenNumber"))?;
+    Some(number.downcast_ref::<NSNumber>()?.as_u32())
+}
+
 /// Where the content's top-left corner is, in points from the top-left of the main screen.
 fn content_position(window: &NSWindow) -> Point {
     let content = window.contentRectForFrameRect(window.frame());
@@ -1285,6 +1330,12 @@ impl AppDelegate {
                 &this,
                 selector,
                 Some(NSSystemColorsDidChangeNotification),
+                None,
+            );
+            NSNotificationCenter::defaultCenter().addObserver_selector_name_object(
+                &this,
+                sel!(vekaScreensChanged:),
+                Some(NSApplicationDidChangeScreenParametersNotification),
                 None,
             );
         }
@@ -1796,6 +1847,10 @@ struct Ctx {
 }
 
 impl PlatformContext for Ctx {
+    fn screens(&self) -> Vec<Screen> {
+        screens()
+    }
+
     fn create_window(&mut self, desc: WindowDesc) -> Result<WindowId> {
         let mtm = self.mtm;
         let id = WindowId(self.next_id);
@@ -2032,6 +2087,8 @@ thread_local! {
     /// The windows of the launch are open.
     static LAUNCHED: Cell<bool> = const { Cell::new(false) };
     static APPEARANCE: Cell<Appearance> = Cell::new(Appearance::default());
+    /// The screens last given to the app by an event.
+    static SCREENS: RefCell<Vec<Screen>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Mode clair / sombre de l'application (celui des Réglages, sauf si l'app le force) et couleur
@@ -2071,6 +2128,14 @@ fn refresh_appearance(mtm: MainThreadMarker) {
     let now = read_appearance(mtm);
     if APPEARANCE.with(|a| a.replace(now)) != now {
         push(PlatformEvent::AppearanceChanged { appearance: now });
+    }
+}
+
+/// Tells the app the screens, if they changed.
+fn refresh_screens() {
+    let now = screens();
+    if SCREENS.with(|s| s.replace(now.clone())) != now {
+        push(PlatformEvent::ScreensChanged { screens: now });
     }
 }
 

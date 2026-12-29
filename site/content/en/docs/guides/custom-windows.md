@@ -202,6 +202,72 @@ veka_show_window("dock");
 - A hidden window keeps the states of its views, and the app keeps running. Give another way to bring it back.
 - Positions are in points, from the top-left corner of the main screen. macOS keeps a window below its menu bar.
 
+## Place a window on a screen
+
+`screens()` lists the screens, the main one first. Each has its `frame`, its `work_area` (`workArea` in `.vk`), which is what the taskbar or the Dock leaves free, its `scale` and a `primary` mark. A view that reads them is evaluated again when they change.
+
+```rust tab
+use veka::prelude::*;
+
+fn dock() -> impl View {
+    Text("Dock").padding(16).on_appear(|| place(&screens()))
+}
+
+fn place(screens: &[Screen]) {
+    if let Some(s) = screens.iter().find(|s| s.primary) {
+        let f = s.frame;
+        set_window_frame_on("dock", s, Rect::new(f.x(), f.max_y() - 64.0, f.width(), 64.0));
+    }
+}
+
+fn main() {
+    App::new()
+        .window_with(Window::new("Dock").id("dock"), dock)
+        .on_screens_change(place)
+        .run()
+        .unwrap();
+}
+```
+
+```vk tab
+view Home {
+    VStack(spacing: 8) {
+        ForEach(screens()) { s in
+            Button(s.name) {
+                setWindowFrame(id: "Dock", x: s.frame.x, y: s.frame.y + s.frame.height - 64,
+                               width: s.frame.width, height: 64, screen: s.id)
+            }
+        }
+    }
+}
+
+window Dock(level: .floating, activates: false) {
+    Text("Dock").padding(16)
+}
+```
+
+```c tab
+static void place(void *user) {
+    (void)user;
+    VekaScreen all[8];
+    size_t count = veka_screens(all, 8);
+    if (count > 0) { /* The main screen is the first one. */
+        const VekaScreen *s = &all[0];
+        veka_set_window_frame_on("dock", s->id, s->x, s->y + s->height - 64, s->width, 64);
+    }
+}
+
+/* Before veka_app_run: */
+veka_app_on_screens_change(app, place, NULL);
+```
+
+- Give the screen with the frame: `set_window_frame_on`. On Windows, each screen counts its points with its own scale, so a point alone may be on two screens.
+- `on_screens_change` is called when a screen is plugged in or unplugged, changes its resolution or scale, or when the taskbar moves. It also reaches a hidden window.
+
+## Give a window to the system
+
+For what Veka does not do itself, such as reserving an edge of the screen, `window_handle("dock")` gives the system's own handle: the `HWND` on Windows, the `NSView` on macOS. In C, it is `veka_window_native_handle`. The window must be open, and it stays Veka's: do not destroy it.
+
 The **chrome** is the decoration of the window, including its title and buttons. The repository's native examples run with `cargo run --example fenetre_perso` or `cargo run --example vk -- fenetres` on Windows and macOS.
 
 To move data inside a window, [add drag and drop](@/docs/guides/drag-and-drop.md).
