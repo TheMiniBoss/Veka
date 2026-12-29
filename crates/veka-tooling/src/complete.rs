@@ -715,7 +715,10 @@ fn type_name(ty: ValueType) -> String {
         ValueType::Action => "action { }".into(),
         ValueType::Animation => "animation".into(),
         ValueType::Transition => "transition".into(),
-        ValueType::Material => "material (.panel | .abstractWaves(…))".into(),
+        ValueType::Material => {
+            "material (.ultraThin | .thin | .regular | .thick | .ultraThick | .panel | .abstractWaves(…))"
+                .into()
+        }
         ValueType::Binding => "état ($nom)".into(),
         ValueType::Any => "valeur".into(),
         ValueType::Weight => format!(

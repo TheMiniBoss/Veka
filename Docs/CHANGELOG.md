@@ -2,6 +2,19 @@
 
 Le plus récent en premier.
 
+## 0.127.0: A blurred Abstract Waves material
+### Added
+- The look of the menus is now a material for any view, in five levels from the clearest to the most opaque:
+  `.material(.ultraThin)`, `.thin`, `.regular`, `.thick` and `.ultraThick`, or as SwiftUI writes them,
+  `.background(.regularMaterial, shape: .capsule)`. In Rust: `Material::regular()`. Its neutral waves only bend and blur
+  what is behind, and text on it stays readable over any content.
+
+### Changed
+- `.material(.thin)`, `.material(.regular)` and `.material(.thick)` were colored waves, more or less transparent. They
+  take this new look, as does `.material_thickness(…)`. For the colored waves, write `.material(.abstractWaves())`.
+- In a theme, `material.thin`, `material.regular` and `material.thick` set how much the level covers what is behind,
+  no longer the opacity of colored waves. Their defaults are now 0.14, 0.34 and 0.57.
+
 ## CI: macOS tests are not repeated after a merge
 ### Changed
 - A merge into `main` no longer repeats the macOS tests when its pull request already passed them with the exact same

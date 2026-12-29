@@ -54,9 +54,11 @@ metrics!(DurationToken, "duration",
     Standard => "standard": 0.35,
     Slow => "slow": 0.6,
 );
-// Abstract Waves layer opacity.
+// How much a blurred material covers what is behind it, from 0 to 1. Its blur follows.
 metrics!(Thickness, "material",
-    Thin => "thin": 0.55,
-    Regular => "regular": 0.8,
-    Thick => "thick": 1.0,
+    UltraThin => "ultraThin": 0.02,
+    Thin => "thin": 0.14,
+    Regular => "regular": 0.34,
+    Thick => "thick": 0.57,
+    UltraThick => "ultraThick": 0.77,
 );

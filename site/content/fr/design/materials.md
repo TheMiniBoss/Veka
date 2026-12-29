@@ -53,6 +53,26 @@ Tous les réglages sont listés dans la page [Matériaux et Abstract Waves](@/te
 
 Consultez le [catalogue des composants Abstract Waves](@/design/abstract-waves-controls.md) pour comparer les états des contrôles en clair et en sombre.
 
+## Le matériau flou
+
+La matière des menus existe aussi pour vos vues, en cinq niveaux, du plus transparent au plus opaque. Ses vagues sont neutres et immobiles : on ne les voit que par la façon dont elles déforment et floutent ce qu'il y a derrière.
+
+```vk
+Text("Lecture en cours")
+    .padding(15)
+    .material(.regular(cornerRadius: 24))
+```
+
+| Niveau | Comme dans SwiftUI | Quand l'utiliser |
+|---|---|---|
+| `.ultraThin` | `.background(.ultraThinMaterial)` | quelques mots sur une image qui doit rester reconnaissable |
+| `.thin` | `.background(.thinMaterial)` | un petit contrôle sur une image |
+| `.regular` | `.background(.regularMaterial)` | le niveau par défaut |
+| `.thick` | `.background(.thickMaterial)` | une image chargée |
+| `.ultraThick` | `.background(.ultraThickMaterial)` | un texte plus long |
+
+Le texte dans la couleur principale reste lisible à tous les niveaux, quel que soit le fond.
+
 ## Plusieurs surfaces : les groupes
 
 Des surfaces proches peuvent **fusionner** comme des gouttes, avec une seule matière continue :

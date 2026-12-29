@@ -66,6 +66,59 @@ impl Material {
             })
     }
 
+    /// A blurred material (`.material(.regular)`), as SwiftUI's: the matter of the menus, for any view. Neutral and
+    /// still: its waves are seen only by how they bend what is behind, which it blurs. The thicker, the more it blurs
+    /// and covers. Text in the foreground color reads on it over any content. A theme changes a level with its
+    /// `material.*` metrics.
+    pub fn level(thickness: crate::Thickness) -> AbstractWaves {
+        let (panel, waves) = (Material::panel(), AbstractWaves::default());
+        let cover = thickness.fallback();
+        AbstractWaves {
+            amplitude: waves.amplitude,
+            wave_size: waves.wave_size,
+            // Under the blur, a gentler bend would not be seen.
+            refraction: waves.refraction * 2.2,
+            dispersion: waves.dispersion,
+            intensity: 0.45,
+            highlight: 0.6,
+            light_boost: 1.0,
+            blur: level_blur(cover),
+            level: Some(thickness),
+            tuning: WavesTuning {
+                fold_light: 0.0,
+                veil: cover,
+                edge_refraction: panel.tuning.edge_refraction,
+                ..waves.tuning
+            },
+            ..panel
+        }
+    }
+
+    /// [`Material::level`]: the clearest, for a few words over a picture.
+    pub fn ultra_thin() -> AbstractWaves {
+        Material::level(crate::Thickness::UltraThin)
+    }
+
+    /// [`Material::level`]: mostly clear.
+    pub fn thin() -> AbstractWaves {
+        Material::level(crate::Thickness::Thin)
+    }
+
+    /// [`Material::level`]: the one to start with.
+    pub fn regular() -> AbstractWaves {
+        Material::level(crate::Thickness::Regular)
+    }
+
+    /// [`Material::level`]: mostly opaque.
+    pub fn thick() -> AbstractWaves {
+        Material::level(crate::Thickness::Thick)
+    }
+
+    /// [`Material::level`]: the most opaque, for longer text.
+    pub fn ultra_thick() -> AbstractWaves {
+        Material::level(crate::Thickness::UltraThick)
+    }
+
     /// [`Material::panel`] for the views that lay it themselves: in a vivid subtree, softly colored.
     pub(crate) fn panel_in(env: &Environment) -> AbstractWaves {
         AbstractWaves {
@@ -109,6 +162,11 @@ impl Material {
     fn fallback(&self, env: &Environment) -> Color {
         let base = env.resolve(&Paint::from(Token::WindowBackground)).average();
         match self {
+            // A blurred material has no color of its own.
+            Material::AbstractWaves(w) if w.level.is_some() => {
+                let text = env.resolve(&Paint::from(Token::Foreground)).average();
+                base.mix(Color { a: 1.0, ..text }, 0.06)
+            }
             Material::AbstractWaves(w) => base.mix(w.resolve_spectrum(env)[1], 0.12),
         }
     }
@@ -163,6 +221,12 @@ impl From<AbstractWaves> for Material {
     fn from(w: AbstractWaves) -> Self {
         Material::AbstractWaves(w)
     }
+}
+
+/// The blur of a blurred material that covers `cover` (0 to 1) of what is behind, in points. Even the clearest hides
+/// the shape of letters.
+fn level_blur(cover: f32) -> f32 {
+    2.5 + 17.5 * cover
 }
 
 /// How colored a large surface (a panel, a menu, a sheet) is at rest: only in a vivid subtree, and softly.
@@ -343,6 +407,9 @@ pub struct AbstractWaves {
     /// from 0 (as it is) to 1, and to 2 for a faint text such as a placeholder.
     #[doc(hidden)]
     pub legible: f32,
+    /// The level this blurred material was made from ([`Material::level`]), which the theme can change.
+    #[doc(hidden)]
+    pub level: Option<crate::Thickness>,
     /// The finer constants of the shader; the prototype's by default.
     pub tuning: WavesTuning,
 }
@@ -370,6 +437,7 @@ impl Default for AbstractWaves {
             touched: 0.0,
             light_boost: 1.0,
             legible: 0.0,
+            level: None,
             tuning: m.tuning,
         }
     }
@@ -462,6 +530,14 @@ impl AbstractWaves {
         } else {
             1.0
         };
+        // The theme's level, kept beside the settings given on the view.
+        let mut tuning = self.tuning;
+        let mut blur = self.blur;
+        if let Some(level) = self.level {
+            let (own, theme) = (level.fallback(), level.resolve(env.palette().theme).min(1.0));
+            tuning.veil += theme - own;
+            blur += level_blur(theme) - level_blur(own);
+        }
         AbstractWavesMaterial {
             amplitude: (self.amplitude * boost).max(0.0),
             wave_size: self.wave_size.max(1.0),
@@ -478,7 +554,7 @@ impl AbstractWaves {
             dispersion: self.dispersion.max(0.0),
             highlight: self.highlight.max(0.0),
             magnification: self.magnification.clamp(0.0, 1.0),
-            blur: self.blur.max(0.0),
+            blur: blur.max(0.0),
             light: if env.color_scheme == ColorScheme::Light {
                 1.0
             } else {
@@ -492,7 +568,7 @@ impl AbstractWaves {
             },
             interactive: self.interactive,
             legible: self.legible,
-            tuning: self.tuning,
+            tuning,
             ..AbstractWavesMaterial::default()
         }
     }
@@ -625,7 +701,6 @@ pub(crate) fn no_transparency(env: &Environment) -> bool {
 /// shape to the group.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MaterialPrim {
-    thickness: Option<crate::Thickness>,
     pub material: Material,
 }
 
@@ -747,12 +822,8 @@ impl Primitive for MaterialPrim {
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
-        let env: &Environment = cx.env();
         let shape = self.material.shape();
-        let alpha = self.thickness.map_or_else(
-            || opacity(&self.material),
-            |t| t.resolve(env.palette().theme).min(1.),
-        );
+        let alpha = opacity(&self.material);
         // Held, an elastic surface swells as a button and reaches toward the pointer.
         let (surface, stretched) = if self.elastic() {
             let memo = cx.state::<FocusMemo>();
@@ -827,7 +898,6 @@ impl Primitive for MaterialPrim {
     ) -> Option<std::rc::Rc<dyn Primitive>> {
         Some(std::rc::Rc::new(MaterialPrim {
             material: self.material.with_animatable(data),
-            thickness: self.thickness,
         }))
     }
 }
@@ -1067,18 +1137,14 @@ pub(crate) fn push_matter(
 }
 
 impl Element {
-    /// Apply a theme-controlled Abstract Waves opacity.
+    /// Places a blurred material of the thickness `t` behind the view ([`Material::level`]).
     pub fn material_thickness(self, t: crate::Thickness) -> Element {
-        self.wrap(MaterialPrim {
-            material: Material::abstract_waves().into(),
-            thickness: Some(t),
-        })
+        self.material(Material::level(t))
     }
     /// Places a material behind the view (Veka Material System).
     pub fn material(self, material: impl Into<Material>) -> Element {
         self.wrap(MaterialPrim {
             material: material.into(),
-            thickness: None,
         })
     }
 
