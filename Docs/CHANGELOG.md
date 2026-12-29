@@ -14,6 +14,7 @@ Le plus récent en premier.
   take this new look, as does `.material_thickness(…)`. For the colored waves, write `.material(.abstractWaves())`.
 - In a theme, `material.thin`, `material.regular` and `material.thick` set how much the level covers what is behind,
   no longer the opacity of colored waves. Their defaults are now 0.14, 0.34 and 0.57.
+- The ten living add-ons have a new version for Veka 0.127. A project that uses one asks to update it in the Library.
 
 ## CI: macOS tests are not repeated after a merge
 ### Changed
