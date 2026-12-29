@@ -2,6 +2,11 @@
 
 Le plus récent en premier.
 
+## 0.127.3: The Immersive screen fits a small window
+### Changed
+- Veka Guidelines: the Immersive screen of Modern apps fits a window of 800 × 600, the size of a new project. Its cards
+  went under the sidebar and past the right edge. VG-MODERN-08 asks to look at a screen in that size too.
+
 ## 0.127.2: Docks and bars
 ### Added
 - A window can be a dock or a bar: `Window::new("Dock").level(WindowLevel::Floating).activates(false).in_task_switcher(false)`.
