@@ -582,6 +582,12 @@ fn other_button(event: &NSEvent) -> MouseButton {
 
 impl VekaView {
     fn new(mtm: MainThreadMarker, data: Rc<WinData>, frame: NSRect) -> Retained<Self> {
+        // A dock is never the key window: it follows the pointer whatever app is in front.
+        let active = if data.activates {
+            NSTrackingAreaOptions::ActiveInKeyWindow
+        } else {
+            NSTrackingAreaOptions::ActiveAlways
+        };
         let this = Self::alloc(mtm).set_ivars(ViewIvars {
             data,
             link: RefCell::new(None),
@@ -595,7 +601,7 @@ impl VekaView {
         // Survol et sortie, sur toute la vue quelle que soit sa taille.
         let options = NSTrackingAreaOptions::MouseEnteredAndExited
             | NSTrackingAreaOptions::MouseMoved
-            | NSTrackingAreaOptions::ActiveInKeyWindow
+            | active
             | NSTrackingAreaOptions::InVisibleRect;
         // SAFETY : la vue possède la zone de suivi et vit plus longtemps qu'elle.
         let area = unsafe {
@@ -1710,6 +1716,25 @@ impl PlatformWindow for MacWindow {
     }
 }
 
+/// The app is handling a click or a key: it may come in front. A timer or another thread may not take the
+/// keyboard from the app in use.
+fn user_just_acted(app: &NSApplication) -> bool {
+    app.currentEvent().is_some_and(|e| {
+        let acts = matches!(
+            e.r#type(),
+            NSEventType::LeftMouseDown
+                | NSEventType::LeftMouseUp
+                | NSEventType::RightMouseDown
+                | NSEventType::RightMouseUp
+                | NSEventType::OtherMouseDown
+                | NSEventType::OtherMouseUp
+                | NSEventType::KeyDown
+        );
+        // `currentEvent` stays the last one between two events.
+        acts && NSProcessInfo::processInfo().systemUptime() - e.timestamp() < 1.0
+    })
+}
+
 /// Shows the window in front of those of its level, with the keyboard or without taking it.
 fn show(window: &NSWindow, activates: bool) {
     if activates {
@@ -1718,7 +1743,14 @@ fn show(window: &NSWindow, activates: bool) {
         // launch, the system decides (`open -g` keeps the app behind).
         let app = NSApplication::sharedApplication(MainThreadMarker::from(window));
         if LAUNCHED.with(Cell::get) && !app.isActive() {
-            app.activate();
+            if user_just_acted(&app) {
+                // `activate` alone may be refused while another app is in front, and the window would come
+                // without the keyboard.
+                #[allow(deprecated)]
+                app.activateIgnoringOtherApps(true);
+            } else {
+                app.activate();
+            }
             window.orderFrontRegardless();
         }
     } else {
