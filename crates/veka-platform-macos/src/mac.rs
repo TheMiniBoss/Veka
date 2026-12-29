@@ -207,13 +207,6 @@ define_class!(
             pump();
         }
 
-        /// A screen came, left or changed, or the Dock moved.
-        #[unsafe(method(vekaScreensChanged:))]
-        fn screens_changed(&self, _notification: &NSNotification) {
-            refresh_screens();
-            pump();
-        }
-
         #[unsafe(method(scrollWheel:))]
         fn scroll_wheel(&self, event: &NSEvent) {
             self.scroll(event);
@@ -1138,10 +1131,11 @@ pub fn screens() -> Vec<Screen> {
         )
     };
     NSScreen::screens(mtm)
+        .to_vec()
         .iter()
         .enumerate()
         .map(|(i, s)| Screen {
-            id: screen_number(&s).unwrap_or(i as u32).to_string(),
+            id: screen_number(s).unwrap_or(i as u32).to_string(),
             name: s.localizedName().to_string(),
             frame: rect(s.frame()),
             work_area: rect(s.visibleFrame()),
@@ -1304,6 +1298,13 @@ define_class!(
         #[unsafe(method(vekaSystemSettingsChanged:))]
         fn system_settings_changed(&self, _notification: &NSNotification) {
             refresh_appearance(MainThreadMarker::from(self));
+            pump();
+        }
+
+        /// A screen came, left or changed, or the Dock moved.
+        #[unsafe(method(vekaScreensChanged:))]
+        fn screens_changed(&self, _notification: &NSNotification) {
+            refresh_screens();
             pump();
         }
     }
@@ -2299,5 +2300,22 @@ impl Platform for MacPlatform {
         delegate.stop_observing();
         ns_app.setDelegate(None);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod delegate_tests {
+    use super::*;
+    use objc2::ClassType;
+
+    /// A notification sent to an object without its method ends in an exception, which the compiler does not see.
+    #[test]
+    fn the_app_delegate_answers_what_it_observes() {
+        for selector in [sel!(vekaSystemSettingsChanged:), sel!(vekaScreensChanged:)] {
+            assert!(
+                AppDelegate::class().instance_method(selector).is_some(),
+                "{selector:?}"
+            );
+        }
     }
 }
