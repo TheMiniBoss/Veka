@@ -57,8 +57,8 @@ Rules inspect syntax in a view or window without running the app. Sheets, alerts
 | Rule | Signal to review |
 | --- | --- |
 | [VG-SPACING-01](guidelines/layout.md) | Numeric padding or supported stack and grid gaps |
-| [VG-RADIUS-01](guidelines/layout.md) | Numeric corner clip or rounded rectangle radius |
-| [VG-TYPE-01](guidelines/typography.md) | Literal font size |
+| [VG-RADIUS-01](guidelines/layout.md) | Numeric corner clip or rounded rectangle radius up to 16 points |
+| [VG-TYPE-01](guidelines/typography.md) | Literal font size under 40 points |
 | [VG-TYPE-02](guidelines/typography.md) | Fourth distinct named font style |
 | [VG-BUTTON-01](guidelines/components.md) | Another prominent action in the same scope |
 | [VG-BUTTON-02](guidelines/components.md) | Missing or empty button title, or a drawn label without a text or an `.accessibilityLabel` |
@@ -70,6 +70,10 @@ Rules inspect syntax in a view or window without running the app. Sheets, alerts
 | [VG-COLOR-02](guidelines/color.md) | Conflicting named tints or spectra in a scope |
 | [VG-COLOR-03](guidelines/color.md) | A simple status shape filled with a semantic color. Verify a second cue nearby. |
 | [VG-COLOR-04](guidelines/color.md) | A literal color in a paint modifier |
+| [VG-MODERN-03](guidelines/modern-apps.md) | Two titled buttons or more in each row of a `ForEach` |
+| [VG-MODERN-04](guidelines/modern-apps.md) | A fourth titled button side by side in an `HStack` |
+| [VG-MODERN-05](guidelines/modern-apps.md) | A `Divider` in the rows of a `ForEach`, or a third one in a `VStack` |
+| [VG-MODERN-06](guidelines/modern-apps.md) | A stack on a plain gray background |
 | [VG-MOTION-01](guidelines/motion.md) | An indefinite animation or an unguarded repeating symbol effect |
 | [VG-MOTION-02](guidelines/motion.md) | Multiple bounces triggered by the same value |
 | [VG-MOTION-03](guidelines/motion.md) | An explicit override of reduced motion |
@@ -90,5 +94,8 @@ warning[VG-SPACING-01]: VStack spacing of 13 is not on the spacing scale: use `S
 | [VG-BUTTON-01](guidelines/components.md) | More than one prominent button in a window, or in one sheet or popover |
 | [VG-BUTTON-02](guidelines/components.md) | A button that shows only a symbol, without `.help` |
 | [VG-ALERT-02](guidelines/presentations.md) | A sheet or popover with a destructive button and no Cancel button |
+| [VG-MODERN-03](guidelines/modern-apps.md) | Two button titles or more, each shown three times or more |
+| [VG-MODERN-04](guidelines/modern-apps.md) | Four titled buttons or more side by side |
+| [VG-MODERN-05](guidelines/modern-apps.md) | Three dividers or more in one column |
 
 Only the numbers written in the app count: the views of Veka itself, and the views of a `.vk` file (checked on its own above), use exact distances on purpose. A release build never runs the check. Skip rules with `App::design_allow(["VG-SPACING-01"])` (`veka_app_design_allow` in C), or every rule with `VEKA_DESIGN_CHECK=0`; `VEKA_DESIGN_CHECK=1` turns it on in a release build of Veka. Tests can call `Surface::design_check(&allow)` directly.

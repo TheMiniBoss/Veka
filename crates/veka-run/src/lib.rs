@@ -34,6 +34,7 @@ pub const HELP: &str = "veka : Veka en ligne de commande
   veka editor [MonApp.veka]     ouvre Veka Editor (et le projet donné)
   veka mcp [--root DOSSIER]     serveur MCP pour Claude et les autres agents
   veka check [path] [--design] [--deny-design]   check a .vk file or project (default .)
+  veka guide [folder]           write or update AGENTS.md, so that an AI builds a modern app (default .)
   veka strings [path] [--languages fr,de] [--import F.xcstrings] [--export F.xcstrings]
                                 fill the project's .vktrad with the texts of its code
   veka --version                version
@@ -49,6 +50,8 @@ pub enum Command {
         deny: bool,
     },
     Editor(Vec<PathBuf>),
+    /// `veka guide [folder]`.
+    Guide(PathBuf),
     Strings(StringsOptions),
     /// Les arguments après `mcp`, lus par `veka_mcp::parse_args`.
     Mcp(Vec<String>),
@@ -97,6 +100,12 @@ pub fn parse_command(args: impl IntoIterator<Item = String>) -> Result<Command, 
             })
         }
         "run" => parse_args(args).map(Command::Run),
+        "guide" => match args.as_slice() {
+            [] => Ok(Command::Guide(PathBuf::from("."))),
+            [a] if a == "-h" || a == "--help" => Ok(Command::Help),
+            [folder] if !folder.starts_with('-') => Ok(Command::Guide(PathBuf::from(folder))),
+            _ => Err("Usage: veka guide [folder]".into()),
+        },
         "strings" => {
             let usage = "Usage: veka strings [path] [--languages fr,de] [--import F.xcstrings] [--export F.xcstrings]";
             let mut o = StringsOptions::default();
@@ -219,6 +228,23 @@ fn report(
     let level = if error { "error" } else { "warning" };
     eprintln!("{}:{line}:{col}: {level}: {message}", path.display());
     error
+}
+
+/// `veka guide`: the guide of coding assistants, in the `AGENTS.md` of a Veka project or of a Rust app.
+pub fn guide(folder: &std::path::Path) -> Result<String, String> {
+    use veka_project::agents::{AppLanguage, write_guide};
+    let (root, language) = if let Ok(p) = veka_project::Project::open(folder) {
+        (p.root().to_path_buf(), AppLanguage::Vk)
+    } else if folder.join("Cargo.toml").is_file() {
+        (folder.to_path_buf(), AppLanguage::Rust)
+    } else {
+        return Err(format!(
+            "{}: there is no Veka project and no Cargo.toml here",
+            folder.display()
+        ));
+    };
+    write_guide(&root, language).map_err(|e| format!("{}: {e}", root.display()))?;
+    Ok(format!("The guide is in {}", root.join("AGENTS.md").display()))
 }
 
 /// Check syntax, imports and types before running optional file-local design rules.

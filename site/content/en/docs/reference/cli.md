@@ -18,6 +18,7 @@ After building from source, Cargo knows this program as `veka-run`. You can, for
 | `veka app.vk` or `veka run app.vk` | Opens a file in a window and reads it again when you change it. |
 | `veka editor MyApp.veka` | Runs Veka Editor with the given project. The project path is optional. |
 | `veka mcp` | Runs the server on standard input and output. |
+| `veka guide MyApp` | Writes `AGENTS.md` in a Veka project or a Rust app, for the AIs that write its code. Your own lines in it stay. |
 | `veka help` or `veka --help` | Shows the general help. |
 | `veka --version` | Shows the version of the command. |
 

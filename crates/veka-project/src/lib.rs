@@ -12,6 +12,7 @@
 //! projet de la même façon.
 
 pub mod addon;
+pub mod agents;
 mod category;
 pub mod design;
 mod exe_icon;

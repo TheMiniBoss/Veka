@@ -82,6 +82,15 @@ build/c/compteur                 # Windows : build\c\Debug\compteur.exe
 Le langage de Veka, rechargé à chaud : `veka app.vk`. Exemples dans [`crates/veka/examples/vk/`](crates/veka/examples/vk/)
 et [`apps/editor/editor.vk`](apps/editor/editor.vk) (Veka Editor est lui-même écrit en `.vk`).
 
+## Avec une IA (ChatGPT, Claude, Cursor…)
+
+Pour que l’app ait l’air d’aujourd’hui et pas d’un formulaire de 2010, donnez à l’IA
+[`Docs/guidelines/modern-apps.md`](Docs/guidelines/modern-apps.md) : des écrans complets à copier et les règles qui vont
+avec. `veka guide` l’écrit dans l’`AGENTS.md` d’un projet Veka ou d’une app Rust ; les nouveaux projets l’ont déjà.
+
+**For AI assistants:** read [`Docs/guidelines/modern-apps.md`](Docs/guidelines/modern-apps.md) before writing any Veka
+screen, start from one of its complete screens, and look at the result in light and dark before you say it is done.
+
 ## Ce que contient Veka
 
 - **Colora** (couleurs, thèmes, modes de fusion), **Anima** (animations, timelines), **matériaux** (verre, Abstract Waves) :

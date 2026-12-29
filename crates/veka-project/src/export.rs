@@ -198,7 +198,9 @@ pub fn export(
             .next()
             .map(|c| c.as_os_str().to_string_lossy().into_owned());
         let first = first.unwrap_or_default();
-        !(first.starts_with('.') || first == ADDONS_DIR || first == PLUGINS_DIR || first == "target")
+        // Nor what is only for the people and the assistants who write the app.
+        let notes = first == "AGENTS.md" || first == "CLAUDE.md";
+        !(first.starts_with('.') || notes || first == ADDONS_DIR || first == PLUGINS_DIR || first == "target")
     })?;
     // The exported manifest activates only the plugins that go (the others would be missing).
     let mut exported = Project::open(&project_dir).map_err(|e| format!("{}: {e}", project_dir.display()))?;

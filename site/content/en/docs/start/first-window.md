@@ -96,4 +96,8 @@ Open `build/c/compteur` on macOS, or `build/c/Debug/compteur.exe` on Windows wit
 
 To check the state model without opening a window: `cargo run --example compteur_sans_fenetre`.
 
+## Go further than a counter
+
+This counter shows how state works, not what an app should look like. For a real screen, start from the complete ones of [Modern apps](https://github.com/TheMiniBoss/Veka/blob/main/Docs/guidelines/modern-apps.md), or run `cargo run --example modern_app`. If an AI writes your app, run `veka guide` in its folder first: it gets these screens and the rules that go with them in `AGENTS.md`.
+
 To understand how these views fit together, go on with [the Concepts path](@/docs/concepts/_index.md).

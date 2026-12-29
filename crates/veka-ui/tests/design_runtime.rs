@@ -99,3 +99,46 @@ fn une_feuille_destructive_sans_annuler() {
     s.frame();
     assert!(s.design_check(&["VG-SPACING-01".into()]).is_empty());
 }
+
+#[test]
+fn a_dated_screen() {
+    let row = |name: &str| {
+        HStack![
+            Text(name.to_string()),
+            Button("Edit", || {}),
+            Button("Delete", || {})
+        ]
+    };
+    let w = warnings(component(move || {
+        VStack![
+            HStack![
+                Button("Add", || {}).padding(Spacing::Small),
+                Button("Refresh", || {}),
+                Button("Export", || {}),
+                Button("Settings", || {}),
+            ],
+            Divider(),
+            row("A"),
+            Divider(),
+            row("B"),
+            Divider(),
+            row("C"),
+        ]
+    }));
+    let rules: Vec<_> = w.iter().map(|w| w.0).collect();
+    assert_eq!(rules, ["VG-MODERN-05", "VG-MODERN-04", "VG-MODERN-03"], "{w:?}");
+
+    // The keys of a calculator, and a few rows with one action.
+    let w = warnings(component(|| {
+        let key = |t: &str| Button(t.to_string(), || {});
+        VStack![
+            HStack![key("7"), key("8"), key("9"), key("÷")],
+            HStack![key("4"), key("5"), key("6"), key("×")],
+            Divider(),
+            Button("Open", || {}),
+            Button("Open", || {}),
+            Button("Open", || {}),
+        ]
+    }));
+    assert_eq!(w, vec![]);
+}

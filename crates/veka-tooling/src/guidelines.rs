@@ -15,6 +15,7 @@ macro_rules! pages {
 /// Every page of `Docs/guidelines/`, in reading order (slug, Markdown).
 const SOURCES: &[(&str, &str)] = pages!(
     "README",
+    "modern-apps",
     "principles",
     "layout",
     "typography",
@@ -86,6 +87,10 @@ const CHECKED: &[&str] = &[
     "VG-COLOR-02",
     "VG-COLOR-03",
     "VG-COLOR-04",
+    "VG-MODERN-03",
+    "VG-MODERN-04",
+    "VG-MODERN-05",
+    "VG-MODERN-06",
     "VG-MOTION-01",
     "VG-MOTION-02",
     "VG-MOTION-03",
@@ -319,6 +324,28 @@ mod tests {
         assert_eq!(r.level, RuleLevel::Must);
         assert_eq!(r.page, "presentations");
         assert!(r.body.contains("ActionRow") && !r.body.contains("### "));
+    }
+
+    /// An AI copies the screens of the page: they read, and follow every rule. The Rust one is an example that builds.
+    #[test]
+    fn the_screens_to_copy_are_right() {
+        let text = page("modern-apps").unwrap().markdown.replace("\r\n", "\n");
+        let fences = |lang: &str| {
+            text.split(&format!("```{lang}\n"))
+                .skip(1)
+                .map(|t| t.split("```").next().unwrap().to_string())
+                .collect::<Vec<_>>()
+        };
+        let screens = fences("vk");
+        assert_eq!(screens.len(), 3);
+        for screen in screens {
+            let errors = crate::check(&screen, |_| Err(String::new()));
+            assert!(errors.is_empty(), "{errors:?}");
+            let findings = design_check(&screen, &[]);
+            assert!(findings.is_empty(), "{findings:?}");
+        }
+        let example = include_str!("../../veka/examples/modern_app.rs");
+        assert_eq!(fences("rust"), [example.replace("\r\n", "\n")]);
     }
 
     #[test]

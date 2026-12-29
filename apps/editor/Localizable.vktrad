@@ -163,6 +163,16 @@
         }
       }
     },
+    "A flat gray box looks dated. Lay this group on .material(.panel) or on a color of your theme.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une boîte grise et plate fait daté. Poser ce groupe sur .material(.panel) ou sur une couleur du thème."
+          }
+        }
+      }
+    },
     "A line or paragraph of text": {
       "localizations": {
         "fr": {
@@ -173,12 +183,32 @@
         }
       }
     },
+    "A line under every row looks dated. Separate the rows with space.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un trait sous chaque ligne fait daté. Séparer les lignes par de l'espace."
+          }
+        }
+      }
+    },
     "A new screen from a template, in its own file": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Un nouvel écran à partir d'un modèle, dans son propre fichier"
+          }
+        }
+      }
+    },
+    "A screen cut by lines looks dated. Group with space and tiles.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un écran coupé par des traits fait daté. Grouper par l'espace et des tuiles."
           }
         }
       }
@@ -219,6 +249,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Un groupe avec un titre dans une liste ou un formulaire"
+          }
+        }
+      }
+    },
+    "A wall of buttons looks dated. Keep the main action and move the others to the toolbar or a menu.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un mur de boutons fait daté. Garder l'action principale et mettre les autres dans la barre d'outils ou un menu."
           }
         }
       }
@@ -3484,6 +3524,16 @@
         }
       }
     },
+    "One figure that matters, and tiles under it": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un chiffre qui compte, et des tuiles dessous"
+          }
+        }
+      }
+    },
     "One item: a title, a description and its facts": {
       "localizations": {
         "fr": {
@@ -3720,6 +3770,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pile superposée"
+          }
+        }
+      }
+    },
+    "Overview": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vue d'ensemble"
           }
         }
       }
@@ -4050,6 +4110,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rendu"
+          }
+        }
+      }
+    },
+    "Repeated buttons look dated. Open the row with a click and put its actions in .contextMenu or a … Menu.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Des boutons répétés font daté. Ouvrir la ligne d'un clic et mettre ses actions dans .contextMenu ou un Menu …."
           }
         }
       }

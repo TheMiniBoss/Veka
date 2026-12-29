@@ -136,3 +136,73 @@ fn a_drawn_button_needs_a_name() {
     assert!(button("Circle()", ".accessibilityLabel(\"Play\")").is_empty());
     assert!(button("Circle()", ".buttonStyle(.plain).accessibilityLabel(\"Play\")").is_empty());
 }
+
+#[test]
+fn dated_screens_are_reported() {
+    let src = r#"view App {
+ @State var items = [1, 2]
+ @State var open = true
+ VStack {
+  HStack {
+   Button("Add") {}
+   Button("Edit") {}.padding(.small)
+   Button("Refresh") {}
+   if open { Button("Export") {} } else { Button("Import") {} }
+  }
+  Divider()
+  VStack { Text("Total") }.padding(.medium).background(.gray.opacity(0.2))
+  Divider()
+  ForEach(items) { i in
+   HStack {
+    Text("Row")
+    Button("Edit") {}
+    Button("Delete") {}
+   }
+   Divider()
+  }
+  Divider()
+ }
+}"#;
+    assert_eq!(
+        rules(src),
+        [
+            "VG-MODERN-04",
+            "VG-MODERN-06",
+            "VG-MODERN-03",
+            "VG-MODERN-05",
+            "VG-MODERN-05"
+        ]
+    );
+}
+
+#[test]
+fn what_only_resembles_a_dated_screen_is_not() {
+    // A calculator, a tool bar of symbols, a menu on each row, one action per row, a gray tag.
+    let src = r#"view App {
+ @State var items = [1, 2]
+ @State var open = true
+ VStack {
+  HStack { Button("7") {}; Button("8") {}; Button("9") {}; Button("÷") {} }
+  HStack {
+   Button("Bold", systemImage: "bold") {}
+   Button("Italic", systemImage: "italic") {}
+   Button("Underline", systemImage: "underline") {}
+   Button("Link", systemImage: "link") {}
+  }
+  Divider()
+  ForEach(items) { i in
+   HStack {
+    if open { Button("Open") {} } else { Button("Close") {} }
+    Menu("More") { Button("Rename") {}; Button("Delete") {} }
+    Text("Tag").background(.gray)
+   }
+  }
+ }
+}"#;
+    let src = src.replace("; ", "\n");
+    assert!(
+        veka_lang::design::check(&src, &[]).is_empty(),
+        "{:?}",
+        rules(&src)
+    );
+}
