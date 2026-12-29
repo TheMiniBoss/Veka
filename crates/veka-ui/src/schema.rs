@@ -335,6 +335,7 @@ impl Entry {
                 views::CornerRadius::named(name).is_some()
             }
             ("material", "material") => name == "panel" || crate::Thickness::named(name).is_some(),
+            ("background", "paint") => background_material(name).is_some(),
             ("animation", "spec") => crate::DurationToken::named(name).is_some(),
             _ => false,
         }
@@ -347,6 +348,11 @@ impl fmt::Debug for Entry {
             .field("kind", &self.kind)
             .finish()
     }
+}
+
+/// `.background(.regularMaterial)`: the blurred material of this name, as SwiftUI writes it.
+fn background_material(name: &str) -> Option<crate::Thickness> {
+    crate::Thickness::named(name.strip_suffix("Material")?)
 }
 
 /// Le registre.
@@ -4126,7 +4132,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "background",
             kind: Modifier,
             children: Many,
-            doc: "background: a color (`.background(.blue)`) or a view of the size of the view (`.background(alignment: .top) { … }`)",
+            doc: "background: a color (`.background(.blue)`), a blurred material (`.background(.regularMaterial, shape: .capsule)`, from `.ultraThinMaterial` to `.ultraThickMaterial`) or a view of the size of the view (`.background(alignment: .top) { … }`)",
             params: const {
                 &[
                     p("paint", ValueType::Paint, false, "a color, a token or a gradient"),
@@ -4150,13 +4156,16 @@ fn builtin_entries() -> Vec<Entry> {
                     return view.background_view_aligned(alignment_2d(p), layers(items));
                 }
                 let c = vec![view];
-                let paint = p.paint("paint").unwrap_or_default();
                 let shape = match p.enumeration("shape") {
                     Some("capsule") => Shape::Capsule,
                     Some("circle") => Shape::Circle,
                     Some("ellipse") => Shape::Ellipse,
                     _ => Shape::Rectangle,
                 };
+                if let Some(level) = p.enumeration("paint").and_then(background_material) {
+                    return one(c).material(views::Material::level(level).shape(shape));
+                }
+                let paint = p.paint("paint").unwrap_or_default();
                 one(c).background_shape(paint, shape)
             },
         },
@@ -4530,7 +4539,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "material",
             kind: Modifier,
             children: One,
-            doc: "places a material behind the view (Veka Material System): `.abstractWaves(...)`, a translucent, refractive, undulating matter whose wave field is shared by the window; a press dents it and sends a pulse. `.panel`: the still, neutral matter of sidebars, cards, menus and toolbar capsules, which takes the same settings (`.panel(cornerRadius: 16, elastic: true)`)",
+            doc: "places a material behind the view (Veka Material System): `.abstractWaves(...)`, a translucent, refractive, undulating matter whose wave field is shared by the window; a press dents it and sends a pulse. `.panel`: the still, neutral matter of sidebars, cards and toolbar capsules. `.ultraThin`, `.thin`, `.regular`, `.thick`, `.ultraThick`: a blurred material, whose neutral waves only bend what is behind, more and more opaque. All take the same settings (`.regular(cornerRadius: 16)`)",
             params: const {
                 &[p(
                     "material",

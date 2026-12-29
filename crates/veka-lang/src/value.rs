@@ -593,13 +593,13 @@ pub fn to_animation(v: &Val) -> Result<Animation, String> {
     Ok(anim)
 }
 
-/// A material of the Veka Material System: `.abstractWaves(amplitude: 2, waveSize: 81, …)`, or `.panel(…)`, the
-/// matter of panels with the settings given.
+/// A material of the Veka Material System: `.abstractWaves(amplitude: 2, waveSize: 81, …)`, `.panel(…)`, the
+/// matter of panels, or `.regular(…)` and the other levels of the blurred material, with the settings given.
 pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
     use veka_ui::{CornerRadii, Shape};
     let s = v.sym().ok_or_else(|| {
         format!(
-            "material expected (`.panel` or `.abstractWaves(...)`), found {}",
+            "material expected (`.regular`, `.panel` or `.abstractWaves(...)`), found {}",
             v.type_name()
         )
     })?;
@@ -608,7 +608,7 @@ pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
         return Err(format!("`.{m}`: unknown on a material"));
     }
     match s.name.as_str() {
-        name @ ("abstractWaves" | "panel") => {
+        name @ ("abstractWaves" | "panel" | "ultraThin" | "thin" | "regular" | "thick" | "ultraThick") => {
             const KNOWN: &[&str] = &[
                 "amplitude",
                 "waveSize",
@@ -663,10 +663,10 @@ pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
                     None => return Err(format!("`.{name}`: settings are named (`amplitude: 0.65`)")),
                 }
             }
-            let mut w = if name == "panel" {
-                veka_ui::views::Material::panel()
-            } else {
-                veka_ui::views::Material::abstract_waves()
+            let mut w = match (name, veka_ui::Thickness::named(name)) {
+                ("panel", _) => veka_ui::views::Material::panel(),
+                (_, Some(level)) => veka_ui::views::Material::level(level),
+                _ => veka_ui::views::Material::abstract_waves(),
             };
             let set = |label: &str, f: &mut f32| {
                 if let Some(v) = num(a, usize::MAX, label) {
@@ -757,7 +757,9 @@ pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
             }
             Ok(w.into())
         }
-        n => Err(format!("unknown material `.{n}` (.panel, .abstractWaves)")),
+        n => Err(format!(
+            "unknown material `.{n}` (.ultraThin, .thin, .regular, .thick, .ultraThick, .panel, .abstractWaves)"
+        )),
     }
 }
 
@@ -1105,7 +1107,7 @@ fn type_label(ty: ValueType) -> &'static str {
         ValueType::Action => "une action",
         ValueType::Animation => "une animation",
         ValueType::Transition => "une transition",
-        ValueType::Material => "a material (`.panel` or `.abstractWaves(...)`)",
+        ValueType::Material => "a material (`.regular`, `.panel` or `.abstractWaves(...)`)",
         ValueType::Weight => "a weight (`.bold` or a number from 1 to 1000)",
         ValueType::Binding => "un état (`$nom`)",
         ValueType::Any => "une valeur",

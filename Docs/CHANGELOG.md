@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## Docks and bars
+## 0.127.2: Docks and bars
 ### Added
 - A window can be a dock or a bar: `Window::new("Dock").level(WindowLevel::Floating).activates(false).in_task_switcher(false)`.
   It stays in front of the other apps (`Floating`) or behind them all (`Desktop`), a click in it does not take the
@@ -20,6 +20,20 @@ Le plus récent en premier.
 - Opening or closing a window from `.onAppear` or `.onChange` works right after the frame. It waited for the next click.
 ### Known issues
 - With screens of different scales, a position on another screen than the main one may be off.
+
+## 0.127.0: A blurred Abstract Waves material
+### Added
+- The look of the menus is now a material for any view, in five levels from the clearest to the most opaque:
+  `.material(.ultraThin)`, `.thin`, `.regular`, `.thick` and `.ultraThick`, or as SwiftUI writes them,
+  `.background(.regularMaterial, shape: .capsule)`. In Rust: `Material::regular()`. Its neutral waves only bend and blur
+  what is behind, and text on it stays readable over any content.
+
+### Changed
+- `.material(.thin)`, `.material(.regular)` and `.material(.thick)` were colored waves, more or less transparent. They
+  take this new look, as does `.material_thickness(…)`. For the colored waves, write `.material(.abstractWaves())`.
+- In a theme, `material.thin`, `material.regular` and `material.thick` set how much the level covers what is behind,
+  no longer the opacity of colored waves. Their defaults are now 0.14, 0.34 and 0.57.
+- The ten living add-ons have a new version for Veka 0.127. A project that uses one asks to update it in the Library.
 
 ## CI: macOS tests are not repeated after a merge
 ### Changed

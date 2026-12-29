@@ -106,6 +106,23 @@ does not have `edgeRefraction`, `edgeWidth`, `foldLight` and `edgeLight`: its su
 A thin line of light follows the edge, even along the sides and brighter at the top. In light mode a gray hairline
 goes along it, outside, since white does not show on a white window. A sheet has none, for the same reason as above.
 
+#### The blurred material
+
+`.material(.regular)` (Rust `Material::regular()`, or `.material_thickness(Thickness::Regular)`) lays the matter of the
+menus behind any view: neutral and still, its waves only bend what is behind, which it blurs. It has five levels:
+
+| `.vk` | As SwiftUI writes it | Rust | Covers what is behind | Blur |
+|---|---|---|---|---|
+| `.material(.ultraThin)` | `.background(.ultraThinMaterial)` | `Material::ultra_thin()` | 2 % | 2.9 pt |
+| `.material(.thin)` | `.background(.thinMaterial)` | `Material::thin()` | 14 % | 5 pt |
+| `.material(.regular)` | `.background(.regularMaterial)` | `Material::regular()` | 34 % | 8.5 pt |
+| `.material(.thick)` | `.background(.thickMaterial)` | `Material::thick()` | 57 % | 12.5 pt |
+| `.material(.ultraThick)` | `.background(.ultraThickMaterial)` | `Material::ultra_thick()` | 77 % | 16 pt |
+
+In `.material(…)`, a level takes the settings of `.abstractWaves` (`.regular(cornerRadius: 24, elastic: true)`). In
+`.background(…)`, it fills the frame, as in SwiftUI, or the `shape` given (`shape: .capsule`). A theme changes a level
+with `material.regular` and the others, from 0 to 1. With transparency reduced, a level is a plain fill.
+
 #### Over content
 
 Menus, popovers, sheets and floating panels are clear: a thin veil, a soft blur, and the full waves of the material,
