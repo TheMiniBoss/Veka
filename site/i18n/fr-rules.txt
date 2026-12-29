@@ -1,5 +1,6 @@
 # Veka Guidelines in French: the title of each page of Docs/guidelines and the statement of each rule.
 # `cargo xtask site` fails when a rule or a page of Docs/guidelines is missing here, or when one here no longer exists.
+page.modern-apps = Apps modernes
 page.principles = Six principes de design
 page.layout = Mise en page et espacement
 page.typography = Typographie
@@ -131,3 +132,12 @@ VG-DESIGNER-07 = Commencer un nouvel écran depuis le modèle le plus proche de 
 VG-DESIGNER-08 = Placer les vues en les glissant là où elles vont.
 VG-DESIGNER-09 = Relier les écrans par un lien d’écran, et n’utiliser une étape que pour agir avant d’y aller.
 VG-DESIGNER-10 = Choisir les symboles dans la bibliothèque, et dessiner les siens sans quitter l’éditeur.
+VG-MODERN-01 = Décider ce qui domine avant de placer quoi que ce soit.
+VG-MODERN-02 = Donner de la profondeur à la fenêtre et une seule surface forte.
+VG-MODERN-03 = Faire de la ligne elle-même le bouton.
+VG-MODERN-04 = Montrer une action, pas un mur de boutons.
+VG-MODERN-05 = Séparer par l’espace et des tuiles, pas par des lignes.
+VG-MODERN-06 = Poser les groupes sur de la matière ou une couleur du thème, jamais sur un gris plat.
+VG-MODERN-07 = Laisser la navigation et les actions flotter au-dessus du contenu.
+VG-MODERN-08 = Regarder l’écran avant de dire qu’il est fini.
+VG-MODERN-09 = Construire chaque surface en Abstract Waves, sauf si un autre style est demandé.

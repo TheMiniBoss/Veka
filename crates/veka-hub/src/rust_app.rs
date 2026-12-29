@@ -1,4 +1,5 @@
-//! Adds Veka to a Rust app: one line in its `Cargo.toml`, on the tag of the latest Release.
+//! Adds Veka to a Rust app: one line in its `Cargo.toml`, on the tag of the latest Release, and the guide of coding
+//! assistants in its `AGENTS.md`.
 
 use std::path::Path;
 
@@ -21,6 +22,8 @@ pub(crate) fn add_veka(folder: &Path, git: &str, tag: Option<&str>) -> Result<St
     if written != source {
         std::fs::write(&path, written).map_err(|e| format!("{}: {e}", path.display()))?;
     }
+    // Veka is added even if the guide can't be written.
+    let _ = veka_project::agents::write_guide(folder, veka_project::agents::AppLanguage::Rust);
     Ok(name)
 }
 

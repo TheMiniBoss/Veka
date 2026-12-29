@@ -96,7 +96,7 @@ Keep an action short: when it needs more than a few steps, it belongs in the cod
 ### VG-DESIGNER-07 (should) Start a new screen from the template closest to its job.
 
 **New screen…**, at the bottom of the navigator, writes a `.vk` file in `Sources` with one view named after the screen, from a
-template: **Blank**, **List**, **Detail**, **Form**, **Settings**, **Empty state** or **Sign in**. Each one already
+template: **Blank**, **Overview**, **List**, **Detail**, **Form**, **Settings**, **Empty state** or **Sign in**. Each one already
 follows these guidelines (a navigation title, sections with headers, an empty state that says what to do, a button
 disabled until its fields are filled), with placeholder words to replace. Pick the one whose structure matches what
 people will do on the screen, then change its content; don't rebuild a list or a form from a Blank screen.

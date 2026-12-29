@@ -186,6 +186,90 @@ fn shows_text(body: &[Stmt]) -> bool {
     })
 }
 
+/// The name of a view, under its modifiers.
+fn view_name(e: &Expr) -> Option<&str> {
+    let E::Call { callee, .. } = &e.kind else {
+        return None;
+    };
+    match &callee.kind {
+        E::Ident(n) => Some(n),
+        E::Member { recv, .. } => view_name(recv),
+        _ => None,
+    }
+}
+
+/// The call that makes a view, under its modifiers.
+fn view_call(e: &Expr) -> Option<(&str, &Expr)> {
+    let E::Call { callee, .. } = &e.kind else {
+        return None;
+    };
+    match &callee.kind {
+        E::Ident(n) => Some((n, e)),
+        E::Member { recv, .. } => view_call(recv),
+        _ => None,
+    }
+}
+
+/// Where the views `wanted` picks are written, in `body`: of the branches of an `if`, the one with the most. `deep`
+/// also looks in the stacks, but never in another `ForEach` nor in a menu, whose lines don't show.
+fn places(body: &[Stmt], deep: bool, wanted: &dyn Fn(&str, &Expr) -> bool) -> Vec<Span> {
+    let mut out = Vec::new();
+    for stmt in body {
+        match stmt {
+            Stmt::Expr(e) => {
+                let Some((name, call)) = view_call(e) else {
+                    continue;
+                };
+                if wanted(name, call) {
+                    out.push(call.span);
+                } else if deep
+                    && matches!(name, "HStack" | "VStack" | "ZStack" | "Group" | "GroupBox")
+                    && let E::Call {
+                        trailing: Some(c), ..
+                    } = &call.kind
+                {
+                    out.extend(places(&c.body, deep, wanted));
+                }
+            }
+            Stmt::If { then, els, .. } => {
+                let a = places(then, deep, wanted);
+                let b = els.as_ref().map_or_else(Vec::new, |b| places(b, deep, wanted));
+                out.extend(if b.len() > a.len() { b } else { a });
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// A button whose title is a word: not a symbol, nor the key of a calculator.
+fn word_button(name: &str, call: &Expr) -> bool {
+    let E::Call { args, .. } = &call.kind else {
+        return false;
+    };
+    name == "Button"
+        && arg(args, "systemImage").is_none()
+        && args
+            .first()
+            .filter(|a| matches!(a.label.as_deref(), None | Some("title")))
+            .and_then(|a| text(&a.value))
+            .is_some_and(|t| t.chars().count() > 2)
+}
+
+fn divider(name: &str, _: &Expr) -> bool {
+    name == "Divider"
+}
+
+/// `.gray`, or `.gray.opacity(0.2)`.
+fn plain_gray(e: &Expr) -> bool {
+    match &e.kind {
+        E::Symbol(n) => n.eq_ignore_ascii_case("gray"),
+        E::Member { recv, .. } => plain_gray(recv),
+        E::Call { callee, .. } => plain_gray(callee),
+        _ => false,
+    }
+}
+
 fn status_shape(e: &Expr) -> bool {
     let E::Call { callee, .. } = &e.kind else {
         return false;
@@ -244,6 +328,51 @@ impl Pass<'_> {
                 }
                 _ => {}
             }
+        }
+    }
+
+    /// What makes a screen look like an old form: buttons on every row, walls of buttons, lines everywhere.
+    fn dated(&mut self, name: &str, body: &[Stmt]) {
+        match name {
+            "ForEach" => {
+                if let Some(&at) = places(body, true, &word_button).get(1) {
+                    self.warn(
+                        "VG-MODERN-03",
+                        at,
+                        "Repeated buttons look dated. Open the row with a click and put its actions in .contextMenu or a … Menu.",
+                        None,
+                    );
+                }
+                if let Some(&at) = places(body, true, &divider).first() {
+                    self.warn(
+                        "VG-MODERN-05",
+                        at,
+                        "A line under every row looks dated. Separate the rows with space.",
+                        None,
+                    );
+                }
+            }
+            "HStack" => {
+                if let Some(&at) = places(body, false, &word_button).get(3) {
+                    self.warn(
+                        "VG-MODERN-04",
+                        at,
+                        "A wall of buttons looks dated. Keep the main action and move the others to the toolbar or a menu.",
+                        None,
+                    );
+                }
+            }
+            "VStack" => {
+                if let Some(&at) = places(body, false, &divider).get(2) {
+                    self.warn(
+                        "VG-MODERN-05",
+                        at,
+                        "A screen cut by lines looks dated. Group with space and tiles.",
+                        None,
+                    );
+                }
+            }
+            _ => {}
         }
     }
 
@@ -311,7 +440,9 @@ impl Pass<'_> {
                 ("cornerRadius", None | Some("radius")) | ("RoundedRectangle", None | Some("cornerRadius"))
             );
             if let Some(n) = number(v) {
-                if spacing || radius {
+                // No distance, a tile of a mosaic and the one giant text of a screen have no token.
+                if (spacing && n == 0.0) || (radius && n > 16.0) {
+                } else if spacing || radius {
                     let key = if spacing {
                         Spacing::ALL
                             .iter()
@@ -335,7 +466,7 @@ impl Pass<'_> {
                         &msg,
                         token,
                     );
-                } else if name == "font" && matches!(label, None | Some("size")) {
+                } else if name == "font" && matches!(label, None | Some("size")) && n < 40.0 {
                     self.warn(
                         "VG-TYPE-01",
                         v.span,
@@ -466,7 +597,31 @@ impl Pass<'_> {
                 None,
             );
         }
+        if name == "background"
+            && first(args).is_some_and(plain_gray)
+            && recv
+                .and_then(view_name)
+                .is_some_and(|n| matches!(n, "VStack" | "HStack" | "ZStack"))
+        {
+            self.warn(
+                "VG-MODERN-06",
+                at,
+                "A flat gray box looks dated. Lay this group on .material(.panel) or on a color of your theme.",
+                None,
+            );
+        }
+        if matches!(name, "glass" | "glassGroup" | "frostedGlass" | "backdropBlur")
+            || (name == "controlStyle" && value == Some("classic"))
+        {
+            self.warn(
+                "VG-MODERN-09",
+                at,
+                "Abstract Waves is the look of a Veka app. Use .material(.panel) or .material(.abstractWaves()), unless another look was asked for.",
+                None,
+            );
+        }
         let body = trailing.as_ref().map_or(&[][..], |c| c.body.as_slice());
+        self.dated(name, body);
         if name == "Button" {
             let role = arg(args, "role").and_then(symbol);
             if role == Some("destructive") {

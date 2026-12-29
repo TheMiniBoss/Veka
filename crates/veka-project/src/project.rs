@@ -127,6 +127,7 @@ impl Project {
             fs::create_dir_all(root.join(RESOURCES_DIR).join(d))?;
         }
         fs::write(root.join(&manifest.entree), template_app(nom))?;
+        crate::agents::write_guide(&root, crate::agents::AppLanguage::Vk)?;
         let project = Self {
             root,
             manifest_path,
@@ -459,7 +460,7 @@ fn walk(dir: &Path, root: &Path, out: &mut Vec<String>) {
 
 fn template_app(nom: &str) -> String {
     format!(
-        "view App {{\n    VStack(spacing: 16) {{\n        Text(\"Hello {}\")\n            .font(.title)\n    }}\n    .padding(24)\n}}\n",
+        "view App {{\n    VStack(alignment: .leading, spacing: .small) {{\n        Text(\"{}\")\n            .font(size: 72)\n            .fontWeight(.semibold)\n        Text(\"Say here what people open this app for.\")\n            .font(.title3)\n            .foregroundStyle(.Foreground.secondary)\n    }}\n    .padding(.xxl)\n    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)\n    .ambientBackground()\n}}\n",
         nom.replace(['\\', '"'], "")
     )
 }
@@ -540,6 +541,15 @@ mod tests {
         assert!(dir.join("MonApp/MonApp.veka").is_file());
         assert!(dir.join("MonApp/Ressources/Images").is_dir());
         assert_eq!(a.layout(), Layout::Folder);
+        assert!(
+            fs::read_to_string(dir.join("MonApp/AGENTS.md"))
+                .unwrap()
+                .contains("VG-MODERN-01")
+        );
+        assert_eq!(
+            fs::read_to_string(dir.join("MonApp/CLAUDE.md")).unwrap(),
+            "@AGENTS.md\n"
+        );
         let b = Project::create(&dir, "Autre", Layout::Package).unwrap();
         assert!(dir.join("Autre.veka/projet.veka").is_file());
         assert_eq!(b.layout(), Layout::Package);

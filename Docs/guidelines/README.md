@@ -1,9 +1,10 @@
 # Veka Guidelines
 
-Use these guidelines to design, implement and review a Veka app on Windows and macOS. Start with the [eight principles](principles.md). When a screen feels crowded, first decide what people came to do and what they need to see while they do it.
+Use these guidelines to design, implement and review a Veka app on Windows and macOS. Start from a complete screen of [Modern apps](modern-apps.md), then read the [eight principles](principles.md). When a screen feels crowded, first decide what people came to do and what they need to see while they do it.
 
 | Question | Read |
 | --- | --- |
+| How do I make an app that looks like one of today? | [Modern apps](modern-apps.md) |
 | How do I arrange the content? | [Layout and spacing](layout.md) · [Typography](typography.md) · [Writing](writing.md) |
 | What should draw attention? | [Color](color.md) · [Material and depth](material.md) · [Motion](motion.md) · [Symbols and identity](symbols.md) |
 | Which control fits the task? | [Components](components.md) · [Abstract Waves controls](abstract-waves-controls.md) |

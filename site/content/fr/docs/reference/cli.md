@@ -18,6 +18,7 @@ Après compilation depuis les sources, Cargo connaît ce programme sous le nom `
 | `veka app.vk` ou `veka run app.vk` | Ouvre un fichier dans une fenêtre et le relit quand vous le modifiez. |
 | `veka editor MonApp.veka` | Lance Veka Editor avec le projet indiqué. Le chemin du projet est facultatif. |
 | `veka mcp` | Lance le serveur sur l'entrée et la sortie standard. |
+| `veka guide MonApp` | Écrit `AGENTS.md` dans un projet Veka ou une app Rust, pour les IA qui écrivent son code. Vos propres lignes y restent. |
 | `veka help` ou `veka --help` | Affiche l'aide générale. |
 | `veka --version` | Affiche la version de la commande. |
 

@@ -8,10 +8,10 @@ use serde_json::{Value, json};
 
 pub const PROTOCOL_VERSION: &str = "2025-06-18";
 
-const INSTRUCTIONS: &str = "Tools for Veka's .vk language and the Veka Guidelines. Before designing a screen, read the \
-    design_screen prompt or list_guidelines and get_guideline; use list_tokens for spacing, radius and colors. \
+const INSTRUCTIONS: &str = "Tools for Veka's .vk language and the Veka Guidelines. Before designing a screen, read \
+    get_guideline `modern-apps` (complete modern screens to start from), then the design_screen prompt or list_guidelines; use list_tokens for spacing, radius and colors. \
     list_components and describe_component give the catalog. check_vk reports errors and Design Check \
-    warnings (rule ids `VG-…`); render_vk shows the result as a PNG. check_project and list_project_files read \
+    warnings (rule ids `VG-…`); render_vk shows the result as a PNG: always look at it before saying a screen is done. check_project and list_project_files read \
     .veka projects; complete_vk and hover_vk help while writing; edit_vk, write_vk and create_project_file \
     change .vk files inside the root folder.";
 
