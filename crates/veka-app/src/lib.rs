@@ -681,7 +681,7 @@ impl App {
     ///
     /// fn place(screens: &[Screen]) {
     ///     if let Some(s) = screens.iter().find(|s| s.primary) {
-    ///         let f = s.frame;
+    ///         let f = s.work_area;
     ///         set_window_frame_on("dock", s, Rect::new(f.x(), f.max_y() - 64.0, f.width(), 64.0));
     ///     }
     /// }

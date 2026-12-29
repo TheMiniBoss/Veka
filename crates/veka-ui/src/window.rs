@@ -106,7 +106,7 @@ pub fn set_window_frame(id: impl Into<String>, frame: Rect) {
 /// ```
 /// # use veka_ui::prelude::*;
 /// for screen in screens().iter().filter(|s| s.primary) {
-///     let f = screen.frame;
+///     let f = screen.work_area;
 ///     set_window_frame_on("dock", screen, Rect::new(f.x(), f.max_y() - 64.0, f.width(), 64.0));
 /// }
 /// ```

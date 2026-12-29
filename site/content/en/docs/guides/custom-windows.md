@@ -215,7 +215,7 @@ fn dock() -> impl View {
 
 fn place(screens: &[Screen]) {
     if let Some(s) = screens.iter().find(|s| s.primary) {
-        let f = s.frame;
+        let f = s.work_area;
         set_window_frame_on("dock", s, Rect::new(f.x(), f.max_y() - 64.0, f.width(), 64.0));
     }
 }
@@ -234,8 +234,8 @@ view Home {
     VStack(spacing: 8) {
         ForEach(screens()) { s in
             Button(s.name) {
-                setWindowFrame(id: "Dock", x: s.frame.x, y: s.frame.y + s.frame.height - 64,
-                               width: s.frame.width, height: 64, screen: s.id)
+                setWindowFrame(id: "Dock", x: s.workArea.x, y: s.workArea.y + s.workArea.height - 64,
+                               width: s.workArea.width, height: 64, screen: s.id)
             }
         }
     }
@@ -253,7 +253,8 @@ static void place(void *user) {
     size_t count = veka_screens(all, 8);
     if (count > 0) { /* The main screen is the first one. */
         const VekaScreen *s = &all[0];
-        veka_set_window_frame_on("dock", s->id, s->x, s->y + s->height - 64, s->width, 64);
+        veka_set_window_frame_on("dock", s->id, s->work_x, s->work_y + s->work_height - 64,
+                                 s->work_width, 64);
     }
 }
 
@@ -261,6 +262,7 @@ static void place(void *user) {
 veka_app_on_screens_change(app, place, NULL);
 ```
 
+- `work_area` puts the window above the taskbar or the Dock. For a bar that replaces the taskbar, use `frame`.
 - Give the screen with the frame: `set_window_frame_on`. On Windows, each screen counts its points with its own scale, so a point alone may be on two screens.
 - `on_screens_change` is called when a screen is plugged in or unplugged, changes its resolution or scale, or when the taskbar moves. It also reaches a hidden window.
 

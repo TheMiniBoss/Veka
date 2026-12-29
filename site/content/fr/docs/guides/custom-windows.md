@@ -215,7 +215,7 @@ fn dock() -> impl View {
 
 fn place(screens: &[Screen]) {
     if let Some(s) = screens.iter().find(|s| s.primary) {
-        let f = s.frame;
+        let f = s.work_area;
         set_window_frame_on("dock", s, Rect::new(f.x(), f.max_y() - 64.0, f.width(), 64.0));
     }
 }
@@ -234,8 +234,8 @@ view Home {
     VStack(spacing: 8) {
         ForEach(screens()) { s in
             Button(s.name) {
-                setWindowFrame(id: "Dock", x: s.frame.x, y: s.frame.y + s.frame.height - 64,
-                               width: s.frame.width, height: 64, screen: s.id)
+                setWindowFrame(id: "Dock", x: s.workArea.x, y: s.workArea.y + s.workArea.height - 64,
+                               width: s.workArea.width, height: 64, screen: s.id)
             }
         }
     }
@@ -253,7 +253,8 @@ static void place(void *user) {
     size_t count = veka_screens(all, 8);
     if (count > 0) { /* L'écran principal est le premier. */
         const VekaScreen *s = &all[0];
-        veka_set_window_frame_on("dock", s->id, s->x, s->y + s->height - 64, s->width, 64);
+        veka_set_window_frame_on("dock", s->id, s->work_x, s->work_y + s->work_height - 64,
+                                 s->work_width, 64);
     }
 }
 
@@ -261,6 +262,7 @@ static void place(void *user) {
 veka_app_on_screens_change(app, place, NULL);
 ```
 
+- `work_area` pose la fenêtre au-dessus de la barre des tâches ou du Dock. Pour une barre qui remplace celle des tâches, prenez `frame`.
 - Donnez l'écran avec le cadre : `set_window_frame_on`. Sur Windows, chaque écran compte ses points avec sa propre échelle, et un point seul peut donc être sur deux écrans.
 - `on_screens_change` est appelé quand un écran est branché ou débranché, change de définition ou d'échelle, ou quand la barre des tâches bouge. Il atteint aussi une fenêtre cachée.
 
