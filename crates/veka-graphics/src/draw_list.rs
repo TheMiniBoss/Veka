@@ -327,6 +327,7 @@ impl DrawList {
         self.glyphs.clear();
         self.fonts.clear();
         self.waves.animated = false;
+        self.waves.flowing = false;
         self.waves.drifting = false;
         self.waves.settling_until = 0.0;
     }
@@ -455,6 +456,7 @@ impl DrawList {
     pub fn append(&mut self, other: &DrawList) {
         self.add(other, 0);
         self.waves.animated |= other.waves.animated;
+        self.waves.flowing |= other.waves.flowing;
         self.waves.drifting |= other.waves.drifting;
         self.waves.settling_until = self.waves.settling_until.max(other.waves.settling_until);
     }

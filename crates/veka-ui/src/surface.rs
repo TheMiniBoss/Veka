@@ -76,6 +76,10 @@ pub enum InputEvent {
     },
 }
 
+/// How often waves at rest are drawn: the display shows the next picture it can after this time, so 30 to 40 a
+/// second, evenly spaced on displays of 60, 75, 120 and 144 Hz.
+pub const FLOW_STEP: std::time::Duration = std::time::Duration::from_millis(25);
+
 /// How often a drifting ambient background is painted again: its points move a few pixels a second
 /// at most, so ten pictures a second show the same drift as sixty, for a sixth of the work.
 pub const DRIFT_STEP: std::time::Duration = std::time::Duration::from_millis(100);
@@ -148,6 +152,8 @@ pub struct Surface {
     /// The time (seconds) of the last paint: a drifting ambient background is painted again after
     /// [`DRIFT_STEP`].
     painted_at: f64,
+    /// The time (seconds) of the last frame, for waves at rest ([`FLOW_STEP`]).
+    drawn_at: f64,
     hovered: Option<NodeId>,
     captured: Option<NodeId>,
     regions: Vec<WindowRegion>,
@@ -260,6 +266,7 @@ impl Surface {
             fonts_applied: Default::default(),
             needs_paint: true,
             painted_at: f64::NEG_INFINITY,
+            drawn_at: f64::NEG_INFINITY,
             hovered: None,
             captured: None,
             regions: Vec::new(),
@@ -509,29 +516,43 @@ impl Surface {
 
     /// Vrai si une nouvelle image est nécessaire. Faux au repos : l'hôte ne dessine rien.
     pub fn needs_frame(&self) -> bool {
+        self.list.waves.flowing || self.needs_frame_now()
+    }
+
+    /// [`needs_frame`](Self::needs_frame) for a host that also waits for
+    /// [`next_frame_delay`](Self::next_frame_delay): waves that only flow at rest do not count.
+    pub fn needs_frame_now(&self) -> bool {
         self.needs_layout
             || self.needs_paint
             || state::has_dirty(self.id)
             || !self.deferred_actions.is_empty()
             || crate::image_loading::has_image_arrivals()
-            || self.is_animating()
+            || self.moves()
             || crate::views::has_scroll_requests()
             || self.reveal_cursor.is_some()
     }
 
-    /// When [`needs_frame`](Self::needs_frame) is false but something drifts slowly (the ambient
-    /// background): how long the host can wait before the next frame, from `now`. The host sets a timer
+    /// When [`needs_frame_now`](Self::needs_frame_now) is false but something moves slowly (waves at rest, the
+    /// ambient background): how long the host can wait before the next frame, from `now`. The host sets a timer
     /// instead of drawing every frame; `None`: nothing to draw until an event.
     pub fn next_frame_delay(&self, now: veka_foundation::Instant) -> Option<std::time::Duration> {
-        if !self.list.waves.drifting {
-            return None;
-        }
-        let since = (veka_anima::seconds(now) - self.painted_at).max(0.0);
-        Some(DRIFT_STEP.saturating_sub(std::time::Duration::from_secs_f64(since.min(1.0))))
+        let now = veka_anima::seconds(now);
+        let left = |step: std::time::Duration, last: f64| {
+            step.saturating_sub(std::time::Duration::from_secs_f64((now - last).clamp(0.0, 1.0)))
+        };
+        let waves = &self.list.waves;
+        let flow = waves.flowing.then(|| left(FLOW_STEP, self.drawn_at));
+        let drift = waves.drifting.then(|| left(DRIFT_STEP, self.painted_at));
+        flow.into_iter().chain(drift).min()
     }
 
     /// Vrai tant qu'une animation tourne : l'hôte doit alors redessiner à chaque image.
     pub fn is_animating(&self) -> bool {
+        self.list.waves.flowing || self.moves()
+    }
+
+    /// Something moves that needs every frame.
+    fn moves(&self) -> bool {
         !self.tree.anims.is_empty()
             || crate::timeline::has_playing(self.id, self.env.reduce_motion, self.env.window.active)
             || !self.moving.is_empty()
@@ -650,6 +671,7 @@ impl Surface {
         self.help_tick();
         // The materials' wave field moves on its own: only its values change, the tree is not repainted.
         // Brought to `now` before painting: a surface that gains focus notes the field's time.
+        self.drawn_at = self.now;
         self.waves
             .update(&mut self.list.waves, now, self.env.reduces_motion());
         // A frame a little early (the host's timer, rounding) still takes the step.

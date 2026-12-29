@@ -1939,7 +1939,12 @@ impl Painter {
                                     w.light.clamp(0.0, 1.0),
                                     if m.low_quality { 1.0 } else { 0.0 },
                                 ],
-                                m4: [s, field.time * w.speed, w.strain.clamp(-1.0, 1.0), lf],
+                                m4: [
+                                    s,
+                                    (field.time - field.paused) * w.speed,
+                                    w.strain.clamp(-1.0, 1.0),
+                                    lf,
+                                ],
                                 ca: srgb(w.spectrum[0]),
                                 cb: srgb(w.spectrum[1]),
                                 cc: srgb(w.spectrum[2]),

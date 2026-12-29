@@ -287,6 +287,10 @@ unless `blur` is set) and two passes per surface. Nothing is allocated per frame
 from the GPU. Only the field's clock changes from frame to frame: the tree is not repainted. The load test
 `a_hundred_surfaces_stay_bounded` (`veka-render-wgpu/tests/abstract_waves.rs`) checks these bounds.
 
+Waves that nobody touches are drawn 30 to 40 times a second, not at the rate of the display, and stand still in a window
+that is not in front. A host of your own gets this by drawing when `Surface::needs_frame_now` is true, and otherwise
+after `Surface::next_frame_delay`. `Surface::needs_frame` alone asks for every picture.
+
 ### Tools
 
 `describe_component material` (MCP, editor) lists the settings above. `render_vk` renders a view that uses

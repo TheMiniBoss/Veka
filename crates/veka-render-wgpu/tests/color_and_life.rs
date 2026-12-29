@@ -279,6 +279,68 @@ fn a_working_surface_flows_and_takes_its_color() {
     assert!(list.waves.animated);
 }
 
+/// Waves at rest take a picture every so often, none in a window that is not in front, and start again from where
+/// they stopped. What answers the user, or shows work, takes every frame.
+#[test]
+fn waves_at_rest_do_not_draw_at_the_rate_of_the_display() {
+    let at = |t: f64| veka::foundation::Instant::from_nanos((t * 1e9) as u64);
+    let window = |s: &mut Surface, active| {
+        s.set_window_info(veka::foundation::WindowInfo {
+            active,
+            ..Default::default()
+        });
+    };
+    let flow = |s: &mut Surface, t: f64| {
+        let w = s.frame_at(at(t)).waves;
+        w.time - w.paused
+    };
+    let make = |speed: f32, working: bool| {
+        let mut s = Surface::new(veka::ui::component(move || {
+            Text("Waves")
+                .frame(200, 80)
+                .material(Material::abstract_waves().speed(speed))
+                .working(working)
+        }));
+        s.resize(Size::new(300.0, 200.0), 1.0);
+        window(&mut s, true);
+        s.frame_at(at(10.0));
+        s
+    };
+    let mut s = make(1.0, false);
+    assert!(!s.needs_frame_now());
+    assert_eq!(s.next_frame_delay(at(10.0)), Some(veka::ui::FLOW_STEP));
+    // A host that knows nothing of the delay still draws.
+    assert!(s.needs_frame() && s.is_animating());
+    // The pointer moving does not put the next picture off.
+    s.set_now(at(10.02));
+    assert!(s.next_frame_delay(at(10.02)).unwrap() < std::time::Duration::from_millis(6));
+    let before = flow(&mut s, 11.0);
+    assert!((flow(&mut s, 11.5) - before - 0.5).abs() < 1e-3);
+
+    window(&mut s, false);
+    let stopped = flow(&mut s, 11.5);
+    assert!(!s.needs_frame());
+    assert_eq!(s.next_frame_delay(at(11.5)), None);
+    assert!((flow(&mut s, 60.0) - stopped).abs() < 1e-3);
+    window(&mut s, true);
+    assert!((flow(&mut s, 90.0) - stopped).abs() < 1e-3, "no jump");
+    assert!((flow(&mut s, 90.5) - stopped - 0.5).abs() < 1e-3);
+
+    // A press takes every frame.
+    s.handle(InputEvent::PointerDown {
+        position: Point::new(150.0, 100.0),
+        button: PointerButton::Primary,
+    });
+    s.frame_at(at(90.6));
+    assert!(s.needs_frame_now());
+
+    assert!(make(3.0, false).needs_frame_now(), "fast waves");
+    let mut busy = make(1.0, true);
+    window(&mut busy, false);
+    busy.frame_at(at(11.0));
+    assert!(busy.needs_frame_now(), "work shows in any window");
+}
+
 #[test]
 fn a_celebration_blooms_once_when_its_value_changes() {
     let mut s = Surface::new(veka::ui::component(move || {

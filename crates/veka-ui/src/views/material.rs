@@ -172,10 +172,16 @@ impl Material {
     }
 
     /// The field moves: the host must draw new frames.
-    fn animates(&self, env: &Environment) -> bool {
-        match self {
-            Material::AbstractWaves(w) => (w.speed > 0.0 || env.working) && !env.reduces_motion(),
+    /// Notes in `waves` how this material moves on its own. At rest it only flows, and stops in a window that is
+    /// not in front; at work, or faster than usual, it takes every frame.
+    fn note_motion(&self, env: &Environment, waves: &mut veka_graphics::WaveField) {
+        let Material::AbstractWaves(w) = self;
+        if env.reduces_motion() {
+            return;
         }
+        let moves = w.speed > 0.0 && env.window.active;
+        waves.animated |= env.working || (moves && w.speed > CALM_SPEED);
+        waves.flowing |= moves;
     }
 
     fn animatable(&self) -> veka_anima::AnimatableData {
@@ -222,6 +228,9 @@ impl From<AbstractWaves> for Material {
         Material::AbstractWaves(w)
     }
 }
+
+/// Up to this speed, waves at rest look the same with fewer frames.
+const CALM_SPEED: f32 = 1.5;
 
 /// The blur of a blurred material that covers `cover` (0 to 1) of what is behind, in points. Even the clearest hides
 /// the shape of letters.
@@ -863,7 +872,6 @@ impl Primitive for MaterialPrim {
             let fill = self.material.fallback(env).opacity(alpha);
             cx.list().fill(shape, surface, fill);
         } else if alpha > 0.0 {
-            let animates = self.material.animates(env);
             let env = env.clone();
             let focus = focus_easing(cx);
             let mut effect = self.material.effect(&env, Some(focus));
@@ -878,7 +886,7 @@ impl Primitive for MaterialPrim {
                     effect: BackdropEffect::Material(Box::new(effect)),
                 },
             );
-            cx.list().waves.animated |= animates;
+            self.material.note_motion(&env, &mut cx.list().waves);
         }
         Self::paint_content(cx, stretched);
     }
@@ -933,7 +941,8 @@ impl Primitive for MaterialGroup {
         let alpha = opacity(&self.material);
         let flat = no_transparency(env);
         let fill = self.material.fallback(env).opacity(alpha);
-        let animates = self.material.animates(env);
+        let mut motion = veka_graphics::WaveField::default();
+        self.material.note_motion(env, &mut motion);
         let env = env.clone();
         let focus = focus_easing(cx);
         let mut effect = self.material.effect(&env, Some(focus));
@@ -1013,7 +1022,8 @@ impl Primitive for MaterialGroup {
         }
         let list = cx.list();
         list.commands.splice(start..start, commands);
-        list.waves.animated |= animates;
+        list.waves.animated |= motion.animated;
+        list.waves.flowing |= motion.flowing;
     }
 
     fn animatable(&self, _env: &Environment) -> Option<veka_anima::AnimatableData> {
@@ -1133,7 +1143,7 @@ pub(crate) fn push_matter(
     } else {
         list.push(command);
     }
-    list.waves.animated |= material.animates(env);
+    material.note_motion(env, &mut list.waves);
 }
 
 impl Element {
