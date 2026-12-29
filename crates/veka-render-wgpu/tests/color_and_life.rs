@@ -296,7 +296,9 @@ fn waves_at_rest_do_not_draw_at_the_rate_of_the_display() {
     };
     // Half a second, at the pace of waves at rest.
     let half = |s: &mut Surface, from: f64| {
-        (1..=20).for_each(|i| drop(flow(s, from + f64::from(i) * 0.025)));
+        for i in 1..20 {
+            flow(s, from + f64::from(i) * 0.025);
+        }
         flow(s, from + 0.5)
     };
     let make = |speed: Option<f32>, working: bool| {
