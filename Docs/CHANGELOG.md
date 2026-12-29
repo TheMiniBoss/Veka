@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.127.3: Screens and live previews
+## 0.127.4: Screens and live previews
 ### Added
 - `screens()` lists the screens: name, frame, area left free by the taskbar or the Dock, scale, main one. A view that reads
   them follows their changes, and `App::on_screens_change` calls a function, even when every window is hidden. In `.vk`:
@@ -22,6 +22,11 @@ Le plus récent en premier.
 ### Changed
 - On Windows, with screens of different scales, a window opened or moved to another screen than the main one goes where it
   is asked to.
+
+## 0.127.3: The Immersive screen fits a small window
+### Changed
+- Veka Guidelines: the Immersive screen of Modern apps fits a window of 800 × 600, the size of a new project. Its cards
+  went under the sidebar and past the right edge. VG-MODERN-08 asks to look at a screen in that size too.
 
 ## 0.127.2: Docks and bars
 ### Added
