@@ -15,7 +15,7 @@ A control should make three things clear in a still image. What can I do? What i
 | Menu, menu picker | The current choice has a check mark | The line under the pointer, or reached with the arrows, is a drop of colored waves |
 | Scroll bar | Thumb indicates position | The thumb gains relief while dragged |
 
-At rest, the waves of a control are neutral. They take the colors of the app's accent while the control is pressed, dragged or focused, so color shows what is being manipulated and the main action stays the only colored button. Use `.vibrance(.vivid)` for an app that wants color everywhere. Try a light accent such as yellow: titles, caret and panels follow it.
+At rest, the waves of a control are neutral. They take the colors of the app's accent while the control is pressed or dragged, so color shows what is being manipulated and the main action stays the only colored button. Use `.vibrance(.vivid)` for an app that wants color everywhere. Try a light accent such as yellow: titles, caret and panels follow it.
 
 A mixed toggle summarizes conflicting values. For example, two selected layers have different visibility settings. Make the next action predictable and apply it to the whole selection. Veka exposes the mixed state through `.toggle_mixed(true)` in Rust and `veka_toggle_mixed` in C.
 
@@ -25,7 +25,7 @@ A menu picker checks its current value. An action menu groups related commands w
 
 ### VG-WAVES-03 (must) Distinguish focus, selection and press.
 
-A focused text field has a visible ring that closes in on it, a selected tab stays marked after the pointer leaves and a press ends on release. Keep a secure field masked during focus changes. A sheet dims the parent window while keeping the sheet's own controls fully legible.
+A focused text field has a visible ring that closes in on it and stays neutral: its waves only bend and blur what is behind it, and no color comes under what is typed. A selected tab stays marked after the pointer leaves and a press ends on release. Keep a secure field masked during focus changes. A sheet dims the parent window while keeping the sheet's own controls fully legible.
 
 `.focus` chroma responds to keyboard focus or a press within the surface. Window activation is a separate state. Test a selected control in an inactive window and a focused control that has never been pressed.
 

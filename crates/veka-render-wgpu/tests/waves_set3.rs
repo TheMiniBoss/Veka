@@ -171,7 +171,7 @@ fn a_tab_is_chosen_from_the_capsule() {
 }
 
 #[test]
-fn a_focused_field_turns_into_matter_with_a_ring() {
+fn a_focused_field_turns_into_neutral_matter_with_a_ring() {
     let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
     let field = s.rects_of("TextField")[0];
     let before = matter_rects(&at(&mut s, 1)).len();
@@ -180,6 +180,19 @@ fn a_focused_field_turns_into_matter_with_a_ring() {
     let m = matter_rects(&list);
     assert_eq!(m.len(), before + 1, "{m:?}");
     assert!(m.contains(&field), "{m:?} {field:?}");
+    // Its waves only bend what is behind: no color and no light of their own under what is typed.
+    for c in &list.commands {
+        if let DrawCommand::Backdrop {
+            effect: BackdropEffect::Material(m),
+            rect,
+            ..
+        } = c
+            && *rect == field
+            && let MaterialKind::AbstractWaves(w) = &m.kind
+        {
+            assert_eq!((w.chroma, w.tuning.fold_light), (0.0, 0.0), "{w:?}");
+        }
+    }
     // The ring of the spectrum, a gradient, around the field.
     assert!(
         list.to_string()
