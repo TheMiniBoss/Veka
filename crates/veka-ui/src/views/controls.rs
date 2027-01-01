@@ -1328,6 +1328,7 @@ pub fn picker_of(label: String, choices: Vec<Element>, index: Bind<Option<usize>
                 MenuItemPrim {
                     index: i,
                     inert: false,
+                    fill: false,
                     action: None,
                 },
                 vec![crate::views::stack(
@@ -1857,7 +1858,7 @@ impl Primitive for PickerPrim {
                     hide(cx, chevron, bar.origin);
                 }
                 if open {
-                    // Sous le bouton, ou au-dessus s'il n'y a pas la place ; jamais hors de la fenêtre.
+                    // Without a current choice: under the button, or above it without room; never out of the window.
                     let win = cx.window_rect();
                     let s = menu_size(cx, menu, win.height());
                     let w = s.width.max(bar.width());
@@ -1880,9 +1881,15 @@ impl Primitive for PickerPrim {
                         shown.x()
                     };
                     let x = x.min(win.max_x() - w).max(win.x());
-                    let r = Rect::new(x, y, w, s.height);
+                    let mut r = Rect::new(x, y, w, s.height);
+                    let opens = cx.child_state::<MenuState>(menu).is_some_and(|st| !st.was_open);
                     cx.measure(menu, Proposal::exact(r.size));
                     cx.place(menu, r);
+                    if let Some(i) = current
+                        && let Some(&choice) = choices.get(i)
+                    {
+                        r = place_over_choice(cx, menu, i, choice, r, s.width, shown, opens);
+                    }
                     menu_rect = Some(r);
                 } else {
                     hide(cx, menu, bar.origin);
@@ -2192,6 +2199,68 @@ pub(crate) fn menu_y(win: Rect, y: f32, height: f32) -> f32 {
     let free = win.height() - height;
     let edge = if free <= 2.0 * MENU_EDGE { free * 0.5 } else { 0.0 };
     y.min(win.max_y() - edge - height).max(win.y() + edge)
+}
+
+/// The first text shown in `node`, or `node` itself without one.
+fn text_in(tree: &crate::tree::Tree, node: crate::tree::NodeId) -> crate::tree::NodeId {
+    fn find(tree: &crate::tree::Tree, node: crate::tree::NodeId) -> Option<crate::tree::NodeId> {
+        let n = &tree.nodes[node];
+        if n.prim.name() == "Text" {
+            return Some(node);
+        }
+        n.children.iter().find_map(|&c| find(tree, c))
+    }
+    find(tree, node).unwrap_or(node)
+}
+
+/// Moves the open menu of a picker, just placed at `r`, so that the text of its line `index` lies exactly over
+/// the text of `choice` in the button, as the pop-up buttons of macOS do. The menu stays in the window and keeps
+/// covering `button`; `width` is the width its lines need. When it `opens` cut by the window, it scrolls to keep
+/// the line there. Returns where the menu is.
+#[allow(clippy::too_many_arguments)]
+fn place_over_choice(
+    cx: &mut LayoutCx<'_>,
+    menu: crate::tree::NodeId,
+    index: usize,
+    choice: crate::tree::NodeId,
+    r: Rect,
+    width: f32,
+    button: Rect,
+    opens: bool,
+) -> Rect {
+    let Some(&scroll) = cx.children_of(menu).first() else {
+        return r;
+    };
+    let Some(&rows) = cx.children_of(scroll).first() else {
+        return r;
+    };
+    let Some(&line) = cx.children_of(rows).get(index) else {
+        return r;
+    };
+    let target = cx.tree.nodes[text_in(cx.tree, choice)].layout_rect;
+    let text = cx.tree.nodes[text_in(cx.tree, line)].layout_rect;
+    let top = cx.tree.nodes[rows].layout_rect.y();
+    let win = cx.window_rect();
+    // The top of the menu if it did not scroll: the line keeps its place while the person scrolls.
+    let wanted = target.center().y - (text.center().y - top) - MENU_PADDING;
+    let y = menu_y(win, wanted, r.height());
+    let (x, w) = if cx.env().layout_direction == crate::LayoutDirection::RightToLeft {
+        let right = (r.max_x() + target.max_x() - text.max_x()).max(button.max_x());
+        let w = width.max(right - button.x());
+        (right - w, w)
+    } else {
+        let x = (r.x() + target.x() - text.x()).min(button.x());
+        (x, width.max(button.max_x() - x))
+    };
+    let x = x.min(win.max_x() - w).max(win.x());
+    let r = Rect::new(x, y, w, r.height());
+    cx.measure(menu, Proposal::exact(r.size));
+    cx.place(menu, r);
+    if opens && let Some(st) = cx.child_state::<crate::views::ScrollState>(scroll) {
+        st.go_to(veka_foundation::Vector::new(0.0, y - wanted), false);
+        cx.place(menu, r);
+    }
+    r
 }
 
 /// The lines of a menu, one under the other: what scrolls in it.
@@ -2541,6 +2610,8 @@ pub struct MenuItemPrim {
     pub index: usize,
     /// La ligne ne se choisit pas (texte seul) : le pointeur la traverse sans rien dire au menu.
     pub inert: bool,
+    /// The content takes the whole width of the line: what it holds after its spacer sits at the trailing edge.
+    pub fill: bool,
     /// Its action, for the shortcut that wraps it (the menu runs it when the line is chosen).
     pub action: Option<Action>,
 }
@@ -2591,7 +2662,7 @@ impl Primitive for MenuItemPrim {
                 Rect::new(
                     inner.x(),
                     inner.y() + (inner.height() - s.height) * 0.5,
-                    s.width.min(inner.width().max(0.0)),
+                    if self.fill { f32::INFINITY } else { s.width }.min(inner.width().max(0.0)),
                     s.height,
                 ),
             );

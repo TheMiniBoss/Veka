@@ -278,3 +278,49 @@ fn un_raccourci_se_saisit() {
     );
     assert_eq!(parse_shortcut_id("hyper+x"), None);
 }
+
+/// The shortcuts and the arrows of a menu end on one line, at its trailing edge, whatever the titles.
+#[test]
+fn shortcuts_and_arrows_stay_at_the_trailing_edge() {
+    let mut s = surface(component(|| {
+        let grid = State::new(true);
+        VStack![
+            Menu(
+                "File",
+                vec![
+                    Button("New", || {}).keyboard_shortcut(KeyEquivalent::Character('n'), Modifiers::COMMAND),
+                    Button("A much longer title than the others", || {}),
+                    Toggle("Grid", grid).keyboard_shortcut(KeyEquivalent::Character('g'), Modifiers::COMMAND),
+                    Button("Save as", || {})
+                        .keyboard_shortcut(KeyEquivalent::Character('s'), Modifiers::COMMAND)
+                        .disabled(true),
+                    Menu("Export", vec![Button("PNG", || {})]),
+                ],
+            ),
+            Spacer()
+        ]
+        .padding(20)
+    }));
+    let p = s.rects_of("Picker")[0].center();
+    click(&mut s, p);
+    let menu = s.rects_of("Menu").into_iter().find(|r| r.width() > 0.0).unwrap();
+    let long = text_rect(&s, "A much longer title than the others");
+    let shortcut = |c| {
+        veka_foundation::shortcut_label(
+            KeyEquivalent::Character(c),
+            Modifiers::COMMAND,
+            cfg!(target_os = "macos"),
+        )
+    };
+    for t in [shortcut('n'), shortcut('g'), shortcut('s'), "›".to_string()] {
+        let r = text_rect(&s, &t);
+        assert!(
+            (r.max_x() - long.max_x()).abs() < 0.6,
+            "{t:?} at {r:?}, menu {menu:?}"
+        );
+    }
+    // The titles stay on the leading side.
+    for t in ["New", "Save as", "Export"] {
+        assert!((text_rect(&s, t).x() - long.x()).abs() < 0.6, "{t}");
+    }
+}

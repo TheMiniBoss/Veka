@@ -282,3 +282,69 @@ fn the_scroll_bar_is_beside_the_lines() {
         assert!((widths[0] - widths[1]).abs() < 0.01, "no text is cut: {widths:?}");
     }
 }
+
+/// The text `t` of the button, then the one of its line in the open menu.
+fn both_texts(s: &Surface, t: &str) -> (Rect, Rect) {
+    let shown: Vec<Rect> = (s.texts().iter().zip(s.rects_of("Text")))
+        .filter(|(x, r)| *x == t && r.width() > 0.0)
+        .map(|(_, r)| r)
+        .collect();
+    assert_eq!(shown.len(), 2, "{t}: {shown:?}");
+    (shown[0], shown[1])
+}
+
+/// As the pop-up buttons of macOS: nothing moves under the eye when the menu opens.
+#[test]
+fn a_picker_opens_with_its_choice_over_the_text_of_the_button() {
+    for style in [ControlStyle::Classic, ControlStyle::AbstractWaves] {
+        for direction in [LayoutDirection::LeftToRight, LayoutDirection::RightToLeft] {
+            for (n, i) in [(3, 0), (5, 2), (3, 2), (40, 20)] {
+                let chosen = Rc::new(Cell::new(i));
+                let index = Bind::new(move || Some(chosen.get()), |_: Option<usize>| {});
+                let picker = veka_ui::views::picker_element(
+                    String::new(),
+                    (0..n).map(|i| format!("Choice {i}")).collect(),
+                    index,
+                )
+                .picker_style(PickerStyle::Menu);
+                let mut s = surface(
+                    picker
+                        .frame(400, 240)
+                        .control_style(style)
+                        .layout_direction(direction),
+                );
+                let button = s.rects_of("Picker")[0];
+                click(&mut s, button.center());
+                settle(&mut s);
+                let (text, line) = both_texts(&s, &format!("Choice {i}"));
+                let what = format!("{style:?} {direction:?} {i} of {n}: {text:?} {line:?}");
+                assert!((text.center().y - line.center().y).abs() < 0.6, "{what}");
+                let gap = match direction {
+                    LayoutDirection::RightToLeft => text.max_x() - line.max_x(),
+                    _ => text.x() - line.x(),
+                };
+                assert!(gap.abs() < 0.6, "{what}");
+                let m = menu(&s);
+                assert!(
+                    m.x() <= button.x() && m.max_x() >= button.max_x(),
+                    "{m:?} {button:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_picker_at_the_top_of_the_window_keeps_its_whole_menu_inside() {
+    let chosen = Rc::new(Cell::new(4));
+    let index = Bind::new(move || Some(chosen.get()), |_: Option<usize>| {});
+    let names = (0..5).map(|i| format!("Choice {i}")).collect();
+    let picker = veka_ui::views::picker_element(String::new(), names, index).picker_style(PickerStyle::Menu);
+    let mut s = surface(VStack![picker, Spacer()].control_style(ControlStyle::Classic));
+    let button = s.rects_of("Picker")[0].center();
+    click(&mut s, button);
+    let m = menu(&s);
+    for line in s.rects_of("MenuItem") {
+        assert_shown(line, m);
+    }
+}
