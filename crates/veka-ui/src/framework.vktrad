@@ -401,7 +401,7 @@
         }
       }
     },
-    "Add an ad blocker or another browser extension.": {
+    "web.Add an ad blocker or another browser extension.": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -411,7 +411,7 @@
         }
       }
     },
-    "Add Extension…": {
+    "web.Add Extension…": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -421,7 +421,7 @@
         }
       }
     },
-    "Adding…": {
+    "web.Adding…": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -431,7 +431,7 @@
         }
       }
     },
-    "Address": {
+    "web.Address": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -441,7 +441,7 @@
         }
       }
     },
-    "Back": {
+    "web.Back": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -451,7 +451,7 @@
         }
       }
     },
-    "Cancel": {
+    "web.Cancel": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -461,7 +461,7 @@
         }
       }
     },
-    "Extension": {
+    "web.Extension": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -471,7 +471,7 @@
         }
       }
     },
-    "Extensions": {
+    "web.Extensions": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -481,7 +481,7 @@
         }
       }
     },
-    "Forward": {
+    "web.Forward": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -491,7 +491,7 @@
         }
       }
     },
-    "OK": {
+    "web.OK": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -501,7 +501,7 @@
         }
       }
     },
-    "Reload": {
+    "web.Reload": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -511,7 +511,7 @@
         }
       }
     },
-    "Remove": {
+    "web.Remove": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -521,7 +521,7 @@
         }
       }
     },
-    "Search or enter an address": {
+    "web.Search or enter an address": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -531,7 +531,7 @@
         }
       }
     },
-    "Settings": {
+    "web.Settings": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -541,7 +541,7 @@
         }
       }
     },
-    "Stop": {
+    "web.Stop": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -551,7 +551,7 @@
         }
       }
     },
-    "The computer is not connected to the Internet.": {
+    "web.The computer is not connected to the Internet.": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -561,7 +561,7 @@
         }
       }
     },
-    "The connection to this site is not secure.": {
+    "web.The connection to this site is not secure.": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -571,7 +571,7 @@
         }
       }
     },
-    "The Microsoft Edge WebView2 Runtime is not installed on this computer.": {
+    "web.The Microsoft Edge WebView2 Runtime is not installed on this computer.": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -581,7 +581,7 @@
         }
       }
     },
-    "The page could not be loaded.": {
+    "web.The page could not be loaded.": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -591,7 +591,7 @@
         }
       }
     },
-    "The page did not open": {
+    "web.The page did not open": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -601,7 +601,7 @@
         }
       }
     },
-    "The site does not answer.": {
+    "web.The site does not answer.": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -611,7 +611,7 @@
         }
       }
     },
-    "The site took too long to answer.": {
+    "web.The site took too long to answer.": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -621,7 +621,7 @@
         }
       }
     },
-    "The web page stopped working.": {
+    "web.The web page stopped working.": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -631,7 +631,7 @@
         }
       }
     },
-    "This is not an address.": {
+    "web.This is not an address.": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -641,7 +641,7 @@
         }
       }
     },
-    "This site was not found.": {
+    "web.This site was not found.": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -651,7 +651,7 @@
         }
       }
     },
-    "Try Again": {
+    "web.Try Again": {
       "localizations": {
         "fr": {
           "stringUnit": {
@@ -661,7 +661,7 @@
         }
       }
     },
-    "Web pages do not show here": {
+    "web.Web pages do not show here": {
       "localizations": {
         "fr": {
           "stringUnit": {

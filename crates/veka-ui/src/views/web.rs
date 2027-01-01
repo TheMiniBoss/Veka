@@ -41,14 +41,17 @@ pub fn WebView(page: &WebPage) -> Element {
     component(move || {
         let info = page.info();
         if !has_web_engine() {
-            return fill(ContentUnavailableView::new("Web pages do not show here", "globe"));
+            return fill(ContentUnavailableView::new(
+                word("Web pages do not show here"),
+                "globe",
+            ));
         }
         if let Some(error) = info.error {
             let again = page.clone();
             return fill(
-                ContentUnavailableView::new("The page did not open", "exclamationmark.triangle")
-                    .description(error)
-                    .actions(vec![Button("Try Again", move || again.reload())]),
+                ContentUnavailableView::new(word("The page did not open"), "exclamationmark.triangle")
+                    .description(word(&error))
+                    .actions(vec![Button(word("Try Again"), move || again.reload())]),
             );
         }
         Element::new(
@@ -59,6 +62,11 @@ pub fn WebView(page: &WebPage) -> Element {
             Vec::new(),
         )
     })
+}
+
+/// What the browser says, in the language of the view being evaluated.
+fn word(english: &str) -> String {
+    crate::localization::translation(&format!("web.{english}")).unwrap_or_else(|| english.to_owned())
 }
 
 fn fill(v: ContentUnavailableView) -> Element {
@@ -234,7 +242,7 @@ impl WebBrowserView {
                 },
             );
             let (go, search, url) = (page.clone(), this.search.clone(), info.url.clone());
-            let address = TextField("Search or enter an address", text)
+            let address = TextField(word("Search or enter an address"), text)
                 .on_editing_changed(move |on| {
                     if !on {
                         editing.set(false);
@@ -245,7 +253,7 @@ impl WebBrowserView {
                     go.load(&web_address(&text, &search));
                     editing.set(false);
                 })
-                .accessibility_label("Address")
+                .accessibility_label(word("Address"))
                 .frame_flex(FILL, Flex::default());
 
             let (back, forward, again) = (page.clone(), page.clone(), page.clone());
@@ -279,9 +287,10 @@ impl WebBrowserView {
 }
 
 fn bar_button(name: &str, symbol: &str, action: impl FnMut() + 'static) -> Element {
+    let name = word(name);
     ButtonWith(SystemImage(symbol), action)
         .button_style(ButtonStyle::Borderless)
-        .accessibility_label(name)
+        .accessibility_label(name.clone())
         .help(name)
 }
 
@@ -300,26 +309,29 @@ fn extensions_list(page: &WebPage, open: State<bool>) -> Element {
     component(move || {
         let picking = State::new(false);
         let profile = page.profile().clone();
-        let mut rows = vec![Text("Extensions").font(Font::Headline)];
+        let mut rows = vec![Text(word("Extensions")).font(Font::Headline)];
         let extensions = profile.extensions();
         if extensions.is_empty() {
             rows.push(
-                Text("Add an ad blocker or another browser extension.")
+                Text(word("Add an ad blocker or another browser extension."))
                     .foreground(Token::Foreground.secondary()),
             );
         }
         rows.extend(extensions.iter().map(|e| extension_row(e, &page, open)));
         if let Some(error) = profile.error() {
-            rows.push(Text(Verbatim(error)).foreground(Token::Danger));
+            rows.push(Text(Verbatim(word(&error))).foreground(Token::Danger));
         }
         let adding = profile.is_installing();
         let add = if adding { "Adding…" } else { "Add Extension…" };
         rows.push(
-            Button(add, move || picking.set(true))
+            Button(word(add), move || picking.set(true))
                 .disabled(adding)
                 .file_importer(
                     picking,
-                    vec![ContentType::new("Extension", &["zip", "crx", "xpi", "json"])],
+                    vec![ContentType::new(
+                        word("Extension"),
+                        &["zip", "crx", "xpi", "json"],
+                    )],
                     false,
                     move |paths| {
                         if let Some(path) = paths.ok().and_then(|p| p.into_iter().next()) {
@@ -362,7 +374,7 @@ fn extension_row(e: &WebExtension, page: &WebPage, open: State<bool>) -> Element
             2.0,
             vec![
                 row,
-                Text(Verbatim(error.clone()))
+                Text(Verbatim(word(error)))
                     .font(Font::Caption)
                     .foreground(Token::Danger),
             ],
