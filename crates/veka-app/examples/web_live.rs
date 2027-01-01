@@ -81,9 +81,9 @@ fn script(ext: Option<String>) {
     click(h, 120, top + 130); println!("after click {}", js("n"));
     to(h, 120, top + 130); for _ in 0..2 { ev(MOUSEEVENTF_LEFTDOWN, 0); ev(MOUSEEVENTF_LEFTUP, 0); } println!("after double {}", js("n"));
     ev(MOUSEEVENTF_RIGHTDOWN, 0); ev(MOUSEEVENTF_RIGHTUP, 0); println!("after right {}", js("n"));
-    unsafe { let mut c = CURSORINFO { cbSize: size_of::<CURSORINFO>() as u32, ..Default::default() }; let _ = GetCursorInfo(&mut c); println!("hand cursor {}", c.hCursor == LoadCursorW(None, IDC_HAND).unwrap()); }
+    unsafe { let mut c = CURSORINFO { cbSize: size_of::<CURSORINFO>() as u32, ..Default::default() }; let _ = GetCursorInfo(&mut c); println!("cursor {:?} hand {:?} arrow {:?}", c.hCursor, LoadCursorW(None, IDC_HAND), LoadCursorW(None, IDC_ARROW)); }
     click(h, 120, top + 220); for k in [VK_A, VK_B] { key(k, false); } println!("typed {} focus {}", js("i.value"), js("document.hasFocus()"));
-    to(h, 400, top + 300); ev(MOUSEEVENTF_WHEEL, -240); sleep(Duration::from_secs(1)); println!("scrolled {}", js("scrollY")); shot("2-html");
+    to(h, 400, top + 300); ev(MOUSEEVENTF_WHEEL, -240); sleep(Duration::from_secs(1)); println!("scrolled {}", js("scrollY")); shot("2-html"); if std::env::var_os("QUICK").is_some() { std::process::exit(0) }
     let before = js("n.c"); click(h, 780, 60 + 20); click(h, 780, 60 + 20);
     println!("veka clicks {} page {} -> {}", main_do(|| CLICKS.with(|c| *c.borrow())), before, js("n.c"));
     click(h, 877, 22); sleep(Duration::from_secs(1)); shot("3-popover"); key(VK_ESCAPE, false); sleep(Duration::from_millis(500));
@@ -93,7 +93,7 @@ fn script(ext: Option<String>) {
     page(|p| p.go_back()); sleep(Duration::from_secs(2)); println!("back {:?}", page(|p| p.info()));
     page(|p| p.load("https://no-such-site.invalid/")); wait("error shown", 15, |p| p.info().error.is_some()); println!("{:?}", page(|p| p.info())); sleep(Duration::from_secs(1)); shot("5-error");
     page(|p| p.load("https://example.com/")); wait("back from the error", 20, |p| p.title() == "Example Domain"); sleep(Duration::from_secs(1)); shot("6-again");
-    click(h, 300, 400); page(|p| p.update_info(|i| i.title = "x".into())); key(VK_R, true); wait("ctrl+R from the page", 15, |p| p.title() == "Example Domain");
+    click(h, 300, 400); println!("mark {}", js("window.mark=1")); key(VK_R, true); sleep(Duration::from_secs(4)); println!("mark after ctrl+R {}", js("typeof window.mark"));
     unsafe { let _ = SetWindowPos(HWND(h as _), None, 40, 40, 700, 500, SWP_NOZORDER); } sleep(Duration::from_secs(1)); println!("resized {}", js("[innerWidth,innerHeight]")); shot("7-resized");
     sleep(Duration::from_secs(2));
 }

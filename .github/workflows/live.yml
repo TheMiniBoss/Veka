@@ -18,7 +18,14 @@ jobs:
         run: cd b; ../target/debug/examples/web_live.exe 2>&1 | tee log.txt
       - if: always()
         run: |
-          mkdir /tmp/out; for d in a b; do mkdir /tmp/out/$d; cp $d/*.png $d/log.txt /tmp/out/$d/ || true; done
+          n=0
+          for a in "--use-angle=d3d11-warp --ignore-gpu-blocklist" "--use-angle=warp --ignore-gpu-blocklist --enable-gpu-rasterization" "--enable-unsafe-swiftshader --use-angle=swiftshader" "--disable-gpu"; do
+            n=$((n+1)); mkdir q$n; (cd q$n; QUICK=1 WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="$a" timeout 90 ../target/debug/examples/web_live.exe > log.txt 2>&1 || true; echo "$a" >> log.txt)
+            taskkill //F //IM msedgewebview2.exe || true; sleep 2
+          done
+      - if: always()
+        run: |
+          mkdir /tmp/out; for d in a b q1 q2 q3 q4; do mkdir /tmp/out/$d; cp $d/*.png $d/log.txt /tmp/out/$d/ || true; done
           url=$(git remote get-url origin); auth=$(git config --get http.https://github.com/.extraheader)
           cd /tmp/out; git init -q -b s; git add -A; git -c user.name=ci -c user.email=ci@example.com commit -qm shots
           git -c "http.https://github.com/.extraheader=$auth" push -f "$url" s:refs/heads/spike/web-live-shots
