@@ -7,7 +7,7 @@ use std::time::Duration;
 use raw_window_handle::RawWindowHandle;
 use veka_render_wgpu::HostFormat;
 use veka_render_wgpu::live::LiveImage;
-use windows::Win32::Foundation::{CloseHandle, HANDLE, HMODULE, HWND};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, HMODULE, HWND, RECT};
 use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_UNKNOWN;
 use windows::Win32::Graphics::Direct3D11::{
     D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE, D3D11_BOX, D3D11_CPU_ACCESS_READ,
@@ -21,8 +21,8 @@ use windows::Win32::Graphics::Dxgi::Common::{
 };
 use windows::Win32::Graphics::Dxgi::{
     CreateDXGIFactory1, DXGI_ERROR_UNSUPPORTED, DXGI_ERROR_WAIT_TIMEOUT, DXGI_OUTDUPL_FRAME_INFO,
-    DXGI_SHARED_RESOURCE_READ, IDXGIAdapter1, IDXGIFactory1, IDXGIOutput1, IDXGIOutputDuplication,
-    IDXGIResource, IDXGIResource1,
+    DXGI_OUTDUPL_MOVE_RECT, DXGI_SHARED_RESOURCE_READ, IDXGIAdapter1, IDXGIFactory1, IDXGIOutput1,
+    IDXGIOutputDuplication, IDXGIResource, IDXGIResource1,
 };
 use windows::Win32::UI::WindowsAndMessaging::{SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WDA_NONE};
 use windows::core::{Interface, PCWSTR, Result};
@@ -181,7 +181,7 @@ impl Gpu {
                 .is_ok()
                 && done == 0
             {
-                std::thread::sleep(Duration::from_micros(200));
+                std::thread::sleep(Duration::from_micros(500));
             }
         }
     }
@@ -208,6 +208,8 @@ impl Gpu {
                 self.context
                     .CopySubresourceRegion(read, 0, r[0], r[1], 0, frame, 0, Some(&part));
             }
+            // `Map` would wait for the GPU with the processor at full speed.
+            self.finish();
             let mut map = D3D11_MAPPED_SUBRESOURCE::default();
             self.context.Map(read, 0, D3D11_MAP_READ, 0, Some(&mut map))?;
             let (data, pitch) = (map.pData.cast::<u8>().cast_const(), map.RowPitch as usize);
@@ -220,6 +222,40 @@ impl Gpu {
             Ok(changed)
         }
     }
+}
+
+/// Whether the frame just acquired may have changed something in `regions`: the system lists what it drew again.
+/// Most changes are elsewhere on the screen, and reading the pixels to compare them is what costs.
+unsafe fn touches(d: &IDXGIOutputDuplication, info: &DXGI_OUTDUPL_FRAME_INFO, regions: &[Region]) -> bool {
+    let room = info.TotalMetadataBufferSize as usize;
+    if room == 0 {
+        return true;
+    }
+    let mut moves = vec![DXGI_OUTDUPL_MOVE_RECT::default(); room / size_of::<DXGI_OUTDUPL_MOVE_RECT>() + 1];
+    let mut dirty = vec![RECT::default(); room / size_of::<RECT>() + 1];
+    let (mut moved, mut drawn) = (0, 0);
+    // SAFETY: each list has room for all that the system keeps for this frame.
+    let read = unsafe {
+        d.GetFrameMoveRects(size_of_val(&moves[..]) as u32, moves.as_mut_ptr(), &mut moved)
+            .and_then(|()| {
+                d.GetFrameDirtyRects(size_of_val(&dirty[..]) as u32, dirty.as_mut_ptr(), &mut drawn)
+            })
+    };
+    if read.is_err() {
+        return true;
+    }
+    moves.truncate(moved as usize / size_of::<DXGI_OUTDUPL_MOVE_RECT>());
+    dirty.truncate(drawn as usize / size_of::<RECT>());
+    moves
+        .iter()
+        .map(|m| &m.DestinationRect)
+        .chain(&dirty)
+        .any(|r| regions.iter().any(|region| overlap(r, region)))
+}
+
+fn overlap(r: &RECT, region: &Region) -> bool {
+    let [left, top, right, bottom] = region.map(|v| v as i32);
+    r.left < right && r.right > left && r.top < bottom && r.bottom > top
 }
 
 enum Kind {
@@ -291,8 +327,8 @@ unsafe fn run(screen: &str, size: (u32, u32), shared: &Shared) -> Result<()> {
                         frame.GetDesc(&mut desc);
                         if (desc.Width, desc.Height) == size {
                             gpu.context.CopyResource(&last, &frame);
+                            fresh = !captured || touches(d, &info, &regions);
                             captured = true;
-                            fresh = true;
                         }
                     }
                     let _ = d.ReleaseFrame();
@@ -318,5 +354,25 @@ unsafe fn run(screen: &str, size: (u32, u32), shared: &Shared) -> Result<()> {
                 shared.ready(live.image());
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_change_elsewhere_on_the_screen_does_not_count() {
+        let r = |left, top, right, bottom| RECT {
+            left,
+            top,
+            right,
+            bottom,
+        };
+        let region = [100, 100, 200, 200];
+        assert!(overlap(&r(0, 0, 101, 101), &region));
+        assert!(overlap(&r(150, 150, 160, 160), &region));
+        assert!(!overlap(&r(0, 0, 100, 300), &region));
+        assert!(!overlap(&r(0, 200, 300, 300), &region));
     }
 }
