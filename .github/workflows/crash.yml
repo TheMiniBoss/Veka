@@ -1,0 +1,49 @@
+name: Windows GPU crash (temporary)
+on: { push: { branches: [chore/windows-gpu-crash] } }
+permissions: { contents: read }
+jobs:
+  loop:
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [68334d452834a44276d6fc129dbeffc0b91993da, 0572b21]
+        copy: [1, 2, 3]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ matrix.ref }}', fetch-depth: 0 }
+      - run: cargo test -p veka-icon --lib -p veka-render-wgpu --test abstract_waves --no-run
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors | Format-List
+          "debug layer: $(Test-Path C:\Windows\System32\d3d12SDKLayers.dll)"
+          $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+          "cdb: $(Test-Path $cdb)"
+          $icon = (Get-ChildItem target\debug\deps\veka_icon-*.exe | Select-Object -First 1).FullName
+          $waves = (Get-ChildItem target\debug\deps\abstract_waves-*.exe | Select-Object -First 1).FullName
+          foreach ($flag in '1', '0') {
+            $env:WGPU_DEBUG = $flag
+            foreach ($t in @($icon, 'crates\veka-icon'), @($waves, 'crates\veka-render-wgpu')) {
+              Push-Location $t[1]
+              $codes = @{}
+              $end = (Get-Date).AddMinutes(5)
+              $n = 0
+              while ((Get-Date) -lt $end -and $n -lt 60) {
+                & $t[0] *> $null
+                $codes["$LASTEXITCODE"] = 1 + $codes["$LASTEXITCODE"]; $n++
+              }
+              "RESULT WGPU_DEBUG=$flag $(Split-Path $t[0] -Leaf): $($codes.GetEnumerator() | ForEach-Object { "exit $($_.Key) x$($_.Value)" })"
+              Pop-Location
+            }
+          }
+          if (Test-Path $cdb) {
+            $env:WGPU_DEBUG = '1'
+            Push-Location crates\veka-icon
+            foreach ($i in 1..40) {
+              $out = & $cdb -G -c 'sxe 87d; sxi 40010006; g; .echo STOPPED; .lastevent; ~*k 40; q' $icon 2>&1 | Out-String
+              if ($out -match '0000087d|87D') { $out -split "`n" | Select-String -Pattern 'D3D12|DXGI|STOPPED' -Context 0,60 | Out-String -Width 300 | Write-Host; break }
+            }
+            Pop-Location
+          }
