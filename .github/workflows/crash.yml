@@ -6,7 +6,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [68334d452834a44276d6fc129dbeffc0b91993da, 0572b21]
+        ref: [0572b21e23edc09bc1e7fa91c3afed2b88213dc8]
         copy: [1, 2, 3]
     runs-on: windows-latest
     timeout-minutes: 60
