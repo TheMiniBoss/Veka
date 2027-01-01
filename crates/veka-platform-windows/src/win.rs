@@ -1547,7 +1547,16 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 }
             }
             WM_KEYDOWN | WM_KEYUP | WM_SYSKEYDOWN | WM_SYSKEYUP => {
-                if let Some(key) = key_of(VIRTUAL_KEY(wparam.0 as u16)) {
+                let vk = VIRTUAL_KEY(wparam.0 as u16);
+                // Once for a key held: bit 30, it was down already; bit 31, it goes up.
+                let changes = (lparam.0 >> 30) & 1 == 0 || (lparam.0 >> 31) & 1 == 1;
+                if changes && matches!(vk, VK_SHIFT | VK_CONTROL | VK_MENU | VK_LWIN | VK_RWIN) {
+                    push(PlatformEvent::ModifiersChanged {
+                        window,
+                        modifiers: modifiers(),
+                    });
+                }
+                if let Some(key) = key_of(vk) {
                     let pressed = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
                     push(PlatformEvent::Key {
                         window,

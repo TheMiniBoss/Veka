@@ -2691,6 +2691,11 @@ impl Host {
             PlatformEvent::WindowStateChanged { window, info } => {
                 if let Some(w) = self.windows.get_mut(&window) {
                     w.surface.set_window_info(info_for_views(info, w.activates));
+                    // The keys go to another window: it does not learn that one is released.
+                    if !info.active {
+                        w.surface
+                            .handle(InputEvent::Modifiers(veka_foundation::Modifiers::NONE));
+                    }
                     if w.surface.needs_frame_now() {
                         ctx.window(window).request_redraw();
                     }
@@ -2786,6 +2791,9 @@ impl Host {
                     repeat,
                 },
             ),
+            PlatformEvent::ModifiersChanged { window, modifiers } => {
+                self.input(ctx, window, InputEvent::Modifiers(modifiers));
+            }
             PlatformEvent::Char { window, ch } => self.input(ctx, window, InputEvent::Char(ch)),
             PlatformEvent::Scroll {
                 window,

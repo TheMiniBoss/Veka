@@ -467,6 +467,11 @@ pub enum PlatformEvent {
         window: WindowId,
         operation: Option<DropOperation>,
     },
+    /// The modifier keys held changed (Shift, Ctrl, Alt or ⌥, ⌘), even during a press or a drag.
+    ModifiersChanged {
+        window: WindowId,
+        modifiers: Modifiers,
+    },
     /// Une touche appuyée ou relâchée (étape 9). `repeat` : répétition d'une touche tenue.
     Key {
         window: WindowId,

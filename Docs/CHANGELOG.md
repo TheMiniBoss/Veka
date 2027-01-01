@@ -16,6 +16,7 @@ Le plus récent en premier.
   `veka_host_drag_operations` and `veka_host_drag_ended`.
 - Veka Guidelines: VG-DRAG-03, move, copy or link as the system does.
 ### Changed
+- A view learns that Shift, Ctrl, ⌥ or ⌘ is pressed or released even during a drag: the operation and its label follow.
 - A destination that does not name its operations refuses a drag whose source does not allow a copy.
 - For a platform written in Rust: `PlatformContext::set_drop_operation` replaces `set_drop_accepted`,
   `PlatformWindow::start_drag` takes the operations, and `DragOver` and `Dropped` carry a `DropOffer`.

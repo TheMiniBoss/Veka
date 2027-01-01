@@ -132,6 +132,16 @@ define_class!(
             self.key(event, true);
         }
 
+        // Shift, ⌃, ⌥ and ⌘ come here, not in `keyDown:`.
+        #[unsafe(method(flagsChanged:))]
+        fn flags_changed(&self, event: &NSEvent) {
+            push(PlatformEvent::ModifiersChanged {
+                window: self.id(),
+                modifiers: modifiers_of(event),
+            });
+            pump();
+        }
+
         #[unsafe(method(keyUp:))]
         fn key_up(&self, event: &NSEvent) {
             self.key(event, false);
