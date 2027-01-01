@@ -1,6 +1,6 @@
 name: Live
 on: { push: { branches: [spike/web-live] } }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   windows:
     runs-on: windows-latest
@@ -13,9 +13,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: "cargo test -p veka-app --lib web::"
       - run: cargo build -p veka-app --example web_live
-      - run: mkdir a b; cd a; ../target/debug/examples/web_live.exe "$(cygpath -w "$GITHUB_WORKSPACE/ubol/chromium")"
+      - run: mkdir a b; cd a; ../target/debug/examples/web_live.exe "$(cygpath -w "$GITHUB_WORKSPACE/ubol/chromium")" 2>&1 | tee log.txt
       - if: always()
-        run: cd b; ../target/debug/examples/web_live.exe
+        run: cd b; ../target/debug/examples/web_live.exe 2>&1 | tee log.txt
       - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: shots, path: "*/*.png" }
+        run: |
+          mkdir /tmp/out; for d in a b; do mkdir /tmp/out/$d; cp $d/*.png $d/log.txt /tmp/out/$d/ || true; done
+          url=$(git remote get-url origin); auth=$(git config --get http.https://github.com/.extraheader)
+          cd /tmp/out; git init -q -b s; git add -A; git -c user.name=ci -c user.email=ci@example.com commit -qm shots
+          git -c "http.https://github.com/.extraheader=$auth" push -f "$url" s:refs/heads/spike/web-live-shots
