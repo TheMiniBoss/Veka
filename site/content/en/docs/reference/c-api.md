@@ -37,6 +37,7 @@ To build with CMake, reuse the SDK's `compteur` target. Its `CMakeLists.txt` use
 | Build elements | `veka_text`, `veka_button`, `veka_vstack` |
 | Compose a view from the .vk schema | `veka_element`, `veka_modifier` |
 | Bind a control to a state | `veka_state_new_*`, then the control and the read or write functions of the matching type |
+| Lay a material behind a view | `veka_material_new`, `veka_material_set`, `veka_material`, `veka_material_group` |
 | Open a window | `veka_app_new`, `veka_app_add_window` or `veka_app_add_window_ex`, then `veka_app_run` |
 | Share your program's window and rendering | `veka_host_new`, `veka_host_event`, `veka_host_render_rgba` |
 | Load or replace a .vk view | `veka_vk_load_file`, `veka_vk_view`, `veka_vk_reload` |

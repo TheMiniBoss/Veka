@@ -37,6 +37,7 @@ Pour compiler avec CMake, reprenez la cible `compteur` du SDK. Son `CMakeLists.t
 | Construire des éléments | `veka_text`, `veka_button`, `veka_vstack` |
 | Composer une vue depuis le schéma .vk | `veka_element`, `veka_modifier` |
 | Relier un contrôle à un état | `veka_state_new_*`, puis le contrôle et les fonctions de lecture ou d'écriture du type correspondant |
+| Poser un matériau derrière une vue | `veka_material_new`, `veka_material_set`, `veka_material`, `veka_material_group` |
 | Ouvrir une fenêtre | `veka_app_new`, `veka_app_add_window` ou `veka_app_add_window_ex`, puis `veka_app_run` |
 | Partager la fenêtre et le rendu de votre programme | `veka_host_new`, `veka_host_event`, `veka_host_render_rgba` |
 | Charger ou remplacer une vue .vk | `veka_vk_load_file`, `veka_vk_view`, `veka_vk_reload` |

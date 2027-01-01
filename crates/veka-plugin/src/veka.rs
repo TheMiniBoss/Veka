@@ -1521,6 +1521,119 @@ pub struct VekaAbstractWaves {
     #[doc = " The finer constants."]
     pub tuning: VekaWavesTuning,
 }
+#[doc = " The styles of a material. From `UltraThin` to `UltraThick`: the blurred material of the menus, as"]
+#[doc = " SwiftUI's, more and more opaque."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaMaterialStyle {
+    #[doc = " The translucent, refractive, undulating matter of `veka_abstract_waves`."]
+    AbstractWaves,
+    #[doc = " The still, neutral matter of sidebars, cards and toolbar capsules."]
+    Panel,
+    #[doc = " The clearest, for a few words over a picture."]
+    UltraThin,
+    #[doc = " Mostly clear."]
+    Thin,
+    #[doc = " The one to start with."]
+    Regular,
+    #[doc = " Mostly opaque."]
+    Thick,
+    #[doc = " The most opaque, for longer text."]
+    UltraThick,
+}
+#[doc = " The numbers of a material, for `veka_material_set`. Each style starts from its own values."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaMaterialSetting {
+    #[doc = " Height of the waves."]
+    Amplitude,
+    #[doc = " Size of the waves, in points."]
+    WaveSize,
+    #[doc = " Speed of the field: 1 normal, 0 frozen."]
+    Speed,
+    #[doc = " Relief of this surface (1: a panel; small controls use less)."]
+    Intensity,
+    #[doc = " Displacement of the background by the relief."]
+    Refraction,
+    #[doc = " Separation of colors by the relief."]
+    Dispersion,
+    #[doc = " Specular highlights and rim, from 0 to 1."]
+    Highlight,
+    #[doc = " Magnifying lens, from 0 to 1 (a slider thumb)."]
+    Magnification,
+    #[doc = " Blur of what is seen through, in points."]
+    Blur,
+    #[doc = " Opacity of the matter, from 0 to 1."]
+    Opacity,
+    #[doc = " Frequency of the waves."]
+    Frequency,
+    #[doc = " Bending of the waves."]
+    Bend,
+    #[doc = " Height of the folds."]
+    FoldHeight,
+    #[doc = " Height of the fine fibers."]
+    FiberHeight,
+    #[doc = " Frequency of the fibers."]
+    FiberFrequency,
+    #[doc = " Height of the rounded edge."]
+    BezelHeight,
+    #[doc = " Width of the rounded edge, in points."]
+    BezelWidth,
+    #[doc = " Depth of the dent under a press."]
+    Pressure,
+    #[doc = " Strength of the pulse ring."]
+    Pulse,
+    #[doc = " Speed of the ring, in points per second."]
+    PulseSpeed,
+    #[doc = " Width of the ring, in points."]
+    PulseWidth,
+    #[doc = " Decay of the ring, per second."]
+    PulseDecay,
+    #[doc = " Strength of the reflection."]
+    Reflection,
+    #[doc = " How far the reflection is taken."]
+    ReflectionOffset,
+    #[doc = " Sharpness of the highlights."]
+    Shininess,
+    #[doc = " Strength of the highlights."]
+    Specular,
+    #[doc = " Strength of the rim."]
+    Rim,
+    #[doc = " Shadow of the relief."]
+    Shadow,
+    #[doc = " Strength of the spectrum's tint."]
+    Tint,
+    #[doc = " Neutral veil over what is seen through, from 0 to 1."]
+    Veil,
+    #[doc = " 0 the full matter, 1 only what is seen through, refracted."]
+    Clarity,
+    #[doc = " Strength of the lens of a magnifying surface."]
+    Lens,
+    #[doc = " How far the edge bends what is beside it, in points."]
+    EdgeRefraction,
+    #[doc = " Width of that lens, in points."]
+    EdgeWidth,
+    #[doc = " How much the folds are seen by themselves."]
+    FoldLight,
+    #[doc = " The light on the edge (0: none)."]
+    EdgeLight,
+}
+#[doc = " Experimental: how the shape of a view in a `veka_material_group` enters and leaves it."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaMaterialTransition {
+    #[doc = " It grows out of a neighbour closer than the group's smoothness, and goes back into it. The default."]
+    MatchedGeometry,
+    #[doc = " It condenses in place."]
+    Materialize,
+    #[doc = " No motion of its own."]
+    Identity,
+}
+#[doc = " A material and its settings (`veka_material_new`). Opaque. Like a paint, it is consumed by the function"]
+#[doc = " that lays it, even on an error."]
+pub struct VekaMaterial {
+    _private: [u8; 0],
+}
 #[doc = " An `veka_overflow_priority` that keeps the item in the row, whatever the room."]
 pub const VEKA_OVERFLOW_NEVER: f32 = 1.0e30;
 #[doc = " Fonction appelée quand le curseur d'un `TextEditor` bouge : `line` et `column` (à partir de 1), `offset`"]
@@ -4782,4 +4895,60 @@ pub struct VekaApi {
     #[doc = " from a shared screen. `veka_behind_window` needs none of this, when the app has the picture. Call it in an action"]
     #[doc = " or once the window is open (`veka_on_appear`). Returns 0, or -1 on error."]
     pub capture_behind_window: unsafe extern "C" fn(id: *const c_char, capture: bool) -> i32,
+    #[doc = " A material of this `style`, with Veka's settings. Give it to `veka_material` or `veka_material_group`."]
+    pub material_new: unsafe extern "C" fn(style: VekaMaterialStyle) -> *mut VekaMaterial,
+    #[doc = " A copy of a material, to lay the same one on several views. `material` stays yours."]
+    pub material_copy: unsafe extern "C" fn(material: *const VekaMaterial) -> *mut VekaMaterial,
+    #[doc = " Frees a material given to no function."]
+    pub material_free: unsafe extern "C" fn(material: *mut VekaMaterial),
+    #[doc = " Sets one number of `material`. Returns 0, or -1 on an error (`veka_last_error`), as every"]
+    #[doc = " `veka_material_set…`."]
+    pub material_set:
+        unsafe extern "C" fn(material: *mut VekaMaterial, setting: VekaMaterialSetting, value: f32) -> i32,
+    #[doc = " The shape of the surface (a rounded rectangle of 16 points otherwise). `corner_radius` only serves"]
+    #[doc = " `RoundedRectangle`."]
+    pub material_set_shape: unsafe extern "C" fn(
+        material: *mut VekaMaterial,
+        shape: VekaBackdropShape,
+        corner_radius: f32,
+    ) -> i32,
+    #[doc = " The colors, from a palette. Without one: Veka's, or those of the app's tint where it set one."]
+    pub material_set_palette:
+        unsafe extern "C" fn(material: *mut VekaMaterial, palette: VekaWavesPalette) -> i32,
+    #[doc = " The colors, from a paint (consumed): a gradient (its start, middle and end) or one color (with two"]
+    #[doc = " neighbours drawn from it). Wins over the palette."]
+    pub material_set_spectrum:
+        unsafe extern "C" fn(material: *mut VekaMaterial, spectrum: *mut VekaPaint) -> i32,
+    #[doc = " When the surface shows its colors. Every style but `AbstractWaves` starts neutral (`Monochrome`)."]
+    pub material_set_chroma:
+        unsafe extern "C" fn(material: *mut VekaMaterial, chroma: VekaWavesChroma) -> i32,
+    #[doc = " Whether a press dents the surface and sends a pulse through it (true)."]
+    pub material_set_interactive: unsafe extern "C" fn(material: *mut VekaMaterial, interactive: bool) -> i32,
+    #[doc = " Experimental: pressed, the surface swells and stretches toward the pointer (false)."]
+    pub material_set_elastic: unsafe extern "C" fn(material: *mut VekaMaterial, elastic: bool) -> i32,
+    #[doc = " Lays `material` behind `element` (both consumed):"]
+    #[doc = " `veka_material(view, veka_material_new(VEKA_MATERIAL_STYLE_REGULAR))`."]
+    pub material:
+        unsafe extern "C" fn(element: *mut VekaElement, material: *mut VekaMaterial) -> *mut VekaElement,
+    #[doc = " One surface of `material` for every material and glass of `element` (both consumed): their shapes fuse"]
+    #[doc = " like drops closer than `smoothness` points."]
+    pub material_group: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        smoothness: f32,
+        material: *mut VekaMaterial,
+    ) -> *mut VekaElement,
+    #[doc = " Experimental: in a `veka_material_group`, the views with the same `id` make one shape, even apart. After"]
+    #[doc = " `veka_material`. Takes `element` and gives it back."]
+    pub material_union:
+        unsafe extern "C" fn(element: *mut VekaElement, id: *const c_char) -> *mut VekaElement,
+    #[doc = " Experimental: names the shape of a view in a `veka_material_group`. When it appears or disappears during"]
+    #[doc = " an animation, its shape grows out of its neighbour and goes back into it. After `veka_material`. Takes"]
+    #[doc = " `element` and gives it back."]
+    pub material_id: unsafe extern "C" fn(element: *mut VekaElement, id: *const c_char) -> *mut VekaElement,
+    #[doc = " Experimental: how the shape of a view in a `veka_material_group` enters and leaves it. After"]
+    #[doc = " `veka_material`. Takes `element` and gives it back."]
+    pub material_transition: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        transition: VekaMaterialTransition,
+    ) -> *mut VekaElement,
 }

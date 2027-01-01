@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.127.11: Every material in C
+### Added
+- In C and in plugins, `veka_material_new` gives every style of material: Abstract Waves, the panel, and the blurred
+  material from ultra thin to ultra thick. `veka_material_set` and the `veka_material_set_…` functions change any of its
+  settings, `elastic` and the edge included. `veka_material` and `veka_material_group` lay it.
+- `veka_material_union`, `veka_material_id` and `veka_material_transition` (experimental), as in Rust and `.vk`.
+
 ## 0.127.10: Veka can capture what is behind a window
 ### Added
 - `Window::capture_behind(true)`, off by default: Veka captures the screen behind a transparent window while it shows, and

@@ -2690,6 +2690,183 @@ fn abstract_waves_in_c() {
     }
 }
 
+/// What `e` draws, without a window.
+fn drawn(e: veka_ui::Element) -> String {
+    let mut s = Surface::new(e);
+    s.resize(Size::new(300.0, 100.0), 1.0);
+    s.frame().to_string()
+}
+
+#[test]
+fn every_material_style_in_c() {
+    use veka_ui::prelude::*;
+    use veka_ui::views::Material;
+    let styles = [
+        (VekaMaterialStyle::AbstractWaves, Material::abstract_waves()),
+        (VekaMaterialStyle::Panel, Material::panel()),
+        (VekaMaterialStyle::UltraThin, Material::ultra_thin()),
+        (VekaMaterialStyle::Thin, Material::thin()),
+        (VekaMaterialStyle::Regular, Material::regular()),
+        (VekaMaterialStyle::Thick, Material::thick()),
+        (VekaMaterialStyle::UltraThick, Material::ultra_thick()),
+    ];
+    let mut seen = std::collections::HashSet::new();
+    for (style, rust) in styles {
+        // SAFETY: each handle is consumed once.
+        let c = unsafe { take(veka_material(veka_text(c"A".as_ptr()), veka_material_new(style))) }.unwrap();
+        let c = drawn(c);
+        assert_eq!(c, drawn(Text("A").material(rust)), "{style:?}");
+        assert!(seen.insert(c), "{style:?} draws as another style");
+    }
+}
+
+#[test]
+fn every_material_setting_in_c() {
+    use VekaMaterialSetting as S;
+    use veka_ui::views::{AbstractWaves, Material};
+    type Field = fn(&mut AbstractWaves) -> &mut f32;
+    let settings: [(S, Field); 36] = [
+        (S::Amplitude, |w| &mut w.amplitude),
+        (S::WaveSize, |w| &mut w.wave_size),
+        (S::Speed, |w| &mut w.speed),
+        (S::Intensity, |w| &mut w.intensity),
+        (S::Refraction, |w| &mut w.refraction),
+        (S::Dispersion, |w| &mut w.dispersion),
+        (S::Highlight, |w| &mut w.highlight),
+        (S::Magnification, |w| &mut w.magnification),
+        (S::Blur, |w| &mut w.blur),
+        (S::Opacity, |w| &mut w.opacity),
+        (S::Frequency, |w| &mut w.tuning.frequency),
+        (S::Bend, |w| &mut w.tuning.bend),
+        (S::FoldHeight, |w| &mut w.tuning.fold_height),
+        (S::FiberHeight, |w| &mut w.tuning.fiber_height),
+        (S::FiberFrequency, |w| &mut w.tuning.fiber_frequency),
+        (S::BezelHeight, |w| &mut w.tuning.bezel_height),
+        (S::BezelWidth, |w| &mut w.tuning.bezel_width),
+        (S::Pressure, |w| &mut w.tuning.pressure),
+        (S::Pulse, |w| &mut w.tuning.pulse),
+        (S::PulseSpeed, |w| &mut w.tuning.pulse_speed),
+        (S::PulseWidth, |w| &mut w.tuning.pulse_width),
+        (S::PulseDecay, |w| &mut w.tuning.pulse_decay),
+        (S::Reflection, |w| &mut w.tuning.reflection),
+        (S::ReflectionOffset, |w| &mut w.tuning.reflection_offset),
+        (S::Shininess, |w| &mut w.tuning.shininess),
+        (S::Specular, |w| &mut w.tuning.specular),
+        (S::Rim, |w| &mut w.tuning.rim),
+        (S::Shadow, |w| &mut w.tuning.shadow),
+        (S::Tint, |w| &mut w.tuning.tint),
+        (S::Veil, |w| &mut w.tuning.veil),
+        (S::Clarity, |w| &mut w.tuning.clarity),
+        (S::Lens, |w| &mut w.tuning.lens),
+        (S::EdgeRefraction, |w| &mut w.tuning.edge_refraction),
+        (S::EdgeWidth, |w| &mut w.tuning.edge_width),
+        (S::FoldLight, |w| &mut w.tuning.fold_light),
+        (S::EdgeLight, |w| &mut w.tuning.edge_light),
+    ];
+    for (setting, field) in settings {
+        let mut rust = Material::regular();
+        *field(&mut rust) = 0.625;
+        // SAFETY: the material is freed once.
+        unsafe {
+            let c = veka_material_new(VekaMaterialStyle::Regular);
+            veka_material_set(c, setting, 0.625);
+            assert_eq!((*c).waves, rust, "{setting:?}");
+            veka_material_free(c);
+        }
+    }
+}
+
+#[test]
+fn material_choices_in_c() {
+    use veka_ui::views::{Chroma, Material, WavesPalette};
+    use veka_ui::{CornerRadii, Shape};
+    let red = VekaColor {
+        r: 1.0,
+        g: 0.0,
+        b: 0.0,
+        a: 1.0,
+    };
+    // SAFETY: each handle is consumed or freed once.
+    unsafe {
+        let c = veka_material_new(VekaMaterialStyle::Panel);
+        veka_material_set_shape(c, VekaBackdropShape::RoundedRectangle, 24.0);
+        veka_material_set_palette(c, VekaWavesPalette::Ocean);
+        veka_material_set_chroma(c, VekaWavesChroma::Focus);
+        veka_material_set_interactive(c, false);
+        veka_material_set_elastic(c, true);
+        let rust = Material::panel()
+            .shape(Shape::RoundedRectangle(CornerRadii::all(24.0)))
+            .palette(WavesPalette::Ocean)
+            .chroma(Chroma::Focus)
+            .interactive(false)
+            .elastic(true);
+        assert_eq!((*c).waves, rust);
+
+        // A copy is its own material.
+        let copy = veka_material_copy(c);
+        veka_material_set_spectrum(copy, veka_solid(red));
+        assert_eq!((*c).waves, rust);
+        assert_eq!(
+            (*copy).waves,
+            rust.spectrum(veka_foundation::Color::rgb(1.0, 0.0, 0.0))
+        );
+        veka_material_free(copy);
+        veka_material_free(c);
+
+        // NULL: an error, and what was given is still consumed.
+        veka_clear_error();
+        veka_material_set_spectrum(std::ptr::null_mut(), veka_solid(red));
+        assert!(!veka_last_error().is_null());
+        assert!(veka_material(veka_text(c"A".as_ptr()), std::ptr::null_mut()).is_null());
+        assert!(
+            veka_material(
+                std::ptr::null_mut(),
+                veka_material_new(VekaMaterialStyle::Regular)
+            )
+            .is_null()
+        );
+    }
+}
+
+#[test]
+fn material_groups_in_c() {
+    use veka_ui::prelude::*;
+    use veka_ui::views::{Material, MaterialTransition};
+    let circle = || Material::regular().shape(Shape::Circle);
+    // Two apart, one shape: without the union the group draws two.
+    let rust = |union: bool| {
+        let member = |t: &str| {
+            let m = Text(t).material(circle());
+            let m = if union { m.material_union("pair") } else { m };
+            m.material_id(t)
+                .material_transition(MaterialTransition::Materialize)
+        };
+        drawn(HStack![spacing: 40.0; member("A"), member("B")].material_group(6.0, Material::thin()))
+    };
+    // SAFETY: each handle is consumed once.
+    let c = unsafe {
+        let member = |t: &std::ffi::CStr| {
+            let m = veka_material_new(VekaMaterialStyle::Regular);
+            veka_material_set_shape(m, VekaBackdropShape::Circle, 0.0);
+            let e = veka_material_union(veka_material(veka_text(t.as_ptr()), m), c"pair".as_ptr());
+            veka_material_transition(
+                veka_material_id(e, t.as_ptr()),
+                VekaMaterialTransition::Materialize,
+            )
+        };
+        let row = veka_hstack(40.0, [member(c"A"), member(c"B")].as_ptr(), 2);
+        take(veka_material_group(
+            row,
+            6.0,
+            veka_material_new(VekaMaterialStyle::Thin),
+        ))
+        .unwrap()
+    };
+    let c = drawn(c);
+    assert_eq!(c, rust(true));
+    assert_ne!(c, rust(false));
+}
+
 mod structure_en_c {
     use super::*;
     use crate::structure::{VekaTableColumn, veka_alternating_row_backgrounds, veka_table};
