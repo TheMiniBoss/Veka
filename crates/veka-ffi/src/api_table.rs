@@ -5,7 +5,7 @@
 #[repr(C)]
 pub struct VekaApiTable {
     pub size: usize,
-    pub functions: [*const (); 646usize],
+    pub functions: [*const (); 661usize],
 }
 unsafe impl Sync for VekaApiTable {}
 #[doc = r" The table given to plugins."]
@@ -658,5 +658,20 @@ pub static VEKA_API: VekaApiTable = VekaApiTable {
         crate::drag::veka_host_drag_ended as *const (),
         crate::live::veka_behind_window as *const (),
         crate::app::veka_capture_behind_window as *const (),
+        crate::material::veka_material_new as *const (),
+        crate::material::veka_material_copy as *const (),
+        crate::material::veka_material_free as *const (),
+        crate::material::veka_material_set as *const (),
+        crate::material::veka_material_set_shape as *const (),
+        crate::material::veka_material_set_palette as *const (),
+        crate::material::veka_material_set_spectrum as *const (),
+        crate::material::veka_material_set_chroma as *const (),
+        crate::material::veka_material_set_interactive as *const (),
+        crate::material::veka_material_set_elastic as *const (),
+        crate::material::veka_material as *const (),
+        crate::material::veka_material_group as *const (),
+        crate::material::veka_material_union as *const (),
+        crate::material::veka_material_id as *const (),
+        crate::material::veka_material_transition as *const (),
     ],
 };

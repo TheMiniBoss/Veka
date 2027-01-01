@@ -1,6 +1,8 @@
 //! Veka Material System: graphic materials placed behind a view. The list of materials is closed; the
-//! first one is Abstract Waves.
+//! first one is Abstract Waves. `VekaMaterial` gives every style of it with all its settings; the
+//! `VekaAbstractWaves` struct came first and can't grow.
 
+use std::ffi::c_char;
 use std::rc::Rc;
 
 use veka_ui::schema::{Params, Value};
@@ -9,7 +11,7 @@ use veka_ui::{CornerRadii, Shape, WavesTuning};
 
 use crate::colora::{VekaPaint, take_paint};
 use crate::effects::VekaBackdropShape;
-use crate::{VekaElement, build_boxed, guard, take};
+use crate::{VekaElement, build_boxed, guard, string, take};
 
 /// Where the three colors of Abstract Waves come from.
 #[repr(C)]
@@ -117,6 +119,7 @@ impl From<VekaWavesTuning> for WavesTuning {
             clarity: t.clarity,
             lens: t.lens,
             // The edge lens and the folds' light stay Veka's: a longer struct would break compiled plugins.
+            // `VekaMaterial` sets them.
             ..WavesTuning::default()
         }
     }
@@ -212,14 +215,42 @@ pub extern "C" fn veka_abstract_waves_default() -> VekaAbstractWaves {
     }
 }
 
-fn abstract_waves(s: &VekaAbstractWaves, spectrum: Option<veka_colora::Paint>) -> Material {
-    let shape = match s.shape {
+fn shape(shape: VekaBackdropShape, corner_radius: f32) -> Shape {
+    match shape {
         VekaBackdropShape::Rectangle => Shape::Rectangle,
-        VekaBackdropShape::RoundedRectangle => Shape::RoundedRectangle(CornerRadii::all(s.corner_radius)),
+        VekaBackdropShape::RoundedRectangle => Shape::RoundedRectangle(CornerRadii::all(corner_radius)),
         VekaBackdropShape::Capsule => Shape::Capsule,
         VekaBackdropShape::Circle => Shape::Circle,
         VekaBackdropShape::Ellipse => Shape::Ellipse,
-    };
+    }
+}
+
+impl From<VekaWavesPalette> for WavesPalette {
+    fn from(p: VekaWavesPalette) -> Self {
+        match p {
+            VekaWavesPalette::Accent => WavesPalette::Accent,
+            VekaWavesPalette::Veka => WavesPalette::Veka,
+            VekaWavesPalette::Original => WavesPalette::Original,
+            VekaWavesPalette::Amethyst => WavesPalette::Amethyst,
+            VekaWavesPalette::Ocean => WavesPalette::Ocean,
+            VekaWavesPalette::Aurora => WavesPalette::Aurora,
+            VekaWavesPalette::Sunset => WavesPalette::Sunset,
+            VekaWavesPalette::Silver => WavesPalette::Silver,
+        }
+    }
+}
+
+impl From<VekaWavesChroma> for Chroma {
+    fn from(c: VekaWavesChroma) -> Self {
+        match c {
+            VekaWavesChroma::Always => Chroma::Always,
+            VekaWavesChroma::Focus => Chroma::Focus,
+            VekaWavesChroma::Monochrome => Chroma::Monochrome,
+        }
+    }
+}
+
+fn abstract_waves(s: &VekaAbstractWaves, spectrum: Option<veka_colora::Paint>) -> Material {
     let mut w = AbstractWaves::default()
         .amplitude(s.amplitude)
         .wave_size(s.wave_size)
@@ -231,27 +262,11 @@ fn abstract_waves(s: &VekaAbstractWaves, spectrum: Option<veka_colora::Paint>) -
         .magnification(s.magnification)
         .blur(s.blur)
         .opacity(s.opacity)
-        .shape(shape)
+        .shape(shape(s.shape, s.corner_radius))
         .interactive(s.interactive != 0)
         .tuning(s.tuning.into())
-        .chroma(match s.chroma {
-            VekaWavesChroma::Always => Chroma::Always,
-            VekaWavesChroma::Focus => Chroma::Focus,
-            VekaWavesChroma::Monochrome => Chroma::Monochrome,
-        });
-    let palette = match s.palette {
-        VekaWavesPalette::Accent => Some(WavesPalette::Accent),
-        VekaWavesPalette::Veka => Some(WavesPalette::Veka),
-        VekaWavesPalette::Original => Some(WavesPalette::Original),
-        VekaWavesPalette::Amethyst => Some(WavesPalette::Amethyst),
-        VekaWavesPalette::Ocean => Some(WavesPalette::Ocean),
-        VekaWavesPalette::Aurora => Some(WavesPalette::Aurora),
-        VekaWavesPalette::Sunset => Some(WavesPalette::Sunset),
-        VekaWavesPalette::Silver => Some(WavesPalette::Silver),
-    };
-    if let Some(p) = palette {
-        w = w.palette(p);
-    }
+        .chroma(s.chroma.into())
+        .palette(s.palette.into());
     if let Some(p) = spectrum {
         w = w.spectrum(p);
     }
@@ -312,4 +327,385 @@ pub unsafe extern "C" fn veka_abstract_waves_group(
     spectrum: *mut VekaPaint,
 ) -> *mut VekaElement {
     material_like("materialGroup", element, waves, spectrum, Some(smoothness))
+}
+
+/// The styles of a material. From `UltraThin` to `UltraThick`: the blurred material of the menus, as
+/// SwiftUI's, more and more opaque.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaMaterialStyle {
+    /// The translucent, refractive, undulating matter of `veka_abstract_waves`.
+    AbstractWaves,
+    /// The still, neutral matter of sidebars, cards and toolbar capsules.
+    Panel,
+    /// The clearest, for a few words over a picture.
+    UltraThin,
+    /// Mostly clear.
+    Thin,
+    /// The one to start with.
+    Regular,
+    /// Mostly opaque.
+    Thick,
+    /// The most opaque, for longer text.
+    UltraThick,
+}
+
+/// The numbers of a material, for `veka_material_set`. Each style starts from its own values.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaMaterialSetting {
+    /// Height of the waves.
+    Amplitude,
+    /// Size of the waves, in points.
+    WaveSize,
+    /// Speed of the field: 1 normal, 0 frozen.
+    Speed,
+    /// Relief of this surface (1: a panel; small controls use less).
+    Intensity,
+    /// Displacement of the background by the relief.
+    Refraction,
+    /// Separation of colors by the relief.
+    Dispersion,
+    /// Specular highlights and rim, from 0 to 1.
+    Highlight,
+    /// Magnifying lens, from 0 to 1 (a slider thumb).
+    Magnification,
+    /// Blur of what is seen through, in points.
+    Blur,
+    /// Opacity of the matter, from 0 to 1.
+    Opacity,
+    /// Frequency of the waves.
+    Frequency,
+    /// Bending of the waves.
+    Bend,
+    /// Height of the folds.
+    FoldHeight,
+    /// Height of the fine fibers.
+    FiberHeight,
+    /// Frequency of the fibers.
+    FiberFrequency,
+    /// Height of the rounded edge.
+    BezelHeight,
+    /// Width of the rounded edge, in points.
+    BezelWidth,
+    /// Depth of the dent under a press.
+    Pressure,
+    /// Strength of the pulse ring.
+    Pulse,
+    /// Speed of the ring, in points per second.
+    PulseSpeed,
+    /// Width of the ring, in points.
+    PulseWidth,
+    /// Decay of the ring, per second.
+    PulseDecay,
+    /// Strength of the reflection.
+    Reflection,
+    /// How far the reflection is taken.
+    ReflectionOffset,
+    /// Sharpness of the highlights.
+    Shininess,
+    /// Strength of the highlights.
+    Specular,
+    /// Strength of the rim.
+    Rim,
+    /// Shadow of the relief.
+    Shadow,
+    /// Strength of the spectrum's tint.
+    Tint,
+    /// Neutral veil over what is seen through, from 0 to 1.
+    Veil,
+    /// 0 the full matter, 1 only what is seen through, refracted.
+    Clarity,
+    /// Strength of the lens of a magnifying surface.
+    Lens,
+    /// How far the edge bends what is beside it, in points.
+    EdgeRefraction,
+    /// Width of that lens, in points.
+    EdgeWidth,
+    /// How much the folds are seen by themselves.
+    FoldLight,
+    /// The light on the edge (0: none).
+    EdgeLight,
+}
+
+/// Experimental: how the shape of a view in a `veka_material_group` enters and leaves it.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaMaterialTransition {
+    /// It grows out of a neighbour closer than the group's smoothness, and goes back into it. The default.
+    MatchedGeometry,
+    /// It condenses in place.
+    Materialize,
+    /// No motion of its own.
+    Identity,
+}
+
+/// A material and its settings (`veka_material_new`). Opaque. Like a paint, it is consumed by the function
+/// that lays it, even on an error.
+pub struct VekaMaterial {
+    pub(crate) waves: AbstractWaves,
+}
+
+/// A material of this `style`, with Veka's settings. Give it to `veka_material` or `veka_material_group`.
+#[unsafe(no_mangle)]
+pub extern "C" fn veka_material_new(style: VekaMaterialStyle) -> *mut VekaMaterial {
+    let waves = match style {
+        VekaMaterialStyle::AbstractWaves => Material::abstract_waves(),
+        VekaMaterialStyle::Panel => Material::panel(),
+        VekaMaterialStyle::UltraThin => Material::ultra_thin(),
+        VekaMaterialStyle::Thin => Material::thin(),
+        VekaMaterialStyle::Regular => Material::regular(),
+        VekaMaterialStyle::Thick => Material::thick(),
+        VekaMaterialStyle::UltraThick => Material::ultra_thick(),
+    };
+    Box::into_raw(Box::new(VekaMaterial { waves }))
+}
+
+/// A copy of a material, to lay the same one on several views. `material` stays yours.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_material_copy(material: *const VekaMaterial) -> *mut VekaMaterial {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: API contract.
+        let waves = unsafe { material.as_ref() }.ok_or(NULL_MATERIAL)?.waves.clone();
+        Ok(Box::into_raw(Box::new(VekaMaterial { waves })))
+    })
+}
+
+/// Frees a material given to no function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_material_free(material: *mut VekaMaterial) {
+    if !material.is_null() {
+        // SAFETY: API contract.
+        drop(unsafe { Box::from_raw(material) });
+    }
+}
+
+const NULL_MATERIAL: &str = "material: NULL";
+
+/// Changes `material` with `change`: 0, or -1 when it is NULL.
+unsafe fn edit(material: *mut VekaMaterial, change: impl FnOnce(&mut AbstractWaves)) -> i32 {
+    guard(-1, || {
+        // SAFETY: API contract.
+        change(&mut unsafe { material.as_mut() }.ok_or(NULL_MATERIAL)?.waves);
+        Ok(0)
+    })
+}
+
+/// Sets one number of `material`. Returns 0, or -1 on an error (`veka_last_error`), as every
+/// `veka_material_set…`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_material_set(
+    material: *mut VekaMaterial,
+    setting: VekaMaterialSetting,
+    value: f32,
+) -> i32 {
+    use VekaMaterialSetting as S;
+    let field = |w: &mut AbstractWaves| {
+        *match setting {
+            S::Amplitude => &mut w.amplitude,
+            S::WaveSize => &mut w.wave_size,
+            S::Speed => &mut w.speed,
+            S::Intensity => &mut w.intensity,
+            S::Refraction => &mut w.refraction,
+            S::Dispersion => &mut w.dispersion,
+            S::Highlight => &mut w.highlight,
+            S::Magnification => &mut w.magnification,
+            S::Blur => &mut w.blur,
+            S::Opacity => &mut w.opacity,
+            S::Frequency => &mut w.tuning.frequency,
+            S::Bend => &mut w.tuning.bend,
+            S::FoldHeight => &mut w.tuning.fold_height,
+            S::FiberHeight => &mut w.tuning.fiber_height,
+            S::FiberFrequency => &mut w.tuning.fiber_frequency,
+            S::BezelHeight => &mut w.tuning.bezel_height,
+            S::BezelWidth => &mut w.tuning.bezel_width,
+            S::Pressure => &mut w.tuning.pressure,
+            S::Pulse => &mut w.tuning.pulse,
+            S::PulseSpeed => &mut w.tuning.pulse_speed,
+            S::PulseWidth => &mut w.tuning.pulse_width,
+            S::PulseDecay => &mut w.tuning.pulse_decay,
+            S::Reflection => &mut w.tuning.reflection,
+            S::ReflectionOffset => &mut w.tuning.reflection_offset,
+            S::Shininess => &mut w.tuning.shininess,
+            S::Specular => &mut w.tuning.specular,
+            S::Rim => &mut w.tuning.rim,
+            S::Shadow => &mut w.tuning.shadow,
+            S::Tint => &mut w.tuning.tint,
+            S::Veil => &mut w.tuning.veil,
+            S::Clarity => &mut w.tuning.clarity,
+            S::Lens => &mut w.tuning.lens,
+            S::EdgeRefraction => &mut w.tuning.edge_refraction,
+            S::EdgeWidth => &mut w.tuning.edge_width,
+            S::FoldLight => &mut w.tuning.fold_light,
+            S::EdgeLight => &mut w.tuning.edge_light,
+        } = value
+    };
+    // SAFETY: API contract.
+    unsafe { edit(material, field) }
+}
+
+/// The shape of the surface (a rounded rectangle of 16 points otherwise). `corner_radius` only serves
+/// `RoundedRectangle`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_material_set_shape(
+    material: *mut VekaMaterial,
+    shape: VekaBackdropShape,
+    corner_radius: f32,
+) -> i32 {
+    // SAFETY: API contract.
+    unsafe { edit(material, |w| w.shape = Some(self::shape(shape, corner_radius))) }
+}
+
+/// The colors, from a palette. Without one: Veka's, or those of the app's tint where it set one.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_material_set_palette(
+    material: *mut VekaMaterial,
+    palette: VekaWavesPalette,
+) -> i32 {
+    // SAFETY: API contract.
+    unsafe { edit(material, |w| w.palette = Some(palette.into())) }
+}
+
+/// The colors, from a paint (consumed): a gradient (its start, middle and end) or one color (with two
+/// neighbours drawn from it). Wins over the palette.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_material_set_spectrum(
+    material: *mut VekaMaterial,
+    spectrum: *mut VekaPaint,
+) -> i32 {
+    guard(-1, || {
+        // SAFETY: API contract. The paint is taken back before any error.
+        let spectrum = unsafe { take_paint(spectrum) }?;
+        // SAFETY: API contract.
+        unsafe { material.as_mut() }.ok_or(NULL_MATERIAL)?.waves.spectrum = Some(spectrum);
+        Ok(0)
+    })
+}
+
+/// When the surface shows its colors. Every style but `AbstractWaves` starts neutral (`Monochrome`).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_material_set_chroma(
+    material: *mut VekaMaterial,
+    chroma: VekaWavesChroma,
+) -> i32 {
+    // SAFETY: API contract.
+    unsafe { edit(material, |w| w.chroma = chroma.into()) }
+}
+
+/// Whether a press dents the surface and sends a pulse through it (true).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_material_set_interactive(
+    material: *mut VekaMaterial,
+    interactive: bool,
+) -> i32 {
+    // SAFETY: API contract.
+    unsafe { edit(material, |w| w.interactive = interactive) }
+}
+
+/// Experimental: pressed, the surface swells and stretches toward the pointer (false).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_material_set_elastic(material: *mut VekaMaterial, elastic: bool) -> i32 {
+    // SAFETY: API contract.
+    unsafe { edit(material, |w| w.elastic = elastic) }
+}
+
+/// Builds `name` around `element` with `material` (both consumed).
+unsafe fn lay(
+    name: &str,
+    element: *mut VekaElement,
+    material: *mut VekaMaterial,
+    smoothness: Option<f32>,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: API contract. Both are taken back before any error.
+        let child = unsafe { take(element) };
+        let material = (!material.is_null()).then(|| unsafe { Box::from_raw(material) });
+        let child = child?;
+        let waves = material.ok_or(NULL_MATERIAL)?.waves;
+        let mut params = Params::new().with("material", Value::Material(Rc::new(waves.into())));
+        if let Some(s) = smoothness {
+            params = params.with("smoothness", Value::Float(s as f64));
+        }
+        build_boxed(name, params, vec![child])
+    })
+}
+
+/// Lays `material` behind `element` (both consumed):
+/// `veka_material(view, veka_material_new(VEKA_MATERIAL_STYLE_REGULAR))`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_material(
+    element: *mut VekaElement,
+    material: *mut VekaMaterial,
+) -> *mut VekaElement {
+    // SAFETY: API contract.
+    unsafe { lay("material", element, material, None) }
+}
+
+/// One surface of `material` for every material and glass of `element` (both consumed): their shapes fuse
+/// like drops closer than `smoothness` points.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_material_group(
+    element: *mut VekaElement,
+    smoothness: f32,
+    material: *mut VekaMaterial,
+) -> *mut VekaElement {
+    // SAFETY: API contract.
+    unsafe { lay("materialGroup", element, material, Some(smoothness)) }
+}
+
+/// Builds `name` around `element` (consumed) with an identifier.
+unsafe fn identified(name: &str, element: *mut VekaElement, id: *const c_char) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: API contract. The element is taken back before any error.
+        let child = unsafe { take(element) };
+        let id = unsafe { string(id, "id") }?;
+        build_boxed(
+            name,
+            Params::new().with("id", Value::String(id.into())),
+            vec![child?],
+        )
+    })
+}
+
+/// Experimental: in a `veka_material_group`, the views with the same `id` make one shape, even apart. After
+/// `veka_material`. Takes `element` and gives it back.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_material_union(
+    element: *mut VekaElement,
+    id: *const c_char,
+) -> *mut VekaElement {
+    // SAFETY: API contract.
+    unsafe { identified("materialUnion", element, id) }
+}
+
+/// Experimental: names the shape of a view in a `veka_material_group`. When it appears or disappears during
+/// an animation, its shape grows out of its neighbour and goes back into it. After `veka_material`. Takes
+/// `element` and gives it back.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_material_id(element: *mut VekaElement, id: *const c_char) -> *mut VekaElement {
+    // SAFETY: API contract.
+    unsafe { identified("materialID", element, id) }
+}
+
+/// Experimental: how the shape of a view in a `veka_material_group` enters and leaves it. After
+/// `veka_material`. Takes `element` and gives it back.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_material_transition(
+    element: *mut VekaElement,
+    transition: VekaMaterialTransition,
+) -> *mut VekaElement {
+    let name = match transition {
+        VekaMaterialTransition::MatchedGeometry => "matchedGeometry",
+        VekaMaterialTransition::Materialize => "materialize",
+        VekaMaterialTransition::Identity => "identity",
+    };
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: API contract.
+        let child = unsafe { take(element) }?;
+        build_boxed(
+            "materialTransition",
+            Params::new().with("transition", Value::Enum(name.into())),
+            vec![child],
+        )
+    })
 }

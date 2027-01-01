@@ -777,6 +777,111 @@ typedef enum VekaWavesChroma {
   VEKA_WAVES_CHROMA_MONOCHROME,
 } VekaWavesChroma;
 
+// The styles of a material. From `UltraThin` to `UltraThick`: the blurred material of the menus, as
+// SwiftUI's, more and more opaque.
+typedef enum VekaMaterialStyle {
+  // The translucent, refractive, undulating matter of `veka_abstract_waves`.
+  VEKA_MATERIAL_STYLE_ABSTRACT_WAVES,
+  // The still, neutral matter of sidebars, cards and toolbar capsules.
+  VEKA_MATERIAL_STYLE_PANEL,
+  // The clearest, for a few words over a picture.
+  VEKA_MATERIAL_STYLE_ULTRA_THIN,
+  // Mostly clear.
+  VEKA_MATERIAL_STYLE_THIN,
+  // The one to start with.
+  VEKA_MATERIAL_STYLE_REGULAR,
+  // Mostly opaque.
+  VEKA_MATERIAL_STYLE_THICK,
+  // The most opaque, for longer text.
+  VEKA_MATERIAL_STYLE_ULTRA_THICK,
+} VekaMaterialStyle;
+
+// The numbers of a material, for `veka_material_set`. Each style starts from its own values.
+typedef enum VekaMaterialSetting {
+  // Height of the waves.
+  VEKA_MATERIAL_SETTING_AMPLITUDE,
+  // Size of the waves, in points.
+  VEKA_MATERIAL_SETTING_WAVE_SIZE,
+  // Speed of the field: 1 normal, 0 frozen.
+  VEKA_MATERIAL_SETTING_SPEED,
+  // Relief of this surface (1: a panel; small controls use less).
+  VEKA_MATERIAL_SETTING_INTENSITY,
+  // Displacement of the background by the relief.
+  VEKA_MATERIAL_SETTING_REFRACTION,
+  // Separation of colors by the relief.
+  VEKA_MATERIAL_SETTING_DISPERSION,
+  // Specular highlights and rim, from 0 to 1.
+  VEKA_MATERIAL_SETTING_HIGHLIGHT,
+  // Magnifying lens, from 0 to 1 (a slider thumb).
+  VEKA_MATERIAL_SETTING_MAGNIFICATION,
+  // Blur of what is seen through, in points.
+  VEKA_MATERIAL_SETTING_BLUR,
+  // Opacity of the matter, from 0 to 1.
+  VEKA_MATERIAL_SETTING_OPACITY,
+  // Frequency of the waves.
+  VEKA_MATERIAL_SETTING_FREQUENCY,
+  // Bending of the waves.
+  VEKA_MATERIAL_SETTING_BEND,
+  // Height of the folds.
+  VEKA_MATERIAL_SETTING_FOLD_HEIGHT,
+  // Height of the fine fibers.
+  VEKA_MATERIAL_SETTING_FIBER_HEIGHT,
+  // Frequency of the fibers.
+  VEKA_MATERIAL_SETTING_FIBER_FREQUENCY,
+  // Height of the rounded edge.
+  VEKA_MATERIAL_SETTING_BEZEL_HEIGHT,
+  // Width of the rounded edge, in points.
+  VEKA_MATERIAL_SETTING_BEZEL_WIDTH,
+  // Depth of the dent under a press.
+  VEKA_MATERIAL_SETTING_PRESSURE,
+  // Strength of the pulse ring.
+  VEKA_MATERIAL_SETTING_PULSE,
+  // Speed of the ring, in points per second.
+  VEKA_MATERIAL_SETTING_PULSE_SPEED,
+  // Width of the ring, in points.
+  VEKA_MATERIAL_SETTING_PULSE_WIDTH,
+  // Decay of the ring, per second.
+  VEKA_MATERIAL_SETTING_PULSE_DECAY,
+  // Strength of the reflection.
+  VEKA_MATERIAL_SETTING_REFLECTION,
+  // How far the reflection is taken.
+  VEKA_MATERIAL_SETTING_REFLECTION_OFFSET,
+  // Sharpness of the highlights.
+  VEKA_MATERIAL_SETTING_SHININESS,
+  // Strength of the highlights.
+  VEKA_MATERIAL_SETTING_SPECULAR,
+  // Strength of the rim.
+  VEKA_MATERIAL_SETTING_RIM,
+  // Shadow of the relief.
+  VEKA_MATERIAL_SETTING_SHADOW,
+  // Strength of the spectrum's tint.
+  VEKA_MATERIAL_SETTING_TINT,
+  // Neutral veil over what is seen through, from 0 to 1.
+  VEKA_MATERIAL_SETTING_VEIL,
+  // 0 the full matter, 1 only what is seen through, refracted.
+  VEKA_MATERIAL_SETTING_CLARITY,
+  // Strength of the lens of a magnifying surface.
+  VEKA_MATERIAL_SETTING_LENS,
+  // How far the edge bends what is beside it, in points.
+  VEKA_MATERIAL_SETTING_EDGE_REFRACTION,
+  // Width of that lens, in points.
+  VEKA_MATERIAL_SETTING_EDGE_WIDTH,
+  // How much the folds are seen by themselves.
+  VEKA_MATERIAL_SETTING_FOLD_LIGHT,
+  // The light on the edge (0: none).
+  VEKA_MATERIAL_SETTING_EDGE_LIGHT,
+} VekaMaterialSetting;
+
+// Experimental: how the shape of a view in a `veka_material_group` enters and leaves it.
+typedef enum VekaMaterialTransition {
+  // It grows out of a neighbour closer than the group's smoothness, and goes back into it. The default.
+  VEKA_MATERIAL_TRANSITION_MATCHED_GEOMETRY,
+  // It condenses in place.
+  VEKA_MATERIAL_TRANSITION_MATERIALIZE,
+  // No motion of its own.
+  VEKA_MATERIAL_TRANSITION_IDENTITY,
+} VekaMaterialTransition;
+
 // Where `veka_context_menu_on` opens its menu.
 typedef enum VekaContextTarget {
   // Anywhere in the view.
@@ -948,6 +1053,10 @@ typedef struct VekaHost VekaHost;
 // An image whose pixels are in textures that other code fills, as often as it likes (a capture of a window, a
 // video), shown by the windows of an app without copy. Opaque; free it with `veka_live_image_free`.
 typedef struct VekaLiveImage VekaLiveImage;
+
+// A material and its settings (`veka_material_new`). Opaque. Like a paint, it is consumed by the function
+// that lays it, even on an error.
+typedef struct VekaMaterial VekaMaterial;
 
 // An action that owns `user` (`veka_action_owned`). Opaque.
 typedef struct VekaOwnedAction VekaOwnedAction;
@@ -4162,6 +4271,70 @@ struct VekaElement *veka_abstract_waves_group(struct VekaElement *element,
                                               float smoothness,
                                               const struct VekaAbstractWaves *waves,
                                               struct VekaPaint *spectrum);
+
+// A material of this `style`, with Veka's settings. Give it to `veka_material` or `veka_material_group`.
+struct VekaMaterial *veka_material_new(enum VekaMaterialStyle style);
+
+// A copy of a material, to lay the same one on several views. `material` stays yours.
+struct VekaMaterial *veka_material_copy(const struct VekaMaterial *material);
+
+// Frees a material given to no function.
+void veka_material_free(struct VekaMaterial *material);
+
+// Sets one number of `material`. Returns 0, or -1 on an error (`veka_last_error`), as every
+// `veka_material_set…`.
+int32_t veka_material_set(struct VekaMaterial *material,
+                          enum VekaMaterialSetting setting,
+                          float value);
+
+// The shape of the surface (a rounded rectangle of 16 points otherwise). `corner_radius` only serves
+// `RoundedRectangle`.
+int32_t veka_material_set_shape(struct VekaMaterial *material,
+                                enum VekaBackdropShape shape,
+                                float corner_radius);
+
+// The colors, from a palette. Without one: Veka's, or those of the app's tint where it set one.
+int32_t veka_material_set_palette(struct VekaMaterial *material, enum VekaWavesPalette palette);
+
+// The colors, from a paint (consumed): a gradient (its start, middle and end) or one color (with two
+// neighbours drawn from it). Wins over the palette.
+int32_t veka_material_set_spectrum(struct VekaMaterial *material,
+                                   struct VekaPaint *spectrum);
+
+// When the surface shows its colors. Every style but `AbstractWaves` starts neutral (`Monochrome`).
+int32_t veka_material_set_chroma(struct VekaMaterial *material, enum VekaWavesChroma chroma);
+
+// Whether a press dents the surface and sends a pulse through it (true).
+int32_t veka_material_set_interactive(struct VekaMaterial *material, bool interactive);
+
+// Experimental: pressed, the surface swells and stretches toward the pointer (false).
+int32_t veka_material_set_elastic(struct VekaMaterial *material, bool elastic);
+
+// Lays `material` behind `element` (both consumed):
+// `veka_material(view, veka_material_new(VEKA_MATERIAL_STYLE_REGULAR))`.
+struct VekaElement *veka_material(struct VekaElement *element, struct VekaMaterial *material);
+
+// One surface of `material` for every material and glass of `element` (both consumed): their shapes fuse
+// like drops closer than `smoothness` points.
+struct VekaElement *veka_material_group(struct VekaElement *element,
+                                        float smoothness,
+                                        struct VekaMaterial *material);
+
+// Experimental: in a `veka_material_group`, the views with the same `id` make one shape, even apart. After
+// `veka_material`. Takes `element` and gives it back.
+struct VekaElement *veka_material_union(struct VekaElement *element,
+                                        const char *id);
+
+// Experimental: names the shape of a view in a `veka_material_group`. When it appears or disappears during
+// an animation, its shape grows out of its neighbour and goes back into it. After `veka_material`. Takes
+// `element` and gives it back.
+struct VekaElement *veka_material_id(struct VekaElement *element,
+                                     const char *id);
+
+// Experimental: how the shape of a view in a `veka_material_group` enters and leaves it. After
+// `veka_material`. Takes `element` and gives it back.
+struct VekaElement *veka_material_transition(struct VekaElement *element,
+                                             enum VekaMaterialTransition transition);
 
 // Un bouton qui ouvre un menu. Les `count` éléments sont consommés : les `veka_button` sont les
 // lignes (avec leur `veka_keyboard_shortcut` affiché à droite), les `veka_divider` des filets, un

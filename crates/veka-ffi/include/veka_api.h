@@ -666,6 +666,21 @@ typedef struct VekaApi {
     void (*host_drag_ended)(struct VekaHost *host, enum VekaDropOperation operation);
     struct VekaElement *(*behind_window)(struct VekaElement *element, struct VekaElement *picture, struct VekaRect frame);
     int32_t (*capture_behind_window)(const char *id, bool capture);
+    struct VekaMaterial *(*material_new)(enum VekaMaterialStyle style);
+    struct VekaMaterial *(*material_copy)(const struct VekaMaterial *material);
+    void (*material_free)(struct VekaMaterial *material);
+    int32_t (*material_set)(struct VekaMaterial *material, enum VekaMaterialSetting setting, float value);
+    int32_t (*material_set_shape)(struct VekaMaterial *material, enum VekaBackdropShape shape, float corner_radius);
+    int32_t (*material_set_palette)(struct VekaMaterial *material, enum VekaWavesPalette palette);
+    int32_t (*material_set_spectrum)(struct VekaMaterial *material, struct VekaPaint *spectrum);
+    int32_t (*material_set_chroma)(struct VekaMaterial *material, enum VekaWavesChroma chroma);
+    int32_t (*material_set_interactive)(struct VekaMaterial *material, bool interactive);
+    int32_t (*material_set_elastic)(struct VekaMaterial *material, bool elastic);
+    struct VekaElement *(*material)(struct VekaElement *element, struct VekaMaterial *material);
+    struct VekaElement *(*material_group)(struct VekaElement *element, float smoothness, struct VekaMaterial *material);
+    struct VekaElement *(*material_union)(struct VekaElement *element, const char *id);
+    struct VekaElement *(*material_id)(struct VekaElement *element, const char *id);
+    struct VekaElement *(*material_transition)(struct VekaElement *element, enum VekaMaterialTransition transition);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

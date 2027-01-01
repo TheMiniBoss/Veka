@@ -33,10 +33,23 @@ row.material_group(18.0, Material::abstract_waves().palette(WavesPalette::Ocean)
 ```c
 // C
 VekaAbstractWaves w = veka_abstract_waves_default();
-w.chroma = VekaWavesChroma_Focus;
+w.chroma = VEKA_WAVES_CHROMA_FOCUS;
 VekaElement *panel = veka_abstract_waves(content, &w, NULL);
 VekaElement *bar = veka_abstract_waves_group(row, 18.0f, NULL, NULL);
 ```
+
+`VekaAbstractWaves` can't grow without breaking compiled plugins. In C, `VekaMaterial` gives every style
+(`.panel` and the five levels of the blurred material too) with every setting of the table below:
+
+```c
+VekaMaterial *m = veka_material_new(VEKA_MATERIAL_STYLE_REGULAR);
+veka_material_set(m, VEKA_MATERIAL_SETTING_EDGE_LIGHT, 0.5f);
+veka_material_set_shape(m, VEKA_BACKDROP_SHAPE_ROUNDED_RECTANGLE, 24.0f);
+VekaElement *card = veka_material(content, m); // consumes both
+VekaElement *bar = veka_material_group(row, 18.0f, veka_material_new(VEKA_MATERIAL_STYLE_PANEL));
+```
+
+`veka_material_copy` lays the same material on several views.
 
 ### Settings
 
@@ -111,13 +124,13 @@ goes along it, outside, since white does not show on a white window. A sheet has
 `.material(.regular)` (Rust `Material::regular()`, or `.material_thickness(Thickness::Regular)`) lays the matter of the
 menus behind any view: neutral and still, its waves only bend what is behind, which it blurs. It has five levels:
 
-| `.vk` | As SwiftUI writes it | Rust | Covers what is behind | Blur |
-|---|---|---|---|---|
-| `.material(.ultraThin)` | `.background(.ultraThinMaterial)` | `Material::ultra_thin()` | 2 % | 2.9 pt |
-| `.material(.thin)` | `.background(.thinMaterial)` | `Material::thin()` | 14 % | 5 pt |
-| `.material(.regular)` | `.background(.regularMaterial)` | `Material::regular()` | 34 % | 8.5 pt |
-| `.material(.thick)` | `.background(.thickMaterial)` | `Material::thick()` | 57 % | 12.5 pt |
-| `.material(.ultraThick)` | `.background(.ultraThickMaterial)` | `Material::ultra_thick()` | 77 % | 16 pt |
+| `.vk` | As SwiftUI writes it | Rust | C (`VEKA_MATERIAL_STYLE_…`) | Covers what is behind | Blur |
+|---|---|---|---|---|---|
+| `.material(.ultraThin)` | `.background(.ultraThinMaterial)` | `Material::ultra_thin()` | `ULTRA_THIN` | 2 % | 2.9 pt |
+| `.material(.thin)` | `.background(.thinMaterial)` | `Material::thin()` | `THIN` | 14 % | 5 pt |
+| `.material(.regular)` | `.background(.regularMaterial)` | `Material::regular()` | `REGULAR` | 34 % | 8.5 pt |
+| `.material(.thick)` | `.background(.thickMaterial)` | `Material::thick()` | `THICK` | 57 % | 12.5 pt |
+| `.material(.ultraThick)` | `.background(.ultraThickMaterial)` | `Material::ultra_thick()` | `ULTRA_THICK` | 77 % | 16 pt |
 
 In `.material(…)`, a level takes the settings of `.abstractWaves` (`.regular(cornerRadius: 24, elastic: true)`). In
 `.background(…)`, it fills the frame, as in SwiftUI, or the `shape` given (`shape: .capsule`). A theme changes a level
@@ -179,7 +192,7 @@ three rows are **experimental**: their API may change, and a view that does not 
   another with the same id enters hands it its shape. `.identity` leaves only the content's transition.
 - With « Reduce motion », shapes do not move: they fade in place, and nothing stretches.
 - These modifiers go after `.material`, inside the `material_group`. A group fuses at most eight shapes.
-  The C API does not have them yet.
+  In C: `veka_material_union`, `veka_material_id` and `veka_material_transition`.
 
 `cargo run --example vk -- abstract_waves_custom` shows them all
 (`crates/veka/examples/vk/abstract_waves_custom.vk`).
