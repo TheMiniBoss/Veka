@@ -2,6 +2,15 @@
 
 Le plus récent en premier.
 
+## 0.127.8: Materials bend what is behind the window
+### Added
+- `.behind_window(&image, frame)` gives a transparent window the picture of what is behind it, such as the desktop: glass,
+  Abstract Waves and the blurred materials bend it. It stays in place when the window moves, follows a live image, and
+  shows only through a material. In `.vk`: `.behindWindow(image, frame)`. In C: `veka_behind_window`.
+- Veka Guidelines: VG-MATERIAL-09, bend the real desktop or use the system's blur.
+### Known issues
+- The app gives the picture: Veka does not record the screen.
+
 ## 0.127.7: Full screen on Windows, drops that move or link
 ### Added
 - On Windows, a window goes in full screen: over its whole screen, taskbar included, without a frame. It comes back where

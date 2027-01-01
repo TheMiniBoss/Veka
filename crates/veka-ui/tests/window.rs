@@ -423,3 +423,24 @@ fn the_ambient_background_of_a_window_reaches_its_edges() {
         "still in the middle: {text:?}"
     );
 }
+
+#[test]
+fn what_is_behind_the_window_stays_in_place() {
+    let image = ImageData::from_rgba(1, 1, vec![255; 4]).unwrap();
+    let screen = Rect::new(0.0, 0.0, 1000.0, 800.0);
+    let behind = |s: &mut Surface| s.frame().behind.as_ref().map(|b| b.rect);
+    let mut s = Surface::new(Text("Dock").padding(8.0).behind_window(&image, screen));
+    s.resize(Size::new(200.0, 100.0), 1.0);
+    assert!(!s.set_window_origin(Point::new(100.0, 50.0)));
+    assert_eq!(behind(&mut s), Some(Rect::new(-100.0, -50.0, 1000.0, 800.0)));
+    // The window moves: drawn again, and the picture does not follow it.
+    assert!(!s.set_window_origin(Point::new(100.0, 50.0)));
+    assert!(s.set_window_origin(Point::new(300.0, 50.0)));
+    assert!(s.needs_frame());
+    assert_eq!(behind(&mut s), Some(Rect::new(-300.0, -50.0, 1000.0, 800.0)));
+    // A window without such a picture is not drawn again for a move.
+    let mut s = Surface::new(Text("Window"));
+    s.resize(Size::new(200.0, 100.0), 1.0);
+    assert_eq!(behind(&mut s), None);
+    assert!(!s.set_window_origin(Point::new(10.0, 10.0)));
+}

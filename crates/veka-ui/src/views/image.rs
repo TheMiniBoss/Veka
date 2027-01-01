@@ -204,6 +204,16 @@ impl Element {
             .unwrap_or_else(|e| e)
     }
 
+    /// The image this view shows, when it is an [`Image`].
+    pub fn image(self) -> Option<ImageData> {
+        let mut image = None;
+        let _ = self.map_primitive(|p: ImagePrim| {
+            image = Some(p.image.clone());
+            p
+        });
+        image
+    }
+
     /// Garde les proportions de l'image dans la place proposée, comme `.aspectRatio(contentMode:)`.
     pub fn aspect_ratio(self, mode: ContentMode) -> Element {
         self.map_primitive(move |p: ImagePrim| ImagePrim {

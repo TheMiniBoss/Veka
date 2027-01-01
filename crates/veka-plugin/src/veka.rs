@@ -4765,4 +4765,15 @@ pub struct VekaApi {
     #[doc = " Host mode: the drag that `veka_host_take_drag` gave is over. `operation` is what the drop did"]
     #[doc = " (`VEKA_DROP_OPERATION_NONE`: cancelled or refused), told to `veka_on_drag_ended`."]
     pub host_drag_ended: unsafe extern "C" fn(host: *mut VekaHost, operation: VekaDropOperation),
+    #[doc = " Gives the picture of what is behind the window of `element` (its root view), so that the glass, the Abstract"]
+    #[doc = " Waves and the blurred materials of a transparent window bend it. `picture` is any image (`veka_image_live`,"]
+    #[doc = " `veka_image_rgba`, `veka_image_decode`…; taken) and `frame` is where it lies, in points on the screen (the"]
+    #[doc = " `x`, `y`, `width` and `height` of a `VekaScreen` for a picture of that whole screen), or in points of the view"]
+    #[doc = " in a host. It shows only through a material: elsewhere the window stays transparent. Takes `element` and gives"]
+    #[doc = " it back."]
+    pub behind_window: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        picture: *mut VekaElement,
+        frame: VekaRect,
+    ) -> *mut VekaElement,
 }

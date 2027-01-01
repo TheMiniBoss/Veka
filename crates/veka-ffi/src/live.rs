@@ -4,8 +4,9 @@ use std::ffi::c_void;
 
 use veka_app::LiveImage;
 
+use crate::grid::VekaRect;
 use crate::host::VekaTextureFormat;
-use crate::{VekaElement, boxed, guard};
+use crate::{VekaElement, boxed, guard, take};
 
 /// An image whose pixels are in textures that other code fills, as often as it likes (a capture of a window, a
 /// video), shown by the windows of an app without copy. Opaque; free it with `veka_live_image_free`.
@@ -54,6 +55,30 @@ pub unsafe extern "C" fn veka_image_live(live: *const VekaLiveImage) -> *mut Vek
         // SAFETY: contract of the API.
         let l = unsafe { live.as_ref() }.ok_or("NULL live image")?;
         Ok(boxed(veka_ui::views::Image(l.live.image())))
+    })
+}
+
+/// Gives the picture of what is behind the window of `element` (its root view), so that the glass, the Abstract
+/// Waves and the blurred materials of a transparent window bend it. `picture` is any image (`veka_image_live`,
+/// `veka_image_rgba`, `veka_image_decode`…; taken) and `frame` is where it lies, in points on the screen (the
+/// `x`, `y`, `width` and `height` of a `VekaScreen` for a picture of that whole screen), or in points of the view
+/// in a host. It shows only through a material: elsewhere the window stays transparent. Takes `element` and gives
+/// it back.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_behind_window(
+    element: *mut VekaElement,
+    picture: *mut VekaElement,
+    frame: VekaRect,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API: both are taken, even on error.
+        let (e, picture) = unsafe { (take(element), take(picture)) };
+        let e = e?;
+        let image = picture?
+            .image()
+            .ok_or("veka_behind_window: `picture` is not an image")?;
+        let frame = veka_ui::Rect::new(frame.x, frame.y, frame.width, frame.height);
+        Ok(boxed(e.behind_window(&image, frame)))
     })
 }
 

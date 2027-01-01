@@ -170,6 +170,32 @@ impl Primitive for WindowDragArea {
     }
 }
 
+// --- What is behind the window -----------------------------------------------------------------
+
+/// `.behind_window(image, frame)`: see [`Element::behind_window`].
+#[derive(Clone, Debug)]
+pub struct BehindWindow {
+    pub image: veka_graphics::Image,
+    /// In points on the screen.
+    pub frame: Rect,
+}
+
+impl Primitive for BehindWindow {
+    fn name(&self) -> &'static str {
+        "behindWindow"
+    }
+
+    fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
+        let list = cx.list();
+        let (f, o) = (self.frame, list.origin);
+        list.behind = Some(veka_graphics::Behind {
+            image: self.image.clone(),
+            rect: Rect::new(f.x() - o.x, f.y() - o.y, f.width(), f.height()),
+        });
+        cx.paint_children();
+    }
+}
+
 // --- Bouton de fenêtre sur n'importe quelle vue ------------------------------------------------
 
 /// `.window_control(c)` : la vue devient le bouton `c` de la fenêtre. Ses enfants ne reçoivent
@@ -257,6 +283,22 @@ impl Element {
     /// Les vues interactives qu'elle contient (boutons…) restent cliquables.
     pub fn window_drag_area(self) -> Element {
         self.wrap(WindowDragArea)
+    }
+
+    /// Gives the picture of what is behind the window, so that the glass, the Abstract Waves and the blurred
+    /// materials of a transparent window bend it as they bend the views behind them. `frame` is where the
+    /// picture lies, in points on the screen: a screen's `frame` for a picture of that whole screen. The
+    /// picture stays in place when the window moves. It shows only through a material: elsewhere the window
+    /// stays transparent.
+    ///
+    /// Any image works, and a live one follows what it shows (an app that draws the desktop has it at hand; no
+    /// permission to record the screen is asked). Put it once, on the root view of the window. In a host, which
+    /// does not say where its window is, `frame` is in points of the view.
+    pub fn behind_window(self, image: &veka_graphics::Image, frame: Rect) -> Element {
+        self.wrap(BehindWindow {
+            image: image.clone(),
+            frame,
+        })
     }
 
     /// La vue devient le bouton `control` de la fenêtre.

@@ -350,6 +350,18 @@ impl Surface {
         }
     }
 
+    /// Where the window's content is on the screen, in points: what places the picture of `.behind_window`.
+    /// True when the window must be drawn again.
+    pub fn set_window_origin(&mut self, origin: Point) -> bool {
+        if self.list.origin == origin {
+            return false;
+        }
+        self.list.origin = origin;
+        let seen = self.list.behind.is_some();
+        self.needs_paint |= seen;
+        seen
+    }
+
     /// Le mode clair ou sombre du système et sa couleur d'accent, donnés par l'hôte.
     pub fn set_system_appearance(&mut self, scheme: ColorScheme, accent: Option<Color>) {
         self.system_scheme = scheme;

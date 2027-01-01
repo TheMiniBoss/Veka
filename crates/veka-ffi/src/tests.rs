@@ -1556,6 +1556,32 @@ mod images {
     }
 }
 
+mod behind_the_window {
+    use super::*;
+
+    #[test]
+    fn a_picture_behind_the_window_in_c() {
+        unsafe {
+            let pixels = [255u8; 4];
+            let frame = crate::grid::VekaRect {
+                x: 10.0,
+                y: 20.0,
+                width: 400.0,
+                height: 300.0,
+            };
+            let picture = veka_image_rgba(1, 1, pixels.as_ptr());
+            let e = crate::live::veka_behind_window(veka_rectangle(), picture, frame);
+            let mut s = Surface::new(take(e).unwrap());
+            s.resize(Size::new(200.0, 100.0), 1.0);
+            let rect = s.frame().behind.as_ref().map(|b| b.rect);
+            assert_eq!(rect, Some(veka_ui::Rect::new(10.0, 20.0, 400.0, 300.0)));
+            // Not an image.
+            let e = crate::live::veka_behind_window(veka_rectangle(), veka_rectangle(), frame);
+            assert!(e.is_null());
+        }
+    }
+}
+
 mod host_mode {
     use super::*;
 

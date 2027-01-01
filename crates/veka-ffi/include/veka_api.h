@@ -664,6 +664,7 @@ typedef struct VekaApi {
     int32_t (*host_external_drag_operation)(struct VekaHost *host, enum VekaExternalDragPhase phase, float x, float y, const struct VekaDragItem *items, size_t count, uint32_t allowed, enum VekaDropOperation requested);
     uint32_t (*host_drag_operations)(struct VekaHost *host);
     void (*host_drag_ended)(struct VekaHost *host, enum VekaDropOperation operation);
+    struct VekaElement *(*behind_window)(struct VekaElement *element, struct VekaElement *picture, struct VekaRect frame);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

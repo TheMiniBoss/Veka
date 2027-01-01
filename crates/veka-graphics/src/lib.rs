@@ -17,8 +17,8 @@ mod tessellate;
 
 pub use blend::{BlendMode, composite};
 pub use draw_list::{
-    BackdropEffect, BlurEffect, DrawCommand, DrawList, FontId, FontRef, GlassEffect, GlassShape, Glyph,
-    GlyphRun, ImageFilter, MAX_GLASS_SHAPES, Segment,
+    BackdropEffect, Behind, BlurEffect, DrawCommand, DrawList, FontId, FontRef, GlassEffect, GlassShape,
+    Glyph, GlyphRun, ImageFilter, MAX_GLASS_SHAPES, Segment,
 };
 pub use image::Image;
 pub use material::{

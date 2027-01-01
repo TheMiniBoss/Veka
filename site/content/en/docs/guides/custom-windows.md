@@ -267,6 +267,47 @@ veka_app_on_screens_change(app, place, NULL);
 - Give the screen with the frame: `set_window_frame_on`. On Windows, each screen counts its points with its own scale, so a point alone may be on two screens.
 - `on_screens_change` is called when a screen is plugged in or unplugged, changes its resolution or scale, or when the taskbar moves. It also reaches a hidden window.
 
+## Bend what is behind the window
+
+In a transparent window, a material bends the views under it, but it does not see the desktop: the system only offers its own blur. An app that has the picture of the desktop, because it draws it or captures it, gives it with `.behind_window`. Glass, Abstract Waves and the blurred materials then bend it like the rest.
+
+```rust tab
+use veka::prelude::*;
+
+fn dock(desktop: ImageData) -> impl View {
+    let screen = screens().first().map_or(Rect::default(), |s| s.frame);
+    Text("Dock")
+        .padding(16)
+        .material(Material::abstract_waves().shape(Shape::Capsule))
+        .behind_window(&desktop, screen)
+}
+```
+
+```vk tab
+view Dock {
+    @State var desktop = loadImage("desktop.png")
+    Text("Dock")
+        .padding(16)
+        .material(.abstractWaves, shape: .capsule)
+        .behindWindow(desktop, screens()[0].frame)
+}
+```
+
+```c tab
+VekaScreen screen;
+if (veka_screens(&screen, 1) > 0) {
+    VekaRect frame = {screen.x, screen.y, screen.width, screen.height};
+    /* `desktop` is a VekaLiveImage; any image view works. */
+    view = veka_behind_window(view, veka_image_live(desktop), frame);
+}
+```
+
+- The frame is where the picture lies, in points on the screen. The picture stays in place when the window moves.
+- It shows only through a material. Elsewhere, the window stays transparent.
+- Put the modifier once, on the root view of a transparent window.
+- With a [live image](images-and-canvas.md), the materials follow what it shows, such as the windows behind a dock. Leave your own window out of that picture.
+- Veka does not record the screen: without a picture, use the blur of the system.
+
 ## Give a window to the system
 
 For what Veka does not do itself, such as reserving an edge of the screen, `window_handle("dock")` gives the system's own handle: the `HWND` on Windows, the `NSView` on macOS. In C, it is `veka_window_native_handle`. The window must be open, and it stays Veka's: do not destroy it.
