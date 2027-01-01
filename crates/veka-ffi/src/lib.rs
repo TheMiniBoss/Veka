@@ -67,6 +67,7 @@ mod tips;
 mod undo;
 mod value;
 mod vk;
+mod web;
 
 pub use access::*;
 pub use alerts::*;
@@ -110,6 +111,7 @@ pub use tips::*;
 pub use undo::*;
 pub use value::*;
 pub use vk::*;
+pub use web::*;
 
 use std::cell::RefCell;
 use std::ffi::{CStr, CString, c_char};

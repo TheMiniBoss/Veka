@@ -72,28 +72,38 @@ pub fn WebViewAt(url: impl Into<Bind<String>>, profile: WebProfile) -> Element {
     bound(url.into(), profile, WebView)
 }
 
-/// [`WebBrowser`] on a page whose address is a state, as [`WebViewAt`].
+/// [`WebBrowser`] on a page whose address is a state, as [`WebViewAt`]. `style` changes its bar (`|b| b`: as
+/// it is).
 #[allow(non_snake_case)]
-pub fn WebBrowserAt(url: impl Into<Bind<String>>, profile: WebProfile) -> Element {
-    bound(url.into(), profile, |page| WebBrowser(page).into_element())
+pub fn WebBrowserAt(
+    url: impl Into<Bind<String>>,
+    profile: WebProfile,
+    style: impl Fn(WebBrowserView) -> WebBrowserView + 'static,
+) -> Element {
+    bound(url.into(), profile, move |page| {
+        style(WebBrowser(page)).into_element()
+    })
 }
 
-fn bound(url: Bind<String>, profile: WebProfile, content: fn(&WebPage) -> Element) -> Element {
+fn bound(url: Bind<String>, profile: WebProfile, content: impl Fn(&WebPage) -> Element + 'static) -> Element {
     component(move || {
         let page = State::new_with(|| WebPage::with_profile(profile.clone())).get();
-        // The last address on both sides: what differs from it is the change.
-        let last = State::new_with(|| Rc::new(RefCell::new(String::new()))).get();
+        // The last address read from the state, and the last one written to it.
+        let read = State::new_with(|| Rc::new(RefCell::new(String::new()))).get();
+        let written = State::new_with(|| Rc::new(RefCell::new(String::new()))).get();
         let asked = (url.get)();
-        if asked != *last.borrow() {
-            last.replace(asked.clone());
-            page.load(&asked);
+        if asked != *read.borrow() {
+            read.replace(asked.clone());
+            if asked != *written.borrow() {
+                page.load(&asked);
+            }
         }
         let shown = page.url();
         let (set, page2) = (url.set.clone(), page.clone());
         content(&page).on_change(shown, move || {
             let now = page2.url();
-            if now != *last.borrow() {
-                last.replace(now.clone());
+            if now != *written.borrow() {
+                written.replace(now.clone());
                 set(now);
             }
         })

@@ -151,6 +151,30 @@ fn a_bound_address_goes_both_ways() {
 }
 
 #[test]
+fn a_fixed_address_is_opened_once() {
+    let url = || Bind::new(|| "https://a.example/".to_string(), |_| {});
+    let tick = Rc::new(RefCell::new(None));
+    let keep = tick.clone();
+    let mut s = surface(component(move || {
+        let n = State::new(0);
+        keep.replace(Some(n));
+        let id = n.get().to_string();
+        VStack![
+            Text(id),
+            WebBrowserAt(url(), WebProfile::default(), |b| b.extensions(false))
+        ]
+    }));
+    let page = s.web_pages()[0].page.clone();
+    assert_eq!(asked(&page), ["Load(\"https://a.example/\")"]);
+    ready(&page, "https://a.example/next");
+    s.frame();
+    tick.borrow().unwrap().set(1);
+    s.frame();
+    s.frame();
+    assert_eq!(asked(&page), [""; 0], "a link clicked stays open");
+}
+
+#[test]
 fn the_bar_goes_to_an_address_or_searches() {
     let page = WebPage::new();
     ready(&page, "https://veka.dev/");
