@@ -288,7 +288,7 @@ view Dock {
     @State var desktop = loadImage("desktop.png")
     Text("Dock")
         .padding(16)
-        .material(.abstractWaves, shape: .capsule)
+        .material(.abstractWaves(shape: .capsule))
         .behindWindow(desktop, screens()[0].frame)
 }
 ```
@@ -331,7 +331,7 @@ fn main() {
 
 ```vk tab
 window Dock(chrome: .transparent, backdrop: .acrylic, captureBehind: true) {
-    Text("Dock").padding(16).material(.abstractWaves, shape: .capsule)
+    Text("Dock").padding(16).material(.abstractWaves(shape: .capsule))
 }
 ```
 
