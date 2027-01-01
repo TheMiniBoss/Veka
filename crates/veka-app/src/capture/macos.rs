@@ -267,6 +267,8 @@ struct Inner {
     windows: Mutex<Vec<u32>>,
     /// A thread will try again.
     waiting: AtomicBool,
+    /// The user stopped or refused it: it starts again only once a window asks anew (hidden then shown).
+    ended_by_user: AtomicBool,
 }
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -339,7 +341,9 @@ fn ended(inner: &Arc<Inner>, error: &NSError) {
     locked(&inner.frames).forget();
     inner.shared.gone();
     // The user stopped it from the menu bar: it stays so. Else (the screen sleeps), again.
-    if ![USER_DECLINED, USER_STOPPED].contains(&error.code()) {
+    if [USER_DECLINED, USER_STOPPED].contains(&error.code()) {
+        inner.ended_by_user.store(true, Ordering::Release);
+    } else {
         again(inner);
     }
 }
@@ -363,7 +367,7 @@ fn again(inner: &Arc<Inner>) {
 
 /// Asks the system for the screens and the windows, then starts the stream or changes what it leaves out.
 fn refresh(inner: &Arc<Inner>, tries: u32) {
-    if inner.shared.lock().stop {
+    if inner.shared.lock().stop || inner.ended_by_user.load(Ordering::Acquire) {
         return;
     }
     let Some(shareable) = class(c"SCShareableContent") else {
@@ -552,6 +556,7 @@ impl Capture {
             stream: Mutex::new(None),
             windows: Mutex::new(windows.iter().filter_map(number).collect()),
             waiting: AtomicBool::new(false),
+            ended_by_user: AtomicBool::new(false),
         });
         refresh(&inner, 0);
         Some(Self(inner))
