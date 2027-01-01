@@ -229,8 +229,8 @@ impl From<AbstractWaves> for Material {
     }
 }
 
-/// Up to this speed, waves at rest look the same with fewer frames.
-const CALM_SPEED: f32 = 1.5;
+/// Up to this speed, waves at rest look the same with fewer frames. The default speed (1.571) is under it.
+const CALM_SPEED: f32 = 2.0;
 
 /// The blur of a blurred material that covers `cover` (0 to 1) of what is behind, in points. Even the clearest hides
 /// the shape of letters.

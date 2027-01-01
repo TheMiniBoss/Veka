@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.127.6: Full screen on Windows, drops that move or link
+## 0.127.7: Full screen on Windows, drops that move or link
 ### Added
 - On Windows, a window goes in full screen: over its whole screen, taskbar included, without a frame. It comes back where
   it was, maximized if it was.
@@ -19,6 +19,13 @@ Le plus récent en premier.
 - A destination that does not name its operations refuses a drag whose source does not allow a copy.
 - For a platform written in Rust: `PlatformContext::set_drop_operation` replaces `set_drop_accepted`,
   `PlatformWindow::start_drag` takes the operations, and `DragOver` and `Dropped` carry a `DropOffer`.
+
+## 0.127.6: Waves at rest really cost less
+### Changed
+- Abstract Waves at their default speed are drawn 30 to 48 times a second at rest, as announced in 0.127.5. Only slower
+  waves were. Their pictures are evenly spaced.
+- The waves of a window that comes back in front no longer jump by the time it was away.
+- A slow ambient background in one window no longer slows down the waves of another, such as a dock.
 
 ## 0.127.5: Waves at rest cost less
 ### Changed
