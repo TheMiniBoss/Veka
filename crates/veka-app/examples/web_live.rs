@@ -86,7 +86,7 @@ fn script(ext: Option<String>) {
     to(h, 400, top + 300); ev(MOUSEEVENTF_WHEEL, -240); sleep(Duration::from_secs(1)); println!("scrolled {}", js("scrollY")); shot("2-html"); if std::env::var_os("QUICK").is_some() { std::process::exit(0) }
     let before = js("n.c"); click(h, 780, 60 + 20); click(h, 780, 60 + 20);
     println!("veka clicks {} page {} -> {}", main_do(|| CLICKS.with(|c| *c.borrow())), before, js("n.c"));
-    click(h, 877, 22); sleep(Duration::from_secs(1)); shot("3-popover"); key(VK_ESCAPE, false); sleep(Duration::from_millis(500));
+    click(h, 877, 22); sleep(Duration::from_secs(4)); shot("3-popover"); js("document.body.style.background='#111'"); sleep(Duration::from_secs(1)); shot("3b-dark"); js("document.body.style.background='repeating-linear-gradient(90deg,#000 0 20px,#fff 20px 40px)'"); sleep(Duration::from_secs(1)); shot("3c-stripes"); key(VK_ESCAPE, false); sleep(Duration::from_millis(500));
     click(h, 400, 22); sleep(Duration::from_millis(300)); println!("page focus after bar {}", js("document.hasFocus()"));
     for k in [VK_X, VK_Y] { key(k, false); } println!("input still {}", js("i.value")); shot("4-bar");
     key(VK_A, true); for k in [VK_A, VK_B, VK_O, VK_U, VK_T] { key(k, false); } key(VK_RETURN, false); sleep(Duration::from_secs(4)); println!("url {}", page(|p| p.url()));
