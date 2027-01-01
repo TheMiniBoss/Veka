@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.127.9: Veka can capture what is behind a window
+## 0.127.10: Veka can capture what is behind a window
 ### Added
 - `Window::capture_behind(true)`, off by default: Veka captures the screen behind a transparent window while it shows, and
   its glass, Abstract Waves and blurred materials bend it, without a picture from the app. A still desktop draws nothing.
@@ -12,7 +12,7 @@ Le plus récent en premier.
 - On Windows, the window is missing from the screenshots and from a shared screen, and a turned screen is not captured.
 - Two windows that capture do not see each other.
 
-## 0.127.8: Materials bend what is behind the window
+## 0.127.9: Materials bend what is behind the window
 ### Added
 - `.behind_window(&image, frame)` gives a transparent window the picture of what is behind it, such as the desktop: glass,
   Abstract Waves and the blurred materials bend it. It stays in place when the window moves, follows a live image, and
