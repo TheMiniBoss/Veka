@@ -69,7 +69,11 @@ fn the_page_shows_through_a_hole_once_ready() {
     assert!(s.web_page_at(rect.center()).is_none());
     ready(&page, "https://veka.dev/");
     s.frame();
-    assert_eq!(holes(&s), 1);
+    assert_eq!(
+        holes(&s),
+        2,
+        "in the content, and in the background of the window under it"
+    );
     assert_eq!(s.web_page_at(rect.center()), Some(page));
     assert!(s.web_page_at(Point::new(20.0, 20.0)).is_none());
 }

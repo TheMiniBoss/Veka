@@ -64,6 +64,52 @@ pub fn WebView(page: &WebPage) -> Element {
     })
 }
 
+/// Erases `rect`: the page under the window shows there.
+fn hole(rect: Rect) -> [DrawCommand; 3] {
+    [
+        DrawCommand::PushGroup {
+            blend: BlendMode::DestinationOut,
+            opacity: 1.0,
+        },
+        DrawCommand::FillShape {
+            shape: Shape::Rectangle,
+            rect,
+            paint: Paint::Solid(crate::Color::Black),
+        },
+        DrawCommand::PopGroup,
+    ]
+}
+
+/// The holes of the pages in `commands`, each in its clips and its transforms: a hole only erases the layer
+/// it is drawn in, and the background of the window is under the layer of its content.
+pub(crate) fn holes(commands: &[DrawCommand]) -> Vec<DrawCommand> {
+    if !crate::web::uses_web() {
+        return Vec::new();
+    }
+    let (mut open, mut out) = (Vec::new(), Vec::new());
+    for (i, c) in commands.iter().enumerate() {
+        match c {
+            DrawCommand::PushClip { .. } | DrawCommand::PushTransform(_) => open.push(c.clone()),
+            DrawCommand::PopClip | DrawCommand::PopTransform => {
+                open.pop();
+            }
+            DrawCommand::FillShape { rect, .. } if i > 0 => {
+                let hole = hole(*rect);
+                if commands.get(i - 1..i + 2) == Some(&hole[..]) {
+                    out.extend(open.iter().cloned());
+                    out.extend(hole);
+                    out.extend(open.iter().rev().map(|c| match c {
+                        DrawCommand::PushClip { .. } => DrawCommand::PopClip,
+                        _ => DrawCommand::PopTransform,
+                    }));
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
 /// What the browser says, in the language of the view being evaluated.
 fn word(english: &str) -> String {
     crate::localization::translation(&format!("web.{english}")).unwrap_or_else(|| english.to_owned())
@@ -141,13 +187,7 @@ impl Primitive for WebViewPrim {
             cx.list().fill(Shape::Rectangle, rect, color);
             return;
         }
-        let list = cx.list();
-        list.push(DrawCommand::PushGroup {
-            blend: BlendMode::DestinationOut,
-            opacity: 1.0,
-        });
-        list.fill(Shape::Rectangle, rect, Paint::Solid(crate::Color::Black));
-        list.push(DrawCommand::PopGroup);
+        cx.list().commands.extend(hole(rect));
     }
 
     fn accessibility(
