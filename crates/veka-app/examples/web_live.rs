@@ -51,7 +51,7 @@ pub fn main() {
         ]
     });
     std::thread::spawn(move || { let r = std::panic::catch_unwind(|| script(ext)); println!("script {r:?}"); std::process::exit(r.is_err() as i32) });
-    App::new().app_id("veka-web-live").window(Window::new("Live").size(Size::new(900.0, 640.0)).id("live"), view).run().unwrap();
+    App::new().app_id("veka-web-live").window_with(Window::new("Live").size(Size::new(900.0, 640.0)).id("live"), move || view.clone()).run().unwrap();
 }
 fn script(ext: Option<String>) {
     sleep(Duration::from_secs(3));
