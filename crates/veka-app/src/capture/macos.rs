@@ -439,7 +439,7 @@ unsafe fn set(inner: &Arc<Inner>, content: &NSObject) -> bool {
         let added: bool = msg_send![
             &*s,
             addStreamOutput: &*output,
-            r#type: 0isize,
+            type: 0isize,
             sampleHandlerQueue: queue,
             error: &mut error
         ];
@@ -533,3 +533,55 @@ impl Drop for Capture {
 
 /// The filter of the stream leaves the windows out, and only of this capture.
 pub(super) fn leave_out(_: RawWindowHandle, _: bool) {}
+
+#[cfg(test)]
+mod tests {
+    use objc2::sel;
+
+    use super::*;
+
+    /// The messages sent to ScreenCaptureKit exist: without the permission to record, as in the tests, none is
+    /// sent, and a wrong name would show only in an app that has it.
+    #[test]
+    fn screen_capture_kit_knows_the_messages() {
+        if !load() {
+            eprintln!("no ScreenCaptureKit on this macOS: not tested");
+            return;
+        }
+        let knows = |name: &CStr, selectors: &[objc2::runtime::Sel]| {
+            let c = class(name).unwrap();
+            for &s in selectors {
+                assert!(c.instance_method(s).is_some(), "{name:?} has no {s}");
+            }
+        };
+        knows(c"SCShareableContent", &[sel!(displays), sel!(windows)]);
+        knows(c"SCDisplay", &[sel!(displayID)]);
+        knows(c"SCWindow", &[sel!(windowID)]);
+        knows(c"SCContentFilter", &[sel!(initWithDisplay:excludingWindows:)]);
+        knows(
+            c"SCStreamConfiguration",
+            &[
+                sel!(setWidth:),
+                sel!(setHeight:),
+                sel!(setPixelFormat:),
+                sel!(setShowsCursor:),
+                sel!(setQueueDepth:),
+                sel!(setColorSpaceName:),
+                sel!(setMinimumFrameInterval:),
+            ],
+        );
+        knows(
+            c"SCStream",
+            &[
+                sel!(initWithFilter:configuration:delegate:),
+                sel!(addStreamOutput:type:sampleHandlerQueue:error:),
+                sel!(startCaptureWithCompletionHandler:),
+                sel!(stopCaptureWithCompletionHandler:),
+                sel!(updateContentFilter:completionHandler:),
+            ],
+        );
+        let content = class(c"SCShareableContent").unwrap();
+        let ask = sel!(getShareableContentExcludingDesktopWindows:onScreenWindowsOnly:completionHandler:);
+        assert!(content.class_method(ask).is_some());
+    }
+}
