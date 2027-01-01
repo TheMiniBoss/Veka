@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.127.8: Materials bend what is behind the window
+## 0.127.9: Materials bend what is behind the window
 ### Added
 - `.behind_window(&image, frame)` gives a transparent window the picture of what is behind it, such as the desktop: glass,
   Abstract Waves and the blurred materials bend it. It stays in place when the window moves, follows a live image, and
@@ -13,6 +13,13 @@ Le plus récent en premier.
   does. A canvas in a button blocked it.
 ### Known issues
 - The app gives the picture: Veka does not record the screen.
+
+## 0.127.8: Menus line up as on macOS
+### Changed
+- In every menu, shortcuts and submenu arrows line up at the trailing edge, whatever the length of the titles.
+- A menu `Picker` opens with its current choice exactly over the text of its button, as the pop-up buttons of macOS. Near
+  an edge of the window, the menu shifts to stay inside; a long one scrolls to keep the choice in place.
+- Veka Guidelines: where the current choice, the shortcuts and the arrows of a menu go.
 
 ## 0.127.7: Full screen on Windows, drops that move or link
 ### Added
