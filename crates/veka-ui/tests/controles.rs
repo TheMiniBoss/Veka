@@ -242,12 +242,12 @@ fn picker_en_menu_s_ouvre_au_dessus_et_se_ferme() {
     assert_eq!(glyph_runs(&s), 3, "Taille, Moyen et le bouton");
     click(&mut s, bouton);
     let menu = s.rects_of("Menu")[0];
-    // Abstract Waves: the menu grows out of its button, from where the button is.
+    // The menu opens over its button: the line of the current choice is where the button shows it.
+    let items = s.rects_of("MenuItem");
     assert!(
-        menu.width() > 0.0 && (menu.y() - picker.y()).abs() < 0.5,
+        menu.width() > 0.0 && (items[1].center().y - picker.center().y).abs() < 0.5,
         "{menu:?} sur {picker:?}"
     );
-    let items = s.rects_of("MenuItem");
     assert_eq!(items.len(), 3);
     // Le menu passe devant le bouton du dessous : un clic dessus choisit « Grand ».
     click(&mut s, items[2].center());

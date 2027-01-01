@@ -22,6 +22,13 @@ Le plus récent en premier.
 - A `Canvas` lets the click go to the button or the gesture that holds it, or to the view behind it, as a shape or a text
   does. A canvas in a button blocked it.
 
+## 0.127.8: Menus line up as on macOS
+### Changed
+- In every menu, shortcuts and submenu arrows line up at the trailing edge, whatever the length of the titles.
+- A menu `Picker` opens with its current choice exactly over the text of its button, as the pop-up buttons of macOS. Near
+  an edge of the window, the menu shifts to stay inside; a long one scrolls to keep the choice in place.
+- Veka Guidelines: where the current choice, the shortcuts and the arrows of a menu go.
+
 ## 0.127.7: Full screen on Windows, drops that move or link
 ### Added
 - On Windows, a window goes in full screen: over its whole screen, taskbar included, without a frame. It comes back where

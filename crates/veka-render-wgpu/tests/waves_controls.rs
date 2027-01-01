@@ -230,6 +230,14 @@ fn open_menu(s: &Surface) -> veka::foundation::Rect {
         .unwrap_or_default()
 }
 
+/// The first line of the open menu: the current choice of these tests.
+fn chosen_line(s: &Surface) -> veka::foundation::Rect {
+    s.rects_of("MenuItem")
+        .into_iter()
+        .find(|r| r.width() > 0.0)
+        .unwrap_or_default()
+}
+
 fn at(s: &mut Surface, frame: u64) -> DrawList {
     s.frame_at(veka::foundation::Instant::from_nanos(frame * 16_666_667))
         .clone()
@@ -258,8 +266,8 @@ fn the_menu_button_morphs_into_its_menu_and_back() {
     let menu = open_menu(&s);
     assert!(menu.width() > 0.0, "open at once: its rows take clicks");
     assert!(
-        (menu.y() - picker.y()).abs() < 0.5,
-        "over its button: {menu:?} {picker:?}"
+        (chosen_line(&s).center().y - picker.center().y).abs() < 0.5,
+        "its choice over its button: {menu:?} {picker:?}"
     );
     // A few frames in: one surface between the button and the menu, larger than the button.
     let early = at(&mut s, 5);
@@ -321,12 +329,15 @@ fn the_menu_button_morphs_into_its_menu_and_back() {
 }
 
 #[test]
-fn the_classic_menu_opens_under_its_button() {
+fn the_classic_menu_opens_with_its_choice_over_its_button() {
     let mut s = surface(ControlStyle::Classic, ColorScheme::Light);
     let picker = s.rects_of("Picker")[1];
     click_at(&mut s, Point::new(picker.max_x() - 20.0, picker.center().y), 2);
-    let menu = open_menu(&s);
-    assert!(menu.y() >= picker.max_y(), "{menu:?} {picker:?}");
+    let line = chosen_line(&s);
+    assert!(
+        (line.center().y - picker.center().y).abs() < 0.5,
+        "{line:?} {picker:?}"
+    );
     assert!(matter_rects(s.draw_list()).is_empty());
 }
 

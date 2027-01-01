@@ -99,6 +99,12 @@ pub(crate) fn checkmark(on: bool) -> Element {
     Element::new(CheckmarkPrim { on }, Vec::new())
 }
 
+/// The room between a title and what sits at the trailing edge of its line (a shortcut, an arrow): at least
+/// 24 points, and all the room left in a wider menu.
+fn trailing_spacer() -> Element {
+    Element::new(crate::layout::Spacer { min_length: 24.0 }, Vec::new())
+}
+
 /// A line of a menu: its label on the leading side and, if any, a shortcut on the trailing side.
 fn line(label: Element, shortcut: Option<String>, check: Option<bool>) -> Element {
     let mut parts = Vec::with_capacity(4);
@@ -107,7 +113,7 @@ fn line(label: Element, shortcut: Option<String>, check: Option<bool>) -> Elemen
     }
     parts.push(label);
     if let Some(s) = shortcut {
-        parts.push(Spacer().frame_width(24));
+        parts.push(trailing_spacer());
         parts.push(crate::views::Text(s).foreground(Token::Gray));
     }
     if parts.len() == 1 {
@@ -203,6 +209,7 @@ pub(crate) fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
                 MenuItemPrim {
                     index: i,
                     inert: disabled,
+                    fill: shortcut.is_some(),
                     action: action.clone().filter(|_| !disabled),
                 },
                 vec![line(label, shortcut.as_ref().map(shortcut_text), check)],
@@ -283,6 +290,7 @@ pub(crate) fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
                 MenuItemPrim {
                     index: i,
                     inert: true,
+                    fill: false,
                     action: None,
                 },
                 vec![item],
@@ -308,7 +316,7 @@ fn submenu(index: usize, title: String, items: Vec<Element>, disabled: bool) -> 
         Some(6.0),
         vec![
             crate::views::Text(title),
-            Spacer().frame_width(24),
+            trailing_spacer(),
             crate::views::Text("›").foreground(Token::Gray),
         ],
     );
