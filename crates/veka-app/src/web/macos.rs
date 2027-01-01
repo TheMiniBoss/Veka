@@ -585,7 +585,7 @@ unsafe fn context(extension: &WKWebExtension, id: &str) -> Retained<WKWebExtensi
 }
 
 fn said(key: &str) -> String {
-    veka_ui::translation(key).unwrap_or_else(|| key.to_owned())
+    veka_ui::translation(&format!("web.{key}")).unwrap_or_else(|| key.to_owned())
 }
 
 fn run(page: &WebPage, web: &WKWebView, command: WebCommand, failed: bool) {

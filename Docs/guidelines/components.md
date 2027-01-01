@@ -80,6 +80,17 @@ A window that is where work starts, such as Veka, the hub, can give learning mat
 reading is what the person came to do. Veka shows the documentation on its **Learn** page, and opens a project's
 wiki from that project's menu.
 
+### VG-WEB-01 (should) Show a web page only for what lives on the web.
+
+Build the app's own screens with Veka. Use `WebView` for content that only exists as a page, such as a sign-in or an
+online document, and `WebBrowser` when people choose where to go: its bar shows the address, which tells them whom
+they trust. Sheets, menus and panels pass over a page, but no material bends it: give them the blurred
+material or a plain background there, not glass.
+
+Say where a session is kept. Offer a command that clears the cookies (`clear_data`) in an app where people sign in, and
+open a page that must leave no trace with `WebProfile::private()`. Never add an extension without asking: people choose
+theirs with the button of the bar.
+
 For containers, see [navigation](navigation-and-panels.md), [presentations](presentations.md) and [forms](forms-and-feedback.md).
 
 ### VG-FIGMA-01 (should) Mock up Veka screens in Figma with the Veka kit.

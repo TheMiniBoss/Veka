@@ -2142,6 +2142,50 @@ pub type VekaVkEventFn = Option<
         user: *mut c_void,
     ),
 >;
+#[doc = " A web page: what it shows, where it goes. Opaque; freed with `veka_web_page_free`. The views that show it"]
+#[doc = " keep it."]
+pub struct VekaWebPage {
+    _private: [u8; 0],
+}
+#[doc = " What `veka_web_page_text` gives."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaWebText {
+    #[doc = " The address shown."]
+    Url = 0,
+    Title = 1,
+    #[doc = " Why the last page did not open; `\"\"` if it did."]
+    Error = 2,
+}
+#[doc = " What `veka_web_page_go` does."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaWebAction {
+    Reload = 0,
+    Stop = 1,
+    Back = 2,
+    Forward = 3,
+}
+#[doc = " An extension of a profile. The texts are valid during the call."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaWebExtension {
+    #[doc = " For `veka_web_extension_enable` and `veka_web_extension_remove`."]
+    pub id: *const c_char,
+    pub name: *const c_char,
+    pub version: *const c_char,
+    #[doc = " Why the engine refused it; NULL if it did not."]
+    pub error: *const c_char,
+    pub enabled: bool,
+}
+#[doc = " Gets the value of a script in JSON, or NULL and why it failed. The texts are valid during the call."]
+pub type VekaWebScriptFn =
+    Option<unsafe extern "C" fn(json: *const c_char, error: *const c_char, user: *mut c_void)>;
+#[doc = " Gets one extension."]
+pub type VekaWebExtensionFn =
+    Option<unsafe extern "C" fn(extension: *const VekaWebExtension, user: *mut c_void)>;
+#[doc = " Whether a page may go to `url` (valid during the call)."]
+pub type VekaWebNavigateFn = Option<unsafe extern "C" fn(url: *const c_char, user: *mut c_void) -> bool>;
 #[doc = r" Every function of `veka.h` (`veka_vstack` is `vstack`). The table only grows: a function is"]
 #[doc = r" there when `size` covers its field ([`VekaApi::has`])."]
 #[repr(C)]
@@ -4951,4 +4995,56 @@ pub struct VekaApi {
         element: *mut VekaElement,
         transition: VekaMaterialTransition,
     ) -> *mut VekaElement,
+    #[doc = " An empty web page. `profile` names where its cookies and its extensions are kept from one launch to the"]
+    #[doc = " next (NULL: the app's own profile); two profiles share nothing. NULL on error."]
+    pub web_page_new: unsafe extern "C" fn(profile: *const c_char) -> *mut VekaWebPage,
+    #[doc = " An empty web page that forgets everything once closed, without extensions."]
+    pub web_page_new_private: unsafe extern "C" fn() -> *mut VekaWebPage,
+    #[doc = " Frees a page. It closes once no view shows it. NULL is accepted."]
+    pub web_page_free: unsafe extern "C" fn(page: *mut VekaWebPage),
+    #[doc = " Opens an address. Without a scheme, it gets `https://`."]
+    pub web_page_load: unsafe extern "C" fn(page: *mut VekaWebPage, url: *const c_char),
+    #[doc = " Shows a page written by the app."]
+    pub web_page_load_html: unsafe extern "C" fn(page: *mut VekaWebPage, html: *const c_char),
+    #[doc = " Reloads, stops, goes back or forward."]
+    pub web_page_go: unsafe extern "C" fn(page: *mut VekaWebPage, action: VekaWebAction),
+    #[doc = " A text of the page (UTF-8), valid until the next call. A view that reads it is drawn again when it changes."]
+    pub web_page_text: unsafe extern "C" fn(page: *const VekaWebPage, text: VekaWebText) -> *const c_char,
+    #[doc = " Whether the page is loading. A view that reads it is drawn again when it changes."]
+    pub web_page_is_loading: unsafe extern "C" fn(page: *const VekaWebPage) -> bool,
+    #[doc = " Whether there is a page before this one (`forward`: after it)."]
+    pub web_page_can_go: unsafe extern "C" fn(page: *const VekaWebPage, forward: bool) -> bool,
+    #[doc = " Runs a script in the page; `done` (or NULL) gets its value, later, on the main thread."]
+    pub web_page_call_javascript: unsafe extern "C" fn(
+        page: *mut VekaWebPage,
+        script: *const c_char,
+        done: VekaWebScriptFn,
+        user: *mut c_void,
+    ),
+    #[doc = " Asks `allow` before the page goes to another address: `false` stops it. NULL allows them all."]
+    pub web_page_on_navigate:
+        unsafe extern "C" fn(page: *mut VekaWebPage, allow: VekaWebNavigateFn, user: *mut c_void),
+    #[doc = " Shows a web page. It takes the space it is given. A page shows in one view at a time. The page stays the"]
+    #[doc = " app's."]
+    pub web_view: unsafe extern "C" fn(page: *const VekaWebPage) -> *mut VekaElement,
+    #[doc = " Shows a web page under a bar: Back, Forward, Reload, the address, and the extensions of its profile"]
+    #[doc = " (`extensions`: shows their button). `search` is where the words typed in the bar are searched, an address"]
+    #[doc = " with `%s` in their place (NULL: the one of Veka)."]
+    pub web_browser: unsafe extern "C" fn(
+        page: *const VekaWebPage,
+        search: *const c_char,
+        extensions: bool,
+    ) -> *mut VekaElement,
+    #[doc = " Installs a browser extension in a profile (NULL: the app's own): a folder, its `manifest.json`, a `.zip`, a"]
+    #[doc = " `.crx` or a `.xpi`. Veka copies it, in the background."]
+    pub web_extension_add: unsafe extern "C" fn(profile: *const c_char, path: *const c_char),
+    #[doc = " Turns an extension on or off."]
+    pub web_extension_enable: unsafe extern "C" fn(profile: *const c_char, id: *const c_char, enabled: bool),
+    #[doc = " Removes an extension, and Veka's copy of it."]
+    pub web_extension_remove: unsafe extern "C" fn(profile: *const c_char, id: *const c_char),
+    #[doc = " Calls `each` with every extension of a profile, now. A view that calls it is drawn again when they change."]
+    pub web_extensions:
+        unsafe extern "C" fn(profile: *const c_char, each: VekaWebExtensionFn, user: *mut c_void),
+    #[doc = " Forgets the cookies, the storage and the cache of a profile (NULL: the app's own). Its extensions stay."]
+    pub web_clear_data: unsafe extern "C" fn(profile: *const c_char),
 }

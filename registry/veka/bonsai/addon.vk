@@ -1,8 +1,8 @@
 {
     id: "veka/bonsai",
     name: "Bonsai",
-    version: "1.0.1",
-    veka: "^0.127",
+    version: "1.0.2",
+    veka: "^0.128",
     description: "A progress shown as a tree: it grows with the value and blossoms at 100 %.",
     author: "Veka",
     license: "MIT",

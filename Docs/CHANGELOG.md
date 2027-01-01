@@ -2,6 +2,23 @@
 
 Le plus récent en premier.
 
+## 0.128.0: Web pages and a browser
+### Added
+- `WebView(&page)` shows a web page, and `WebBrowser(&page)` adds Back, Forward, Reload, an address bar that also searches,
+  and the browser extensions. The system draws the pages: WebView2 on Windows, WebKit on macOS. Menus, sheets and panels
+  pass over them. In `.vk`: `WebView(url:)` and `WebBrowser(url:)`. In C: `veka_web_view`, `veka_web_browser`.
+- `WebProfile`: cookies and sessions are kept from one launch to the next, in as many separate profiles as needed.
+  `WebProfile::private()` keeps nothing, and `clear_data` forgets everything.
+- Browser extensions, such as the ad blocker uBlock Origin Lite: added from a folder, a zip or a crx, turned on or off,
+  removed. None is included.
+- Site: the Web pages guide. Veka Guidelines: VG-WEB-01, show a web page only for what lives on the web.
+### Changed
+- On Windows, the side buttons of a mouse reach the app.
+### Known issues
+- On macOS, web pages have not been tried on a real Mac yet. Extensions need macOS 15.4, and downloads are not handled.
+- On Windows, pages need Direct3D 12, and nothing can be dropped on them.
+- Glass and Abstract Waves do not bend a page, and pages do not show in a game engine.
+
 ## 0.127.11: Every material in C
 ### Added
 - In C and in plugins, `veka_material_new` gives every style of material: Abstract Waves, the panel, and the blurred

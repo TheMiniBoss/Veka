@@ -29,9 +29,9 @@ mod system;
 mod system;
 
 /// A window that shows, for the engine.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) struct Window<'a> {
     pub id: WindowId,
-    #[cfg_attr(not(windows), allow(dead_code))]
     pub scale: f32,
     pub pages: &'a [WebPlace],
 }
