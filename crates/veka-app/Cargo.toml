@@ -30,14 +30,15 @@ wgpu.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 veka-platform-windows.workspace = true
+windows-core.workspace = true
 # The system's fonts (DirectWrite), for the characters Veka's font lacks.
 parley = { workspace = true, features = ["system"] }
-# The capture of the screen (src/capture).
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Security", "Win32_UI_WindowsAndMessaging"] }
+# The capture of the screen (src/capture), and the videos (src/video).
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D10", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Media_MediaFoundation", "Win32_Security", "Win32_System_Com", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 veka-platform-macos.workspace = true
-# The capture of the screen (src/capture).
+# The capture of the screen (src/capture), and the videos (src/video).
 objc2.workspace = true
 block2.workspace = true
 objc2-foundation.workspace = true
@@ -55,6 +56,11 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Di
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 khronos-egl = { version = "6", features = ["dynamic"] }
 glow = "0.17"
+
+# On the main thread, with its run loop: the system's players need it.
+[[test]]
+name = "video"
+harness = false
 
 [lints]
 workspace = true

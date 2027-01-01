@@ -70,6 +70,7 @@ mod text;
 mod text_field;
 mod tip;
 mod unavailable;
+mod video;
 mod waves_controls;
 pub(crate) mod zoom;
 pub(crate) use waves_controls::tooltip as waves_tooltip;
@@ -258,6 +259,7 @@ pub use text_field::{
 };
 pub use tip::{Tip, TipAction, TipFrequency, TipInvalidationReason, TipStatus, TipView, Tips};
 pub use unavailable::{ContentUnavailableView, INSPECTOR_WIDTH};
+pub use video::{VideoOptions, VideoPlayer, VideoPrim, VideoView, VideoViewWith, video_from_options};
 pub use zoom::TransitionSourcePrim;
 
 use veka_graphics::{CornerRadii, Shape};

@@ -2038,6 +2038,7 @@ dependencies = [
  "veka-ui",
  "wgpu",
  "windows",
+ "windows-core",
 ]
 
 [[package]]

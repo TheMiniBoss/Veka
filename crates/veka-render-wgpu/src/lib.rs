@@ -18,6 +18,7 @@ mod offscreen;
 mod painter;
 mod ramps;
 mod shader;
+pub mod video;
 mod window;
 
 #[cfg(all(not(target_vendor = "apple"), not(target_arch = "wasm32")))]
