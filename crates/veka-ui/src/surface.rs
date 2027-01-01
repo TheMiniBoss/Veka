@@ -117,11 +117,27 @@ impl Primitive for Root {
         let start = cx.list().commands.len();
         cx.paint_children();
         let list = cx.list();
-        let blends = list.commands[start..].iter().any(|c| {
-            matches!(c, DrawCommand::PushGroup { blend, .. } if *blend != veka_graphics::BlendMode::Normal)
-        });
+        // The hole of a web page erases the background too; a blend in a group stays in it.
+        let holes = crate::views::web_holes(&list.commands[start..]);
+        let (mut depth, mut blending) = (0, 0);
+        for c in &list.commands[start..] {
+            match c {
+                DrawCommand::PushGroup { blend, .. } => {
+                    blending += usize::from(depth == 0 && *blend != veka_graphics::BlendMode::Normal);
+                    depth += 1;
+                }
+                DrawCommand::PushShader { .. } => depth += 1,
+                DrawCommand::PopGroup => depth -= 1,
+                _ => {}
+            }
+        }
+        let blends = blending
+            > holes
+                .iter()
+                .filter(|c| matches!(c, DrawCommand::PopGroup))
+                .count();
         if blends {
-            let mut under = crate::views::web_holes(&list.commands[start..]);
+            let mut under = holes;
             under.push(DrawCommand::PushGroup {
                 blend: veka_graphics::BlendMode::Normal,
                 opacity: 1.0,
@@ -834,6 +850,14 @@ impl Surface {
             self.paint_help();
             if let (None, Some((image, frame))) = (&self.list.behind, &self.screen_behind) {
                 self.list.behind = Some(crate::window::behind(image, *frame, self.list.origin));
+            }
+            // The page is not in the picture: a menu over it is solid, as over a plain window.
+            if self.list.behind.is_none() && !crate::views::web_holes(&self.list.commands).is_empty() {
+                let color = self.env.color(&veka_colora::Token::WindowBackground.into());
+                self.list.behind = Some(veka_graphics::Behind {
+                    image: crate::views::web_backing(color),
+                    rect: Rect::from_origin_size(Point::ZERO, self.size),
+                });
             }
             crate::drift::drop_hidden(&mut self.list, self.size);
             self.needs_paint = false;

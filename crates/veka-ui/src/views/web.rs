@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use veka_colora::Token;
 use veka_foundation::{Key, Modifiers, Rect, Size};
-use veka_graphics::{BlendMode, DrawCommand, Paint, Shape};
+use veka_graphics::{BlendMode, DrawCommand, Image, Paint, Shape};
 
 use crate::element::{Element, View, component};
 use crate::layout::{Alignment, Axis};
@@ -108,6 +108,21 @@ pub(crate) fn holes(commands: &[DrawCommand]) -> Vec<DrawCommand> {
         }
     }
     out
+}
+
+/// One opaque pixel of `color`, kept: what the materials over a page see of it.
+pub(crate) fn backing(color: veka_foundation::Color) -> Image {
+    thread_local!(static LAST: RefCell<Option<([u8; 4], Image)>> = const { RefCell::new(None) });
+    let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    let pixel = [byte(color.r), byte(color.g), byte(color.b), 255];
+    LAST.with_borrow_mut(|last| match last {
+        Some((p, image)) if *p == pixel => image.clone(),
+        _ => {
+            let image = Image::from_rgba(1, 1, pixel.to_vec()).expect("one pixel");
+            *last = Some((pixel, image.clone()));
+            image
+        }
+    })
 }
 
 /// What the browser says, in the language of the view being evaluated.

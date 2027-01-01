@@ -18,7 +18,8 @@
 ## The page is under Veka
 
 A page is a layer of the system under Veka's surface. `WebView` erases its rectangle from the surface, and the page
-shows through. What Veka draws later (a menu, a sheet) covers it.
+shows through, and the background of the window under it. What Veka draws later (a menu, a sheet) covers it: its
+materials take the background of the window as what is behind (`DrawList::behind`), so they are solid.
 
 - **Windows**: a DirectComposition tree holds the visuals of the pages, with Veka's visual in front. The
   renderer of the window moves to that visual when its first page shows. WebView2 is hosted by composition, so Veka

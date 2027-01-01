@@ -259,8 +259,8 @@ pub use text_field::{
 };
 pub use tip::{Tip, TipAction, TipFrequency, TipInvalidationReason, TipStatus, TipView, Tips};
 pub use unavailable::{ContentUnavailableView, INSPECTOR_WIDTH};
-pub(crate) use web::holes as web_holes;
 pub use web::{DEFAULT_SEARCH, WebBrowser, WebBrowserAt, WebBrowserView, WebView, WebViewAt, WebViewPrim};
+pub(crate) use web::{backing as web_backing, holes as web_holes};
 pub use zoom::TransitionSourcePrim;
 
 use veka_graphics::{CornerRadii, Shape};
