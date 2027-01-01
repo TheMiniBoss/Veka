@@ -12,12 +12,7 @@ jobs:
         with: { repository: uBlockOrigin/uBOL-home, ref: 4d1cabc19f282af6a9f5eb316db6122bbb73cbe6, path: ubol }
       - uses: Swatinem/rust-cache@v2
       - run: cargo build -p veka-app --example web_live
-      - if: always()
-        run: |
-          for a in none WEB_MAG WEB_TOP; do
-            mkdir q$a; (cd q$a; env QUICK=1 $a=1 timeout 90 ../target/debug/examples/web_live.exe > log.txt 2>&1 || true)
-            taskkill //F //IM msedgewebview2.exe || true; sleep 2
-          done
+      - run: mkdir a; cd a; ../target/debug/examples/web_live.exe "$(cygpath -w "$GITHUB_WORKSPACE/ubol/chromium")" 2>&1 | tee log.txt
       - if: always()
         run: |
           mkdir /tmp/out; for d in a b qnone qWEB_MAG qWEB_TOP; do mkdir /tmp/out/$d; cp $d/*.png $d/*.json $d/log.txt /tmp/out/$d/ || true; done
