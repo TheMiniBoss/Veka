@@ -5,7 +5,7 @@
 #[repr(C)]
 pub struct VekaApiTable {
     pub size: usize,
-    pub functions: [*const (); 661usize],
+    pub functions: [*const (); 679usize],
 }
 unsafe impl Sync for VekaApiTable {}
 #[doc = r" The table given to plugins."]
@@ -673,5 +673,23 @@ pub static VEKA_API: VekaApiTable = VekaApiTable {
         crate::material::veka_material_union as *const (),
         crate::material::veka_material_id as *const (),
         crate::material::veka_material_transition as *const (),
+        crate::web::veka_web_page_new as *const (),
+        crate::web::veka_web_page_new_private as *const (),
+        crate::web::veka_web_page_free as *const (),
+        crate::web::veka_web_page_load as *const (),
+        crate::web::veka_web_page_load_html as *const (),
+        crate::web::veka_web_page_go as *const (),
+        crate::web::veka_web_page_text as *const (),
+        crate::web::veka_web_page_is_loading as *const (),
+        crate::web::veka_web_page_can_go as *const (),
+        crate::web::veka_web_page_call_javascript as *const (),
+        crate::web::veka_web_page_on_navigate as *const (),
+        crate::web::veka_web_view as *const (),
+        crate::web::veka_web_browser as *const (),
+        crate::web::veka_web_extension_add as *const (),
+        crate::web::veka_web_extension_enable as *const (),
+        crate::web::veka_web_extension_remove as *const (),
+        crate::web::veka_web_extensions as *const (),
+        crate::web::veka_web_clear_data as *const (),
     ],
 };

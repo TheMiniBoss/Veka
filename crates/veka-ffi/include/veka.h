@@ -1021,6 +1021,23 @@ typedef enum VekaDataKind {
   VEKA_DATA_KIND_OTHER,
 } VekaDataKind;
 
+// What `veka_web_page_go` does.
+typedef enum VekaWebAction {
+  VEKA_WEB_ACTION_RELOAD = 0,
+  VEKA_WEB_ACTION_STOP = 1,
+  VEKA_WEB_ACTION_BACK = 2,
+  VEKA_WEB_ACTION_FORWARD = 3,
+} VekaWebAction;
+
+// What `veka_web_page_text` gives.
+typedef enum VekaWebText {
+  // The address shown.
+  VEKA_WEB_TEXT_URL = 0,
+  VEKA_WEB_TEXT_TITLE = 1,
+  // Why the last page did not open; `""` if it did.
+  VEKA_WEB_TEXT_ERROR = 2,
+} VekaWebText;
+
 // Une application. Opaque.
 typedef struct VekaApp VekaApp;
 
@@ -1090,6 +1107,10 @@ typedef struct VekaTransition VekaTransition;
 
 // Un fichier `.vk` chargé. Opaque ; à libérer avec `veka_vk_free`.
 typedef struct VekaVk VekaVk;
+
+// A web page: what it shows, where it goes. Opaque; freed with `veka_web_page_free`. The views that show it
+// keep it.
+typedef struct VekaWebPage VekaWebPage;
 
 // Fonction appelée par une action (clic sur un bouton, toucher…).
 typedef void (*VekaActionFn)(struct VekaContext *cx, void *user);
@@ -2053,6 +2074,26 @@ typedef void (*VekaVkEventFn)(const char *view,
                               const char *event,
                               const struct VekaData *value,
                               void *user);
+
+// Gets the value of a script in JSON, or NULL and why it failed. The texts are valid during the call.
+typedef void (*VekaWebScriptFn)(const char *json, const char *error, void *user);
+
+// Whether a page may go to `url` (valid during the call).
+typedef bool (*VekaWebNavigateFn)(const char *url, void *user);
+
+// An extension of a profile. The texts are valid during the call.
+typedef struct VekaWebExtension {
+  // For `veka_web_extension_enable` and `veka_web_extension_remove`.
+  const char *id;
+  const char *name;
+  const char *version;
+  // Why the engine refused it; NULL if it did not.
+  const char *error;
+  bool enabled;
+} VekaWebExtension;
+
+// Gets one extension.
+typedef void (*VekaWebExtensionFn)(const struct VekaWebExtension *extension, void *user);
 
 #define VEKA_UNIT_TOP_LEADING (VekaUnitPoint){ .x = 0.0, .y = 0.0 }
 
@@ -5237,6 +5278,74 @@ const struct VekaData *veka_data_at(const struct VekaData *d, size_t i);
 
 // Le champ `key` d'un enregistrement, emprunté (valable tant que `d` l'est) ; NULL s'il manque.
 const struct VekaData *veka_data_get(const struct VekaData *d, const char *key);
+
+// An empty web page. `profile` names where its cookies and its extensions are kept from one launch to the
+// next (NULL: the app's own profile); two profiles share nothing. NULL on error.
+struct VekaWebPage *veka_web_page_new(const char *profile);
+
+// An empty web page that forgets everything once closed, without extensions.
+struct VekaWebPage *veka_web_page_new_private(void);
+
+// Frees a page. It closes once no view shows it. NULL is accepted.
+void veka_web_page_free(struct VekaWebPage *page);
+
+// Opens an address. Without a scheme, it gets `https://`.
+void veka_web_page_load(struct VekaWebPage *page, const char *url);
+
+// Shows a page written by the app.
+void veka_web_page_load_html(struct VekaWebPage *page, const char *html);
+
+// Reloads, stops, goes back or forward.
+void veka_web_page_go(struct VekaWebPage *page, enum VekaWebAction action);
+
+// A text of the page (UTF-8), valid until the next call. A view that reads it is drawn again when it changes.
+const char *veka_web_page_text(const struct VekaWebPage *page,
+                               enum VekaWebText text);
+
+// Whether the page is loading. A view that reads it is drawn again when it changes.
+bool veka_web_page_is_loading(const struct VekaWebPage *page);
+
+// Whether there is a page before this one (`forward`: after it).
+bool veka_web_page_can_go(const struct VekaWebPage *page, bool forward);
+
+// Runs a script in the page; `done` (or NULL) gets its value, later, on the main thread.
+void veka_web_page_call_javascript(struct VekaWebPage *page,
+                                   const char *script,
+                                   VekaWebScriptFn done,
+                                   void *user);
+
+// Asks `allow` before the page goes to another address: `false` stops it. NULL allows them all.
+void veka_web_page_on_navigate(struct VekaWebPage *page, VekaWebNavigateFn allow, void *user);
+
+// Shows a web page. It takes the space it is given. A page shows in one view at a time. The page stays the
+// app's.
+struct VekaElement *veka_web_view(const struct VekaWebPage *page);
+
+// Shows a web page under a bar: Back, Forward, Reload, the address, and the extensions of its profile
+// (`extensions`: shows their button). `search` is where the words typed in the bar are searched, an address
+// with `%s` in their place (NULL: the one of Veka).
+struct VekaElement *veka_web_browser(const struct VekaWebPage *page,
+                                     const char *search,
+                                     bool extensions);
+
+// Installs a browser extension in a profile (NULL: the app's own): a folder, its `manifest.json`, a `.zip`, a
+// `.crx` or a `.xpi`. Veka copies it, in the background.
+void veka_web_extension_add(const char *profile,
+                            const char *path);
+
+// Turns an extension on or off.
+void veka_web_extension_enable(const char *profile, const char *id, bool enabled);
+
+// Removes an extension, and Veka's copy of it.
+void veka_web_extension_remove(const char *profile, const char *id);
+
+// Calls `each` with every extension of a profile, now. A view that calls it is drawn again when they change.
+void veka_web_extensions(const char *profile,
+                         VekaWebExtensionFn each,
+                         void *user);
+
+// Forgets the cookies, the storage and the cache of a profile (NULL: the app's own). Its extensions stay.
+void veka_web_clear_data(const char *profile);
 
 #ifdef __cplusplus
 }  // extern "C"
