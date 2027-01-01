@@ -635,3 +635,11 @@ veka_image_live
 veka_live_image_show
 veka_live_image_free
 veka_run_on_main_thread
+veka_drag_operations
+veka_on_drag_ended
+veka_drop_operations
+veka_drop_operation_with
+veka_drop_operation
+veka_host_external_drag_operation
+veka_host_drag_operations
+veka_host_drag_ended

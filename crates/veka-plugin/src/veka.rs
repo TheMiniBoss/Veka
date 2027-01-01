@@ -552,6 +552,35 @@ pub type VekaMoveFn = Option<
 pub type VekaDropAcceptsFn = Option<
     unsafe extern "C" fn(items: *const VekaDragItem, count: usize, x: f32, y: f32, user: *mut c_void) -> bool,
 >;
+#[doc = " What a drop does. Add them for a set (`VEKA_DROP_OPERATION_COPY | VEKA_DROP_OPERATION_MOVE`)."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaDropOperation {
+    #[doc = " Nothing: cancelled, refused, or no key held."]
+    None = 0,
+    #[doc = " The item stays where it was."]
+    Copy = 1,
+    #[doc = " The item leaves where it was."]
+    Move = 2,
+    #[doc = " A reference to the item (a shortcut, an alias)."]
+    Link = 4,
+}
+#[doc = " A drag of a view is over: what the drop did, or `VEKA_DROP_OPERATION_NONE`."]
+pub type VekaDragEndedFn =
+    Option<unsafe extern "C" fn(cx: *mut VekaContext, operation: VekaDropOperation, user: *mut c_void)>;
+#[doc = " What a drop does with the `count` items (valid during the call) at (`x`, `y`) in the view: one of `allowed`"]
+#[doc = " (a set), or `VEKA_DROP_OPERATION_NONE` to refuse the drag there. `requested` is what the keys held ask for."]
+pub type VekaDropOperationFn = Option<
+    unsafe extern "C" fn(
+        items: *const VekaDragItem,
+        count: usize,
+        x: f32,
+        y: f32,
+        requested: VekaDropOperation,
+        allowed: u32,
+        user: *mut c_void,
+    ) -> VekaDropOperation,
+>;
 #[doc = " What a drag from another app did over the host's view (`veka_host_external_drag`)."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -4685,4 +4714,55 @@ pub struct VekaApi {
     #[doc = " Calls `f(user)` on the main thread, soon, from any thread: it may change what the views read, open a"]
     #[doc = " window… `user` must live until then. What is given before the app runs waits for it."]
     pub run_on_main_thread: unsafe extern "C" fn(f: VekaMainThreadFn, user: *mut c_void),
+    #[doc = " What a drop can do with the draggable views of `element`, here or in another app: a set of"]
+    #[doc = " `VekaDropOperation` (a copy without it). After a move, take the item away in `veka_on_drag_ended`. Put it"]
+    #[doc = " after `veka_draggable`."]
+    pub drag_operations: unsafe extern "C" fn(element: *mut VekaElement, operations: u32) -> *mut VekaElement,
+    #[doc = " `ended(cx, operation, user)` when a drag of a draggable view of `element` is over, in the window or in another"]
+    #[doc = " app. After a move, take the item away (a file is already moved: the app that receives it moves it). Put it"]
+    #[doc = " after `veka_draggable`."]
+    pub on_drag_ended: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        ended: VekaDragEndedFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " What a drop does on the drop destinations of `element`: the operation asked with the keys held if it is one of"]
+    #[doc = " the `count` `operations` and the source allows it, or the first of them that the source allows (a copy"]
+    #[doc = " without it). `veka_drop_operation` tells it to the function of the destination. Put it after"]
+    #[doc = " `veka_drop_destination`."]
+    pub drop_operations: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        operations: *const VekaDropOperation,
+        count: usize,
+    ) -> *mut VekaElement,
+    #[doc = " As `veka_drop_operations`, chosen for each drag by `choose` (a file manager moves on the same disk and copies to"]
+    #[doc = " another one). Put it after `veka_drop_destination`."]
+    pub drop_operation_with: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        choose: VekaDropOperationFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " What the drop does: ask it in the function of `veka_drop_destination`, `veka_drop_hint` or"]
+    #[doc = " `veka_on_drop_move`."]
+    pub drop_operation: unsafe extern "C" fn() -> VekaDropOperation,
+    #[doc = " As `veka_host_external_drag`, with what the source lets a drop do (`allowed`: `VEKA_DROP_OPERATION_COPY`,"]
+    #[doc = " `_MOVE` and `_LINK` added) and what the keys held ask for (`requested`, `VEKA_DROP_OPERATION_NONE`: nothing in"]
+    #[doc = " particular). Returns what a drop does there (a `VekaDropOperation`: show its cursor), 0 if no view takes it,"]
+    #[doc = " -1 on error."]
+    pub host_external_drag_operation: unsafe extern "C" fn(
+        host: *mut VekaHost,
+        phase: VekaExternalDragPhase,
+        x: f32,
+        y: f32,
+        items: *const VekaDragItem,
+        count: usize,
+        allowed: u32,
+        requested: VekaDropOperation,
+    ) -> i32,
+    #[doc = " Host mode: what a drop can do with the drag that `veka_host_take_drag` gave (`VEKA_DROP_OPERATION_COPY`,"]
+    #[doc = " `_MOVE` and `_LINK` added). Tell what became of it with `veka_host_drag_ended`."]
+    pub host_drag_operations: unsafe extern "C" fn(host: *mut VekaHost) -> u32,
+    #[doc = " Host mode: the drag that `veka_host_take_drag` gave is over. `operation` is what the drop did"]
+    #[doc = " (`VEKA_DROP_OPERATION_NONE`: cancelled or refused), told to `veka_on_drag_ended`."]
+    pub host_drag_ended: unsafe extern "C" fn(host: *mut VekaHost, operation: VekaDropOperation),
 }

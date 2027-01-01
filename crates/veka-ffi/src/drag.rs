@@ -8,6 +8,7 @@
 use std::ffi::{CString, c_char, c_void};
 
 use veka_ui::views::{DragItem, Payload, TEXT_KIND};
+use veka_ui::{DropOffer, DropOperation, DropOperations};
 
 use crate::{VekaContext, VekaElement, boxed, context, guard, string, take};
 
@@ -229,6 +230,164 @@ pub unsafe extern "C" fn veka_help_view(
     })
 }
 
+/// What a drop does. Add them for a set (`VEKA_DROP_OPERATION_COPY | VEKA_DROP_OPERATION_MOVE`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaDropOperation {
+    /// Nothing: cancelled, refused, or no key held.
+    None = 0,
+    /// The item stays where it was.
+    Copy = 1,
+    /// The item leaves where it was.
+    Move = 2,
+    /// A reference to the item (a shortcut, an alias).
+    Link = 4,
+}
+
+impl From<Option<DropOperation>> for VekaDropOperation {
+    fn from(o: Option<DropOperation>) -> Self {
+        match o {
+            None => VekaDropOperation::None,
+            Some(DropOperation::Copy) => VekaDropOperation::Copy,
+            Some(DropOperation::Move) => VekaDropOperation::Move,
+            Some(DropOperation::Link) => VekaDropOperation::Link,
+        }
+    }
+}
+
+fn operation(bits: u32) -> Option<DropOperation> {
+    DropOperations::from_bits(bits as u8).iter().next()
+}
+
+/// A drag of a view is over: what the drop did, or `VEKA_DROP_OPERATION_NONE`.
+pub type VekaDragEndedFn =
+    Option<unsafe extern "C" fn(cx: *mut VekaContext, operation: VekaDropOperation, user: *mut c_void)>;
+
+/// What a drop does with the `count` items (valid during the call) at (`x`, `y`) in the view: one of `allowed`
+/// (a set), or `VEKA_DROP_OPERATION_NONE` to refuse the drag there. `requested` is what the keys held ask for.
+pub type VekaDropOperationFn = Option<
+    unsafe extern "C" fn(
+        items: *const VekaDragItem,
+        count: usize,
+        x: f32,
+        y: f32,
+        requested: VekaDropOperation,
+        allowed: u32,
+        user: *mut c_void,
+    ) -> VekaDropOperation,
+>;
+
+/// What a drop can do with the draggable views of `element`, here or in another app: a set of
+/// `VekaDropOperation` (a copy without it). After a move, take the item away in `veka_on_drag_ended`. Put it
+/// after `veka_draggable`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_drag_operations(
+    element: *mut VekaElement,
+    operations: u32,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let e = unsafe { take(element) }?;
+        let ops: Vec<_> = DropOperations::from_bits(operations as u8).iter().collect();
+        Ok(boxed(e.drag_operations(&ops)))
+    })
+}
+
+/// `ended(cx, operation, user)` when a drag of a draggable view of `element` is over, in the window or in another
+/// app. After a move, take the item away (a file is already moved: the app that receives it moves it). Put it
+/// after `veka_draggable`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_on_drag_ended(
+    element: *mut VekaElement,
+    ended: VekaDragEndedFn,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let e = unsafe { take(element) }?;
+        let ended = ended.ok_or("veka_on_drag_ended: NULL function")?;
+        let user = user as usize;
+        Ok(boxed(e.on_drag_ended(move |o| {
+            // SAFETY: function and `user` given by the C, valid while the view exists.
+            unsafe { ended(context(), o.into(), user as *mut c_void) }
+        })))
+    })
+}
+
+/// What a drop does on the drop destinations of `element`: the operation asked with the keys held if it is one of
+/// the `count` `operations` and the source allows it, or the first of them that the source allows (a copy
+/// without it). `veka_drop_operation` tells it to the function of the destination. Put it after
+/// `veka_drop_destination`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_drop_operations(
+    element: *mut VekaElement,
+    operations: *const VekaDropOperation,
+    count: usize,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let e = unsafe { take(element) }?;
+        let ops: Vec<_> = (0..count)
+            // SAFETY: `count` values at `operations`, by the contract of the API.
+            .filter_map(|i| operation(unsafe { *operations.add(i) } as u32))
+            .collect();
+        Ok(boxed(e.drop_operations(&ops)))
+    })
+}
+
+/// As `veka_drop_operations`, chosen for each drag by `choose` (a file manager moves on the same disk and copies to
+/// another one). Put it after `veka_drop_destination`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_drop_operation_with(
+    element: *mut VekaElement,
+    choose: VekaDropOperationFn,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let e = unsafe { take(element) }?;
+        let choose = choose.ok_or("veka_drop_operation_with: NULL function")?;
+        let user = user as usize;
+        Ok(boxed(e.drop_operation(move |p| {
+            let kinds: Vec<CString> = p
+                .items
+                .iter()
+                .map(|i| CString::new(i.kind.as_bytes()).unwrap_or_default())
+                .collect();
+            let c: Vec<VekaDragItem> = p
+                .items
+                .iter()
+                .zip(&kinds)
+                .map(|(i, k)| VekaDragItem {
+                    kind: k.as_ptr(),
+                    data: i.data.as_ptr(),
+                    len: i.data.len(),
+                })
+                .collect();
+            // SAFETY: function and `user` given by the C, valid while the view exists.
+            let o = unsafe {
+                choose(
+                    c.as_ptr(),
+                    c.len(),
+                    p.location.x,
+                    p.location.y,
+                    p.offer.requested.into(),
+                    u32::from(p.offer.allowed.bits()),
+                    user as *mut c_void,
+                )
+            };
+            operation(o as u32)
+        })))
+    })
+}
+
+/// What the drop does: ask it in the function of `veka_drop_destination`, `veka_drop_hint` or
+/// `veka_on_drop_move`.
+#[unsafe(no_mangle)]
+pub extern "C" fn veka_drop_operation() -> VekaDropOperation {
+    Some(veka_ui::views::drop_operation()).into()
+}
+
 // --- Host mode ----------------------------------------------------------------------------------------
 
 /// What a drag from another app did over the host's view (`veka_host_external_drag`).
@@ -256,32 +415,93 @@ pub unsafe extern "C" fn veka_host_external_drag(
     count: usize,
 ) -> i32 {
     guard(-1, || {
-        let mut payload = Payload::default();
-        for i in 0..count {
-            // SAFETY: `count` items at `items`, by the contract of the API.
-            let item = unsafe { &*items.add(i) };
-            let kind = if item.kind.is_null() {
-                TEXT_KIND
-            } else {
-                // SAFETY: contract of the API.
-                unsafe { string(item.kind, "veka_host_external_drag : kind") }?
-            };
-            let data: &[u8] = if item.data.is_null() || item.len == 0 {
-                &[]
-            } else {
-                // SAFETY: `len` bytes at `data`.
-                unsafe { std::slice::from_raw_parts(item.data, item.len) }
-            };
-            payload.items.push(DragItem::new(kind, data));
-        }
-        let position = veka_foundation::Point::new(x, y);
-        let event = match phase {
-            VekaExternalDragPhase::Over => veka_ui::ExternalDrag::Over { position, payload },
-            VekaExternalDragPhase::Exited => veka_ui::ExternalDrag::Exited,
-            VekaExternalDragPhase::Dropped => veka_ui::ExternalDrag::Dropped { position, payload },
-        };
+        // SAFETY: contract of the API.
+        let event = unsafe { external_event(phase, x, y, items, count) }?;
         let host = crate::host::host_ref(host)?;
         Ok(i32::from(host.surface().external_drag(event)))
+    })
+}
+
+/// The `count` items at `items`, and what the drag did.
+unsafe fn external_event(
+    phase: VekaExternalDragPhase,
+    x: f32,
+    y: f32,
+    items: *const VekaDragItem,
+    count: usize,
+) -> Result<veka_ui::ExternalDrag, String> {
+    let mut payload = Payload::default();
+    for i in 0..count {
+        // SAFETY: `count` items at `items`, by the contract of the API.
+        let item = unsafe { &*items.add(i) };
+        let kind = if item.kind.is_null() {
+            TEXT_KIND
+        } else {
+            // SAFETY: contract of the API.
+            unsafe { string(item.kind, "veka_host_external_drag : kind") }?
+        };
+        let data: &[u8] = if item.data.is_null() || item.len == 0 {
+            &[]
+        } else {
+            // SAFETY: `len` bytes at `data`.
+            unsafe { std::slice::from_raw_parts(item.data, item.len) }
+        };
+        payload.items.push(DragItem::new(kind, data));
+    }
+    let position = veka_foundation::Point::new(x, y);
+    Ok(match phase {
+        VekaExternalDragPhase::Over => veka_ui::ExternalDrag::Over { position, payload },
+        VekaExternalDragPhase::Exited => veka_ui::ExternalDrag::Exited,
+        VekaExternalDragPhase::Dropped => veka_ui::ExternalDrag::Dropped { position, payload },
+    })
+}
+
+/// As `veka_host_external_drag`, with what the source lets a drop do (`allowed`: `VEKA_DROP_OPERATION_COPY`,
+/// `_MOVE` and `_LINK` added) and what the keys held ask for (`requested`, `VEKA_DROP_OPERATION_NONE`: nothing in
+/// particular). Returns what a drop does there (a `VekaDropOperation`: show its cursor), 0 if no view takes it,
+/// -1 on error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_host_external_drag_operation(
+    host: *mut crate::VekaHost,
+    phase: VekaExternalDragPhase,
+    x: f32,
+    y: f32,
+    items: *const VekaDragItem,
+    count: usize,
+    allowed: u32,
+    requested: VekaDropOperation,
+) -> i32 {
+    guard(-1, || {
+        // SAFETY: contract of the API.
+        let event = unsafe { external_event(phase, x, y, items, count) }?;
+        let offer = DropOffer {
+            allowed: DropOperations::from_bits(allowed as u8),
+            requested: operation(requested as u32),
+        };
+        let host = crate::host::host_ref(host)?;
+        Ok(VekaDropOperation::from(host.surface().external_drag_offer(event, offer)) as i32)
+    })
+}
+
+/// Host mode: what a drop can do with the drag that `veka_host_take_drag` gave (`VEKA_DROP_OPERATION_COPY`,
+/// `_MOVE` and `_LINK` added). Tell what became of it with `veka_host_drag_ended`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_host_drag_operations(host: *mut crate::VekaHost) -> u32 {
+    guard(0, || {
+        let host = crate::host::host_ref(host)?;
+        Ok(u32::from(host.surface().external_drag_operations().bits()))
+    })
+}
+
+/// Host mode: the drag that `veka_host_take_drag` gave is over. `operation` is what the drop did
+/// (`VEKA_DROP_OPERATION_NONE`: cancelled or refused), told to `veka_on_drag_ended`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_host_drag_ended(host: *mut crate::VekaHost, operation: VekaDropOperation) {
+    guard((), || {
+        let host = crate::host::host_ref(host)?;
+        host.surface()
+            .external_drag_ended(self::operation(operation as u32));
+        Ok(())
     })
 }
 

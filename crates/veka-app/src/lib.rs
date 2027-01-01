@@ -57,8 +57,8 @@ use veka_lang::Diagnostic;
 pub use veka_lang::{Program, Val};
 
 use veka_platform::{
-    DragData, Ime, MouseButton, Platform, PlatformApp, PlatformContext, PlatformError, PlatformEvent, Point,
-    Rect, WindowId,
+    DragData, DropOffer, Ime, MouseButton, Platform, PlatformApp, PlatformContext, PlatformError,
+    PlatformEvent, Point, Rect, WindowId,
 };
 use veka_render::{FrameInfo, RenderError};
 use veka_render_wgpu::SurfaceOptions;
@@ -2092,13 +2092,19 @@ impl Host {
     }
 
     /// A drag from another app over the window `id`.
-    fn external_drag(&mut self, ctx: &mut dyn PlatformContext, id: WindowId, event: ExternalDrag) {
+    fn external_drag(
+        &mut self,
+        ctx: &mut dyn PlatformContext,
+        id: WindowId,
+        event: ExternalDrag,
+        offer: DropOffer,
+    ) {
         let Some(w) = self.windows.get_mut(&id) else {
             return;
         };
         w.surface.set_now(ctx.now());
-        let taken = w.surface.external_drag(event);
-        ctx.set_drop_accepted(taken);
+        let operation = w.surface.external_drag_offer(event, offer);
+        ctx.set_drop_operation(operation);
         self.after_input(ctx, id);
     }
 
@@ -2110,7 +2116,10 @@ impl Host {
         };
         // A drag that left the window: the system carries it on to other apps.
         if let Some(out) = w.surface.take_external_drag() {
-            ctx.window(id).start_drag(drag_data(&out));
+            let operations = w.surface.external_drag_operations();
+            if !ctx.window(id).start_drag(drag_data(&out), operations) {
+                w.surface.external_drag_ended(None);
+            }
         }
         let actions = w.surface.take_window_actions();
         let force_close = w.surface.take_force_close();
@@ -2682,6 +2691,11 @@ impl Host {
             PlatformEvent::WindowStateChanged { window, info } => {
                 if let Some(w) = self.windows.get_mut(&window) {
                     w.surface.set_window_info(info_for_views(info, w.activates));
+                    // The keys go to another window: it does not learn that one is released.
+                    if !info.active {
+                        w.surface
+                            .handle(InputEvent::Modifiers(veka_foundation::Modifiers::NONE));
+                    }
                     if w.surface.needs_frame_now() {
                         ctx.window(window).request_redraw();
                     }
@@ -2777,6 +2791,9 @@ impl Host {
                     repeat,
                 },
             ),
+            PlatformEvent::ModifiersChanged { window, modifiers } => {
+                self.input(ctx, window, InputEvent::Modifiers(modifiers));
+            }
             PlatformEvent::Char { window, ch } => self.input(ctx, window, InputEvent::Char(ch)),
             PlatformEvent::Scroll {
                 window,
@@ -2810,6 +2827,7 @@ impl Host {
                 window,
                 position,
                 items,
+                offer,
             } => self.external_drag(
                 ctx,
                 window,
@@ -2817,12 +2835,22 @@ impl Host {
                     position,
                     payload: payload_of(items),
                 },
+                offer,
             ),
-            PlatformEvent::DragLeft { window } => self.external_drag(ctx, window, ExternalDrag::Exited),
+            PlatformEvent::DragLeft { window } => {
+                self.external_drag(ctx, window, ExternalDrag::Exited, DropOffer::default());
+            }
+            PlatformEvent::DragEnded { window, operation } => {
+                if let Some(w) = self.windows.get_mut(&window) {
+                    w.surface.external_drag_ended(operation);
+                    self.after_input(ctx, window);
+                }
+            }
             PlatformEvent::Dropped {
                 window,
                 position,
                 items,
+                offer,
             } => self.external_drag(
                 ctx,
                 window,
@@ -2830,6 +2858,7 @@ impl Host {
                     position,
                     payload: payload_of(items),
                 },
+                offer,
             ),
             PlatformEvent::Ime { window, ime } => {
                 let Some(w) = self.windows.get_mut(&window) else {

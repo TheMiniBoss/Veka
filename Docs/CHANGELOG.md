@@ -2,6 +2,25 @@
 
 Le plus récent en premier.
 
+## 0.127.7: Full screen on Windows, drops that move or link
+### Added
+- On Windows, a window goes in full screen: over its whole screen, taskbar included, without a frame. It comes back where
+  it was, maximized if it was.
+- A drop can move or link, not only copy, in a window and with the other apps. A source says what it allows with
+  `.drag_operations(&[DropOperation::Move])` and learns what the drop did with `.on_drag_ended`. A destination says what it
+  does with `.drop_operations(&[…])`, or `.drop_operation(|proposal| …)` to choose for each drag, and reads
+  `drop_operation()`. The keys held choose, as in the file manager of the system.
+- In `.vk`: `.dragOperations`, `.onDragEnded`, `.dropOperations`, `.dropOperation`, and a third parameter `operation` in
+  `.dropDestination`. In C: `veka_drag_operations`, `veka_on_drag_ended`, `veka_drop_operations`,
+  `veka_drop_operation_with`, `veka_drop_operation`, and for a host `veka_host_external_drag_operation`,
+  `veka_host_drag_operations` and `veka_host_drag_ended`.
+- Veka Guidelines: VG-DRAG-03, move, copy or link as the system does.
+### Changed
+- A view learns that Shift, Ctrl, ⌥ or ⌘ is pressed or released even during a drag: the operation and its label follow.
+- A destination that does not name its operations refuses a drag whose source does not allow a copy.
+- For a platform written in Rust: `PlatformContext::set_drop_operation` replaces `set_drop_accepted`,
+  `PlatformWindow::start_drag` takes the operations, and `DragOver` and `Dropped` carry a `DropOffer`.
+
 ## 0.127.6: Waves at rest really cost less
 ### Changed
 - Abstract Waves at their default speed are drawn 30 to 48 times a second at rest, as announced in 0.127.5. Only slower

@@ -2326,6 +2326,78 @@ impl Cx {
                     }
                 })
             }
+            // `.dragOperations(["move", "copy"])` of a source, `.dropOperations([…])` of a destination.
+            "dragOperations" | "dropOperations" => {
+                let a = first().ok_or_else(|| {
+                    err(
+                        span,
+                        format!("`.{name}([\"copy\", \"move\", \"link\"])`: a list of operations is missing"),
+                    )
+                })?;
+                let list = match self.eval(&a.value)? {
+                    Val::Array(xs) => xs.to_vec(),
+                    v => vec![v],
+                };
+                let mut operations = Vec::new();
+                for v in &list {
+                    operations.push(g::operation_of(v).flatten().ok_or_else(|| {
+                        err(
+                            a.value.span,
+                            format!("`.{name}`: `{v}` is not an operation (\"copy\", \"move\" or \"link\")"),
+                        )
+                    })?);
+                }
+                if name == "dragOperations" {
+                    child.drag_operations(&operations)
+                } else {
+                    child.drop_operations(&operations)
+                }
+            }
+            // `.onDragEnded { operation in … }`: `"copy"`, `"move"`, `"link"` or `"none"`.
+            "onDragEnded" => {
+                let c = trailing
+                    .ok_or_else(|| err(span, "`.onDragEnded { operation in … }`: the closure is missing"))?;
+                let h = self.handler_n(c);
+                child.on_drag_ended(move |o| h(vec![g::operation_val(o)]))
+            }
+            // `.dropOperation { items, location, requested, allowed in "move" }` (`"none"` refuses).
+            "dropOperation" => {
+                let c = trailing.ok_or_else(|| {
+                    err(span, "`.dropOperation { items, location, requested, allowed in … }`: the closure is missing (it gives \"copy\", \"move\", \"link\" or \"none\")")
+                })?;
+                let cx = self.clone();
+                let c = Rc::new(c.clone());
+                child.drop_operation(move |p| {
+                    let mut cx = cx.clone();
+                    let items = p
+                        .items
+                        .iter()
+                        .map(|i| Val::Str(Rc::from(i.as_text().unwrap_or_default())))
+                        .collect();
+                    let allowed = p
+                        .offer
+                        .allowed
+                        .iter()
+                        .map(|o| g::operation_val(Some(o)))
+                        .collect();
+                    for (p, v) in c.params.iter().zip([
+                        Val::Array(Rc::new(items)),
+                        g::point_val(p.location),
+                        g::operation_val(p.offer.requested),
+                        Val::Array(Rc::new(allowed)),
+                    ]) {
+                        cx.locals.push((p.clone(), v));
+                    }
+                    let answer = cx.closure_value(&c.body, span).and_then(|v| {
+                        g::operation_of(&v)
+                            .ok_or_else(|| err(span, format!("`.dropOperation`: `{v}` is not an operation")))
+                    });
+                    answer.unwrap_or_else(|d| {
+                        crate::program::report(d);
+                        None
+                    })
+                })
+            }
             // `.dropHint { items, location in "Attacher \(items[0]) à Pièce" }`, or `.refused("raison")`
             // to refuse there and say why; `""` shows nothing.
             "dropHint" => {
@@ -2698,7 +2770,8 @@ impl Cx {
                         .iter()
                         .map(|i| Val::Str(Rc::from(i.as_text().unwrap_or_default())))
                         .collect();
-                    h(vec![Val::Array(Rc::new(items)), g::point_val(at)]);
+                    let operation = g::operation_val(Some(veka_ui::views::drop_operation()));
+                    h(vec![Val::Array(Rc::new(items)), g::point_val(at), operation]);
                 };
                 match targeted {
                     Some(b) => child.drop_destination_targeted(&kinds, on_drop, move |t| {

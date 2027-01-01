@@ -131,6 +131,7 @@ VekaElement *boutons = veka_window_controls();
 ```
 
 - Sur macOS, le pointeur sur un feu affiche les symboles des trois. Le feu vert passe en plein écran, et avec ⌥ il affiche « + » et agrandit la fenêtre.
+- Une vue avec `.windowControl("fullscreen")` met la fenêtre en plein écran et l'en sort, sur les deux systèmes. Sur Windows, la fenêtre couvre tout son écran, barre des tâches comprise, sans cadre, puis revient où elle était, agrandie si elle l'était. Les boutons de Windows n'en ont pas pour cela : gardez une sortie visible dans la vue.
 - Les feux deviennent gris quand la fenêtre passe à l'arrière-plan. Le feu vert reste gris si la fenêtre ne se redimensionne pas.
 - En Abstract Waves, les feux prennent un peu de lumière sous le pointeur, et le feu appuyé devient de la matière de sa couleur.
 - Pour n'afficher qu'une partie des boutons : `WindowControlsOf(style, [WindowControl::Close])` en Rust, `WindowControls(minimize: false, zoom: .none)` en `.vk`.

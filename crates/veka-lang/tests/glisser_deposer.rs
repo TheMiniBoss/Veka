@@ -399,3 +399,46 @@ fn a_drag_shows_its_preview_under_the_pointer() {
     pointer(&mut s, "up", dst.x, dst.y);
     assert_eq!(s.texts()[0], "p1");
 }
+
+#[test]
+fn moving_and_linking_in_vk() {
+    let (_p, mut s) = surface(
+        "view Vue {
+    @State var log = \"\"
+    VStack {
+        Text(\"log\\(log)\")
+        HStack(spacing: 60) {
+            Text(\"a\").frame(width: 60, height: 60)
+                .draggable(\"a\")
+                .dragOperations([\"move\", .link])
+                .onDragEnded { operation in log = \"\\(log) ended \\(operation)\" }
+            Rectangle()
+                .frame(width: 100, height: 60)
+                .dropDestination(for: [\"text\"]) { items, location, operation in
+                    log = \"\\(log) \\(operation) \\(items[0])\"
+                }
+                .dropOperations([\"copy\", \"move\"])
+            Rectangle()
+                .frame(width: 60, height: 60)
+                .dropDestination(for: [\"text\"]) { items, location, operation in
+                    log = \"\\(log) \\(operation)\"
+                }
+                .dropOperation { items, location, requested, allowed in
+                    requested == \"none\" && allowed.count == 2 && items[0] == \"a\" ? \"link\" : \"none\"
+                }
+        }
+    }
+}
+",
+    );
+    let src = s.rects_of("draggable")[0].center();
+    let targets = s.rects_of("dropDestination");
+    for t in targets {
+        let to = t.center();
+        pointer(&mut s, "down", src.x, src.y);
+        pointer(&mut s, "move", src.x + 10.0, src.y);
+        pointer(&mut s, "move", to.x, to.y);
+        pointer(&mut s, "up", to.x, to.y);
+    }
+    assert_eq!(s.texts()[0], "log move a ended move link ended link");
+}

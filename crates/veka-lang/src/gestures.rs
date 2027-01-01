@@ -222,6 +222,10 @@ pub(crate) const DRAG_MODIFIERS: &[&str] = &[
     "dropDestination",
     "dropAccepts",
     "dropHint",
+    "dropOperation",
+    "dropOperations",
+    "dragOperations",
+    "onDragEnded",
     "onDropMove",
     "onRightClick",
     "contextMenuAccepts",
@@ -242,6 +246,24 @@ pub(crate) fn key_val(k: veka_ui::Key) -> Val {
     match k {
         veka_ui::Key::Int(i) => Val::Int(i),
         veka_ui::Key::Str(s) => Val::Str(s),
+    }
+}
+
+/// What a drop does, as a value: `"copy"`, `"move"`, `"link"`, or `"none"`.
+pub(crate) fn operation_val(o: Option<veka_foundation::DropOperation>) -> Val {
+    Val::Str(Rc::from(o.map_or("none", |o| o.name())))
+}
+
+/// `"copy"` or `.copy`. `Some(None)`: `"none"`.
+pub(crate) fn operation_of(v: &Val) -> Option<Option<veka_foundation::DropOperation>> {
+    let name = match v {
+        Val::Str(s) => s.to_string(),
+        Val::Sym(s) => s.name.to_string(),
+        _ => return None,
+    };
+    match name.as_str() {
+        "none" => Some(None),
+        n => veka_foundation::DropOperation::from_name(n).map(Some),
     }
 }
 

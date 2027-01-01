@@ -110,6 +110,33 @@ Label("Button", systemImage: "rectangle.fill")
 
 In Rust, `draggable_preview(payload, preview)` does the same. The preview keeps its ideal size and centers on the pointer during the drag.
 
+## Copy, move or link
+
+A drop copies: the item stays where it was. A source that lets it leave says so with `.dragOperations`, and learns what became of it with `.onDragEnded`. A destination lists what it does with `.dropOperations`: the keys held choose among them, and without a key the first one that the source allows is used.
+
+```vk
+Text(name)
+    .draggable(name)
+    .dragOperations(["move", "copy"])
+    .onDragEnded { operation in
+        if operation == "move" { remove(name) }
+    }
+
+Column()
+    .dropDestination(for: ["text"]) { items, location, operation in
+        add(items[0])
+    }
+    .dropOperations(["move", "copy"])
+```
+
+The keys are those of the system. On Windows, Ctrl copies, Shift moves, and Alt or Ctrl+Shift links. On macOS, ⌥ copies, ⌘ moves, and ⌃ or ⌥⌘ links. The pointer shows the operation over other apps, and `.dropHint` can name it in yours.
+
+`.dropOperation { items, location, requested, allowed in … }` chooses for each drag, for example a move on the same disk and a copy to another one. It returns `"copy"`, `"move"`, `"link"`, or `"none"` to refuse the drag there.
+
+This also works with the other apps, in both directions. When **files** are moved, the app that receives them moves them on the disk, and the source only updates what it shows. A destination that takes a `file` with a move must therefore move the file itself. For anything else, the source removes its item.
+
+In Rust: `drag_operations(&[DropOperation::Move])`, `on_drag_ended(|operation| …)`, `drop_operations(&[…])` and `drop_operation(|proposal| …)`. The function of the destination reads `drop_operation()`. In C: `veka_drag_operations`, `veka_on_drag_ended`, `veka_drop_operations`, `veka_drop_operation_with` and `veka_drop_operation`.
+
 ## Drop onto a preview
 
 An editor that shows a `.vk` file in a `VkPreview` can receive a drop on the views of that file with `.onSourceDrop`. During the drag, the targeted view is outlined and an insertion line shows where the drop will land. The previewed app never receives the drag:

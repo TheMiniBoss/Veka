@@ -1,14 +1,14 @@
 //! Drag and drop and tooltips in [`Surface`].
 
-use veka_foundation::{Point, Rect, Size, Transform2D};
+use veka_foundation::{DropOffer, DropOperation, DropOperations, Point, Rect, Size, Transform2D};
 use veka_graphics::{CornerRadii, DrawCommand, Shape};
 
 use super::Surface;
 use crate::primitive::EventCx;
 use crate::tree::{NodeId, Tree};
 use crate::views::{
-    DropEvent, DropHint, HELP_DELAY, HelpContent, HelpPrim, HitTestingPrim, Payload, SourceDropPrim,
-    SourceDropState,
+    DragEndedFn, DropEvent, DropHint, HELP_DELAY, HelpContent, HelpPrim, HitTestingPrim, Payload,
+    SourceDropPrim, SourceDropState, with_drop_operation,
 };
 
 /// A drag in progress.
@@ -23,7 +23,30 @@ pub(crate) struct DragSession {
     target: Option<NodeId>,
     /// What the destination under the pointer says (`.drop_hint`).
     hint: Option<DropHint>,
+    /// What the source lets a drop do, and what the keys ask for (read again at each move in the window).
+    offer: DropOffer,
+    /// `.on_drag_ended` of the source.
+    ended: Option<DragEndedFn>,
 }
+
+impl DragSession {
+    /// A drag from another app.
+    fn external(payload: Payload, at: Point, offer: DropOffer) -> Self {
+        Self {
+            payload,
+            source: None,
+            start: at,
+            at,
+            target: None,
+            hint: None,
+            offer,
+            ended: None,
+        }
+    }
+}
+
+/// A drop destination that takes a drag, and what a drop does there.
+type Target = (NodeId, DropOperation);
 
 /// A tooltip: the `.help` view under the pointer, since when the pointer rests on it, and whether it shows.
 #[derive(Default)]
@@ -107,23 +130,53 @@ impl Surface {
         f(prim.as_ref(), &mut cx)
     }
 
-    /// The drop destination under `p` that takes `payload`.
-    fn drop_target(&mut self, p: Point, payload: &Payload) -> Option<NodeId> {
-        self.drop_target_hint(p, payload).0
+    /// What the drag in progress offers now.
+    fn offer(&self) -> DropOffer {
+        let Some(d) = &self.drag else {
+            return DropOffer::default();
+        };
+        match d.source {
+            Some(_) => DropOffer {
+                requested: DropOperation::requested(self.modifiers),
+                ..d.offer
+            },
+            None => d.offer,
+        }
+    }
+
+    /// What a drop does on `id`, and whether it takes the drag at `p` (in its coordinates), with its label.
+    fn ask(
+        &mut self,
+        id: NodeId,
+        payload: &Payload,
+        p: Point,
+        offer: DropOffer,
+    ) -> (Option<DropOperation>, Option<DropHint>) {
+        self.event_cx(id, |prim, cx| {
+            let operation = prim.drop_operation(cx, payload, p, offer);
+            // The label can name the operation.
+            with_drop_operation(operation.unwrap_or_default(), || {
+                (
+                    operation.filter(|_| prim.accepts_drop(cx, payload, p)),
+                    prim.drop_hint(cx, payload, p),
+                )
+            })
+        })
     }
 
     /// The drop destination under `p` that takes `payload`, and the label next to the pointer: the
     /// target's, or the reason of a destination above it that refuses the drag.
-    fn drop_target_hint(&mut self, p: Point, payload: &Payload) -> (Option<NodeId>, Option<DropHint>) {
+    fn drop_target_hint(&mut self, p: Point, payload: &Payload) -> (Option<Target>, Option<DropHint>) {
         let under = self.under(p);
+        let offer = self.offer();
         // A drop on the declarations of a preview (`on_source_drop`) comes before the previewed views:
         // the outermost one that takes the drag wins.
         for &id in under.iter().rev() {
             if downcast::<SourceDropPrim>(&self.tree, id).is_some()
                 && !self.tree.nodes[id].env.disabled
-                && self.event_cx(id, |prim, cx| prim.accepts_drop(cx, payload, p))
+                && let (Some(operation), _) = self.ask(id, payload, p, offer)
             {
-                return (Some(id), None);
+                return (Some((id, operation)), None);
             }
         }
         for id in under {
@@ -131,11 +184,12 @@ impl Surface {
                 continue;
             }
             let p = self.tree.local_point(id, p);
-            let (accepts, hint) = self.event_cx(id, |prim, cx| {
-                (prim.accepts_drop(cx, payload, p), prim.drop_hint(cx, payload, p))
-            });
-            if accepts {
-                return (Some(id), hint.filter(|h| matches!(h, DropHint::Label(_))));
+            let (operation, hint) = self.ask(id, payload, p, offer);
+            if let Some(operation) = operation {
+                return (
+                    Some((id, operation)),
+                    hint.filter(|h| matches!(h, DropHint::Label(_))),
+                );
             }
             if let Some(h @ DropHint::Refused(_)) = hint {
                 return (None, Some(h));
@@ -148,6 +202,7 @@ impl Surface {
         &mut self,
         id: NodeId,
         event: DropEvent,
+        operation: DropOperation,
         payload: &Payload,
         actions: &mut Vec<crate::Action>,
     ) {
@@ -168,7 +223,9 @@ impl Surface {
             DropEvent::Dropped(p) => DropEvent::Dropped(self.tree.local_point(id, p)),
             e => e,
         };
-        let r = self.event_cx(id, |prim, cx| prim.drop_event(cx, event, payload));
+        let r = with_drop_operation(operation, || {
+            self.event_cx(id, |prim, cx| prim.drop_event(cx, event, payload))
+        });
         self.apply(id, r, actions);
     }
 
@@ -176,25 +233,34 @@ impl Surface {
     pub(super) fn start_drag(&mut self, source: NodeId, payload: Payload) {
         let at = self.pointer.unwrap_or_default();
         self.hide_help();
+        let env = &self.tree.nodes[source].env;
+        let offer = DropOffer {
+            allowed: env.drag_operations.unwrap_or(DropOperation::Copy.into()),
+            requested: None,
+        };
         self.drag = Some(DragSession {
-            payload,
             source: Some(source),
-            start: at,
-            at,
-            target: None,
-            hint: None,
+            ended: env.drag_ended.clone(),
+            ..DragSession::external(payload, at, offer)
         });
         self.needs_paint = true;
     }
 
+    /// The keys held changed: they can change what a drop does.
+    pub(super) fn drag_again(&mut self, actions: &mut Vec<crate::Action>) {
+        if let Some(at) = self.drag.as_ref().filter(|d| d.source.is_some()).map(|d| d.at) {
+            self.drag_moved(at, actions);
+        }
+    }
+
     /// The pointer moved during a drag: the destination under it, or out of the window.
-    pub(super) fn drag_moved(&mut self, p: Point, actions: &mut Vec<crate::Action>) {
-        let Some(payload) = self.drag.as_ref().map(|d| d.payload.clone()) else {
-            return;
-        };
+    pub(super) fn drag_moved(&mut self, p: Point, actions: &mut Vec<crate::Action>) -> Option<DropOperation> {
+        let payload = self.drag.as_ref().map(|d| d.payload.clone())?;
         let inside = Rect::from_origin_size(Point::ZERO, self.size).contains(p);
         if !inside && self.drag.as_ref().is_some_and(|d| d.source.is_some()) {
             // Out of the window: the system carries the text and files on (to another app).
+            let ended = self.drag.as_mut().and_then(|d| d.ended.take());
+            let allowed = self.offer().allowed;
             self.end_drag(actions);
             let out = Payload {
                 items: payload
@@ -206,48 +272,65 @@ impl Surface {
             };
             if !out.items.is_empty() {
                 self.external_out = Some(out);
+                self.external_operations = allowed;
+                self.external_ended = ended;
+            } else if let Some(f) = ended {
+                actions.push(f.action(None));
             }
             self.captured = None;
             self.gestures.followers.clear();
-            return;
+            return None;
         }
         let (target, hint) = self.drop_target_hint(p, &payload);
         let before = self.drag.as_ref().and_then(|d| d.target);
-        if before != target
+        if before != target.map(|t| t.0)
             && let Some(b) = before
         {
-            self.send_drop(b, DropEvent::Exited, &payload, actions);
+            self.send_drop(b, DropEvent::Exited, DropOperation::Copy, &payload, actions);
         }
-        if let Some(t) = target {
-            self.send_drop(t, DropEvent::Over(p), &payload, actions);
+        if let Some((t, operation)) = target {
+            self.send_drop(t, DropEvent::Over(p), operation, &payload, actions);
         }
         if let Some(d) = &mut self.drag {
             d.at = p;
-            d.target = target;
+            d.target = target.map(|t| t.0);
             d.hint = hint;
         }
         self.needs_paint = true;
+        target.map(|t| t.1)
     }
 
     /// The pointer was released: dropped on the destination under it, if any.
-    pub(super) fn drag_released(&mut self, p: Point, actions: &mut Vec<crate::Action>) {
-        let Some(d) = self.drag.take() else { return };
-        let target = self.drop_target(p, &d.payload);
-        if let Some(b) = d.target.filter(|b| Some(*b) != target) {
-            self.send_drop(b, DropEvent::Exited, &d.payload, actions);
+    pub(super) fn drag_released(
+        &mut self,
+        p: Point,
+        actions: &mut Vec<crate::Action>,
+    ) -> Option<DropOperation> {
+        let payload = self.drag.as_ref().map(|d| d.payload.clone())?;
+        let target = self.drop_target_hint(p, &payload).0;
+        let d = self.drag.take()?;
+        if let Some(b) = d.target.filter(|b| Some(*b) != target.map(|t| t.0)) {
+            self.send_drop(b, DropEvent::Exited, DropOperation::Copy, &payload, actions);
         }
-        if let Some(t) = target {
-            self.send_drop(t, DropEvent::Dropped(p), &d.payload, actions);
+        if let Some((t, operation)) = target {
+            self.send_drop(t, DropEvent::Dropped(p), operation, &payload, actions);
+        }
+        if let Some(f) = d.ended {
+            actions.push(f.action(target.map(|t| t.1)));
         }
         self.needs_paint = true;
+        target.map(|t| t.1)
     }
 
     /// Stops the drag in progress without dropping.
     fn end_drag(&mut self, actions: &mut Vec<crate::Action>) {
-        if let Some(d) = self.drag.take()
-            && let Some(t) = d.target
-        {
-            self.send_drop(t, DropEvent::Exited, &d.payload, actions);
+        if let Some(d) = self.drag.take() {
+            if let Some(t) = d.target {
+                self.send_drop(t, DropEvent::Exited, DropOperation::Copy, &d.payload, actions);
+            }
+            if let Some(f) = d.ended {
+                actions.push(f.action(None));
+            }
         }
         self.needs_paint = true;
     }
@@ -283,53 +366,55 @@ impl Surface {
         self.external_out.take()
     }
 
-    /// A drag from another app over the window. Returns `true` if a view takes it there (the platform
-    /// shows a copy cursor).
+    /// What a drop can do with the drag of [`take_external_drag`](Self::take_external_drag).
+    pub fn external_drag_operations(&self) -> DropOperations {
+        self.external_operations
+    }
+
+    /// The drag of [`take_external_drag`](Self::take_external_drag) is over: what the drop did in the other app,
+    /// or `None` when it was cancelled or refused (`.on_drag_ended` learns it).
+    pub fn external_drag_ended(&mut self, operation: Option<DropOperation>) {
+        if let Some(f) = self.external_ended.take() {
+            f.action(operation).call();
+        }
+    }
+
+    /// A drag from another app over the window, that a drop copies. Returns `true` if a view takes it there.
     pub fn external_drag(&mut self, event: ExternalDrag) -> bool {
+        self.external_drag_offer(event, DropOffer::default()).is_some()
+    }
+
+    /// As [`external_drag`](Self::external_drag), with what the source allows and what the keys ask for. Returns
+    /// what a drop does there (the platform shows its cursor), or `None` if no view takes the drag.
+    pub fn external_drag_offer(&mut self, event: ExternalDrag, offer: DropOffer) -> Option<DropOperation> {
         if self.needs_layout || crate::state::has_dirty(self.id) {
             self.frame();
         }
         let mut actions = Vec::new();
         let taken = match event {
             ExternalDrag::Over { position, payload } => {
-                if self.drag.as_ref().is_none_or(|d| d.source.is_some()) {
-                    self.end_drag(&mut actions);
-                    self.drag = Some(DragSession {
-                        payload,
-                        source: None,
-                        start: position,
-                        at: position,
-                        target: None,
-                        hint: None,
-                    });
+                match &mut self.drag {
+                    Some(d) if d.source.is_none() => d.offer = offer,
+                    _ => {
+                        self.end_drag(&mut actions);
+                        self.drag = Some(DragSession::external(payload, position, offer));
+                    }
                 }
-                self.drag_moved(position, &mut actions);
-                self.drag.as_ref().is_some_and(|d| d.target.is_some())
+                self.drag_moved(position, &mut actions)
             }
             ExternalDrag::Exited => {
                 self.end_drag(&mut actions);
-                false
+                None
             }
             ExternalDrag::Dropped { position, payload } => {
                 match &mut self.drag {
-                    Some(d) => d.payload = payload,
-                    None => {
-                        self.drag = Some(DragSession {
-                            payload,
-                            source: None,
-                            start: position,
-                            at: position,
-                            target: None,
-                            hint: None,
-                        })
+                    Some(d) => {
+                        d.payload = payload;
+                        d.offer = offer;
                     }
+                    None => self.drag = Some(DragSession::external(payload, position, offer)),
                 }
-                let taken = {
-                    let payload = self.drag.as_ref().map(|d| d.payload.clone()).unwrap_or_default();
-                    self.drop_target(position, &payload).is_some()
-                };
-                self.drag_released(position, &mut actions);
-                taken
+                self.drag_released(position, &mut actions)
             }
         };
         for a in actions {

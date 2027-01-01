@@ -38,10 +38,10 @@ use raw_window_handle::{
     WindowHandle,
 };
 use veka_platform::{
-    Appearance, Chrome, Color, ColorScheme, DragData, Ime, Instant, Key, Modifiers, MouseButton, Platform,
-    PlatformApp, PlatformContext, PlatformError, PlatformEvent, PlatformWindow, Point, Rect, RegionKind,
-    Result, Screen, ScrollPhase, Size, Vector, WindowAction, WindowDesc, WindowId, WindowInfo, WindowLevel,
-    WindowRegion,
+    Appearance, Chrome, Color, ColorScheme, DragData, DropOffer, DropOperation, DropOperations, Ime, Instant,
+    Key, Modifiers, MouseButton, Platform, PlatformApp, PlatformContext, PlatformError, PlatformEvent,
+    PlatformWindow, Point, Rect, RegionKind, Result, Screen, ScrollPhase, Size, Vector, WindowAction,
+    WindowDesc, WindowId, WindowInfo, WindowLevel, WindowRegion,
 };
 
 /// Une ligne de molette, en points.
@@ -76,6 +76,8 @@ struct WinData {
     hit_area: RefCell<Option<Vec<Rect>>>,
     /// La zone du texte édité (points), pour la fenêtre de l'IME. `None` : rien ne reçoit de texte.
     ime_area: Cell<Option<Rect>>,
+    /// What a drop can do with the drag carried out of the window.
+    drag_operations: Cell<DropOperations>,
     /// VoiceOver (AccessKit).
     access: crate::access::Access,
     /// `WindowDesc::activates`.
@@ -128,6 +130,16 @@ define_class!(
         #[unsafe(method(keyDown:))]
         fn key_down(&self, event: &NSEvent) {
             self.key(event, true);
+        }
+
+        // Shift, ⌃, ⌥ and ⌘ come here, not in `keyDown:`.
+        #[unsafe(method(flagsChanged:))]
+        fn flags_changed(&self, event: &NSEvent) {
+            push(PlatformEvent::ModifiersChanged {
+                window: self.id(),
+                modifiers: modifiers_of(event),
+            });
+            pump();
         }
 
         #[unsafe(method(keyUp:))]
@@ -309,14 +321,15 @@ define_class!(
 
         #[unsafe(method(performDragOperation:))]
         fn perform_drag(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> bool {
-            DROP_ACCEPTED.with(|a| a.set(false));
+            DROP_ANSWER.with(|a| a.set(None));
             push(PlatformEvent::Dropped {
                 window: self.id(),
                 position: self.drag_position(sender),
                 items: drag_items(&sender.draggingPasteboard()),
+                offer: drop_offer(sender.draggingSourceOperationMask()),
             });
             pump();
-            DROP_ACCEPTED.with(|a| a.get())
+            DROP_ANSWER.with(|a| a.get()).is_some()
         }
     }
 
@@ -324,13 +337,17 @@ define_class!(
     unsafe impl NSDraggingSource for VekaView {
         #[unsafe(method(draggingSession:sourceOperationMaskForDraggingContext:))]
         fn source_operation_mask(&self, _session: &NSDraggingSession, _context: NSDraggingContext) -> NSDragOperation {
-            NSDragOperation::Copy
+            drag_mask(self.ivars().data.drag_operations.get())
         }
 
         #[unsafe(method(draggingSession:endedAtPoint:operation:))]
-        fn ended(&self, _session: &NSDraggingSession, _point: NSPoint, _operation: NSDragOperation) {
+        fn ended(&self, _session: &NSDraggingSession, _point: NSPoint, operation: NSDragOperation) {
             // The session took the button release: the press is over.
             push(PlatformEvent::PointerLeft { window: self.id() });
+            push(PlatformEvent::DragEnded {
+                window: self.id(),
+                operation: drag_operations(operation).iter().next(),
+            });
             pump();
         }
     }
@@ -445,7 +462,10 @@ define_class!(
 
 /// Les modificateurs d'un événement.
 fn modifiers_of(event: &NSEvent) -> Modifiers {
-    let f = event.modifierFlags();
+    modifiers_from(event.modifierFlags())
+}
+
+fn modifiers_from(f: NSEventModifierFlags) -> Modifiers {
     let mut m = Modifiers::NONE;
     if f.contains(NSEventModifierFlags::Shift) {
         m |= Modifiers::SHIFT;
@@ -629,22 +649,27 @@ impl VekaView {
 
     /// A drag from another app over the view: whether the app takes it there.
     fn drag_over(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> NSDragOperation {
-        DROP_ACCEPTED.with(|a| a.set(false));
+        DROP_ANSWER.with(|a| a.set(None));
+        let mask = sender.draggingSourceOperationMask();
         push(PlatformEvent::DragOver {
             window: self.id(),
             position: self.drag_position(sender),
             items: drag_items(&sender.draggingPasteboard()),
+            offer: drop_offer(mask),
         });
         pump();
-        if DROP_ACCEPTED.with(|a| a.get()) {
-            NSDragOperation::Copy
-        } else {
-            NSDragOperation::None
+        match DROP_ANSWER.with(|a| a.get()) {
+            Some(DropOperation::Copy) => NSDragOperation::Copy,
+            Some(DropOperation::Link) => NSDragOperation::Link,
+            // With ⌘ held, a source can offer the generic operation only.
+            Some(DropOperation::Move) if !mask.contains(NSDragOperation::Move) => NSDragOperation::Generic,
+            Some(DropOperation::Move) => NSDragOperation::Move,
+            None => NSDragOperation::None,
         }
     }
 
     /// Carries `items` out of the window, from the mouse event in progress.
-    fn start_drag(&self, items: &[DragData]) -> bool {
+    fn start_drag(&self, items: &[DragData], operations: DropOperations) -> bool {
         let mtm = self.mtm();
         let Some(event) = NSApplication::sharedApplication(mtm).currentEvent() else {
             return false;
@@ -667,6 +692,7 @@ impl VekaView {
         if out.is_empty() {
             return false;
         }
+        self.ivars().data.drag_operations.set(operations);
         let source = ProtocolObject::from_ref(self);
         self.beginDraggingSessionWithItems_event_source(&NSArray::from_retained_slice(&out), &event, source);
         true
@@ -1718,8 +1744,8 @@ impl PlatformWindow for MacWindow {
             .setBackgroundColor(Some(&NSColor::windowBackgroundColor()));
     }
 
-    fn start_drag(&self, items: Vec<DragData>) -> bool {
-        self.view.start_drag(&items)
+    fn start_drag(&self, items: Vec<DragData>, operations: DropOperations) -> bool {
+        self.view.start_drag(&items, operations)
     }
 
     fn position(&self) -> Option<Point> {
@@ -1932,6 +1958,7 @@ impl PlatformContext for Ctx {
             info: Cell::new(window_info(&window)),
             hit_area: RefCell::new(None),
             ime_area: Cell::new(None),
+            drag_operations: Cell::new(DropOperations::NONE),
             transparent: desc.chrome.is_transparent(),
             buttons: desc.window_buttons,
             activates: desc.activates,
@@ -2009,8 +2036,8 @@ impl PlatformContext for Ctx {
         push(event);
     }
 
-    fn set_drop_accepted(&mut self, accepted: bool) {
-        DROP_ACCEPTED.with(|a| a.set(accepted));
+    fn set_drop_operation(&mut self, operation: Option<DropOperation>) {
+        DROP_ANSWER.with(|a| a.set(operation));
     }
 
     fn has_menu_bar(&self) -> bool {
@@ -2140,6 +2167,40 @@ fn refresh_screens() {
     }
 }
 
+fn drag_operations(mask: NSDragOperation) -> DropOperations {
+    [
+        (NSDragOperation::Copy, DropOperation::Copy),
+        (NSDragOperation::Move, DropOperation::Move),
+        (NSDragOperation::Generic, DropOperation::Move),
+        (NSDragOperation::Link, DropOperation::Link),
+    ]
+    .into_iter()
+    .filter(|(m, _)| mask.contains(*m))
+    .map(|(_, o)| o)
+    .collect()
+}
+
+fn drag_mask(operations: DropOperations) -> NSDragOperation {
+    operations.iter().fold(NSDragOperation::None, |m, o| {
+        m | match o {
+            DropOperation::Copy => NSDragOperation::Copy,
+            // `Generic`: what macOS leaves of the mask with ⌘ held, which asks for a move.
+            DropOperation::Move => NSDragOperation::Move | NSDragOperation::Generic,
+            DropOperation::Link => NSDragOperation::Link,
+        }
+    })
+}
+
+/// macOS keeps in `mask` only what the keys held ask for.
+fn drop_offer(mask: NSDragOperation) -> DropOffer {
+    let allowed = drag_operations(mask);
+    let held = modifiers_from(NSEvent::modifierFlags_class());
+    DropOffer {
+        allowed,
+        requested: DropOperation::requested(held),
+    }
+}
+
 /// The files, or else the text, of a drag from another app.
 fn drag_items(pb: &NSPasteboard) -> Vec<DragData> {
     let mut out = Vec::new();
@@ -2160,7 +2221,7 @@ fn drag_items(pb: &NSPasteboard) -> Vec<DragData> {
 
 thread_local! {
     /// What the app answered to the last `DragOver` or `Dropped`.
-    static DROP_ACCEPTED: Cell<bool> = const { Cell::new(false) };
+    static DROP_ANSWER: Cell<Option<DropOperation>> = const { Cell::new(None) };
 }
 
 fn push(event: PlatformEvent) {

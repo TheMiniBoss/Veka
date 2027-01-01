@@ -31,4 +31,8 @@ When the dragged view does not say what will be dropped, give it a preview (`.dr
 
 Esc, or a release outside every destination, ends the drag with nothing moved. Apply the change on the drop, not during the move. A reordered row moves when it is released.
 
+### VG-DRAG-03 (should) Move, copy or link as the system does.
+
+Keep the copy as the operation of a drop, unless the thing dragged clearly has one place (a card in a column, a file in a folder of the same disk): then it moves. Let the keys of the system choose (`.dropOperations`, first the one used without a key), and name the operation with `.dropHint` when it is not the usual one. Take a moved item away from its source only when the drag is over (`.onDragEnded`), never when it starts, so that a refused drop loses nothing.
+
 See [working and failure states](states.md) and [discarding a draft](presentations.md).

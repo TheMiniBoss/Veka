@@ -139,6 +139,7 @@ pub use veka_foundation::{
     Color, Insets, Point, Rect, RegionKind, Screen, Size, WindowAction, WindowControl, WindowInfo,
     WindowLevel, WindowRegion,
 };
+pub use veka_foundation::{DropOffer, DropOperation, DropOperations};
 pub use veka_graphics::{
     BlendMode, CornerRadii, DrawList, FillRule, Image as ImageData, LineCap, LineJoin, MAX_SHADER_ARGS, Path,
     PathEl, Shader, ShaderArg, ShaderEffect, ShaderKind, Shape, StrokeStyle, WavesTuning, take_shader_errors,
@@ -170,5 +171,5 @@ pub mod prelude {
     pub use crate::{
         HSplitView, HStack, LazyHStack, LazyVStack, List, ScrollView, Section, VSplitView, VStack, ZStack,
     };
-    pub use veka_foundation::{Key as KeyEquivalent, Modifiers, ScrollPhase, Vector};
+    pub use veka_foundation::{DropOperation, Key as KeyEquivalent, Modifiers, ScrollPhase, Vector};
 }

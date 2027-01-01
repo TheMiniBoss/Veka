@@ -2164,6 +2164,77 @@ mod glisser_deposer_en_c {
             );
         }
     }
+
+    unsafe extern "C" fn choose(
+        items: *const VekaDragItem,
+        count: usize,
+        _x: f32,
+        _y: f32,
+        requested: VekaDropOperation,
+        allowed: u32,
+        _u: *mut c_void,
+    ) -> VekaDropOperation {
+        let items = unsafe { std::slice::from_raw_parts(items, count) };
+        assert_eq!(items[0].len, 2);
+        assert_eq!(requested, VekaDropOperation::None);
+        assert_eq!(allowed, 6);
+        VekaDropOperation::Link
+    }
+
+    unsafe extern "C" fn dropped(
+        _cx: *mut VekaContext,
+        _items: *const VekaDragItem,
+        _count: usize,
+        _x: f32,
+        _y: f32,
+        _u: *mut c_void,
+    ) {
+        log(format!("drop {:?}", veka_drop_operation()));
+    }
+
+    unsafe extern "C" fn ended(_cx: *mut VekaContext, operation: VekaDropOperation, _u: *mut c_void) {
+        log(format!("ended {operation:?}"));
+    }
+
+    #[test]
+    fn moving_and_linking_in_c() {
+        LOG.with(|l| l.borrow_mut().clear());
+        unsafe {
+            let null = std::ptr::null_mut();
+            let square = || veka_frame(veka_rectangle(), 60.0, 60.0);
+            let source = veka_draggable(square(), std::ptr::null(), c"hi".as_ptr().cast(), 2);
+            let source = veka_drag_operations(
+                source,
+                VekaDropOperation::Move as u32 | VekaDropOperation::Link as u32,
+            );
+            let destination =
+                || veka_drop_destination(square(), std::ptr::null(), 0, Some(dropped), None, null);
+            let ops = [VekaDropOperation::Copy, VekaDropOperation::Move];
+            let row = [
+                veka_on_drag_ended(source, Some(ended), null),
+                veka_drop_operations(destination(), ops.as_ptr(), ops.len()),
+                veka_drop_operation_with(destination(), Some(choose), null),
+            ];
+            let mut s = Surface::new(take(veka_hstack(40.0, row.as_ptr(), row.len())).unwrap());
+            s.resize(Size::new(300.0, 100.0), 1.0);
+            s.frame();
+            let from = s.rects_of("draggable")[0].center();
+            for to in s.rects_of("dropDestination") {
+                let button = PointerButton::Primary;
+                s.handle(InputEvent::PointerDown {
+                    position: from,
+                    button,
+                });
+                let near = Point::new(from.x + 10.0, from.y);
+                s.handle(InputEvent::PointerMoved { position: near });
+                let position = to.center();
+                s.handle(InputEvent::PointerMoved { position });
+                s.handle(InputEvent::PointerUp { position, button });
+                s.frame();
+            }
+        }
+        assert_eq!(LOG.take(), ["drop Move", "ended Move", "drop Link", "ended Link"]);
+    }
 }
 
 mod ecarts_etape13_en_c {

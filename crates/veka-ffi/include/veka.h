@@ -308,6 +308,18 @@ typedef enum VekaPickerStyle {
   VEKA_PICKER_STYLE_MENU,
 } VekaPickerStyle;
 
+// What a drop does. Add them for a set (`VEKA_DROP_OPERATION_COPY | VEKA_DROP_OPERATION_MOVE`).
+typedef enum VekaDropOperation {
+  // Nothing: cancelled, refused, or no key held.
+  VEKA_DROP_OPERATION_NONE = 0,
+  // The item stays where it was.
+  VEKA_DROP_OPERATION_COPY = 1,
+  // The item leaves where it was.
+  VEKA_DROP_OPERATION_MOVE = 2,
+  // A reference to the item (a shortcut, an alias).
+  VEKA_DROP_OPERATION_LINK = 4,
+} VekaDropOperation;
+
 // What a drag from another app did over the host's view (`veka_host_external_drag`).
 typedef enum VekaExternalDragPhase {
   // Came over the view, or moved on it.
@@ -1253,6 +1265,19 @@ typedef bool (*VekaDropAcceptsFn)(const struct VekaDragItem *items,
                                   float x,
                                   float y,
                                   void *user);
+
+// A drag of a view is over: what the drop did, or `VEKA_DROP_OPERATION_NONE`.
+typedef void (*VekaDragEndedFn)(struct VekaContext *cx, enum VekaDropOperation operation, void *user);
+
+// What a drop does with the `count` items (valid during the call) at (`x`, `y`) in the view: one of `allowed`
+// (a set), or `VEKA_DROP_OPERATION_NONE` to refuse the drag there. `requested` is what the keys held ask for.
+typedef enum VekaDropOperation (*VekaDropOperationFn)(const struct VekaDragItem *items,
+                                                      size_t count,
+                                                      float x,
+                                                      float y,
+                                                      enum VekaDropOperation requested,
+                                                      uint32_t allowed,
+                                                      void *user);
 
 // The label of a drop destination next to the pointer: returns the text (copied at once, NULL or `""`:
 // none) for the `count` items (valid during the call) at (`x`, `y`) in the view, and sets `*refused` to
@@ -2894,6 +2919,37 @@ struct VekaElement *veka_drop_accepts(struct VekaElement *element,
 struct VekaElement *veka_help_view(struct VekaElement *element,
                                    struct VekaElement *tip);
 
+// What a drop can do with the draggable views of `element`, here or in another app: a set of
+// `VekaDropOperation` (a copy without it). After a move, take the item away in `veka_on_drag_ended`. Put it
+// after `veka_draggable`.
+struct VekaElement *veka_drag_operations(struct VekaElement *element,
+                                         uint32_t operations);
+
+// `ended(cx, operation, user)` when a drag of a draggable view of `element` is over, in the window or in another
+// app. After a move, take the item away (a file is already moved: the app that receives it moves it). Put it
+// after `veka_draggable`.
+struct VekaElement *veka_on_drag_ended(struct VekaElement *element,
+                                       VekaDragEndedFn ended,
+                                       void *user);
+
+// What a drop does on the drop destinations of `element`: the operation asked with the keys held if it is one of
+// the `count` `operations` and the source allows it, or the first of them that the source allows (a copy
+// without it). `veka_drop_operation` tells it to the function of the destination. Put it after
+// `veka_drop_destination`.
+struct VekaElement *veka_drop_operations(struct VekaElement *element,
+                                         const enum VekaDropOperation *operations,
+                                         size_t count);
+
+// As `veka_drop_operations`, chosen for each drag by `choose` (a file manager moves on the same disk and copies to
+// another one). Put it after `veka_drop_destination`.
+struct VekaElement *veka_drop_operation_with(struct VekaElement *element,
+                                             VekaDropOperationFn choose,
+                                             void *user);
+
+// What the drop does: ask it in the function of `veka_drop_destination`, `veka_drop_hint` or
+// `veka_on_drop_move`.
+enum VekaDropOperation veka_drop_operation(void);
+
 // Host mode: a drag from another app (the engine's content browser, the system) over the view, at
 // (`x`, `y`) in points, with `count` items (copied). Returns 1 if a view takes it there (show a copy
 // cursor), 0 if not, -1 on error.
@@ -2903,6 +2959,27 @@ int32_t veka_host_external_drag(struct VekaHost *host,
                                 float y,
                                 const struct VekaDragItem *items,
                                 size_t count);
+
+// As `veka_host_external_drag`, with what the source lets a drop do (`allowed`: `VEKA_DROP_OPERATION_COPY`,
+// `_MOVE` and `_LINK` added) and what the keys held ask for (`requested`, `VEKA_DROP_OPERATION_NONE`: nothing in
+// particular). Returns what a drop does there (a `VekaDropOperation`: show its cursor), 0 if no view takes it,
+// -1 on error.
+int32_t veka_host_external_drag_operation(struct VekaHost *host,
+                                          enum VekaExternalDragPhase phase,
+                                          float x,
+                                          float y,
+                                          const struct VekaDragItem *items,
+                                          size_t count,
+                                          uint32_t allowed,
+                                          enum VekaDropOperation requested);
+
+// Host mode: what a drop can do with the drag that `veka_host_take_drag` gave (`VEKA_DROP_OPERATION_COPY`,
+// `_MOVE` and `_LINK` added). Tell what became of it with `veka_host_drag_ended`.
+uint32_t veka_host_drag_operations(struct VekaHost *host);
+
+// Host mode: the drag that `veka_host_take_drag` gave is over. `operation` is what the drop did
+// (`VEKA_DROP_OPERATION_NONE`: cancelled or refused), told to `veka_on_drag_ended`.
+void veka_host_drag_ended(struct VekaHost *host, enum VekaDropOperation operation);
 
 // Host mode: a drag of a view that left the host's view, for the host to carry on (to the engine or
 // the system). Calls `out(cx, items, count, 0, 0, user)` with its text and file items and returns 1,

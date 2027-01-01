@@ -161,6 +161,18 @@ pub trait Primitive: Any {
         false
     }
 
+    /// A drop destination: what a drop of `payload` does there, among what `offer` allows (`None`: it cannot).
+    /// Asked before [`accepts_drop`](Self::accepts_drop).
+    fn drop_operation(
+        &self,
+        _cx: &EventCx<'_>,
+        _payload: &crate::views::Payload,
+        _at: veka_foundation::Point,
+        offer: veka_foundation::DropOffer,
+    ) -> Option<veka_foundation::DropOperation> {
+        offer.allowed.iter().next()
+    }
+
     /// A drop destination: the label it shows next to the pointer while `payload` is over it.
     fn drop_hint(
         &self,
