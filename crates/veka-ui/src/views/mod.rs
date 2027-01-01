@@ -259,9 +259,7 @@ pub use text_field::{
 };
 pub use tip::{Tip, TipAction, TipFrequency, TipInvalidationReason, TipStatus, TipView, Tips};
 pub use unavailable::{ContentUnavailableView, INSPECTOR_WIDTH};
-pub use web::{
-    DEFAULT_SEARCH, WebBrowser, WebBrowserAt, WebBrowserView, WebView, WebViewAt, WebViewPrim,
-};
+pub use web::{DEFAULT_SEARCH, WebBrowser, WebBrowserAt, WebBrowserView, WebView, WebViewAt, WebViewPrim};
 pub use zoom::TransitionSourcePrim;
 
 use veka_graphics::{CornerRadii, Shape};

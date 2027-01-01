@@ -130,7 +130,14 @@ impl WindowRenderer {
             .unwrap_or_else(|e| e.into_inner());
         let options = SurfaceOptions { transparent: true };
         // SAFETY: guaranteed by the caller.
-        unsafe { pollster::block_on(Self::open(Target::Visual(visual), frame, options, Some(&mut *slot))) }
+        unsafe {
+            pollster::block_on(Self::open(
+                Target::Visual(visual),
+                frame,
+                options,
+                Some(&mut *slot),
+            ))
+        }
     }
 
     /// Version asynchrone (nécessaire sur le web).
@@ -418,8 +425,10 @@ unsafe fn create_surface(
 ) -> Result<wgpu::Surface<'static>, RenderError> {
     let target = match target {
         // SAFETY: guaranteed by the caller.
-        Target::Window(w) => unsafe { wgpu::SurfaceTargetUnsafe::from_display_and_window(&ByRef(w), &ByRef(w)) }
-            .map_err(|e| RenderError::Other(e.to_string()))?,
+        Target::Window(w) => {
+            unsafe { wgpu::SurfaceTargetUnsafe::from_display_and_window(&ByRef(w), &ByRef(w)) }
+                .map_err(|e| RenderError::Other(e.to_string()))?
+        }
         #[cfg(windows)]
         Target::Visual(v) => wgpu::SurfaceTargetUnsafe::CompositionVisual(v),
     };

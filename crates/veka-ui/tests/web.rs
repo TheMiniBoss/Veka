@@ -106,7 +106,10 @@ fn an_open_sheet_keeps_the_pointer_and_its_own_page() {
     assert_eq!(pages, [page, inner.clone()], "the sheet's page is in front");
     let center = Point::new(SIZE.width / 2.0, SIZE.height / 2.0);
     assert_eq!(s.web_page_at(center), Some(inner));
-    assert!(s.web_page_at(Point::new(5.0, 5.0)).is_none(), "the click closes the sheet");
+    assert!(
+        s.web_page_at(Point::new(5.0, 5.0)).is_none(),
+        "the click closes the sheet"
+    );
 }
 
 #[test]
