@@ -311,8 +311,10 @@ impl Primitive for CanvasPrim {
         });
     }
 
-    fn hit_shape(&self) -> Option<Shape> {
-        Some(Shape::Rectangle)
+    /// A drawing, as a shape or a text: a click goes to the view that holds it (a button, a gesture) or that is
+    /// behind it. In a host, it stays Veka's.
+    fn covers_pointer(&self) -> bool {
+        true
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {

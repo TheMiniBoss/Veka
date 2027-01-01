@@ -6,6 +6,7 @@ use std::rc::Rc;
 use veka_graphics::DrawCommand;
 use veka_graphics::foundation::Transform2D;
 use veka_ui::prelude::*;
+use veka_ui::{InputEvent, PointerButton};
 
 fn frame(view: Element) -> (Surface, Vec<DrawCommand>) {
     let mut s = Surface::new(view);
@@ -119,4 +120,26 @@ fn un_graphique_trace_ses_series_sa_grille_et_ses_reperes() {
     assert_eq!(quiet.range(), (0.0, 4.0));
     let (_, cmds) = frame(quiet.into_element().frame(200, 100));
     assert!(!cmds.iter().any(|c| matches!(c, DrawCommand::Glyphs(_))));
+}
+
+/// A canvas is a drawing: the press goes to the button that holds it, as for a shape or a text.
+#[test]
+fn a_canvas_in_a_button_lets_the_click_through() {
+    let clicks = Rc::new(Cell::new(0));
+    let c = clicks.clone();
+    let fill = |ctx: &mut GraphicsContext<'_>, size: Size| {
+        ctx.fill(
+            Path::rect(Rect::new(0.0, 0.0, size.width, size.height)),
+            Color::Red,
+        );
+    };
+    let mut s = Surface::new(ButtonWith(Canvas(fill).frame(80, 40), move || c.set(c.get() + 1)));
+    s.resize(Size::new(200.0, 100.0), 1.0);
+    s.frame();
+    let at = s.rects_of("Canvas")[0].center();
+    let button = PointerButton::Primary;
+    s.handle(InputEvent::PointerMoved { position: at });
+    s.handle(InputEvent::PointerDown { position: at, button });
+    s.handle(InputEvent::PointerUp { position: at, button });
+    assert_eq!(clicks.get(), 1);
 }

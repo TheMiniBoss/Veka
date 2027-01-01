@@ -8,6 +8,9 @@ Le plus récent en premier.
   Abstract Waves and the blurred materials bend it. It stays in place when the window moves, follows a live image, and
   shows only through a material. In `.vk`: `.behindWindow(image, frame)`. In C: `veka_behind_window`.
 - Veka Guidelines: VG-MATERIAL-09, bend the real desktop or use the system's blur.
+### Changed
+- A `Canvas` lets the click go to the button or the gesture that holds it, or to the view behind it, as a shape or a text
+  does. A canvas in a button blocked it.
 ### Known issues
 - The app gives the picture: Veka does not record the screen.
 
