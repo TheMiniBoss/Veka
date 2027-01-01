@@ -1,0 +1,16 @@
+name: Spike
+on: { push: { branches: [spike/web-view] } }
+permissions: { contents: read }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults: { run: { shell: bash, working-directory: spike } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: uBlockOrigin/uBOL-home, ref: 4d1cabc19f282af6a9f5eb316db6122bbb73cbe6, path: ubol }
+      - run: cargo build
+      - run: target/debug/web-spike.exe
+      - run: target/debug/web-spike.exe "$(cygpath -w "$GITHUB_WORKSPACE/ubol/chromium")"
+      - run: target/debug/web-spike.exe
