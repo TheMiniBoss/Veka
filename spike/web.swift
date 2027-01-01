@@ -34,9 +34,9 @@ import WebKit
         w.load(URLRequest(url: URL(string: "https://example.com/")!)); await sleep(5)
         print("cookie before:", await js(w, "document.cookie"))
         _ = await js(w, "document.cookie='kept=yes;max-age=86400;path=/';0")
-        for u in ["https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js", "https://www.googletagmanager.com/gtag/js?id=G-1", "https://code.jquery.com/jquery-3.7.1.min.js"] {
+        for u in ["https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js", "https://static.criteo.net/js/ld/ld.js", "https://mc.yandex.ru/metrika/tag.js", "https://cdn.taboola.com/libtrc/msn/loader.js", "https://code.jquery.com/jquery-3.7.1.min.js"] {
             _ = await js(w, "window.r='pending';var s=document.createElement('script');s.src='\(u)';s.onload=()=>r='loaded';s.onerror=()=>r='BLOCKED';document.head.append(s);0")
-            await sleep(5); print(u, await js(w, "window.r"))
+            await sleep(5); print(u, await js(w, "window.r+String(window.adsbygoogle && window.adsbygoogle.push).slice(0,80)"))
         }
         if let ctx { print("context errors", ctx.errors, "popup", ctx.action(for: nil)?.presentsPopup ?? false) }
         await sleep(2)

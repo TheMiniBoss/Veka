@@ -103,11 +103,11 @@ fn main() -> windows::core::Result<()> { unsafe {
     println!("navigated {}", go(&w, "https://example.com/"));
     println!("cookie before {}", js(&w, "document.cookie"));
     js(&w, "document.cookie='kept=yes;max-age=86400;path=/'");
-    for u in ["https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js", "https://www.googletagmanager.com/gtag/js?id=G-1", "https://code.jquery.com/jquery-3.7.1.min.js"] {
+    for u in ["https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js", "https://static.criteo.net/js/ld/ld.js", "https://mc.yandex.ru/metrika/tag.js", "https://cdn.taboola.com/libtrc/msn/loader.js", "https://code.jquery.com/jquery-3.7.1.min.js"] {
         js(&w, &format!("window.r='pending';var s=document.createElement('script');s.src='{u}';s.onload=()=>r='loaded';s.onerror=()=>r='BLOCKED';document.head.append(s);0"));
         let mut r = String::new();
         for _ in 0..20 { pump(|| false, 1); r = js(&w, "window.r"); if !r.contains("pending") { break } }
-        println!("{u} {r}");
+        println!("{u} {r} {}", js(&w, "window.adsbygoogle ? Object.keys(window.adsbygoogle)+String(window.adsbygoogle.push).slice(0,80) : 0"));
     }
     for (id, ..) in list(&p).iter().filter(|e| e.1.contains("uBlock")) {
         println!("popup {} title {}", go(&w, &format!("chrome-extension://{id}/popup.html")), js(&w, "document.title+'|'+document.body.innerText.slice(0,200)"));
