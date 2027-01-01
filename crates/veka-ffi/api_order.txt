@@ -644,3 +644,4 @@ veka_host_external_drag_operation
 veka_host_drag_operations
 veka_host_drag_ended
 veka_behind_window
+veka_capture_behind_window

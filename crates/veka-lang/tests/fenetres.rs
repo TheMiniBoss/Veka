@@ -153,7 +153,7 @@ fn a_dock_is_moved_hidden_and_shown_by_its_name() {
                 showWindow(id: "Dock")
             }
         }
-        window Dock(level: .floating, activates: false, inTaskSwitcher: false, visible: false, x: 5, y: 6) {
+        window Dock(level: .floating, activates: false, inTaskSwitcher: false, visible: false, captureBehind: true, x: 5, y: 6) {
             Text("Dock")
         }
         window Half(x: 5) { Text("Half") }
@@ -161,7 +161,7 @@ fn a_dock_is_moved_hidden_and_shown_by_its_name() {
     let args = p.window_args("Dock").unwrap().unwrap();
     let w = veka_lang::window_settings("Dock", &args).unwrap();
     assert_eq!(w.level, veka_ui::WindowLevel::Floating);
-    assert!(!w.activates && !w.in_task_switcher && !w.visible);
+    assert!(!w.activates && !w.in_task_switcher && !w.visible && w.capture_behind);
     assert_eq!(w.position, Some(veka_ui::Point::new(5.0, 6.0)));
     let half = p.window_args("Half").unwrap().unwrap();
     assert!(veka_lang::window_settings("Half", &half).is_err());

@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.127.10: Veka can capture what is behind a window
+### Added
+- `Window::capture_behind(true)`, off by default: Veka captures the screen behind a transparent window while it shows, and
+  its glass, Abstract Waves and blurred materials bend it, without a picture from the app. A still desktop draws nothing.
+  In `.vk`: `captureBehind: true`. While the app runs: `capture_behind_window(id, on)`, in C `veka_capture_behind_window`.
+### Known issues
+- macOS asks for the permission to record the screen, and needs version 12.3. Without it, the window keeps its backdrop.
+- On Windows, the window is missing from the screenshots and from a shared screen, and a turned screen is not captured.
+- Two windows that capture do not see each other.
+
 ## 0.127.9: Materials bend what is behind the window
 ### Added
 - `.behind_window(&image, frame)` gives a transparent window the picture of what is behind it, such as the desktop: glass,
@@ -11,8 +21,6 @@ Le plus récent en premier.
 ### Changed
 - A `Canvas` lets the click go to the button or the gesture that holds it, or to the view behind it, as a shape or a text
   does. A canvas in a button blocked it.
-### Known issues
-- The app gives the picture: Veka does not record the screen.
 
 ## 0.127.8: Menus line up as on macOS
 ### Changed

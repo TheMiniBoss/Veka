@@ -665,6 +665,7 @@ typedef struct VekaApi {
     uint32_t (*host_drag_operations)(struct VekaHost *host);
     void (*host_drag_ended)(struct VekaHost *host, enum VekaDropOperation operation);
     struct VekaElement *(*behind_window)(struct VekaElement *element, struct VekaElement *picture, struct VekaRect frame);
+    int32_t (*capture_behind_window)(const char *id, bool capture);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

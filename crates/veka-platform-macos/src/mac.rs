@@ -1770,6 +1770,10 @@ impl PlatformWindow for MacWindow {
         }
     }
 
+    fn screen(&self) -> Option<String> {
+        screen_number(&*self.window.screen()?).map(|n| n.to_string())
+    }
+
     fn is_visible(&self) -> bool {
         self.window.isVisible()
     }

@@ -4776,4 +4776,10 @@ pub struct VekaApi {
         picture: *mut VekaElement,
         frame: VekaRect,
     ) -> *mut VekaElement,
+    #[doc = " Captures the screen behind the window named `id`, a transparent one, while it shows: its glass, its Abstract"]
+    #[doc = " Waves and its blurred materials bend it. Off by default. macOS asks the user for the permission to record the"]
+    #[doc = " screen (macOS 12.3 or later). On Windows, nothing is asked, but the window is missing from the screenshots and"]
+    #[doc = " from a shared screen. `veka_behind_window` needs none of this, when the app has the picture. Call it in an action"]
+    #[doc = " or once the window is open (`veka_on_appear`). Returns 0, or -1 on error."]
+    pub capture_behind_window: unsafe extern "C" fn(id: *const c_char, capture: bool) -> i32,
 }

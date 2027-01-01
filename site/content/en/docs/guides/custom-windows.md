@@ -288,7 +288,7 @@ view Dock {
     @State var desktop = loadImage("desktop.png")
     Text("Dock")
         .padding(16)
-        .material(.abstractWaves, shape: .capsule)
+        .material(.abstractWaves(shape: .capsule))
         .behindWindow(desktop, screens()[0].frame)
 }
 ```
@@ -306,7 +306,44 @@ if (veka_screens(&screen, 1) > 0) {
 - It shows only through a material. Elsewhere, the window stays transparent.
 - Put the modifier once, on the root view of a transparent window.
 - With a [live image](images-and-canvas.md), the materials follow what it shows, such as the windows behind a dock. Leave your own window out of that picture.
-- Veka does not record the screen: without a picture, use the blur of the system.
+
+### Let Veka capture the screen
+
+An app that does not have that picture can ask Veka for it, window by window, with `.capture_behind(true)`. It is off by default.
+
+```rust tab
+use veka::prelude::*;
+
+fn main() {
+    let dock = Window::new("Dock")
+        .id("dock")
+        .chrome(Chrome::transparent())
+        .capture_behind(true);
+    App::new()
+        .window_with(dock, || {
+            Text("Dock").padding(16).material(Material::abstract_waves().shape(Shape::Capsule))
+        })
+        .run()
+        .unwrap();
+}
+```
+
+```vk tab
+window Dock(chrome: .transparent, captureBehind: true) {
+    Text("Dock").padding(16).material(.abstractWaves(shape: .capsule))
+}
+```
+
+```c tab
+/* Once the window is open, or in an action. */
+veka_capture_behind_window("dock", true);
+```
+
+- **macOS** asks the user for the permission to record the screen, and asks again from time to time. The answer counts from the next launch of the app. It needs macOS 12.3.
+- **Windows** asks nothing, but the window is then missing from the screenshots and from a shared screen. A turned screen (portrait) is not captured.
+- Without a capture, the window looks as it does without the option. Give a panel that fills its window a `backdrop`, the blur of the system. It fills the whole window, with or without the capture: a capsule alone goes without, or it stands in a blurred rectangle.
+- Two windows that capture do not see each other.
+- It uses the GPU each time something changes behind the window. `capture_behind_window("dock", false)` stops it, for a setting of the app.
 
 ## Give a window to the system
 

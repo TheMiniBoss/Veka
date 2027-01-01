@@ -288,7 +288,7 @@ view Dock {
     @State var desktop = loadImage("desktop.png")
     Text("Dock")
         .padding(16)
-        .material(.abstractWaves, shape: .capsule)
+        .material(.abstractWaves(shape: .capsule))
         .behindWindow(desktop, screens()[0].frame)
 }
 ```
@@ -306,7 +306,44 @@ if (veka_screens(&screen, 1) > 0) {
 - Elle ne se voit qu'à travers un matériau. Ailleurs, la fenêtre reste transparente.
 - Posez le modificateur une seule fois, sur la vue racine d'une fenêtre transparente.
 - Avec une [image en direct](images-and-canvas.md), les matériaux suivent ce qu'elle montre, comme les fenêtres derrière un Dock. N'y mettez pas votre propre fenêtre.
-- Veka n'enregistre pas l'écran : sans image, prenez le flou du système.
+
+### Laisser Veka capturer l'écran
+
+Une app qui n'a pas cette image peut la demander à Veka, fenêtre par fenêtre, avec `.capture_behind(true)`. C'est désactivé par défaut.
+
+```rust tab
+use veka::prelude::*;
+
+fn main() {
+    let dock = Window::new("Dock")
+        .id("dock")
+        .chrome(Chrome::transparent())
+        .capture_behind(true);
+    App::new()
+        .window_with(dock, || {
+            Text("Dock").padding(16).material(Material::abstract_waves().shape(Shape::Capsule))
+        })
+        .run()
+        .unwrap();
+}
+```
+
+```vk tab
+window Dock(chrome: .transparent, captureBehind: true) {
+    Text("Dock").padding(16).material(.abstractWaves(shape: .capsule))
+}
+```
+
+```c tab
+/* Une fois la fenêtre ouverte, ou dans une action. */
+veka_capture_behind_window("dock", true);
+```
+
+- **macOS** demande à l'utilisateur l'autorisation d'enregistrer l'écran, et la redemande de temps en temps. La réponse compte au lancement suivant de l'app. Il faut macOS 12.3.
+- **Windows** ne demande rien, mais la fenêtre manque alors dans les captures d'écran et dans un écran partagé. Un écran tourné (portrait) n'est pas capturé.
+- Sans capture, la fenêtre a le même aspect que sans l'option. Donnez un `backdrop`, le flou du système, à un panneau qui remplit sa fenêtre. Il couvre toute la fenêtre, avec ou sans la capture : une capsule seule s'en passe, sinon elle est posée sur un rectangle flou.
+- Deux fenêtres qui capturent ne se voient pas l'une l'autre.
+- Le GPU travaille chaque fois que quelque chose change derrière la fenêtre. `capture_behind_window("dock", false)` l'arrête, pour un réglage de l'app.
 
 ## Donner une fenêtre au système
 
