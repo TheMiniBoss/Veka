@@ -291,6 +291,11 @@ impl PlatformWindow for Win32Window {
         }
     }
 
+    fn screen(&self) -> Option<String> {
+        // SAFETY: a valid HWND (see `window_handle`).
+        unsafe { crate::screen::id_of(self.hwnd()) }
+    }
+
     fn is_visible(&self) -> bool {
         // SAFETY : HWND valide (voir `window_handle`).
         unsafe { IsWindowVisible(self.hwnd()) }.as_bool()

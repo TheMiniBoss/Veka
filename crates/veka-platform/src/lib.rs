@@ -228,6 +228,16 @@ pub struct WindowDesc {
     pub in_task_switcher: bool,
     /// `false`: it opens hidden, until `show_window`.
     pub visible: bool,
+    /// `true`: Veka captures the screen behind the window while it shows, and its glass, its Abstract Waves and
+    /// its blurred materials bend it (a transparent window only). Off by default, because of what it costs:
+    ///
+    /// - macOS asks the user for the permission to record the screen, and asks again from time to time. Without
+    ///   it, or before macOS 12.3, the window keeps what it has: give it a [`SystemBackdrop`] too.
+    /// - Windows asks nothing, but the window is then missing from the screenshots and from a shared screen.
+    /// - It uses the GPU each time something changes behind the window.
+    ///
+    /// An app that has the picture of the desktop gives it instead, with `.behind_window`, which wins.
+    pub capture_behind: bool,
 }
 
 impl WindowDesc {
@@ -249,6 +259,7 @@ impl WindowDesc {
             activates: true,
             in_task_switcher: true,
             visible: true,
+            capture_behind: false,
         }
     }
 
@@ -274,6 +285,12 @@ impl WindowDesc {
 
     pub fn visible(mut self, visible: bool) -> Self {
         self.visible = visible;
+        self
+    }
+
+    /// See the field of the same name for what it costs.
+    pub fn capture_behind(mut self, capture: bool) -> Self {
+        self.capture_behind = capture;
         self
     }
 
@@ -580,6 +597,10 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     /// Where the content's top-left corner is on the screen, in points (see [`WindowDesc::position`]);
     /// `None` where the platform does not know.
     fn position(&self) -> Option<Point> {
+        None
+    }
+    /// The id of the [`Screen`] the window is on; `None` where the platform does not know.
+    fn screen(&self) -> Option<String> {
         None
     }
     /// Moves and sizes the content to `frame`, in points on the screen (see [`WindowDesc::position`]).

@@ -8,7 +8,8 @@ use crate::value::Val;
 
 /// The settings of a `window` (`title:`, `width:`, `height:`, `minWidth:`, `minHeight:`, `resizable:`,
 /// `chrome: .system / .hidden / .custom / .transparent`, `backdrop: .none / .mica / .micaAlt / .acrylic`,
-/// `level: .desktop / .normal / .floating`, `activates:`, `inTaskSwitcher:`, `visible:`, `x:` and `y:`),
+/// `level: .desktop / .normal / .floating`, `activates:`, `inTaskSwitcher:`, `visible:`,
+/// `captureBehind:`, `x:` and `y:`),
 /// over the defaults of [`PreviewWindow::new`] with the title `id`. `style` stays the platform's.
 pub fn window_settings(id: &str, args: &[(Option<String>, Val)]) -> Result<PreviewWindow, String> {
     let mut w = PreviewWindow::new(id);
@@ -42,6 +43,7 @@ pub fn window_settings(id: &str, args: &[(Option<String>, Val)]) -> Result<Previ
             "activates" => w.activates = flag(l, v)?,
             "inTaskSwitcher" => w.in_task_switcher = flag(l, v)?,
             "visible" => w.visible = flag(l, v)?,
+            "captureBehind" => w.capture_behind = flag(l, v)?,
             "level" => {
                 w.level = match sym(l, v)?.as_str() {
                     "desktop" => WindowLevel::Desktop,
@@ -82,7 +84,7 @@ pub fn window_settings(id: &str, args: &[(Option<String>, Val)]) -> Result<Previ
             }
             _ => {
                 return Err(format!(
-                    "réglage `{l}:` inconnu (`title`, `width`, `height`, `minWidth`, `minHeight`, `resizable`, `chrome`, `backdrop`, `x`, `y`, `level`, `activates`, `inTaskSwitcher`, `visible`)"
+                    "réglage `{l}:` inconnu (`title`, `width`, `height`, `minWidth`, `minHeight`, `resizable`, `chrome`, `backdrop`, `x`, `y`, `level`, `activates`, `inTaskSwitcher`, `visible`, `captureBehind`)"
                 ));
             }
         }

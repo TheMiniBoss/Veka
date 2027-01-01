@@ -39,6 +39,7 @@ pub mod plugins;
 
 use veka_foundation::startup;
 
+mod capture;
 mod documents;
 #[cfg(debug_assertions)]
 mod drive;
@@ -399,7 +400,7 @@ fn settings_command() -> Element {
 /// Les réglages d'une `window` du `.vk` : `title:`, `width:`, `height:`, `minWidth:`, `minHeight:`,
 /// `resizable:`, `chrome: .system / .hidden / .custom / .transparent`,
 /// `backdrop: .none / .mica / .micaAlt / .acrylic`, `level: .desktop / .normal / .floating`, `activates:`,
-/// `inTaskSwitcher:`, `visible:`, `x:` and `y:`.
+/// `inTaskSwitcher:`, `visible:`, `captureBehind:`, `x:` and `y:`.
 fn vk_window_desc(id: &str, args: &[(Option<String>, Val)]) -> Result<WindowDesc, String> {
     use veka_ui::window::{PreviewBackdrop, PreviewChrome};
     // The same reading as the window previews of `VkPreview`.
@@ -430,6 +431,7 @@ fn vk_window_desc(id: &str, args: &[(Option<String>, Val)]) -> Result<WindowDesc
     desc.activates = w.activates;
     desc.in_task_switcher = w.in_task_switcher;
     desc.visible = w.visible;
+    desc.capture_behind = w.capture_behind;
     desc.position = w.position;
     Ok(desc)
 }
@@ -1025,6 +1027,7 @@ impl App {
             drift_timer: FrameTimer::default(),
             launching: self.launching,
             on_screens_change: self.on_screens_change,
+            captures: capture::Captures::default(),
             #[cfg(debug_assertions)]
             drivable,
             #[cfg(debug_assertions)]
@@ -1420,6 +1423,10 @@ struct HostWindow {
     floating: Option<Floating>,
     /// `WindowDesc::activates`.
     activates: bool,
+    /// `WindowDesc::capture_behind`.
+    capture_behind: bool,
+    /// The desktop shows through it (`WindowDesc::is_transparent`).
+    transparent: bool,
 }
 
 /// What the views know of a window. One that never takes the keyboard is not « in the background »: its
@@ -1525,6 +1532,8 @@ struct Host {
     /// [`App::while_launching`], until it is done.
     launching: Option<LaunchStep>,
     on_screens_change: Vec<ScreensChange>,
+    /// The screens captured for the windows with `WindowDesc::capture_behind`.
+    captures: capture::Captures,
     #[cfg(debug_assertions)]
     drivable: bool,
     /// The jobs of the test driver (`VEKA_DRIVE`).
@@ -1694,6 +1703,12 @@ impl Host {
         };
         let click_through = desc.chrome.is_transparent();
         let activates = desc.activates;
+        let capture_behind = desc.capture_behind;
+        #[cfg(windows)]
+        if capture_behind {
+            // The captured textures are for Direct3D 12.
+            veka_render_wgpu::gpu_views::prefer_native_backend();
+        }
         let title = desc.title.clone();
         startup::mark("create window");
         let id = ctx.create_window(desc).map_err(AppError::Platform)?;
@@ -1759,6 +1774,8 @@ impl Host {
                 group,
                 floating: None,
                 activates,
+                capture_behind,
+                transparent,
             },
         );
         Ok(id)
@@ -2201,6 +2218,13 @@ impl Host {
                         ctx.window(open).set_visible(false);
                     }
                 }
+                WindowRequest::CaptureBehind(id, capture) => {
+                    if let Some(w) = self.find(&id).and_then(|open| self.windows.get_mut(&open)) {
+                        #[cfg(windows)]
+                        veka_render_wgpu::gpu_views::prefer_native_backend();
+                        w.capture_behind = capture;
+                    }
+                }
                 WindowRequest::SetFrame(id, frame) => {
                     if let Some(open) = self.find(&id) {
                         ctx.window(open).set_frame(frame);
@@ -2304,6 +2328,44 @@ impl Host {
         self.late_requests(ctx, redraw);
         self.close_dismissed(ctx, redraw);
         self.sync_status_item(ctx, false);
+        self.sync_captures(ctx);
+    }
+
+    /// Captures the screen behind the windows that ask for it and show, and gives them its picture.
+    fn sync_captures(&mut self, ctx: &mut dyn PlatformContext) {
+        if self.captures.is_idle() && !self.windows.values().any(|w| w.capture_behind) {
+            return;
+        }
+        let asking: Vec<capture::Asking> = self
+            .windows
+            .iter()
+            .filter(|(_, w)| {
+                let env = w.surface.environment();
+                w.capture_behind
+                    && w.transparent
+                    && !env.reduce_transparency
+                    && env.backdrop_quality != BackdropQuality::Off
+            })
+            .filter_map(|(&id, _)| {
+                let window = ctx.window(id);
+                if !window.is_visible() {
+                    return None;
+                }
+                let (at, size) = (window.position()?, window.size());
+                Some(capture::Asking {
+                    id,
+                    handle: window.window_handle().ok()?.as_raw(),
+                    screen: window.screen()?,
+                    frame: Rect::new(at.x, at.y, size.width, size.height),
+                })
+            })
+            .collect();
+        self.captures.sync(&asking, &veka_ui::window::screens());
+        for (&id, w) in &mut self.windows {
+            if w.surface.set_behind_window(self.captures.behind(id)) {
+                ctx.window(id).request_redraw();
+            }
+        }
     }
 
     /// The window requests made outside an input (`.onAppear`, `.onChange`, `App::while_launching`…). Not while

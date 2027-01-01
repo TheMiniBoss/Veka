@@ -444,3 +444,27 @@ fn what_is_behind_the_window_stays_in_place() {
     assert_eq!(behind(&mut s), None);
     assert!(!s.set_window_origin(Point::new(10.0, 10.0)));
 }
+
+#[test]
+fn a_capture_is_behind_the_window_unless_a_view_gives_a_picture() {
+    let image = || ImageData::from_rgba(1, 1, vec![255; 4]).unwrap();
+    let (captured, given) = (image(), image());
+    let screen = Rect::new(0.0, 0.0, 1000.0, 800.0);
+    let mut s = Surface::new(Text("Dock"));
+    s.resize(Size::new(200.0, 100.0), 1.0);
+    s.set_window_origin(Point::new(100.0, 50.0));
+    s.frame();
+    assert!(s.set_behind_window(Some((captured.clone(), screen))));
+    assert!(!s.set_behind_window(Some((captured.clone(), screen))));
+    let behind = s.frame().behind.clone().unwrap();
+    assert_eq!(behind.image, captured);
+    assert_eq!(behind.rect, Rect::new(-100.0, -50.0, 1000.0, 800.0));
+    assert!(s.set_window_origin(Point::new(0.0, 50.0)));
+    assert!(s.set_behind_window(None));
+    assert_eq!(s.frame().behind, None);
+
+    let mut s = Surface::new(Text("Dock").behind_window(&given, screen));
+    s.resize(Size::new(200.0, 100.0), 1.0);
+    s.set_behind_window(Some((captured, screen)));
+    assert_eq!(s.frame().behind.as_ref().unwrap().image, given);
+}

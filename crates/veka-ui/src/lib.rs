@@ -153,8 +153,9 @@ pub mod prelude {
     pub use crate::views::*;
     pub use crate::window::{
         TitleBar, TitleBarStyle, TitleBarWith, WindowActionExt, WindowButton, WindowButtonWith,
-        WindowControls, WindowControlsOf, WindowControlsWith, dismiss_window, dismiss_window_id, hide_window,
-        open_window, perform_window_action, screens, set_window_frame, set_window_frame_on, show_window,
+        WindowControls, WindowControlsOf, WindowControlsWith, capture_behind_window, dismiss_window,
+        dismiss_window_id, hide_window, open_window, perform_window_action, screens, set_window_frame,
+        set_window_frame_on, show_window,
     };
     pub use crate::{
         Alignment, AngularGradient, AppStorage, Axis, BackdropQuality, BlendMode, Color, ColorScheme,

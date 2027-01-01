@@ -400,6 +400,21 @@ pub unsafe extern "C" fn veka_set_window_frame(
     })
 }
 
+/// Captures the screen behind the window named `id`, a transparent one, while it shows: its glass, its Abstract
+/// Waves and its blurred materials bend it. Off by default. macOS asks the user for the permission to record the
+/// screen (macOS 12.3 or later). On Windows, nothing is asked, but the window is missing from the screenshots and
+/// from a shared screen. `veka_behind_window` needs none of this, when the app has the picture. Call it in an action
+/// or once the window is open (`veka_on_appear`). Returns 0, or -1 on error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_capture_behind_window(id: *const c_char, capture: bool) -> i32 {
+    guard(-1, || {
+        // SAFETY: contract of the API.
+        let id = unsafe { string(id, "window name") }?;
+        veka_ui::window::capture_behind_window(id, capture);
+        Ok(0)
+    })
+}
+
 /// A screen of the computer (`veka_screens`). Its rectangles are in points on the desktop, from the top-left
 /// corner of the main screen, y down. On Windows, where each screen has its own scale, they are the pixels of
 /// the desktop divided by the scale of this screen: place a window with `veka_set_window_frame_on`.

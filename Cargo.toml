@@ -4,7 +4,7 @@ members = ["crates/*", "xtask", "examples/plugin-rust", "plugins/dock", "site/we
 default-members = ["crates/*"]
 
 [workspace.package]
-version = "0.127.8"
+version = "0.127.9"
 edition = "2024"
 rust-version = "1.90"
 authors = ["TheMiniBoss"]
@@ -83,6 +83,7 @@ objc2-foundation = { version = "0.3", default-features = false, features = [
     "NSURL",
     "NSUserDefaults",
 ] }
+objc2-io-surface = { version = "0.3.2", default-features = false, features = ["std", "IOSurfaceRef", "objc2"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = [
     "std",
     "objc2-core-foundation",

@@ -178,6 +178,8 @@ pub struct Surface {
     clock: bool,
     /// Le pointeur, s'il est dans la fenêtre (lumière des verres `interactive`).
     pointer: Option<Point>,
+    /// See [`Surface::set_behind_window`].
+    screen_behind: Option<(veka_graphics::Image, Rect)>,
     /// The materials' shared wave field: clock, press and pulse.
     waves: crate::waves_field::FieldDriver,
     /// Actions of a focus change (end of editing), run when nothing is borrowed.
@@ -272,7 +274,7 @@ impl Surface {
             painted_at: f64::NEG_INFINITY,
             drawn_at: f64::NEG_INFINITY,
             hovered: None,
-            captured: None,
+            screen_behind: None,
             regions: Vec::new(),
             regions_changed: false,
             now: 0.0,
@@ -283,6 +285,7 @@ impl Surface {
             change_keys: Default::default(),
             clock: false,
             pointer: None,
+            captured: None,
             waves: Default::default(),
             deferred_actions: Vec::new(),
             system_scheme: ColorScheme::default(),
@@ -360,6 +363,18 @@ impl Surface {
         let seen = self.list.behind.is_some();
         self.needs_paint |= seen;
         seen
+    }
+
+    /// The picture of what is behind the window and where it lies on the screen, when the host has one of its
+    /// own (a capture of the screen). The one a view gives with `.behind_window` wins. True when the window must
+    /// be drawn again.
+    pub fn set_behind_window(&mut self, behind: Option<(veka_graphics::Image, Rect)>) -> bool {
+        if self.screen_behind == behind {
+            return false;
+        }
+        self.screen_behind = behind;
+        self.needs_paint = true;
+        true
     }
 
     /// Le mode clair ou sombre du système et sa couleur d'accent, donnés par l'hôte.
@@ -709,6 +724,9 @@ impl Surface {
             }
             self.paint_drag();
             self.paint_help();
+            if let (None, Some((image, frame))) = (&self.list.behind, &self.screen_behind) {
+                self.list.behind = Some(crate::window::behind(image, *frame, self.list.origin));
+            }
             crate::drift::drop_hidden(&mut self.list, self.size);
             self.needs_paint = false;
         }

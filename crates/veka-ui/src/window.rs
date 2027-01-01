@@ -51,6 +51,8 @@ pub enum WindowRequest {
     SetFrame(String, Rect),
     /// `set_window_frame_on("dock", &screen, frame)`: the window, the id of the screen, the frame.
     SetFrameOn(String, String, Rect),
+    /// `capture_behind_window("dock", true)`.
+    CaptureBehind(String, bool),
 }
 
 thread_local! {
@@ -91,6 +93,15 @@ pub fn show_window(id: impl Into<String>) {
 /// even with every window hidden. No effect if it is not open.
 pub fn hide_window(id: impl Into<String>) {
     REQUESTS.with(|r| r.borrow_mut().push(WindowRequest::Hide(id.into())));
+}
+
+/// Starts or stops capturing the screen behind the open window named `id`, for its materials, as
+/// `Window::capture_behind`: a setting of the app, for example.
+pub fn capture_behind_window(id: impl Into<String>, capture: bool) {
+    REQUESTS.with(|r| {
+        r.borrow_mut()
+            .push(WindowRequest::CaptureBehind(id.into(), capture))
+    });
 }
 
 /// Moves and sizes the content of the open window named `id`: `frame` is in points, from the top-left corner
@@ -180,6 +191,19 @@ pub struct BehindWindow {
     pub frame: Rect,
 }
 
+/// `image`, at `frame` on the screen, behind a window whose content is at `origin`.
+pub(crate) fn behind(image: &veka_graphics::Image, frame: Rect, origin: Point) -> veka_graphics::Behind {
+    veka_graphics::Behind {
+        image: image.clone(),
+        rect: Rect::new(
+            frame.x() - origin.x,
+            frame.y() - origin.y,
+            frame.width(),
+            frame.height(),
+        ),
+    }
+}
+
 impl Primitive for BehindWindow {
     fn name(&self) -> &'static str {
         "behindWindow"
@@ -187,11 +211,7 @@ impl Primitive for BehindWindow {
 
     fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
         let list = cx.list();
-        let (f, o) = (self.frame, list.origin);
-        list.behind = Some(veka_graphics::Behind {
-            image: self.image.clone(),
-            rect: Rect::new(f.x() - o.x, f.y() - o.y, f.width(), f.height()),
-        });
+        list.behind = Some(behind(&self.image, self.frame, list.origin));
         cx.paint_children();
     }
 }
@@ -1223,6 +1243,8 @@ pub struct PreviewWindow {
     pub activates: bool,
     pub in_task_switcher: bool,
     pub visible: bool,
+    /// `captureBehind:`.
+    pub capture_behind: bool,
     pub position: Option<Point>,
     /// The look of the title bar and its buttons.
     pub style: TitleBarStyle,
@@ -1243,6 +1265,7 @@ impl PreviewWindow {
             activates: true,
             in_task_switcher: true,
             visible: true,
+            capture_behind: false,
             position: None,
             style: TitleBarStyle::native(),
         }

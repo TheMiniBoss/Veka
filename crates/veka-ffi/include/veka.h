@@ -2359,6 +2359,14 @@ int32_t veka_set_window_frame(const char *id,
                               float width,
                               float height);
 
+// Captures the screen behind the window named `id`, a transparent one, while it shows: its glass, its Abstract
+// Waves and its blurred materials bend it. Off by default. macOS asks the user for the permission to record the
+// screen (macOS 12.3 or later). On Windows, nothing is asked, but the window is missing from the screenshots and
+// from a shared screen. `veka_behind_window` needs none of this, when the app has the picture. Call it in an action
+// or once the window is open (`veka_on_appear`). Returns 0, or -1 on error.
+int32_t veka_capture_behind_window(const char *id,
+                                   bool capture);
+
 // Writes the screens of the computer to `out`, the main one first, at most `capacity`, and gives how many
 // there are. `out` may be NULL to count them. Known once the app exists; a view that calls it is built again
 // when they change. On the main thread.
