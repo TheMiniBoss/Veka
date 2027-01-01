@@ -31,6 +31,7 @@ mod system;
 /// A window that shows, for the engine.
 pub(crate) struct Window<'a> {
     pub id: WindowId,
+    #[cfg_attr(not(windows), allow(dead_code))]
     pub scale: f32,
     pub pages: &'a [WebPlace],
 }
@@ -47,6 +48,7 @@ pub(crate) enum Answer {
     /// The page took the keyboard, or lost it.
     Focus(u64, bool),
     /// A shortcut of the app, typed in a page.
+    #[cfg_attr(not(windows), allow(dead_code))]
     Key(Key, Modifiers),
 }
 
@@ -116,6 +118,8 @@ pub(crate) struct Web {
     views_hold: u32,
     /// The page that has the keyboard.
     focused: Option<(WindowId, u64)>,
+    /// Where the pointer was last, in each window.
+    pointer: HashMap<WindowId, Point>,
 }
 
 impl Web {
@@ -128,12 +132,14 @@ impl Web {
             held: None,
             views_hold: 0,
             focused: None,
+            pointer: HashMap::new(),
         }
     }
 
     /// Before the window `id` is destroyed: its pages that live on leave it.
     pub fn closing(&mut self, id: WindowId) {
         self.engine.closing(id);
+        self.pointer.remove(&id);
         self.over = self.over.filter(|o| o.0 != id);
         self.held = self.held.filter(|o| o.0 != id);
         self.focused = self.focused.filter(|o| o.0 != id);
@@ -154,7 +160,10 @@ impl Web {
                 new.show();
                 self.engine.open_profile(
                     &key,
-                    new.records.iter().map(|r| (r.clone(), new.store.folder(&r.id))).collect(),
+                    new.records
+                        .iter()
+                        .map(|r| (r.clone(), new.store.folder(&r.id)))
+                        .collect(),
                 );
                 self.profiles.insert(key.clone(), new);
             }
@@ -183,7 +192,10 @@ impl Web {
                         .push((name, result));
                     veka_ui::run_on_main_thread(|| {});
                 };
-                if let Err(e) = std::thread::Builder::new().name("veka-extension".into()).spawn(work) {
+                if let Err(e) = std::thread::Builder::new()
+                    .name("veka-extension".into())
+                    .spawn(work)
+                {
                     self.installed(key, Err(e.to_string()));
                 }
             }
@@ -228,7 +240,8 @@ impl Web {
         }
         p.save();
         p.show();
-        self.engine.add_extension(key, &record, p.store.folder(&record.id));
+        self.engine
+            .add_extension(key, &record, p.store.folder(&record.id));
     }
 
     fn extension_answer(&mut self, key: &str, id: &str, result: Result<String, String>) {
@@ -286,8 +299,20 @@ impl Host {
         web.engine.sync(&windows);
         drop(windows);
         let focused = web.focused.map(|f| f.0);
-        if let Some(w) = drawn.filter(|_| drawn == focused).and_then(|id| self.windows.get(&id)) {
-            web.engine.set_shortcuts(w.surface.shortcuts());
+        if let Some(w) = drawn
+            .filter(|_| drawn == focused)
+            .and_then(|id| self.windows.get(&id))
+        {
+            web.engine.set_shortcuts(shortcuts(&w.surface));
+        }
+        if !system::NEEDS_EVENTS {
+            for (&id, w) in self.windows.iter().filter(|(_, w)| w.web_layer) {
+                let over = web
+                    .pointer
+                    .get(&id)
+                    .is_some_and(|&p| w.surface.web_page_at(p).is_some());
+                web.engine.let_pointer_through(id, over);
+            }
         }
         self.web_answers(ctx);
     }
@@ -299,11 +324,14 @@ impl Host {
             match answer {
                 Answer::Extension { profile, id, result } => web.extension_answer(&profile, &id, result),
                 Answer::Focus(page, true) => {
-                    let window = self.windows.iter_mut().find(|(_, w)| w.web.iter().any(|p| p.page.id() == page));
+                    let window = self
+                        .windows
+                        .iter_mut()
+                        .find(|(_, w)| w.web.iter().any(|p| p.page.id() == page));
                     if let Some((&id, w)) = window {
                         web.focused = Some((id, page));
                         w.surface.leave_focus();
-                        web.engine.set_shortcuts(w.surface.shortcuts());
+                        web.engine.set_shortcuts(shortcuts(&w.surface));
                         if w.surface.needs_frame_now() {
                             ctx.window(id).request_redraw();
                         }
@@ -329,7 +357,13 @@ impl Host {
     /// The pointer and the keyboard over the pages, where the engine does not take them itself. `true`: the
     /// event was for a page, the views do not see it.
     pub(crate) fn web_event(&mut self, ctx: &mut dyn PlatformContext, event: &PlatformEvent) -> bool {
-        if !system::NEEDS_EVENTS || self.web.is_none() {
+        let Some(web) = &mut self.web else { return false };
+        if let PlatformEvent::PointerMoved { window, position }
+        | PlatformEvent::PointerButton { window, position, .. } = *event
+        {
+            web.pointer.insert(window, position);
+        }
+        if !system::NEEDS_EVENTS {
             return false;
         }
         match *event {
@@ -400,7 +434,11 @@ impl Host {
                 (None, Some(page)) if pressed => &mut web.held.insert((id, page, 0)).2,
                 _ => &mut web.views_hold,
             };
-            *count = if pressed { *count + 1 } else { count.saturating_sub(1) };
+            *count = if pressed {
+                *count + 1
+            } else {
+                count.saturating_sub(1)
+            };
         }
         web.point_at(id, page);
         let Some(page) = page else {
@@ -412,7 +450,7 @@ impl Host {
         if pressed && web.focused != Some((id, page)) {
             web.focused = Some((id, page));
             web.engine.focus(page);
-            web.engine.set_shortcuts(w.surface.shortcuts());
+            web.engine.set_shortcuts(shortcuts(&w.surface));
             w.surface.leave_focus();
         }
         web.engine.mouse(page, mouse, at);
@@ -440,6 +478,17 @@ impl Web {
         }
         self.engine.show_cursor_of(window, page);
     }
+}
+
+/// The shortcuts of the views the app may take from a page: not the plain keys, nor those that edit a text.
+fn shortcuts(surface: &veka_ui::Surface) -> Vec<(Key, Modifiers)> {
+    let of_the_app = |(key, modifiers): &(Key, Modifiers)| {
+        let held = [Modifiers::COMMAND, Modifiers::CONTROL, Modifiers::ALT];
+        let edits = *modifiers == Modifiers::COMMAND
+            && matches!(key, Key::Character('a' | 'c' | 'v' | 'x' | 'y' | 'z'));
+        !edits && (held.iter().any(|m| modifiers.contains(*m)) || matches!(key, Key::F(_)))
+    };
+    surface.shortcuts().into_iter().filter(of_the_app).collect()
 }
 
 /// Where a page lies in its window, in pixels: left, top, right, bottom.

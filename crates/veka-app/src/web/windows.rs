@@ -19,13 +19,14 @@ use windows::Win32::Graphics::DirectComposition::{
     DCompositionCreateDevice2, IDCompositionDevice, IDCompositionTarget, IDCompositionVisual,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetDoubleClickTime, GetKeyState, SetFocus, VIRTUAL_KEY, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON, VK_SHIFT,
-    VK_XBUTTON1, VK_XBUTTON2,
+    GetDoubleClickTime, GetKeyState, SetFocus, VIRTUAL_KEY, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
+    VK_SHIFT, VK_XBUTTON1, VK_XBUTTON2,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetSystemMetrics, HWND_MESSAGE, SM_CXDOUBLECLK, SM_CYDOUBLECLK, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP,
-    WM_MBUTTONDBLCLK, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDBLCLK,
-    WM_RBUTTONDOWN, WM_RBUTTONUP, WM_XBUTTONDBLCLK, WM_XBUTTONDOWN, WM_XBUTTONUP,
+    GetSystemMetrics, HWND_MESSAGE, SM_CXDOUBLECLK, SM_CYDOUBLECLK, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN,
+    WM_LBUTTONUP, WM_MBUTTONDBLCLK, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE,
+    WM_MOUSEWHEEL, WM_RBUTTONDBLCLK, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_XBUTTONDBLCLK, WM_XBUTTONDOWN,
+    WM_XBUTTONUP,
 };
 use windows::core::{BOOL, Error, HSTRING, IUnknown, Interface, PWSTR, Result};
 
@@ -159,7 +160,9 @@ fn held(key: VIRTUAL_KEY) -> bool {
 
 /// Whether a button of the mouse is down.
 pub(super) fn buttons_held() -> bool {
-    [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2].into_iter().any(held)
+    [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2]
+        .into_iter()
+        .any(held)
 }
 
 fn virtual_keys() -> COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS {
@@ -278,7 +281,12 @@ impl Engine {
     }
 
     pub fn window_moved(&mut self, id: WindowId) {
-        for view in self.pages.values().filter(|p| p.is_in(id)).filter_map(|p| p.view.as_ref()) {
+        for view in self
+            .pages
+            .values()
+            .filter(|p| p.is_in(id))
+            .filter_map(|p| p.view.as_ref())
+        {
             // Its menus open at the right place.
             // SAFETY: an open controller.
             let _ = unsafe { view.controller.NotifyParentWindowPositionChanged() };
@@ -325,9 +333,11 @@ impl Engine {
 
     /// Puts the page at `bounds` in the window.
     fn place(&mut self, id: u64, w: &Window<'_>, bounds: [i32; 4]) -> Result<()> {
-        let (Some(page), Some(layer), Some(device)) =
-            (self.pages.get_mut(&id), self.layers.get(&w.id), self.device.as_ref())
-        else {
+        let (Some(page), Some(layer), Some(device)) = (
+            self.pages.get_mut(&id),
+            self.layers.get(&w.id),
+            self.device.as_ref(),
+        ) else {
             return Ok(());
         };
         let Some(view) = &page.view else { return Ok(()) };
@@ -351,7 +361,12 @@ impl Engine {
                     let _ = c.SetRasterizationScale(f64::from(w.scale));
                 }
                 let [left, top, right, bottom] = bounds;
-                view.controller.SetBounds(RECT { left, top, right, bottom })?;
+                view.controller.SetBounds(RECT {
+                    left,
+                    top,
+                    right,
+                    bottom,
+                })?;
                 if let Some((_, visual)) = &page.shown {
                     visual.SetOffsetX2(left as f32)?;
                     visual.SetOffsetY2(top as f32)?;
@@ -404,7 +419,9 @@ impl Engine {
         let pages = &self.pages;
         self.profiles.retain(|key, p| {
             let used = pages.values().any(|page| page.profile == *key);
-            let open = pages.values().any(|p| p.profile == *key && (p.creating || p.view.is_some()));
+            let open = pages
+                .values()
+                .any(|p| p.profile == *key && (p.creating || p.view.is_some()));
             if p.ready && !p.clearing {
                 if let Some(c) = p.helper.take() {
                     p.helper_asked = false;
@@ -422,10 +439,16 @@ impl Engine {
 
     /// Opens what the pages that show, and the profiles with something to do, still lack.
     fn create(&mut self, windows: &[Window<'_>]) {
-        let shown = windows.iter().flat_map(|w| w.pages.iter().map(move |p| (w.id, &p.page)));
+        let shown = windows
+            .iter()
+            .flat_map(|w| w.pages.iter().map(move |p| (w.id, &p.page)));
         let wanted: Vec<(WindowId, WebPage)> = shown
             .filter(|(w, p)| {
-                self.layers.contains_key(w) && self.pages.get(&p.id()).is_some_and(|p| p.view.is_none() && !p.creating)
+                self.layers.contains_key(w)
+                    && self
+                        .pages
+                        .get(&p.id())
+                        .is_some_and(|p| p.view.is_none() && !p.creating)
             })
             // A page that failed waits to be asked again.
             .filter(|(_, p)| p.info().error.is_none() || p.has_commands())
@@ -435,7 +458,12 @@ impl Engine {
             .profiles
             .iter()
             .filter(|(_, p)| (p.clear || !p.removed.is_empty()) && p.api.is_none() && !p.helper_asked)
-            .filter(|(k, _)| !self.pages.values().any(|p| p.profile == **k && (p.creating || p.view.is_some())))
+            .filter(|(k, _)| {
+                !self
+                    .pages
+                    .values()
+                    .any(|p| p.profile == **k && (p.creating || p.view.is_some()))
+            })
             .map(|(k, _)| k.clone())
             .collect();
         if wanted.is_empty() && helpers.is_empty() {
@@ -464,16 +492,21 @@ impl Engine {
             }
         };
         for (window, page) in wanted {
-            let Some(layer) = self.layers.get(&window) else { continue };
+            let Some(layer) = self.layers.get(&window) else {
+                continue;
+            };
             let id = page.id();
-            let Some(p) = self.pages.get_mut(&id) else { continue };
+            let Some(p) = self.pages.get_mut(&id) else {
+                continue;
+            };
             p.creating = true;
             let profile = self.profiles.entry(p.profile.clone()).or_default();
             let events = self.events.clone();
-            let handler = CreateCoreWebView2CompositionControllerCompletedHandler::create(Box::new(move |r, c| {
-                events.push(Event::Controller(id, r.and_then(|()| c.ok_or_else(missing))));
-                Ok(())
-            }));
+            let handler =
+                CreateCoreWebView2CompositionControllerCompletedHandler::create(Box::new(move |r, c| {
+                    events.push(Event::Controller(id, r.and_then(|()| c.ok_or_else(missing))));
+                    Ok(())
+                }));
             // SAFETY: a window of this thread.
             let asked = unsafe {
                 options(&environment, &p.profile, profile.private).and_then(|o| {
@@ -495,8 +528,9 @@ impl Engine {
             }));
             // SAFETY: a page without a window.
             let asked = unsafe {
-                options(&environment, &key, false)
-                    .and_then(|o| environment.CreateCoreWebView2ControllerWithOptions(HWND_MESSAGE, &o, &handler))
+                options(&environment, &key, false).and_then(|o| {
+                    environment.CreateCoreWebView2ControllerWithOptions(HWND_MESSAGE, &o, &handler)
+                })
             };
             if let Err(e) = asked {
                 self.events.push(Event::Helper(key, Err(e)));
@@ -527,7 +561,8 @@ impl Engine {
 
     fn run_commands(&mut self) {
         for page in self.pages.values() {
-            let (Some(view), Some(p)) = (&page.view, page.weak.as_ref().and_then(WeakWebPage::upgrade)) else {
+            let (Some(view), Some(p)) = (&page.view, page.weak.as_ref().and_then(WeakWebPage::upgrade))
+            else {
                 continue;
             };
             if !self.profiles.get(&page.profile).is_some_and(|p| p.ready) {
@@ -561,7 +596,9 @@ impl Engine {
                 }
                 Event::Controller(id, result) => self.opened(id, result),
                 Event::Helper(key, result) => {
-                    let Some(p) = self.profiles.get_mut(&key) else { continue };
+                    let Some(p) = self.profiles.get_mut(&key) else {
+                        continue;
+                    };
                     match result {
                         Ok(c) => {
                             p.helper = Some(c.clone());
@@ -719,7 +756,8 @@ impl Engine {
 
     pub fn add_extension(&mut self, key: &str, record: &Record, folder: PathBuf) {
         let p = self.profiles.entry(key.to_owned()).or_default();
-        p.wanted.insert(record.id.clone(), (record.clone(), folder.clone()));
+        p.wanted
+            .insert(record.id.clone(), (record.clone(), folder.clone()));
         if p.ready {
             self.load_extension(key, record, folder);
         }
@@ -856,7 +894,8 @@ impl Engine {
         let mut keys = virtual_keys();
         let send = |kind: i32, keys, data: u32, point| {
             // SAFETY: an open page. The kinds are the window messages of the same events.
-            let _ = unsafe { composition.SendMouseInput(COREWEBVIEW2_MOUSE_EVENT_KIND(kind), keys, data, point) };
+            let _ =
+                unsafe { composition.SendMouseInput(COREWEBVIEW2_MOUSE_EVENT_KIND(kind), keys, data, point) };
         };
         match mouse {
             Mouse::Move => send(WM_MOUSEMOVE as i32, keys, 0, point),
@@ -875,7 +914,12 @@ impl Engine {
             }
             Mouse::Zoom(delta) => {
                 keys.0 |= COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS_CONTROL.0;
-                send(WM_MOUSEWHEEL as i32, keys, (delta * 1200.0).round() as i32 as u32, point);
+                send(
+                    WM_MOUSEWHEEL as i32,
+                    keys,
+                    (delta * 1200.0).round() as i32 as u32,
+                    point,
+                );
             }
             Mouse::Button(button, pressed) => {
                 let (down, up, double, data) = match button {
@@ -898,7 +942,11 @@ impl Engine {
     fn is_double(&mut self, id: u64, button: MouseButton, at: POINT) -> bool {
         // SAFETY: no pointer.
         let (time, w, h) = unsafe {
-            (GetDoubleClickTime(), GetSystemMetrics(SM_CXDOUBLECLK), GetSystemMetrics(SM_CYDOUBLECLK))
+            (
+                GetDoubleClickTime(),
+                GetSystemMetrics(SM_CXDOUBLECLK),
+                GetSystemMetrics(SM_CYDOUBLECLK),
+            )
         };
         let double = self.press.take().is_some_and(|(page, b, when, p)| {
             page == id
@@ -915,7 +963,9 @@ impl Engine {
 
     pub fn show_cursor_of(&mut self, window: WindowId, page: Option<u64>) {
         self.over = page.map(|p| (window, p));
-        let Some(layer) = self.layers.get(&window) else { return };
+        let Some(layer) = self.layers.get(&window) else {
+            return;
+        };
         let cursor = page.and_then(|p| self.view(p)).and_then(|(_, v)| {
             let mut cursor = Default::default();
             // SAFETY: an open page.
@@ -925,10 +975,16 @@ impl Engine {
         platform::set_cursor(layer.hwnd.0 as isize, cursor);
     }
 
+    /// The pointer is given to the pages one event at a time.
+    pub fn let_pointer_through(&mut self, _: WindowId, _: bool) {}
+
     pub fn focus(&mut self, id: u64) {
         if let Some((_, view)) = self.view(id) {
             // SAFETY: an open page.
-            let _ = unsafe { view.controller.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC) };
+            let _ = unsafe {
+                view.controller
+                    .MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC)
+            };
         }
     }
 
@@ -1182,8 +1238,11 @@ unsafe fn set_up(
                 args.VirtualKey(&mut key)?;
                 let down = kind == COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN
                     || kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN;
-                let (key, modifiers) = (platform::key_of(VIRTUAL_KEY(key as u16)), platform::held_modifiers());
-                if let Some(key) = key.filter(|k| down && of_the_app(*k, modifiers))
+                let (key, modifiers) = (
+                    platform::key_of(VIRTUAL_KEY(key as u16)),
+                    platform::held_modifiers(),
+                );
+                if let Some(key) = key.filter(|_| down)
                     && shortcuts.borrow().contains(&(key, modifiers))
                 {
                     args.SetHandled(true)?;
@@ -1199,13 +1258,6 @@ unsafe fn set_up(
             web,
         })
     }
-}
-
-/// Whether the app may take these keys from a page: not the plain keys, nor those that edit a text.
-fn of_the_app(key: Key, modifiers: Modifiers) -> bool {
-    let plain = !modifiers.contains(Modifiers::CONTROL) && !modifiers.contains(Modifiers::ALT);
-    let edits = modifiers == Modifiers::CONTROL && matches!(key, Key::Character('a' | 'c' | 'v' | 'x' | 'y' | 'z'));
-    !edits && (!plain || matches!(key, Key::F(_)))
 }
 
 /// # Safety
@@ -1236,7 +1288,9 @@ unsafe fn run(web: &ICoreWebView2, command: WebCommand) -> Result<()> {
                     let result = r.and_then(|()| result.ok_or_else(missing));
                     done(match result {
                         Ok(r) if flag(|b| r.Succeeded(b)) => Ok(text(|t| r.ResultAsJson(t))),
-                        Ok(r) => Err(r.Exception().map_or_else(|e| e.message(), |e| text(|t| e.Message(t)))),
+                        Ok(r) => Err(r
+                            .Exception()
+                            .map_or_else(|e| e.message(), |e| text(|t| e.Message(t)))),
                         Err(e) => Err(e.message()),
                     });
                     veka_ui::run_on_main_thread(|| {});
@@ -1262,7 +1316,9 @@ fn why(status: COREWEBVIEW2_WEB_ERROR_STATUS) -> Option<&'static str> {
         | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_EXPIRED
         | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_IS_INVALID
         | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_REVOKED
-        | COREWEBVIEW2_WEB_ERROR_STATUS_CLIENT_CERTIFICATE_CONTAINS_ERRORS => "The connection to this site is not secure.",
+        | COREWEBVIEW2_WEB_ERROR_STATUS_CLIENT_CERTIFICATE_CONTAINS_ERRORS => {
+            "The connection to this site is not secure."
+        }
         // 404 and the like: the server's own page shows.
         COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN => return None,
         _ => "The page could not be loaded.",

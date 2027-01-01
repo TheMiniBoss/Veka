@@ -38,6 +38,7 @@ impl Engine {
     pub fn clear(&mut self, _: &str) {}
     pub fn mouse(&mut self, _: u64, _: Mouse, _: Point) {}
     pub fn show_cursor_of(&mut self, _: WindowId, _: Option<u64>) {}
+    pub fn let_pointer_through(&mut self, _: WindowId, _: bool) {}
     pub fn focus(&mut self, _: u64) {}
     pub fn unfocus(&mut self, _: WindowId) {}
     pub fn window_moved(&mut self, _: WindowId) {}

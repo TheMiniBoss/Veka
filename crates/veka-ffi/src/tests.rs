@@ -5642,3 +5642,47 @@ mod bulles_d_aide_en_c {
         assert!(s.rects_of("Button").is_empty());
     }
 }
+
+/// Web pages: what C asks reaches the page, what the page says reaches C.
+mod web {
+    use super::*;
+    use veka_ui::web::{WebCommand, set_web_engine};
+
+    unsafe extern "C" fn answer(json: *const c_char, error: *const c_char, user: *mut c_void) {
+        assert!(error.is_null());
+        // SAFETY: test.
+        unsafe { *user.cast::<String>() = std::ffi::CStr::from_ptr(json).to_str().unwrap().into() };
+    }
+
+    #[test]
+    fn a_web_page_from_c() {
+        set_web_engine(true);
+        // SAFETY: test.
+        unsafe {
+            let page = veka_web_page_new(c"ffi-web".as_ptr());
+            let mut s = Surface::new(Box::from_raw(veka_web_browser(page, std::ptr::null(), false)).element);
+            s.resize(Size::new(600.0, 400.0), 1.0);
+            s.frame();
+            let shown = s.web_pages()[0].page.clone();
+            veka_web_page_load(page, c"veka.dev".as_ptr());
+            assert!(matches!(&shown.take_commands()[..], [WebCommand::Load(u)] if u == "https://veka.dev"));
+            shown.update_info(|i| {
+                i.title = "Veka".into();
+                i.can_go_back = true;
+            });
+            let title = std::ffi::CStr::from_ptr(veka_web_page_text(page, VekaWebText::Title));
+            assert_eq!(title, c"Veka");
+            assert!(veka_web_page_can_go(page, false) && !veka_web_page_can_go(page, true));
+            let mut got = String::new();
+            veka_web_page_call_javascript(page, c"1+1".as_ptr(), Some(answer), (&raw mut got).cast());
+            for c in shown.take_commands() {
+                if let WebCommand::Script(_, done) = c {
+                    done(Ok("2".into()));
+                }
+            }
+            assert_eq!(got, "2");
+            veka_web_page_free(page);
+            assert!(veka_web_view(std::ptr::null()).is_null());
+        }
+    }
+}

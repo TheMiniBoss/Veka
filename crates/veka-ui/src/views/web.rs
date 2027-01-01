@@ -15,8 +15,8 @@ use crate::layout::{Alignment, Axis};
 use crate::primitive::{LayoutCx, PaintCx, Primitive, Proposal};
 use crate::state::State;
 use crate::views::{
-    Bind, Button, ButtonStyle, ButtonWith, ContentUnavailableView, Divider, Spacer, SystemImage,
-    Text, TextField, Toggle, stack, stack_aligned,
+    Bind, Button, ButtonStyle, ButtonWith, ContentUnavailableView, Divider, Spacer, SystemImage, Text,
+    TextField, Toggle, stack, stack_aligned,
 };
 use crate::web::{WebExtension, WebPage, WebProfile, has_web_engine, web_address};
 use crate::{ContentType, Flex, Font, Verbatim};
@@ -69,31 +69,41 @@ fn fill(v: ContentUnavailableView) -> Element {
 /// (`WebView(url: $address)` in `.vk`).
 #[allow(non_snake_case)]
 pub fn WebViewAt(url: impl Into<Bind<String>>, profile: WebProfile) -> Element {
-    bound(url.into(), profile, |page| WebView(page))
+    bound(url.into(), profile, WebView)
 }
 
-/// [`WebBrowser`] on a page whose address is a state, as [`WebViewAt`].
+/// [`WebBrowser`] on a page whose address is a state, as [`WebViewAt`]. `style` changes its bar (`|b| b`: as
+/// it is).
 #[allow(non_snake_case)]
-pub fn WebBrowserAt(url: impl Into<Bind<String>>, profile: WebProfile) -> Element {
-    bound(url.into(), profile, |page| WebBrowser(page).into_element())
+pub fn WebBrowserAt(
+    url: impl Into<Bind<String>>,
+    profile: WebProfile,
+    style: impl Fn(WebBrowserView) -> WebBrowserView + 'static,
+) -> Element {
+    bound(url.into(), profile, move |page| {
+        style(WebBrowser(page)).into_element()
+    })
 }
 
-fn bound(url: Bind<String>, profile: WebProfile, content: fn(&WebPage) -> Element) -> Element {
+fn bound(url: Bind<String>, profile: WebProfile, content: impl Fn(&WebPage) -> Element + 'static) -> Element {
     component(move || {
         let page = State::new_with(|| WebPage::with_profile(profile.clone())).get();
-        // The last address on both sides: what differs from it is the change.
-        let last = State::new_with(|| Rc::new(RefCell::new(String::new()))).get();
+        // The last address read from the state, and the last one written to it.
+        let read = State::new_with(|| Rc::new(RefCell::new(String::new()))).get();
+        let written = State::new_with(|| Rc::new(RefCell::new(String::new()))).get();
         let asked = (url.get)();
-        if asked != *last.borrow() {
-            last.replace(asked.clone());
-            page.load(&asked);
+        if asked != *read.borrow() {
+            read.replace(asked.clone());
+            if asked != *written.borrow() {
+                page.load(&asked);
+            }
         }
         let shown = page.url();
         let (set, page2) = (url.set.clone(), page.clone());
         content(&page).on_change(shown, move || {
             let now = page2.url();
-            if now != *last.borrow() {
-                last.replace(now.clone());
+            if now != *written.borrow() {
+                written.replace(now.clone());
                 set(now);
             }
         })
@@ -114,10 +124,7 @@ impl Primitive for WebViewPrim {
     }
 
     fn size_that_fits(&self, _: &mut LayoutCx<'_>, p: Proposal) -> Size {
-        Size::new(
-            p.width.unwrap_or(IDEAL.width),
-            p.height.unwrap_or(IDEAL.height),
-        )
+        Size::new(p.width.unwrap_or(IDEAL.width), p.height.unwrap_or(IDEAL.height))
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
@@ -255,8 +262,12 @@ impl WebBrowserView {
                 bar_button("Forward", "chevron.forward", move || forward.go_forward())
                     .keyboard_shortcut(Key::ArrowRight, Modifiers::ALT)
                     .disabled(!info.can_go_forward),
-                bar_button(name, symbol, move || if loading { again.stop() } else { again.reload() })
-                    .keyboard_shortcut(Key::Character('r'), Modifiers::COMMAND),
+                bar_button(
+                    name,
+                    symbol,
+                    move || if loading { again.stop() } else { again.reload() },
+                )
+                .keyboard_shortcut(Key::Character('r'), Modifiers::COMMAND),
                 address,
             ];
             if this.extensions && !page.profile().is_private() {
@@ -292,7 +303,10 @@ fn extensions_list(page: &WebPage, open: State<bool>) -> Element {
         let mut rows = vec![Text("Extensions").font(Font::Headline)];
         let extensions = profile.extensions();
         if extensions.is_empty() {
-            rows.push(Text("Add an ad blocker or another browser extension.").foreground(Token::Foreground.secondary()));
+            rows.push(
+                Text("Add an ad blocker or another browser extension.")
+                    .foreground(Token::Foreground.secondary()),
+            );
         }
         rows.extend(extensions.iter().map(|e| extension_row(e, &page, open)));
         if let Some(error) = profile.error() {
@@ -300,16 +314,20 @@ fn extensions_list(page: &WebPage, open: State<bool>) -> Element {
         }
         let adding = profile.is_installing();
         let add = if adding { "Adding…" } else { "Add Extension…" };
-        rows.push(Button(add, move || picking.set(true)).disabled(adding).file_importer(
-            picking,
-            vec![ContentType::new("Extension", &["zip", "crx", "xpi", "json"])],
-            false,
-            move |paths| {
-                if let Some(path) = paths.ok().and_then(|p| p.into_iter().next()) {
-                    profile.add_extension(path);
-                }
-            },
-        ));
+        rows.push(
+            Button(add, move || picking.set(true))
+                .disabled(adding)
+                .file_importer(
+                    picking,
+                    vec![ContentType::new("Extension", &["zip", "crx", "xpi", "json"])],
+                    false,
+                    move |paths| {
+                        if let Some(path) = paths.ok().and_then(|p| p.into_iter().next()) {
+                            profile.add_extension(path);
+                        }
+                    },
+                ),
+        );
         stack_aligned(Axis::Vertical, Alignment::Leading, 10.0, rows)
             .frame_width(300.0)
             .padding(16.0)
@@ -333,7 +351,9 @@ fn extension_row(e: &WebExtension, page: &WebPage, open: State<bool>) -> Element
             open.set(false);
         }));
     }
-    row.push(bar_button("Remove", "trash", move || profile.remove_extension(&id)));
+    row.push(bar_button("Remove", "trash", move || {
+        profile.remove_extension(&id)
+    }));
     let row = stack_aligned(Axis::Horizontal, Alignment::Center, 4.0, row);
     let row = match &e.error {
         Some(error) => stack_aligned(

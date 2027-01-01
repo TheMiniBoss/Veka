@@ -106,7 +106,10 @@ fn an_open_sheet_keeps_the_pointer_and_its_own_page() {
     assert_eq!(pages, [page, inner.clone()], "the sheet's page is in front");
     let center = Point::new(SIZE.width / 2.0, SIZE.height / 2.0);
     assert_eq!(s.web_page_at(center), Some(inner));
-    assert!(s.web_page_at(Point::new(5.0, 5.0)).is_none(), "the click closes the sheet");
+    assert!(
+        s.web_page_at(Point::new(5.0, 5.0)).is_none(),
+        "the click closes the sheet"
+    );
 }
 
 #[test]
@@ -145,6 +148,30 @@ fn a_bound_address_goes_both_ways() {
     s.frame();
     assert_eq!(asked(&page), ["Load(\"https://b.example/\")"]);
     assert_eq!(s.web_pages()[0].page, page, "the same page");
+}
+
+#[test]
+fn a_fixed_address_is_opened_once() {
+    let url = || Bind::new(|| "https://a.example/".to_string(), |_| {});
+    let tick = Rc::new(RefCell::new(None));
+    let keep = tick.clone();
+    let mut s = surface(component(move || {
+        let n = State::new(0);
+        keep.replace(Some(n));
+        let id = n.get().to_string();
+        VStack![
+            Text(id),
+            WebBrowserAt(url(), WebProfile::default(), |b| b.extensions(false))
+        ]
+    }));
+    let page = s.web_pages()[0].page.clone();
+    assert_eq!(asked(&page), ["Load(\"https://a.example/\")"]);
+    ready(&page, "https://a.example/next");
+    s.frame();
+    tick.borrow().unwrap().set(1);
+    s.frame();
+    s.frame();
+    assert_eq!(asked(&page), [""; 0], "a link clicked stays open");
 }
 
 #[test]

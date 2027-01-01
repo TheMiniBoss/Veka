@@ -160,7 +160,10 @@ fn message(dir: &Path, manifest: &Value, text: &str) -> String {
     let Some(key) = text.strip_prefix("__MSG_").and_then(|t| t.strip_suffix("__")) else {
         return text.to_owned();
     };
-    let locale = manifest["default_locale"].as_str().filter(|l| is_folder_name(l)).unwrap_or("en");
+    let locale = manifest["default_locale"]
+        .as_str()
+        .filter(|l| is_folder_name(l))
+        .unwrap_or("en");
     let found = fs::read_to_string(dir.join("_locales").join(locale).join("messages.json"))
         .ok()
         .and_then(|t| serde_json::from_str::<Value>(t.trim_start_matches('\u{feff}')).ok())
@@ -265,7 +268,10 @@ pub(crate) fn folder_name(name: &str) -> String {
 }
 
 fn is_folder_name(name: &str) -> bool {
-    !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || "-_+~".contains(c))
+    !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_+~".contains(c))
 }
 
 #[cfg(test)]
@@ -298,7 +304,8 @@ mod tests {
     fn archive(files: &[(&str, &str)]) -> Vec<u8> {
         let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
         for (name, text) in files {
-            zip.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.start_file(*name, zip::write::SimpleFileOptions::default())
+                .unwrap();
             zip.write_all(text.as_bytes()).unwrap();
         }
         zip.finish().unwrap().into_inner()
@@ -308,14 +315,20 @@ mod tests {
     fn a_folder_is_copied_listed_and_read_again() {
         let t = Temp::new("folder");
         t.write("src/manifest.json", BLOCKER);
-        t.write("src/_locales/en/messages.json", r#"{"extname":{"message":"Blocker Lite"}}"#);
+        t.write(
+            "src/_locales/en/messages.json",
+            r#"{"extname":{"message":"Blocker Lite"}}"#,
+        );
         t.write("src/js/a.js", "1");
         t.write("src/.git/config", "");
         let store = Store::new(t.0.join("Extensions"));
         // By its folder, or by its manifest.
         store.install(&t.0.join("src")).unwrap();
         let mut r = store.install(&t.0.join("src/manifest.json")).unwrap();
-        assert_eq!((r.id.as_str(), r.name.as_str(), r.version.as_str()), ("Blocker+Lite", "Blocker Lite", "1.2"));
+        assert_eq!(
+            (r.id.as_str(), r.name.as_str(), r.version.as_str()),
+            ("Blocker+Lite", "Blocker Lite", "1.2")
+        );
         assert!(store.folder(&r.id).join("js/a.js").is_file());
         assert!(!store.folder(&r.id).join(".git").exists());
         assert_eq!(r.shown(Some("chrome-extension")).settings_url, None);
@@ -351,7 +364,11 @@ mod tests {
         let t = Temp::new("bad");
         let store = Store::new(t.0.join("Extensions"));
         fs::write(t.0.join("a.zip"), archive(&[("readme.txt", "hi")])).unwrap();
-        fs::write(t.0.join("b.zip"), archive(&[("../evil.txt", "hi"), (MANIFEST, BLOCKER)])).unwrap();
+        fs::write(
+            t.0.join("b.zip"),
+            archive(&[("../evil.txt", "hi"), (MANIFEST, BLOCKER)]),
+        )
+        .unwrap();
         fs::write(t.0.join("c.crx"), b"Cr24\x03\0\0\0\xff\xff\xff\xff").unwrap();
         let why = store.install(&t.0.join("a.zip")).unwrap_err();
         assert!(why.starts_with("a.zip: no manifest.json"), "{why}");
