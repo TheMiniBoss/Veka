@@ -346,7 +346,7 @@ impl Engine {
             let moved = !page.is_in(w.id);
             if moved {
                 let visual = device.CreateVisual()?;
-                layer.root.AddVisual(&visual, false, &layer.veka)?;
+                layer.root.AddVisual(&visual, std::env::var_os("WEB_TOP").is_some(), &layer.veka)?;
                 view.controller.SetParentWindow(layer.hwnd)?;
                 view.composition.SetRootVisualTarget(&visual)?;
                 if let Some((old, v)) = page.shown.replace((w.id, visual))
@@ -1072,6 +1072,22 @@ unsafe fn set_up(
         let web = controller.CoreWebView2()?;
         if let Ok(c) = controller.cast::<ICoreWebView2Controller3>() {
             c.SetShouldDetectMonitorScaleChanges(false)?;
+        }
+        if std::env::var_os("WEB_MAG").is_some() {
+            use webview2_com::Microsoft::Web::WebView2::Win32::{COREWEBVIEW2_COLOR, ICoreWebView2Controller2};
+            let c: ICoreWebView2Controller2 = controller.cast()?;
+            println!("magenta {:?}", c.SetDefaultBackgroundColor(COREWEBVIEW2_COLOR { A: 255, R: 255, G: 0, B: 255 }));
+        }
+        {
+            let w = web.clone();
+            web.add_NavigationCompleted(&webview2_com::NavigationCompletedEventHandler::create(Box::new(move |_, _| {
+                w.CallDevToolsProtocolMethod(&windows::core::HSTRING::from("Page.captureScreenshot"), &windows::core::HSTRING::from("{}"),
+                    &webview2_com::CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|r, json| {
+                        println!("preview {r:?} {} bytes", json.len());
+                        let _ = std::fs::write("preview.json", json);
+                        Ok(())
+                    })))
+            })), &mut token)?;
         }
         let settings = web.Settings()?;
         // Veka says itself that a page did not open.
