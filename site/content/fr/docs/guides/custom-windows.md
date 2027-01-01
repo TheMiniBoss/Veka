@@ -318,7 +318,6 @@ fn main() {
     let dock = Window::new("Dock")
         .id("dock")
         .chrome(Chrome::transparent())
-        .backdrop(SystemBackdrop::Acrylic)
         .capture_behind(true);
     App::new()
         .window_with(dock, || {
@@ -330,7 +329,7 @@ fn main() {
 ```
 
 ```vk tab
-window Dock(chrome: .transparent, backdrop: .acrylic, captureBehind: true) {
+window Dock(chrome: .transparent, captureBehind: true) {
     Text("Dock").padding(16).material(.abstractWaves(shape: .capsule))
 }
 ```
@@ -342,7 +341,7 @@ veka_capture_behind_window("dock", true);
 
 - **macOS** demande à l'utilisateur l'autorisation d'enregistrer l'écran, et la redemande de temps en temps. La réponse compte au lancement suivant de l'app. Il faut macOS 12.3.
 - **Windows** ne demande rien, mais la fenêtre manque alors dans les captures d'écran et dans un écran partagé. Un écran tourné (portrait) n'est pas capturé.
-- Sans capture, la fenêtre garde son `backdrop` : donnez-lui-en un.
+- Sans capture, la fenêtre a le même aspect que sans l'option. Donnez un `backdrop`, le flou du système, à un panneau qui remplit sa fenêtre. Il couvre toute la fenêtre, avec ou sans la capture : une capsule seule s'en passe, sinon elle est posée sur un rectangle flou.
 - Deux fenêtres qui capturent ne se voient pas l'une l'autre.
 - Le GPU travaille chaque fois que quelque chose change derrière la fenêtre. `capture_behind_window("dock", false)` l'arrête, pour un réglage de l'app.
 

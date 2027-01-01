@@ -2,6 +2,7 @@
 
 use std::ffi::{CStr, c_void};
 use std::ptr::NonNull;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -24,8 +25,14 @@ use super::{Seen, Shared, refused};
 
 /// Filled in turn: the one on screen is never written.
 const TEXTURES: usize = 3;
+/// `SCStreamErrorUserDeclined`.
+const USER_DECLINED: isize = -3801;
 /// `SCStreamErrorUserStopped`.
 const USER_STOPPED: isize = -3817;
+/// Between two tries while the system gives nothing to capture, as when the screen sleeps.
+const AGAIN: Duration = Duration::from_secs(2);
+/// How many times a window that just opened is looked for, every 100 ms, before that.
+const TRIES: u32 = 20;
 /// `kCVPixelFormatType_32BGRA`.
 const BGRA: u32 = u32::from_be_bytes(*b"BGRA");
 const READ_ONLY: u32 = 1;
@@ -211,7 +218,7 @@ impl Frames {
             IOSurfaceUnlock(surface, READ_ONLY, std::ptr::null_mut());
             changed
         };
-        if (changed || moved) && self.copy(surface).is_some() {
+        if (changed || moved || !self.shown) && self.copy(surface).is_some() {
             self.live.show(self.next);
             self.next = (self.next + 1) % TEXTURES;
             if !self.shown {
@@ -219,6 +226,12 @@ impl Frames {
                 shared.ready(self.live.image());
             }
         }
+    }
+
+    /// The stream ended: the next one shows its first frame, even if it is the same picture.
+    fn forget(&mut self) {
+        self.last = None;
+        self.shown = false;
     }
 
     /// Copies the surface in the next texture, and waits for it.
@@ -252,6 +265,8 @@ struct Inner {
     stream: Mutex<Option<Kept>>,
     /// The numbers of the windows left out.
     windows: Mutex<Vec<u32>>,
+    /// A thread will try again.
+    waiting: AtomicBool,
 }
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -281,21 +296,7 @@ define_class!(
 
         #[unsafe(method(stream:didStopWithError:))]
         fn stopped(&self, _stream: &AnyObject, error: &NSError) {
-            let inner = self.ivars();
-            *locked(&inner.stream) = None;
-            // An old picture would show a desktop that is no longer there.
-            inner.shared.gone();
-            locked(&inner.frames).shown = false;
-            // The user stopped it from the menu bar: it stays so. Else (the screen slept), again.
-            if error.code() != USER_STOPPED {
-                let inner = inner.clone();
-                let _ = std::thread::Builder::new()
-                    .name("veka-capture".into())
-                    .spawn(move || {
-                        std::thread::sleep(Duration::from_secs(2));
-                        refresh(&inner, 0);
-                    });
-            }
+            ended(self.ivars(), error);
         }
     }
 );
@@ -331,6 +332,35 @@ fn load() -> bool {
     true
 }
 
+/// The stream stopped, or did not start.
+fn ended(inner: &Arc<Inner>, error: &NSError) {
+    *locked(&inner.stream) = None;
+    // An old picture would show a desktop that is no longer there.
+    locked(&inner.frames).forget();
+    inner.shared.gone();
+    // The user stopped it from the menu bar: it stays so. Else (the screen sleeps), again.
+    if ![USER_DECLINED, USER_STOPPED].contains(&error.code()) {
+        again(inner);
+    }
+}
+
+/// Asks once more in a while, until the capture is no longer wanted.
+fn again(inner: &Arc<Inner>) {
+    if inner.waiting.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let waiting = inner.clone();
+    let thread = std::thread::Builder::new().name("veka-capture".into());
+    let started = thread.spawn(move || {
+        std::thread::sleep(AGAIN);
+        waiting.waiting.store(false, Ordering::Release);
+        refresh(&waiting, TRIES);
+    });
+    if started.is_err() {
+        inner.waiting.store(false, Ordering::Release);
+    }
+}
+
 /// Asks the system for the screens and the windows, then starts the stream or changes what it leaves out.
 fn refresh(inner: &Arc<Inner>, tries: u32) {
     if inner.shared.lock().stop {
@@ -346,13 +376,21 @@ fn refresh(inner: &Arc<Inner>, tries: u32) {
             let Some(content) = content.as_ref() else {
                 if let Some(e) = error.as_ref() {
                     refused(&e.localizedDescription().to_string());
+                    if e.code() == USER_DECLINED {
+                        return;
+                    }
                 }
+                again(&inner);
                 return;
             };
-            if !set(&inner, content) && tries < 20 {
-                // A window that just opened is not listed yet.
+            if set(&inner, content) {
+                return;
+            }
+            if tries < TRIES {
                 std::thread::sleep(Duration::from_millis(100));
                 refresh(&inner, tries + 1);
+            } else {
+                again(&inner);
             }
         }
     });
@@ -367,7 +405,7 @@ fn refresh(inner: &Arc<Inner>, tries: u32) {
     }
 }
 
-/// False when a window to leave out is not in `content` yet.
+/// False when `content` has not the screen (it sleeps: the list is empty), or not yet a window to leave out.
 ///
 /// # Safety
 ///
@@ -381,7 +419,7 @@ unsafe fn set(inner: &Arc<Inner>, content: &NSObject) -> bool {
             let id: u32 = msg_send![&**d, displayID];
             id == inner.screen
         }) else {
-            return true;
+            return false;
         };
         let windows: Retained<NSArray<NSObject>> = msg_send![content, windows];
         let out: Vec<Retained<NSObject>> = windows
@@ -447,14 +485,23 @@ unsafe fn set(inner: &Arc<Inner>, content: &NSObject) -> bool {
             refused("the system refused the output of the capture");
             return true;
         }
-        let started = RcBlock::new(|error: *mut NSError| {
+        let this = inner.clone();
+        let started = RcBlock::new(move |error: *mut NSError| {
             // SAFETY: an error of the system, or NULL.
             if let Some(e) = error.as_ref() {
                 refused(&e.localizedDescription().to_string());
+                ended(&this, e);
             }
         });
+        // Kept first: the answer comes on another thread, and takes it back if it is an error.
+        *stream = Some(Kept(s.clone()));
+        drop(stream);
         let () = msg_send![&*s, startCaptureWithCompletionHandler: &*started];
-        *stream = Some(Kept(s));
+        // Stopped in between, it would go on alone.
+        if inner.shared.lock().stop {
+            let none: Option<&block2::Block<dyn Fn(*mut NSError)>> = None;
+            let () = msg_send![&*s, stopCaptureWithCompletionHandler: none];
+        }
     }
     true
 }
@@ -504,6 +551,7 @@ impl Capture {
             frames: Mutex::new(Frames::new(size)?),
             stream: Mutex::new(None),
             windows: Mutex::new(windows.iter().filter_map(number).collect()),
+            waiting: AtomicBool::new(false),
         });
         refresh(&inner, 0);
         Some(Self(inner))

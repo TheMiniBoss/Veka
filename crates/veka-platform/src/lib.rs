@@ -232,7 +232,8 @@ pub struct WindowDesc {
     /// its blurred materials bend it (a transparent window only). Off by default, because of what it costs:
     ///
     /// - macOS asks the user for the permission to record the screen, and asks again from time to time. Without
-    ///   it, or before macOS 12.3, the window keeps what it has: give it a [`SystemBackdrop`] too.
+    ///   it, or before macOS 12.3, the window keeps what it has: give a panel that fills its window
+    ///   a [`SystemBackdrop`] too.
     /// - Windows asks nothing, but the window is then missing from the screenshots and from a shared screen.
     /// - It uses the GPU each time something changes behind the window.
     ///
