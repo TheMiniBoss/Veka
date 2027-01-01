@@ -27,6 +27,18 @@ impl<W: HasDisplayHandle + ?Sized> HasDisplayHandle for ByRef<'_, W> {
     }
 }
 
+/// Where a renderer presents.
+#[derive(Clone, Copy)]
+enum Target<'a> {
+    Window(&'a dyn Handles),
+    /// An `IDCompositionVisual` of the app.
+    #[cfg(windows)]
+    Visual(*mut std::ffi::c_void),
+}
+
+trait Handles: HasWindowHandle + HasDisplayHandle {}
+impl<T: HasWindowHandle + HasDisplayHandle> Handles for T {}
+
 /// Options de la surface d'une fenêtre.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SurfaceOptions {
@@ -100,7 +112,25 @@ impl WindowRenderer {
         #[cfg(target_arch = "wasm32")]
         let shared = None;
         // SAFETY : garanti par l'appelant.
-        unsafe { pollster::block_on(Self::open(window, frame, options, shared)) }
+        unsafe { pollster::block_on(Self::open(Target::Window(&ByRef(window)), frame, options, shared)) }
+    }
+
+    /// A renderer that presents in `visual`, an `IDCompositionVisual` the app composes with others: what it
+    /// does not draw is see-through. The app commits its composition after this, and after each
+    /// [`resize`](Renderer::resize). Direct3D 12 only: an error with another backend.
+    ///
+    /// # Safety
+    ///
+    /// `visual` is a valid `IDCompositionVisual`.
+    #[cfg(windows)]
+    pub unsafe fn on_visual(visual: *mut std::ffi::c_void, frame: FrameInfo) -> Result<Self, RenderError> {
+        // On the GPU of the ordinary windows: what they have on it (live images, GPU views) shows here too.
+        let mut slot = shared_slot(SurfaceOptions::default())
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let options = SurfaceOptions { transparent: true };
+        // SAFETY: guaranteed by the caller.
+        unsafe { pollster::block_on(Self::open(Target::Visual(visual), frame, options, Some(&mut *slot))) }
     }
 
     /// Version asynchrone (nécessaire sur le web).
@@ -127,7 +157,7 @@ impl WindowRenderer {
         options: SurfaceOptions,
     ) -> Result<Self, RenderError> {
         // SAFETY : comme ci-dessus.
-        unsafe { Self::open(window, frame, options, None).await }
+        unsafe { Self::open(Target::Window(&ByRef(window)), frame, options, None).await }
     }
 
     /// Opens the renderer, reusing the GPU of `shared` when there is one (and keeping the one it opens
@@ -136,8 +166,8 @@ impl WindowRenderer {
     /// # Safety
     ///
     /// Comme [`new`](Self::new).
-    async unsafe fn open<W: HasWindowHandle + HasDisplayHandle + ?Sized>(
-        window: &W,
+    async unsafe fn open(
+        window: Target<'_>,
         frame: FrameInfo,
         options: SurfaceOptions,
         mut shared: Option<&mut Option<Shared>>,
@@ -179,14 +209,7 @@ impl WindowRenderer {
             .find(|f| f.is_srgb())
             .unwrap_or(caps.formats[0]);
         let alpha_mode = if options.transparent {
-            // Le painter produit de l'alpha prémultiplié.
-            [
-                wgpu::CompositeAlphaMode::PreMultiplied,
-                wgpu::CompositeAlphaMode::PostMultiplied,
-            ]
-            .into_iter()
-            .find(|m| caps.alpha_modes.contains(m))
-            .ok_or_else(|| RenderError::Other("surface transparente non prise en charge".into()))?
+            see_through_mode(&caps)?
         } else {
             caps.alpha_modes[0]
         };
@@ -242,6 +265,19 @@ impl WindowRenderer {
         &self.gpu
     }
 
+    /// The size and scale it draws at.
+    pub fn frame(&self) -> FrameInfo {
+        self.frame
+    }
+
+    /// From now on, what is not drawn is see-through.
+    #[cfg(target_os = "macos")]
+    pub fn see_through(&mut self) -> Result<(), RenderError> {
+        self.config.alpha_mode = see_through_mode(&self.surface.get_capabilities(&self.gpu.adapter))?;
+        self.surface.configure(&self.gpu.device, &self.config);
+        Ok(())
+    }
+
     /// Whether a [`LiveImage`](crate::live::LiveImage) of its last frame has a new one to show.
     pub fn wants_frame(&self) -> bool {
         self.live.wants_frame()
@@ -291,6 +327,17 @@ impl WindowRenderer {
     pub fn set_time(&mut self, time: f64) {
         self.time = time;
     }
+}
+
+/// Le painter produit de l'alpha prémultiplié.
+fn see_through_mode(caps: &wgpu::SurfaceCapabilities) -> Result<wgpu::CompositeAlphaMode, RenderError> {
+    [
+        wgpu::CompositeAlphaMode::PreMultiplied,
+        wgpu::CompositeAlphaMode::PostMultiplied,
+    ]
+    .into_iter()
+    .find(|m| caps.alpha_modes.contains(m))
+    .ok_or_else(|| RenderError::Other("surface transparente non prise en charge".into()))
 }
 
 /// A GPU opened for windows, kept for the next ones.
@@ -365,14 +412,17 @@ fn open_instance(backends: wgpu::Backends, options: SurfaceOptions) -> wgpu::Ins
 /// # Safety
 ///
 /// The window must outlive the surface.
-unsafe fn create_surface<W: HasWindowHandle + HasDisplayHandle + ?Sized>(
+unsafe fn create_surface(
     instance: &wgpu::Instance,
-    window: &W,
+    target: Target<'_>,
 ) -> Result<wgpu::Surface<'static>, RenderError> {
-    // SAFETY: guaranteed by the caller.
-    let target =
-        unsafe { wgpu::SurfaceTargetUnsafe::from_display_and_window(&ByRef(window), &ByRef(window)) }
-            .map_err(|e| RenderError::Other(e.to_string()))?;
+    let target = match target {
+        // SAFETY: guaranteed by the caller.
+        Target::Window(w) => unsafe { wgpu::SurfaceTargetUnsafe::from_display_and_window(&ByRef(w), &ByRef(w)) }
+            .map_err(|e| RenderError::Other(e.to_string()))?,
+        #[cfg(windows)]
+        Target::Visual(v) => wgpu::SurfaceTargetUnsafe::CompositionVisual(v),
+    };
     // SAFETY: guaranteed by the caller.
     unsafe { instance.create_surface_unsafe(target) }.map_err(|e| RenderError::Other(e.to_string()))
 }
@@ -407,8 +457,8 @@ fn backend_attempts() -> Vec<wgpu::Backends> {
 /// # Safety
 ///
 /// The window must outlive the surface.
-async unsafe fn open_gpu<W: HasWindowHandle + HasDisplayHandle + ?Sized>(
-    window: &W,
+async unsafe fn open_gpu(
+    window: Target<'_>,
     options: SurfaceOptions,
 ) -> Result<(Gpu, wgpu::Surface<'static>), RenderError> {
     let attempts = backend_attempts();

@@ -86,6 +86,14 @@ struct PageInner {
 #[derive(Clone)]
 pub struct WebPage(Rc<PageInner>);
 
+impl Drop for PageInner {
+    fn drop(&mut self) {
+        // Not at the end of the thread, where the count is gone.
+        let _ = PAGES.try_with(|p| p.set(p.get() - 1));
+        wake();
+    }
+}
+
 impl PartialEq for WebPage {
     /// The same page (not the same address).
     fn eq(&self, other: &Self) -> bool {
@@ -115,6 +123,7 @@ impl WebPage {
     /// An empty page of `profile`, whose cookies and extensions it uses.
     pub fn with_profile(profile: WebProfile) -> Self {
         thread_local!(static NEXT: Cell<u64> = const { Cell::new(1) });
+        PAGES.set(PAGES.get() + 1);
         WebPage(Rc::new(PageInner {
             id: NEXT.replace(NEXT.get() + 1),
             profile,
@@ -234,6 +243,10 @@ impl WebPage {
         std::mem::take(&mut *self.0.commands.borrow_mut())
     }
 
+    pub fn has_commands(&self) -> bool {
+        !self.0.commands.borrow().is_empty()
+    }
+
     /// The engine learned something of the page. The views that read it are evaluated again if it changed.
     pub fn update_info(&self, f: impl FnOnce(&mut WebPageInfo)) {
         let before = self.0.info.with_untracked(Clone::clone);
@@ -321,6 +334,7 @@ pub struct WebProfileInfo {
 }
 
 struct ProfileInner {
+    id: u64,
     /// `None`: private.
     name: Option<String>,
     info: Shared<WebProfileInfo>,
@@ -350,6 +364,8 @@ pub const DEFAULT_PROFILE: &str = "Default";
 thread_local! {
     static PROFILES: RefCell<HashMap<String, WebProfile>> = RefCell::default();
     static ENGINE: Cell<bool> = const { Cell::new(false) };
+    /// The pages that exist.
+    static PAGES: Cell<usize> = const { Cell::new(0) };
 }
 
 impl Default for WebProfile {
@@ -376,7 +392,9 @@ impl WebProfile {
     }
 
     fn make(name: Option<String>) -> Self {
+        thread_local!(static NEXT: Cell<u64> = const { Cell::new(1) });
         WebProfile(Rc::new(ProfileInner {
+            id: NEXT.replace(NEXT.get() + 1),
             name,
             info: Shared::default(),
             commands: RefCell::default(),
@@ -386,6 +404,11 @@ impl WebProfile {
     /// Its name; `None` for a private one.
     pub fn name(&self) -> Option<&str> {
         self.0.name.as_deref()
+    }
+
+    /// Its number, unique in the app.
+    pub fn id(&self) -> u64 {
+        self.0.id
     }
 
     pub fn is_private(&self) -> bool {
@@ -484,7 +507,12 @@ pub fn set_web_engine(on: bool) {
 }
 
 pub fn has_web_engine() -> bool {
-    ENGINE.get()
+    ENGINE.try_with(Cell::get).unwrap_or(false)
+}
+
+/// Whether the app has a page or a profile: without one, the engine has nothing to do.
+pub fn uses_web() -> bool {
+    PAGES.get() > 0 || PROFILES.with(|p| !p.borrow().is_empty())
 }
 
 // --- Addresses ---------------------------------------------------------------------------------------
