@@ -993,6 +993,97 @@ fn date_components_of(text: &str) -> views::DatePickerComponents {
     }
 }
 
+/// The names of `VideoProjection` and `VideoStereo`, after « what the file says ».
+const VIDEO_PROJECTIONS: &[&str] = &[
+    "automatic",
+    "flat",
+    "vr180",
+    "vr360",
+    "fisheye180",
+    "fisheye190",
+    "fisheye200",
+    "fisheye220",
+];
+const VIDEO_STEREOS: &[&str] = &["automatic", "mono", "sideBySide", "topBottom"];
+
+/// The parameters of `VideoPlayer` and `VideoView`.
+const VIDEO_PARAMS: &[ParamSpec] = &[
+    p(
+        "url",
+        ValueType::String,
+        true,
+        "a file (beside the `.vk`, or a whole path) or an address (`https://`)",
+    ),
+    p("autoplay", ValueType::Bool, false, "plays as soon as it shows"),
+    p("loops", ValueType::Bool, false, "starts again at its end"),
+    p("muted", ValueType::Bool, false, "without its sound"),
+    p(
+        "projection",
+        ValueType::Enum(VIDEO_PROJECTIONS),
+        false,
+        "how the picture is made (`.automatic` by default: what the name of the file says)",
+    ),
+    p(
+        "stereo",
+        ValueType::Enum(VIDEO_STEREOS),
+        false,
+        "where the pictures of the two eyes are (`.automatic` by default)",
+    ),
+    p(
+        "isPlaying",
+        ValueType::Binding,
+        false,
+        "a true or false state: whether it plays",
+    ),
+    p(
+        "time",
+        ValueType::Binding,
+        false,
+        "a number state: where it is, in seconds",
+    ),
+    p("volume", ValueType::Binding, false, "a number state, from 0 to 1"),
+    p(
+        "rate",
+        ValueType::Binding,
+        false,
+        "a number state: its speed (1 is normal)",
+    ),
+    p(
+        "duration",
+        ValueType::Binding,
+        false,
+        "a number state that the video writes: its length, in seconds",
+    ),
+    p("onEnded", ValueType::Action, false, "what to do at its end"),
+];
+
+fn video_options(p: &Params) -> views::VideoOptions {
+    let yes = |name| p.bool(name) == Some(true);
+    let number = |name| p.binding(name).map(number_bind);
+    views::VideoOptions {
+        url: p.string("url").unwrap_or_default().to_owned(),
+        autoplay: yes("autoplay"),
+        loops: yes("loops"),
+        muted: yes("muted"),
+        projection: p
+            .enumeration("projection")
+            .and_then(crate::VideoProjection::from_name),
+        stereo: p.enumeration("stereo").and_then(crate::VideoStereo::from_name),
+        is_playing: p.binding("isPlaying").map(|b| {
+            let (get, set) = (b.get, b.set);
+            views::Bind::new(
+                move || matches!(get(), Value::Bool(true)),
+                move |v| set(Value::Bool(v)),
+            )
+        }),
+        time: number("time"),
+        volume: number("volume"),
+        rate: number("rate"),
+        duration: number("duration"),
+        on_ended: p.action("onEnded"),
+    }
+}
+
 /// The text a `DatePicker` writes in its state.
 fn format_date_value(d: crate::DateTime, c: views::DatePickerComponents) -> String {
     match (c.date, c.hour_and_minute) {
@@ -1681,6 +1772,22 @@ fn builtin_entries() -> Vec<Entry> {
                 }
                 crate::element::View::into_element(v)
             },
+        },
+        Entry {
+            name: "VideoPlayer",
+            kind: Primitive,
+            children: None,
+            doc: "a video with its controls, flat or VR: `VideoPlayer(url: \"dive_360_TB.mp4\")`; its name tells how a VR video is made (`_180_SBS`, `_360_TB`, `_fisheye190`…), or `projection` and `stereo`; dragging looks around, the wheel zooms; `isPlaying: $p, time: $t` follow and drive it",
+            params: VIDEO_PARAMS,
+            build: |p, _| views::video_from_options(video_options(p), true),
+        },
+        Entry {
+            name: "VideoView",
+            kind: Primitive,
+            children: None,
+            doc: "the picture of a video without controls, to make one's own player: `VideoView(url: \"film.mp4\", isPlaying: $p, time: $t, duration: $d)`; the same parameters as `VideoPlayer`",
+            params: VIDEO_PARAMS,
+            build: |p, _| views::video_from_options(video_options(p), false),
         },
         Entry {
             name: "ShareLink",

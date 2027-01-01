@@ -28,7 +28,7 @@ use crate::state::State;
 use crate::video::{Video, VideoProjection, VideoStatus, VideoStereo};
 use crate::views::{
     Alignment2D, Bind, ButtonWith, ContentUnavailableView, KeyPress, KeyPressResult, Label, LabelStyle,
-    MagnifyGesture, Material, MenuWithIcon, Picker, Slider, Spacer, Text,
+    MagnifyGesture, Material, MenuWithIcon, Picker, Slider, Spacer, Text, TextAlignment, Toggle,
 };
 use crate::{ColorScheme, Flex, Font, Spacing};
 
@@ -392,6 +392,11 @@ fn options(video: &Video) -> Element {
             choices,
         ));
     }
+    let (v, w) = (video.clone(), video.clone());
+    items.push(Toggle(
+        "Loop",
+        Bind::new(move || v.loops(), move |l| w.set_loops(l)),
+    ));
     items.push(crate::views::Divider());
     let (v, w) = (video.clone(), video.clone());
     items.push(Picker(
@@ -600,10 +605,11 @@ pub fn VideoPlayer(video: impl Into<Video>) -> Element {
             _ => {}
         }
         let mut bottom = Vec::new();
-        if let Some(text) = video.subtitle_text() {
+        if let Some(text) = video.subtitle_text().filter(|_| ready) {
             bottom.push(
                 Text(text)
                     .font(Font::Title3)
+                    .multiline_text_alignment(TextAlignment::Center)
                     .foreground(Color::rgb(1.0, 1.0, 1.0))
                     .padding_hv(Spacing::Medium, Spacing::Xs)
                     .background(Color::rgba(0.0, 0.0, 0.0, 0.6))
@@ -697,7 +703,6 @@ struct Agreed {
     volume: Option<f64>,
     rate: Option<f64>,
     duration: Option<f64>,
-    ended: bool,
 }
 
 /// The video of a view made from `VideoOptions`, kept between its evaluations.
@@ -799,12 +804,8 @@ pub fn video_from_options(options: VideoOptions, controls: bool) -> Element {
             if let Some(d) = v.duration() {
                 write(&o.duration, &a, d, |a| &mut a.duration);
             }
-            let ended = v.has_ended();
-            let before = std::mem::replace(&mut a.borrow_mut().ended, ended);
-            if let Some(f) = o.on_ended.as_ref().filter(|_| ended && !before) {
-                f.call();
-            }
         });
+        video.on_ended(options.on_ended.clone());
         kept.update_quietly(|k| {
             *k = Some(Rc::new(Kept {
                 video: video.clone(),

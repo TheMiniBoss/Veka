@@ -45,6 +45,7 @@ pub fn view_symbol(name: &str) -> &'static str {
         "Label" => "tag",
         "MarkdownView" => "markdown",
         "Image" | "AsyncImage" => "photo",
+        "VideoPlayer" | "VideoView" => "film",
         "SystemImage" | "SymbolTile" => "star",
         "Chart" | "BarMark" => "chart.bar",
         "LineMark" => "chart.line",

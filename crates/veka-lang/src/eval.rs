@@ -2818,6 +2818,17 @@ impl Cx {
     }
 
     /// `Image("logo.png")` (lu par le système de l'hôte) ou `Image(image)` (une valeur de `loadImage`).
+    /// A path that is not a whole one starts from the folder of the `.vk`.
+    fn beside_the_file(&self, url: &mut veka_ui::schema::Value) {
+        if let veka_ui::schema::Value::String(s) = url
+            && !s.is_empty()
+            && !s.contains("://")
+            && let Some(dir) = &*self.host.source_dir.borrow()
+        {
+            *s = dir.join(&**s).to_string_lossy().into();
+        }
+    }
+
     fn image_view(&mut self, args: &[Arg], span: Span) -> R<Element> {
         let a = args
             .first()
@@ -3380,8 +3391,11 @@ impl Cx {
                 verbatim = true;
             }
             let v = self.eval(&a.value)?;
-            let value =
+            let mut value =
                 to_param(&v, entry, spec).map_err(|m| err(a.value.span, format!("`{}` : {m}", spec.name)))?;
+            if spec.name == "url" && matches!(entry.name, "VideoPlayer" | "VideoView") {
+                self.beside_the_file(&mut value);
+            }
             params = params.with_static(spec.name, value);
         }
         if let Some(c) = trailing {

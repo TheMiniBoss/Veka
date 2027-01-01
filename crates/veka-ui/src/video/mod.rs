@@ -263,6 +263,18 @@ impl Video {
         l.push((key, Rc::new(f)));
     }
 
+    /// What to do each time it reaches its end and stops there, instead of what was given before.
+    pub fn on_ended(&self, action: Option<crate::element::Action>) {
+        let ended = Cell::new(self.0.settings.borrow().ended);
+        self.on_change(1, move |v| {
+            let now = v.0.settings.borrow().ended;
+            if let Some(a) = action.as_ref().filter(|_| now && !ended.replace(now)) {
+                a.call();
+            }
+            ended.set(now);
+        });
+    }
+
     fn backend(&self, f: impl FnOnce(&dyn VideoBackend)) {
         if let Some(b) = self.0.backend.borrow().as_deref() {
             f(b);

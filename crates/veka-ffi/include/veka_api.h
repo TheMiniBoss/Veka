@@ -681,6 +681,28 @@ typedef struct VekaApi {
     struct VekaElement *(*material_union)(struct VekaElement *element, const char *id);
     struct VekaElement *(*material_id)(struct VekaElement *element, const char *id);
     struct VekaElement *(*material_transition)(struct VekaElement *element, enum VekaMaterialTransition transition);
+    struct VekaVideo *(*video_new)(const char *url);
+    void (*video_free)(struct VekaVideo *video);
+    struct VekaElement *(*video_player)(const struct VekaVideo *video);
+    struct VekaElement *(*video_view)(const struct VekaVideo *video);
+    void (*video_play)(struct VekaVideo *video);
+    void (*video_pause)(struct VekaVideo *video);
+    void (*video_reload)(struct VekaVideo *video);
+    bool (*video_is_playing)(const struct VekaVideo *video);
+    enum VekaVideoStatus (*video_status)(const struct VekaVideo *video);
+    double (*video_time)(const struct VekaVideo *video);
+    double (*video_duration)(const struct VekaVideo *video);
+    void (*video_seek)(struct VekaVideo *video, double seconds);
+    double (*video_volume)(const struct VekaVideo *video);
+    void (*video_set_volume)(struct VekaVideo *video, double volume);
+    void (*video_set_muted)(struct VekaVideo *video, bool muted);
+    void (*video_set_rate)(struct VekaVideo *video, double rate);
+    void (*video_set_loops)(struct VekaVideo *video, bool loops);
+    void (*video_set_mode)(struct VekaVideo *video, enum VekaVideoProjection projection, enum VekaVideoStereo stereo);
+    void (*video_look)(struct VekaVideo *video, float yaw, float pitch, float zoom);
+    void (*video_add_subtitles)(struct VekaVideo *video, const char *name, const char *text);
+    void (*video_show_subtitles)(struct VekaVideo *video, int32_t index);
+    void (*video_on_ended)(struct VekaVideo *video, void (*f)(void *user), void *user);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */
