@@ -121,13 +121,12 @@ impl Primitive for Root {
             matches!(c, DrawCommand::PushGroup { blend, .. } if *blend != veka_graphics::BlendMode::Normal)
         });
         if blends {
-            list.commands.insert(
-                start,
-                DrawCommand::PushGroup {
-                    blend: veka_graphics::BlendMode::Normal,
-                    opacity: 1.0,
-                },
-            );
+            let mut under = crate::views::web_holes(&list.commands[start..]);
+            under.push(DrawCommand::PushGroup {
+                blend: veka_graphics::BlendMode::Normal,
+                opacity: 1.0,
+            });
+            list.commands.splice(start..start, under);
             list.push(DrawCommand::PopGroup);
         }
     }
