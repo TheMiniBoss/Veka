@@ -4085,6 +4085,16 @@ struct VekaLiveImage *veka_live_image_new(const uint64_t *textures,
 // An image view that shows the live image. Same modifiers as other images (`"resizable"`, `"aspectRatio"`…).
 struct VekaElement *veka_image_live(const struct VekaLiveImage *live);
 
+// Gives the picture of what is behind the window of `element` (its root view), so that the glass, the Abstract
+// Waves and the blurred materials of a transparent window bend it. `picture` is any image (`veka_image_live`,
+// `veka_image_rgba`, `veka_image_decode`…; taken) and `frame` is where it lies, in points on the screen (the
+// `x`, `y`, `width` and `height` of a `VekaScreen` for a picture of that whole screen), or in points of the view
+// in a host. It shows only through a material: elsewhere the window stays transparent. Takes `element` and gives
+// it back.
+struct VekaElement *veka_behind_window(struct VekaElement *element,
+                                       struct VekaElement *picture,
+                                       struct VekaRect frame);
+
 // Texture number `texture` (from 0) holds a new frame: only the windows that show the image draw again. From
 // any thread. The GPU must be done writing the texture (wait for your fence, or for a `D3D11_QUERY_EVENT`).
 void veka_live_image_show(const struct VekaLiveImage *live,

@@ -305,6 +305,14 @@ pub struct Segment {
     pub backdrops: Range<usize>,
 }
 
+/// The picture of what is behind a window, for the effects that read the backdrop.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Behind {
+    pub image: crate::Image,
+    /// Where it lies, in points of the window (it usually goes far past its edges).
+    pub rect: Rect,
+}
+
 /// Tout ce qu'il faut pour dessiner une image.
 #[derive(Clone, Debug, Default)]
 pub struct DrawList {
@@ -315,6 +323,10 @@ pub struct DrawList {
     pub pointer: Option<Point>,
     /// The wave field shared by the Abstract Waves surfaces of the list.
     pub waves: crate::WaveField,
+    /// What is behind the window: the glass and the materials bend it, and it shows nowhere else.
+    pub behind: Option<Behind>,
+    /// Where the window's content is on the screen, in points (set by the surface before the views draw).
+    pub origin: Point,
 }
 
 impl DrawList {
@@ -326,6 +338,7 @@ impl DrawList {
         self.commands.clear();
         self.glyphs.clear();
         self.fonts.clear();
+        self.behind = None;
         self.waves.animated = false;
         self.waves.flowing = false;
         self.waves.drifting = false;
@@ -455,6 +468,9 @@ impl DrawList {
     /// Adds the commands of `other` (a list from [`DrawList::copy_from`], or drawn apart).
     pub fn append(&mut self, other: &DrawList) {
         self.add(other, 0);
+        if other.behind.is_some() {
+            self.behind.clone_from(&other.behind);
+        }
         self.waves.animated |= other.waves.animated;
         self.waves.flowing |= other.waves.flowing;
         self.waves.drifting |= other.waves.drifting;

@@ -2353,6 +2353,40 @@ impl Cx {
                     child.drop_operations(&operations)
                 }
             }
+            // `.behindWindow(picture, screens()[0].frame)`: what the materials of the window bend.
+            "behindWindow" => {
+                let mut given = args.iter().filter(|a| a.label.is_none());
+                let (Some(image), Some(frame)) = (given.next(), given.next()) else {
+                    return Err(err(
+                        span,
+                        "`.behindWindow(image, frame)`: an image and its frame on the screen (`screens()[0].frame`) are needed",
+                    ));
+                };
+                let picture = match self.eval(&image.value)? {
+                    Val::Image(i) => i,
+                    v => {
+                        return Err(err(
+                            image.value.span,
+                            format!(
+                                "`.behindWindow`: an image (`loadImage(…)`) is needed, not {}",
+                                v.type_name()
+                            ),
+                        ));
+                    }
+                };
+                let place = self.eval(&frame.value)?;
+                let side = |name: &str| {
+                    place.get(name).and_then(|v| v.as_f64()).ok_or_else(|| {
+                        err(
+                            frame.value.span,
+                            "`.behindWindow`: the frame needs `x`, `y`, `width` and `height` (`screens()[0].frame`)",
+                        )
+                    })
+                };
+                let [x, y, w, h] =
+                    [side("x")?, side("y")?, side("width")?, side("height")?].map(|v| v as f32);
+                child.behind_window(&picture, veka_ui::Rect::new(x, y, w, h))
+            }
             // `.onDragEnded { operation in … }`: `"copy"`, `"move"`, `"link"` or `"none"`.
             "onDragEnded" => {
                 let c = trailing

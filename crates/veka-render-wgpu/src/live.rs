@@ -261,11 +261,12 @@ impl Shown {
                 return;
             }
             let mut on_screen: HashMap<u64, &Image> = HashMap::new();
-            for c in &list.commands {
-                if let DrawCommand::Image { image, .. } = c
-                    && image.external
-                    && sources.contains_key(&image.id)
-                {
+            let drawn = list.commands.iter().filter_map(|c| match c {
+                DrawCommand::Image { image, .. } => Some(image),
+                _ => None,
+            });
+            for image in drawn.chain(list.behind.as_ref().map(|b| &b.image)) {
+                if image.external && sources.contains_key(&image.id) {
                     on_screen.insert(image.id, image);
                 }
             }

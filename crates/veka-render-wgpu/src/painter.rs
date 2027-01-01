@@ -786,6 +786,29 @@ impl Painter {
         self.external.insert(id, gpu);
     }
 
+    /// Gets the texture of `image` ready for this frame. `false`: it has none.
+    fn load_image(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        image: &veka_graphics::Image,
+    ) -> bool {
+        let max = device.limits().max_texture_dimension_2d;
+        if image.width > max || image.height > max {
+            return false;
+        }
+        if image.external {
+            return self.external.contains_key(&image.id);
+        }
+        let samplers = [&self.sampler_linear, &self.sampler_nearest];
+        let gpu = self
+            .textures
+            .entry(image.id)
+            .or_insert_with(|| ImageGpu::new(device, queue, image, &self.glyph_layout, samplers));
+        gpu.last = self.frame_no;
+        true
+    }
+
     /// Host mode: forgets the host's texture `id`.
     pub fn remove_texture(&mut self, id: u64) {
         self.external.remove(&id);
@@ -818,6 +841,9 @@ impl Painter {
         self.frame_no += 1;
         // Préparation des instances ; si un atlas déborde, il est agrandi (glyphes) ou vidé (dégradés) et
         // on recommence une fois.
+        if let Some(b) = &list.behind {
+            self.load_image(device, queue, &b.image);
+        }
         match self.prepare(device, queue, list, frame) {
             Ok(()) => {}
             Err(Overflow::Glyphs) => {
@@ -928,6 +954,26 @@ impl Painter {
                 ),
             )
         };
+        let under = match (&list.behind, &self.intermediate) {
+            (Some(b), Some((_, drawn, _))) if !self.captures.is_empty() => {
+                let image = self
+                    .textures
+                    .get(&b.image.id)
+                    .or_else(|| self.external.get(&b.image.id));
+                let s = frame.scale;
+                let rect = [b.rect.x(), b.rect.y(), b.rect.width(), b.rect.height()].map(|v| v * s);
+                image.filter(|_| rect[2] > 0.0 && rect[3] > 0.0).map(|i| {
+                    let picture = crate::backdrop::Picture {
+                        bind_group: &i.bind_group,
+                        layout: &self.glyph_layout,
+                        rect,
+                        srgb_bytes: i.srgb_bytes,
+                    };
+                    self.backdrop.under(device, queue, drawn, &picture)
+                })
+            }
+            _ => None,
+        };
         if self.group_depth > 0 {
             let level0 = if self.captures.is_empty() {
                 None
@@ -1009,7 +1055,9 @@ impl Painter {
                         main_cleared = true;
                     }
                     if let Some((source, _)) = texture(self.captures[c].source) {
-                        self.backdrop.capture(&mut enc, source, &self.captures, c);
+                        // A layer apart (an opacity, a blend) knows only its own content.
+                        let under = under.as_ref().filter(|_| self.captures[c].source == 0);
+                        self.backdrop.capture(&mut enc, source, &self.captures, c, under);
                         stats.passes += 1 + 3 * self.captures[c].levels;
                     }
                 }
@@ -1432,26 +1480,8 @@ impl Painter {
                     filter,
                     tint,
                 } => {
-                    let max = device.limits().max_texture_dimension_2d;
-                    if image.width > max || image.height > max {
+                    if !self.load_image(device, queue, image) {
                         continue;
-                    }
-                    let frame_no = self.frame_no;
-                    if image.external {
-                        if !self.external.contains_key(&image.id) {
-                            continue;
-                        }
-                    } else {
-                        let gpu = self.textures.entry(image.id).or_insert_with(|| {
-                            ImageGpu::new(
-                                device,
-                                queue,
-                                image,
-                                &self.glyph_layout,
-                                [&self.sampler_linear, &self.sampler_nearest],
-                            )
-                        });
-                        gpu.last = frame_no;
                     }
                     let r = transform_rect(&t, rect, s);
                     let a = (alpha * o).clamp(0.0, 1.0);

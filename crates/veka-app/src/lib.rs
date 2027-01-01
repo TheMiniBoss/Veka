@@ -1709,6 +1709,9 @@ impl Host {
         surface.resize(window.size(), window.scale());
         surface.set_waker(window.redraw_requester());
         surface.set_window_info(info_for_views(window.info(), activates));
+        if let Some(origin) = window.position() {
+            surface.set_window_origin(origin);
+        }
         let appearance = ctx.appearance();
         surface.set_system_appearance(appearance.scheme, appearance.accent);
         surface.set_reduce_motion(appearance.reduce_motion);
@@ -1837,6 +1840,16 @@ impl Host {
     }
 
     /// The person moved or resized the floating window `id`: its view is told the new frame.
+    /// The window moved: what is behind it, given by `.behind_window`, stays where it is on the screen.
+    fn place_behind(&mut self, ctx: &mut dyn PlatformContext, id: WindowId) {
+        if let Some(w) = self.windows.get_mut(&id)
+            && let Some(origin) = ctx.window(id).position()
+            && w.surface.set_window_origin(origin)
+        {
+            ctx.window(id).request_redraw();
+        }
+    }
+
     fn floating_moved(&mut self, ctx: &mut dyn PlatformContext, id: WindowId) {
         let Some(f) = self.windows.get(&id).and_then(|w| w.floating.as_ref()) else {
             return;
@@ -2533,9 +2546,13 @@ impl Host {
                     w.renderer.resize(FrameInfo { width, height, scale });
                     ctx.window(window).request_redraw();
                 }
+                self.place_behind(ctx, window);
                 self.floating_moved(ctx, window);
             }
-            PlatformEvent::WindowMoved { window, .. } => self.floating_moved(ctx, window),
+            PlatformEvent::WindowMoved { window, .. } => {
+                self.place_behind(ctx, window);
+                self.floating_moved(ctx, window);
+            }
             PlatformEvent::ScaleChanged { window, scale } => {
                 if let Some(w) = self.windows.get_mut(&window) {
                     let size = w.surface.size();

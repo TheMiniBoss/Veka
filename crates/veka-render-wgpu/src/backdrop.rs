@@ -200,6 +200,32 @@ pub(crate) struct Backdrop {
     /// Passes de la pyramide par capture, pour le décalage de leurs uniformes.
     pass_base: Vec<u32>,
     pub instance_buf: Option<wgpu::Buffer>,
+    /// Made the first time a window gives what is behind it.
+    behind: Option<BehindPipeline>,
+}
+
+/// Puts the picture of what is behind the window under a capture.
+struct BehindPipeline {
+    pipeline: wgpu::RenderPipeline,
+    layout: wgpu::BindGroupLayout,
+    uniform: wgpu::Buffer,
+}
+
+/// The picture of what is behind the window.
+pub(crate) struct Picture<'a> {
+    pub bind_group: &'a wgpu::BindGroup,
+    pub layout: &'a wgpu::BindGroupLayout,
+    /// Where it lies, in pixels.
+    pub rect: [f32; 4],
+    /// Its bytes are sRGB in a format without sRGB.
+    pub srgb_bytes: bool,
+}
+
+/// What is behind the window, ready for the captures of a frame.
+pub(crate) struct Under<'a> {
+    drawn: wgpu::BindGroup,
+    picture: &'a wgpu::BindGroup,
+    place: wgpu::BindGroup,
 }
 
 impl BackdropPipelines {
@@ -393,6 +419,7 @@ impl Backdrop {
             pyramid: None,
             pass_base: Vec::new(),
             instance_buf: None,
+            behind: None,
         }
     }
 
@@ -423,7 +450,7 @@ impl Backdrop {
             .map(|k| {
                 let usage = wgpu::TextureUsages::TEXTURE_BINDING
                     | if k == 0 {
-                        wgpu::TextureUsages::COPY_DST
+                        wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::RENDER_ATTACHMENT
                     } else {
                         wgpu::TextureUsages::RENDER_ATTACHMENT
                     };
@@ -555,6 +582,80 @@ impl Backdrop {
         queue.write_buffer(&self.pass_buf.as_ref().expect("passes").0, 0, bytes);
     }
 
+    /// Before the captures of a frame: `picture` lies behind what is drawn in `drawn`.
+    pub fn under<'a>(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        drawn: &wgpu::TextureView,
+        picture: &Picture<'a>,
+    ) -> Under<'a> {
+        let format = self.format;
+        let behind = self.behind.get_or_insert_with(|| {
+            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("veka behind"),
+                source: wgpu::ShaderSource::Wgsl(include_str!("behind.wgsl").into()),
+            });
+            let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("veka behind"),
+                entries: &[wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                }],
+            });
+            let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("veka behind"),
+                bind_group_layouts: &[Some(&self.tex_layout), Some(picture.layout), Some(&layout)],
+                immediate_size: 0,
+            });
+            let pipeline =
+                crate::painter::pipeline(device, &module, &pl, "behind_vs", "behind_fs", &[], format, None);
+            BehindPipeline {
+                pipeline: pipeline.get(),
+                layout,
+                uniform: device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("veka behind"),
+                    size: 32,
+                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                }),
+            }
+        });
+        let how = [f32::from(u8::from(picture.srgb_bytes)), 0.0, 0.0, 0.0];
+        queue.write_buffer(&behind.uniform, 0, bytemuck::cast_slice(&[picture.rect, how]));
+        Under {
+            drawn: device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("veka behind: drawn"),
+                layout: &self.tex_layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(drawn),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::Sampler(&self.sampler),
+                    },
+                ],
+            }),
+            picture: picture.bind_group,
+            place: device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("veka behind: place"),
+                layout: &behind.layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: behind.uniform.as_entire_binding(),
+                }],
+            }),
+        }
+    }
+
     /// Copie la zone de la capture `index` depuis `source` et calcule ses niveaux flous.
     pub fn capture(
         &self,
@@ -562,6 +663,7 @@ impl Backdrop {
         source: &wgpu::Texture,
         captures: &[Capture],
         index: usize,
+        under: Option<&Under<'_>>,
     ) {
         let (Some(p), Some((_, pass_bg))) = (&self.pyramid, &self.pass_buf) else {
             return;
@@ -572,33 +674,55 @@ impl Backdrop {
         if px[2] <= px[0] || px[3] <= px[1] {
             return;
         }
-        enc.copy_texture_to_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture: source,
-                mip_level: 0,
-                origin: wgpu::Origin3d {
-                    x: px[0],
-                    y: px[1],
-                    z: 0,
+        if let (Some(under), Some(behind)) = (under, &self.behind) {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("veka behind"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &p.levels[0].1,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                ..Default::default()
+            });
+            pass.set_pipeline(&behind.pipeline);
+            pass.set_bind_group(0, &under.drawn, &[]);
+            pass.set_bind_group(1, under.picture, &[]);
+            pass.set_bind_group(2, &under.place, &[]);
+            pass.set_scissor_rect(px[0], px[1], px[2] - px[0], px[3] - px[1]);
+            pass.draw(0..3, 0..1);
+        } else {
+            enc.copy_texture_to_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: source,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d {
+                        x: px[0],
+                        y: px[1],
+                        z: 0,
+                    },
+                    aspect: wgpu::TextureAspect::All,
                 },
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::TexelCopyTextureInfo {
-                texture: &p.levels[0].0,
-                mip_level: 0,
-                origin: wgpu::Origin3d {
-                    x: px[0],
-                    y: px[1],
-                    z: 0,
+                wgpu::TexelCopyTextureInfo {
+                    texture: &p.levels[0].0,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d {
+                        x: px[0],
+                        y: px[1],
+                        z: 0,
+                    },
+                    aspect: wgpu::TextureAspect::All,
                 },
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::Extent3d {
-                width: px[2] - px[0],
-                height: px[3] - px[1],
-                depth_or_array_layers: 1,
-            },
-        );
+                wgpu::Extent3d {
+                    width: px[2] - px[0],
+                    height: px[3] - px[1],
+                    depth_or_array_layers: 1,
+                },
+            );
+        }
         let mut pass_index = self.pass_base[index];
         let n = c.levels as usize;
         let mut run = |enc: &mut wgpu::CommandEncoder,

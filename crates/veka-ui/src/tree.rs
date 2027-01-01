@@ -574,6 +574,7 @@ pub(crate) fn paint_above(cx: &mut PaintCx<'_>, f: impl FnOnce(&mut PaintCx<'_>)
     let mut own = DrawList {
         waves: cx.list.waves,
         pointer: cx.list.pointer,
+        origin: cx.list.origin,
         ..DrawList::default()
     };
     crate::views::material_motion::apart(|| {

@@ -267,6 +267,47 @@ veka_app_on_screens_change(app, place, NULL);
 - Donnez l'écran avec le cadre : `set_window_frame_on`. Sur Windows, chaque écran compte ses points avec sa propre échelle, et un point seul peut donc être sur deux écrans.
 - `on_screens_change` est appelé quand un écran est branché ou débranché, change de définition ou d'échelle, ou quand la barre des tâches bouge. Il atteint aussi une fenêtre cachée.
 
+## Déformer ce qui est derrière la fenêtre
+
+Dans une fenêtre transparente, un matériau déforme les vues placées dessous, mais il ne voit pas le bureau : le système ne propose que son propre flou. Une app qui a l'image du bureau, parce qu'elle le dessine ou le capture, la donne avec `.behind_window`. Le verre, les Abstract Waves et les matériaux flous la déforment alors comme le reste.
+
+```rust tab
+use veka::prelude::*;
+
+fn dock(desktop: ImageData) -> impl View {
+    let screen = screens().first().map_or(Rect::default(), |s| s.frame);
+    Text("Dock")
+        .padding(16)
+        .material(Material::abstract_waves().shape(Shape::Capsule))
+        .behind_window(&desktop, screen)
+}
+```
+
+```vk tab
+view Dock {
+    @State var desktop = loadImage("desktop.png")
+    Text("Dock")
+        .padding(16)
+        .material(.abstractWaves, shape: .capsule)
+        .behindWindow(desktop, screens()[0].frame)
+}
+```
+
+```c tab
+VekaScreen screen;
+if (veka_screens(&screen, 1) > 0) {
+    VekaRect frame = {screen.x, screen.y, screen.width, screen.height};
+    /* `desktop` est une VekaLiveImage ; toute vue image convient. */
+    view = veka_behind_window(view, veka_image_live(desktop), frame);
+}
+```
+
+- Le cadre dit où se trouve l'image, en points sur l'écran. L'image reste en place quand la fenêtre bouge.
+- Elle ne se voit qu'à travers un matériau. Ailleurs, la fenêtre reste transparente.
+- Posez le modificateur une seule fois, sur la vue racine d'une fenêtre transparente.
+- Avec une [image en direct](images-and-canvas.md), les matériaux suivent ce qu'elle montre, comme les fenêtres derrière un Dock. N'y mettez pas votre propre fenêtre.
+- Veka n'enregistre pas l'écran : sans image, prenez le flou du système.
+
 ## Donner une fenêtre au système
 
 Pour ce que Veka ne fait pas lui-même, comme réserver un bord de l'écran, `window_handle("dock")` donne la poignée du système : le `HWND` sur Windows, la `NSView` sur macOS. En C, c'est `veka_window_native_handle`. La fenêtre doit être ouverte, et elle reste à Veka : ne la détruisez pas.

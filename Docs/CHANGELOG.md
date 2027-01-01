@@ -2,6 +2,18 @@
 
 Le plus récent en premier.
 
+## 0.127.9: Materials bend what is behind the window
+### Added
+- `.behind_window(&image, frame)` gives a transparent window the picture of what is behind it, such as the desktop: glass,
+  Abstract Waves and the blurred materials bend it. It stays in place when the window moves, follows a live image, and
+  shows only through a material. In `.vk`: `.behindWindow(image, frame)`. In C: `veka_behind_window`.
+- Veka Guidelines: VG-MATERIAL-09, bend the real desktop or use the system's blur.
+### Changed
+- A `Canvas` lets the click go to the button or the gesture that holds it, or to the view behind it, as a shape or a text
+  does. A canvas in a button blocked it.
+### Known issues
+- The app gives the picture: Veka does not record the screen.
+
 ## 0.127.8: Menus line up as on macOS
 ### Changed
 - In every menu, shortcuts and submenu arrows line up at the trailing edge, whatever the length of the titles.

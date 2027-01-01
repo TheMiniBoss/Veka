@@ -122,3 +122,24 @@ fn image_teintee_dans_un_canvas_en_vk() {
     assert_eq!(tints.len(), 1);
     assert_ne!(tints[0], Color::White);
 }
+
+#[test]
+fn a_picture_behind_the_window_in_vk() {
+    let show = |args: &str| {
+        let p = Program::new(&format!(
+            "view Vue {{\n    Text(\"Dock\").behindWindow({args})\n}}\n"
+        ));
+        assert!(p.errors().is_empty(), "{:?}", p.errors());
+        p.set_system(Rc::new(Fichiers));
+        let mut s = Surface::new(p.view("Vue"));
+        s.resize(Size::new(300.0, 300.0), 1.0);
+        s.frame().behind.as_ref().map(|b| b.rect)
+    };
+    let frame = "{ x: 10, y: 20, width: 400, height: 300 }";
+    assert_eq!(
+        show(&format!("loadImage(\"logo.png\"), {frame}")),
+        Some(Rect::new(10.0, 20.0, 400.0, 300.0))
+    );
+    assert_eq!(show(&format!("\"logo.png\", {frame}")), None);
+    assert_eq!(show("loadImage(\"logo.png\")"), None);
+}
