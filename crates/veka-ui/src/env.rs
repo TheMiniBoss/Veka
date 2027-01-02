@@ -353,6 +353,10 @@ pub struct Environment {
     pub on_delete: Option<crate::views::OnDelete>,
     /// `.on_move` : rows of the lists can be dragged to another place.
     pub on_move: Option<crate::views::OnMove>,
+    /// `.on_primary_action`: a double click or Enter on rows.
+    pub on_primary_action: Option<crate::views::OnPrimaryAction>,
+    /// `.row_draggable`: what a drag of rows carries.
+    pub row_drag: Option<crate::views::RowDrag>,
     /// `.drop_accepts`: the drop destinations inside look at a drag before taking it.
     pub drop_accepts: Option<crate::views::DropAccepts>,
     /// `.drop_hint`: the label of the drop destinations inside, next to the pointer.
@@ -486,6 +490,8 @@ impl Default for Environment {
             on_table_column_resize: None,
             on_delete: None,
             on_move: None,
+            on_primary_action: None,
+            row_drag: None,
             drop_accepts: None,
             drop_hint: None,
             drop_move: None,

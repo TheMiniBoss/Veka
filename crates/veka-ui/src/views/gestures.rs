@@ -311,9 +311,9 @@ impl std::fmt::Debug for GesturePrim {
 }
 
 /// The longest time between the clicks of a double click, in seconds.
-const MULTI_CLICK: f64 = 0.5;
+pub(crate) const MULTI_CLICK: f64 = 0.5;
 /// How far a click may move and stay a click, in points.
-const CLICK_SLOP: f32 = 6.0;
+pub(crate) const CLICK_SLOP: f32 = 6.0;
 
 #[derive(Default)]
 pub struct GestureState {

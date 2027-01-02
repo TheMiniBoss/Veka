@@ -228,11 +228,62 @@ fn glyph_vs(@builtin(vertex_index) vi: u32, i: GlyphIn) -> GlyphOut {
     return o;
 }
 
+// A glyph with its own colors (emoji), from the color texture: not premultiplied, as an image.
 @fragment
-fn image_fs(i: GlyphOut) -> @location(0) vec4f {
-    // The image has a non-premultiplied alpha; `color` holds the opacity (premultiplied).
+fn color_glyph_fs(i: GlyphOut) -> @location(0) vec4f {
     let t = textureSample(atlas, atlas_sampler, i.uv);
     return vec4f(t.rgb * t.a, t.a) * i.color * clip_coverage(i.pos.xy);
+}
+
+struct ImageIn {
+    @location(0) axes: vec4f,     // the top side, the left side (pixels)
+    @location(1) uv: vec4f,       // u0, v0, u1, v1
+    @location(2) color: vec4f,    // linear, premultiplied
+    @location(3) origin: vec2f,   // the top-left corner (pixels)
+    @location(4) smooth_sides: f32,
+};
+
+struct ImageOut {
+    @builtin(position) pos: vec4f,
+    @location(0) at: vec2f,       // 0 to 1 in the image
+    @location(1) @interpolate(flat) uv: vec4f,
+    @location(2) @interpolate(flat) color: vec4f,
+    @location(3) @interpolate(flat) size: vec2f,   // pixels; 0: the sides are those of the pixels
+};
+
+@vertex
+fn image_vs(@builtin(vertex_index) vi: u32, i: ImageIn) -> ImageOut {
+    let size = vec2f(length(i.axes.xy), length(i.axes.zw)) * i.smooth_sides;
+    var c = corner(vi);
+    // One pixel more on each side, to smooth it.
+    if (i.smooth_sides > 0.0) { c += (c * 2.0 - 1.0) / max(size, vec2f(0.001)); }
+    var o: ImageOut;
+    o.pos = to_clip(i.origin + c.x * i.axes.xy + c.y * i.axes.zw);
+    o.at = c;
+    o.uv = i.uv;
+    o.color = i.color;
+    o.size = size;
+    return o;
+}
+
+fn image_uv(i: ImageOut) -> vec2f {
+    return mix(i.uv.xy, i.uv.zw, clamp(i.at, vec2f(0.0), vec2f(1.0)));
+}
+
+fn image_coverage(i: ImageOut) -> f32 {
+    var sides = 1.0;
+    if (i.size.x > 0.0) {
+        let inside = min(i.at, 1.0 - i.at) * i.size;
+        sides = clamp(inside.x + 0.5, 0.0, 1.0) * clamp(inside.y + 0.5, 0.0, 1.0);
+    }
+    return sides * clip_coverage(i.pos.xy);
+}
+
+@fragment
+fn image_fs(i: ImageOut) -> @location(0) vec4f {
+    // The image has a non-premultiplied alpha; `color` holds the opacity (premultiplied).
+    let t = textureSample(atlas, atlas_sampler, image_uv(i));
+    return vec4f(t.rgb * t.a, t.a) * i.color * image_coverage(i);
 }
 
 // A host texture in a format without sRGB whose bytes are sRGB (an SFML texture, most game textures).
@@ -243,9 +294,9 @@ fn srgb_decode(c: vec3f) -> vec3f {
 }
 
 @fragment
-fn image_fs_srgb_bytes(i: GlyphOut) -> @location(0) vec4f {
-    let t = textureSample(atlas, atlas_sampler, i.uv);
-    return vec4f(srgb_decode(t.rgb) * t.a, t.a) * i.color * clip_coverage(i.pos.xy);
+fn image_fs_srgb_bytes(i: ImageOut) -> @location(0) vec4f {
+    let t = textureSample(atlas, atlas_sampler, image_uv(i));
+    return vec4f(srgb_decode(t.rgb) * t.a, t.a) * i.color * image_coverage(i);
 }
 
 @fragment

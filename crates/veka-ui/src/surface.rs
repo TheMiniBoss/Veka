@@ -829,6 +829,9 @@ impl Surface {
         for id in std::mem::take(&mut self.tree.tick_requests) {
             self.start_moving(id);
         }
+        if let Some(id) = self.tree.reveal.take() {
+            self.reveal_cursor = Some(id);
+        }
         self.scroll_frame(now);
         self.needs_layout |= std::mem::take(&mut self.tree.relayout);
         self.help_tick();

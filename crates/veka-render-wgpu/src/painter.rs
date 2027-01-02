@@ -105,6 +105,19 @@ struct GlyphInstance {
     color: [f32; 4],
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+struct ImageInstance {
+    /// The top and the left side of the image, as vectors in pixels: it turns, leans and flips with its view.
+    axes: [f32; 4],
+    uv: [f32; 4],
+    color: [f32; 4],
+    /// Its top-left corner, in pixels.
+    origin: [f32; 2],
+    /// 1 when its sides are not those of the pixels: they are then smoothed.
+    smooth: f32,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
     Shapes,
@@ -186,6 +199,7 @@ pub struct Painter {
     /// The bind groups of the atlas textures, with the generation they were made for.
     glyph_bg: Option<(u64, wgpu::BindGroup)>,
     color_bg: Option<(u64, wgpu::BindGroup)>,
+    color_glyph_pipeline: wgpu::RenderPipeline,
     image_pipeline: wgpu::RenderPipeline,
     /// For host textures whose bytes are sRGB in a format without sRGB.
     image_bytes_pipeline: wgpu::RenderPipeline,
@@ -194,7 +208,7 @@ pub struct Painter {
     /// The host's textures (host mode), by the `id` of their `Image::external`.
     external: std::collections::HashMap<u64, ImageGpu>,
     frame_no: u64,
-    images: Vec<GlyphInstance>,
+    images: Vec<ImageInstance>,
     /// The image of each instance, and whether it is sampled with sharp pixels.
     image_ids: Vec<(u64, bool)>,
     image_buf: Option<wgpu::Buffer>,
@@ -430,6 +444,9 @@ const PATH_ATTRS: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
 const GLYPH_ATTRS: [wgpu::VertexAttribute; 3] =
     wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4];
 
+const IMAGE_ATTRS: [wgpu::VertexAttribute; 5] =
+    wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x2, 4 => Float32];
+
 /// What [`Painter`] compiles for a device and a target format: shaders, pipelines, layouts, samplers.
 /// Shared by the painters of several windows on the same device ([`Painter::with_pipelines`]): the
 /// shader compilation is the longest step of opening a window.
@@ -443,6 +460,7 @@ pub struct Pipelines {
     path_pipeline: wgpu::RenderPipeline,
     glyph_pipeline: wgpu::RenderPipeline,
     glyph_layout: wgpu::BindGroupLayout,
+    color_glyph_pipeline: wgpu::RenderPipeline,
     image_pipeline: wgpu::RenderPipeline,
     image_bytes_pipeline: wgpu::RenderPipeline,
     blit_pipeline: wgpu::RenderPipeline,
@@ -586,12 +604,12 @@ impl Pipelines {
             format,
             premul,
         );
-        let image_pipeline = pipeline(
+        let color_glyph_pipeline = pipeline(
             device,
             &module,
             &glyph_pl,
             "glyph_vs",
-            "image_fs",
+            "color_glyph_fs",
             &[Some(wgpu::VertexBufferLayout {
                 array_stride: std::mem::size_of::<GlyphInstance>() as u64,
                 step_mode: wgpu::VertexStepMode::Instance,
@@ -600,16 +618,30 @@ impl Pipelines {
             format,
             premul,
         );
+        let image_pipeline = pipeline(
+            device,
+            &module,
+            &glyph_pl,
+            "image_vs",
+            "image_fs",
+            &[Some(wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<ImageInstance>() as u64,
+                step_mode: wgpu::VertexStepMode::Instance,
+                attributes: &IMAGE_ATTRS,
+            })],
+            format,
+            premul,
+        );
         let image_bytes_pipeline = pipeline(
             device,
             &module,
             &glyph_pl,
-            "glyph_vs",
+            "image_vs",
             "image_fs_srgb_bytes",
             &[Some(wgpu::VertexBufferLayout {
-                array_stride: std::mem::size_of::<GlyphInstance>() as u64,
+                array_stride: std::mem::size_of::<ImageInstance>() as u64,
                 step_mode: wgpu::VertexStepMode::Instance,
-                attributes: &GLYPH_ATTRS,
+                attributes: &IMAGE_ATTRS,
             })],
             format,
             premul,
@@ -650,6 +682,7 @@ impl Pipelines {
             path_pipeline: path_pipeline.get(),
             glyph_pipeline: glyph_pipeline.get(),
             glyph_layout,
+            color_glyph_pipeline: color_glyph_pipeline.get(),
             image_pipeline: image_pipeline.get(),
             image_bytes_pipeline: image_bytes_pipeline.get(),
             blit_pipeline: blit_pipeline.get(),
@@ -683,6 +716,7 @@ impl Painter {
             path_pipeline,
             glyph_pipeline,
             glyph_layout,
+            color_glyph_pipeline,
             image_pipeline,
             image_bytes_pipeline,
             blit_pipeline,
@@ -728,6 +762,7 @@ impl Painter {
             glyph_layout,
             glyph_bg: None,
             color_bg: None,
+            color_glyph_pipeline,
             image_pipeline,
             image_bytes_pipeline,
             textures: Default::default(),
@@ -1133,10 +1168,9 @@ impl Painter {
                         pass.set_bind_group(1, glyph_bg, &[]);
                         pass.set_vertex_buffer(0, glyph_buf.as_ref().expect("glyphes").slice(..));
                     }
-                    // Drawn as an image is, from the color texture.
                     Kind::ColorGlyphs => {
                         let Some((_, bg)) = &self.color_bg else { continue };
-                        pass.set_pipeline(&self.image_pipeline);
+                        pass.set_pipeline(&self.color_glyph_pipeline);
                         pass.set_bind_group(1, bg, &[]);
                         pass.set_vertex_buffer(0, glyph_buf.as_ref().expect("glyphes").slice(..));
                     }
@@ -1493,6 +1527,9 @@ impl Painter {
                         continue;
                     }
                     let r = transform_rect(&t, rect, s);
+                    let (w, h) = (rect.width() * s, rect.height() * s);
+                    let axes = [t.a * w, t.b * w, t.c * h, t.d * h];
+                    let corner = t.apply(rect.origin);
                     let a = (alpha * o).clamp(0.0, 1.0);
                     push(
                         &mut self.batches,
@@ -1513,12 +1550,17 @@ impl Painter {
                         ImageFilter::Auto => {
                             let texels_w = (source.width() * image.width as f32).abs();
                             let texels_h = (source.height() * image.height as f32).abs();
-                            (r[2] - r[0]) + 0.5 >= texels_w && (r[3] - r[1]) + 0.5 >= texels_h
+                            let side = |x: f32, y: f32| x.hypot(y) + 0.5;
+                            side(axes[0], axes[1]) >= texels_w && side(axes[2], axes[3]) >= texels_h
                         }
                     };
                     self.image_ids.push((image.id, nearest));
-                    self.images.push(GlyphInstance {
-                        rect: [r[0], r[1], r[2] - r[0], r[3] - r[1]],
+                    let along = |x: f32, y: f32| x.abs() < 1e-3 || y.abs() < 1e-3;
+                    let upright = along(axes[0], axes[1]) && along(axes[2], axes[3]);
+                    self.images.push(ImageInstance {
+                        axes,
+                        origin: [corner.x * s, corner.y * s],
+                        smooth: if upright { 0.0 } else { 1.0 },
                         uv: [source.x(), source.y(), source.max_x(), source.max_y()],
                         color: premul(*tint, a),
                     });
@@ -2511,11 +2553,14 @@ fn shape_instance(
 fn transform_rect(t: &Transform2D, r: &Rect, s: f32) -> [f32; 4] {
     let a = t.apply(r.origin);
     let b = t.apply(veka_foundation::Point::new(r.max_x(), r.max_y()));
+    // Turned by something else than a quarter, the two other corners go further.
+    let c = t.apply(veka_foundation::Point::new(r.max_x(), r.y()));
+    let d = t.apply(veka_foundation::Point::new(r.x(), r.max_y()));
     [
-        a.x.min(b.x) * s,
-        a.y.min(b.y) * s,
-        a.x.max(b.x) * s,
-        a.y.max(b.y) * s,
+        a.x.min(b.x).min(c.x).min(d.x) * s,
+        a.y.min(b.y).min(c.y).min(d.y) * s,
+        a.x.max(b.x).max(c.x).max(d.x) * s,
+        a.y.max(b.y).max(c.y).max(d.y) * s,
     ]
 }
 

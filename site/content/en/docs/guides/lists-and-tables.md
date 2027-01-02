@@ -75,6 +75,22 @@ static VekaElement *slots(VekaContext *cx, void *user) {
 
 The list scrolls and keeps the selection by identifier. Give each slot a unique identifier that stays the same after a filter or a sort. To try a list with sections and deletions, run `cargo run --example vk -- contacts`.
 
+## Open the chosen rows
+
+One click chooses a row, a double click or Enter opens it. The action gets the identifiers of the chosen rows, in a list and in a table.
+
+```vk
+List(selection: $chosen) {
+    ForEach(notes) { n in Text(n.title).id(n.id) }
+}
+.onPrimaryAction { ids in open(ids) }
+.rowDraggable(kind: "note") { ids in ids }
+```
+
+With `.rowDraggable`, the rows can be dragged to another view or another app, see [Drag and drop](@/docs/guides/drag-and-drop.md). The closure returns one value, or a list of values. When the row under the pointer is one of the chosen ones, they all go together. A row takes its click even when what it shows has a gesture of its own or is `.draggable`. Only a button or another control keeps the click for itself.
+
+In Rust: `.on_primary_action(|keys| …)` and `.row_draggable(|keys| Payload::text("…"))`. In C: `veka_on_primary_action`, and `veka_row_draggable`, whose function adds each item with `veka_row_drag_add`.
+
 ## Show the same data in columns
 
 Use a table when you want to read the times and seats side by side. In this standalone view, click the "Seats" header to sort the slots.

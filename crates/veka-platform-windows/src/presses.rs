@@ -8,11 +8,9 @@ use windows::Win32::UI::Input::{
     RIDEV_REMOVE, RIM_TYPEMOUSE, RegisterRawInputDevices,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DestroyWindow, GetCursorPos, GetWindowThreadProcessId, HWND_MESSAGE,
-    RI_MOUSE_BUTTON_4_DOWN, RI_MOUSE_BUTTON_5_DOWN, RI_MOUSE_LEFT_BUTTON_DOWN, RI_MOUSE_MIDDLE_BUTTON_DOWN,
-    RI_MOUSE_RIGHT_BUTTON_DOWN, WINDOW_EX_STYLE, WINDOW_STYLE, WindowFromPoint,
+    GetCursorPos, GetWindowThreadProcessId, RI_MOUSE_BUTTON_4_DOWN, RI_MOUSE_BUTTON_5_DOWN,
+    RI_MOUSE_LEFT_BUTTON_DOWN, RI_MOUSE_MIDDLE_BUTTON_DOWN, RI_MOUSE_RIGHT_BUTTON_DOWN, WindowFromPoint,
 };
-use windows::core::w;
 
 const DOWN: u32 = RI_MOUSE_LEFT_BUTTON_DOWN
     | RI_MOUSE_RIGHT_BUTTON_DOWN
@@ -20,37 +18,19 @@ const DOWN: u32 = RI_MOUSE_LEFT_BUTTON_DOWN
     | RI_MOUSE_BUTTON_4_DOWN
     | RI_MOUSE_BUTTON_5_DOWN;
 
-/// Receives the raw input of the mouse while it lives: a window that never shows.
-pub(crate) struct Watch(HWND);
+/// The raw input of the mouse goes to the hidden window of the main thread while this lives.
+pub(crate) struct Watch;
 
 impl Watch {
-    pub(crate) fn start() -> windows::core::Result<Self> {
-        // SAFETY: the class `STATIC` always exists; the window is destroyed with `Watch`.
-        let hwnd = unsafe {
-            CreateWindowExW(
-                WINDOW_EX_STYLE(0),
-                w!("STATIC"),
-                w!("VekaPresses"),
-                WINDOW_STYLE(0),
-                0,
-                0,
-                0,
-                0,
-                Some(HWND_MESSAGE),
-                None,
-                None,
-                None,
-            )?
-        };
-        let watch = Self(hwnd);
-        // SAFETY: `hwnd` is a window of this thread.
+    pub(crate) fn start(inbox: HWND) -> windows::core::Result<Self> {
+        // SAFETY: `inbox` is a window of this thread.
         unsafe {
             RegisterRawInputDevices(
-                &[mouse(RIDEV_INPUTSINK, hwnd)],
+                &[mouse(RIDEV_INPUTSINK, inbox)],
                 size_of::<RAWINPUTDEVICE>() as u32,
             )?
         };
-        Ok(watch)
+        Ok(Self)
     }
 }
 
@@ -62,7 +42,6 @@ impl Drop for Watch {
                 &[mouse(RIDEV_REMOVE, HWND::default())],
                 size_of::<RAWINPUTDEVICE>() as u32,
             );
-            let _ = DestroyWindow(self.0);
         }
     }
 }

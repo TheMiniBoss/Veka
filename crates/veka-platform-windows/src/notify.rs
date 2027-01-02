@@ -7,19 +7,15 @@
 use std::cell::RefCell;
 use std::sync::Mutex;
 
+use crate::messages::Address;
 use veka_platform::{Notification, NotificationResponse, PlatformEvent};
 use windows::Data::Xml::Dom::XmlDocument;
 use windows::Foundation::TypedEventHandler;
 use windows::UI::Notifications::{
     NotificationSetting, ToastActivatedEventArgs, ToastNotification, ToastNotificationManager,
 };
-use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegSetKeyValueW};
-use windows::Win32::UI::WindowsAndMessaging::{PostThreadMessageW, WM_APP};
 use windows::core::{HSTRING, IInspectable, Interface, PCWSTR};
-
-/// Thread message: clicks on toasts are waiting in `CLICKS`.
-pub(crate) const WM_VEKA_NOTIFY: u32 = WM_APP + 3;
 
 static CLICKS: Mutex<Vec<NotificationResponse>> = Mutex::new(Vec::new());
 
@@ -118,7 +114,7 @@ pub(crate) fn toast_xml(n: &Notification) -> String {
     xml
 }
 
-fn show(app_id: &str, n: &Notification, thread: u32) -> windows::core::Result<()> {
+fn show(app_id: &str, n: &Notification, inbox: Address) -> windows::core::Result<()> {
     register(app_id);
     let doc = XmlDocument::new()?;
     doc.LoadXml(&HSTRING::from(toast_xml(n)))?;
@@ -142,10 +138,7 @@ fn show(app_id: &str, n: &Notification, thread: u32) -> windows::core::Result<()
                     notification: id.clone(),
                     action,
                 });
-            // SAFETY: a message without pointers; a finished thread only makes the call fail.
-            unsafe {
-                let _ = PostThreadMessageW(thread, WM_VEKA_NOTIFY, WPARAM(0), LPARAM(0));
-            }
+            inbox.post(crate::messages::NOTIFY);
             Ok(())
         },
     ))?;
@@ -159,9 +152,9 @@ fn show(app_id: &str, n: &Notification, thread: u32) -> windows::core::Result<()
     Ok(())
 }
 
-/// Shows `n` as a toast of `app_id`; a click goes to `thread`.
-pub(crate) fn post(app_id: &str, n: &Notification, thread: u32) -> bool {
-    match show(app_id, n, thread) {
+/// Shows `n` as a toast of `app_id`; a click goes to `inbox`.
+pub(crate) fn post(app_id: &str, n: &Notification, inbox: Address) -> bool {
+    match show(app_id, n, inbox) {
         Ok(()) => true,
         Err(e) => {
             eprintln!("Veka: notification: {e}");

@@ -37,7 +37,6 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Ole::{OleInitialize, RevokeDragDrop};
 use windows::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
-use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Controls::{MARGINS, WM_MOUSELEAVE};
 use windows::Win32::UI::HiDpi::{
     AdjustWindowRectExForDpi, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForSystem, GetDpiForWindow,
@@ -56,17 +55,17 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetWindowRect, HCURSOR, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCAPTION, HTCLIENT, HTLEFT, HTMAXBUTTON,
     HTNOWHERE, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, HWND_BOTTOM, HWND_TOP, IDC_ARROW, IsIconic,
     IsWindowVisible, IsZoomed, LoadCursorW, LoadIconW, MA_NOACTIVATE, MINMAXINFO, MSG, NCCALCSIZE_PARAMS,
-    PostMessageW, PostQuitMessage, PostThreadMessageW, RegisterClassExW, SIZE_MAXIMIZED, SIZE_MINIMIZED,
-    SM_CXFRAME, SM_CXPADDEDBORDER, SM_CYFRAME, SPI_GETCLIENTAREAANIMATION, SPI_GETHIGHCONTRAST,
-    SPI_GETWHEELSCROLLCHARS, SPI_GETWHEELSCROLLLINES, SW_HIDE, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOW,
-    SW_SHOWNA, SW_SHOWNOACTIVATE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-    SYSTEM_PARAMETERS_INFO_ACTION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetCursor, SetForegroundWindow,
-    SetWindowLongW, SetWindowPlacement, SetWindowPos, SetWindowTextW, ShowWindow, SystemParametersInfoW,
-    TranslateMessage, WA_INACTIVE, WINDOW_EX_STYLE, WINDOW_STYLE, WINDOWPLACEMENT, WINDOWPOS, WM_ACTIVATE,
-    WM_APP, WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED,
-    WM_DWMCOLORIZATIONCOLORCHANGED, WM_ERASEBKGND, WM_GETMINMAXINFO, WM_GETOBJECT, WM_IME_COMPOSITION,
-    WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_INPUT, WM_KEYDOWN, WM_KEYUP,
-    WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE,
+    PostMessageW, PostQuitMessage, RegisterClassExW, SIZE_MAXIMIZED, SIZE_MINIMIZED, SM_CXFRAME,
+    SM_CXMINTRACK, SM_CXPADDEDBORDER, SM_CYFRAME, SM_CYMINTRACK, SPI_GETCLIENTAREAANIMATION,
+    SPI_GETHIGHCONTRAST, SPI_GETWHEELSCROLLCHARS, SPI_GETWHEELSCROLLLINES, SW_HIDE, SW_MAXIMIZE, SW_MINIMIZE,
+    SW_RESTORE, SW_SHOW, SW_SHOWNA, SW_SHOWNOACTIVATE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE, SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_ACTION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetCursor,
+    SetForegroundWindow, SetWindowLongW, SetWindowPlacement, SetWindowPos, SetWindowTextW, ShowWindow,
+    SystemParametersInfoW, TranslateMessage, WA_INACTIVE, WINDOW_EX_STYLE, WINDOW_STYLE, WINDOWPLACEMENT,
+    WINDOWPOS, WM_ACTIVATE, WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE,
+    WM_DPICHANGED, WM_DWMCOLORIZATIONCOLORCHANGED, WM_ERASEBKGND, WM_GETMINMAXINFO, WM_GETOBJECT,
+    WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_KEYDOWN,
+    WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE,
     WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCHITTEST,
     WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WM_PAINT,
     WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SETFOCUS, WM_SETTINGCHANGE, WM_SIZE, WM_SYSKEYDOWN,
@@ -77,8 +76,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{HSTRING, PCWSTR, w};
 
 const CLASS: PCWSTR = w!("VekaWindow");
-/// A thread message (without a window): a `Waker` was called.
-const WM_VEKA_WAKE: u32 = WM_APP + 1;
 const BASE_DPI: f32 = 96.0;
 
 /// The Windows platform. `WindowsPlatform::new().run(app)` opens the loop.
@@ -495,8 +492,9 @@ struct Ctx {
     windows: HashMap<WindowId, Win32Window>,
     next_id: u64,
     frequency: i64,
-    thread: u32,
+    /// Before `inbox`, which gets its messages.
     presses: Option<crate::presses::Watch>,
+    inbox: crate::messages::Inbox,
 }
 
 impl Win32Window {
@@ -539,7 +537,7 @@ impl PlatformContext for Ctx {
         if !watch {
             self.presses = None;
         } else if self.presses.is_none() {
-            self.presses = crate::presses::Watch::start()
+            self.presses = crate::presses::Watch::start(self.inbox.hwnd())
                 .inspect_err(|e| eprintln!("Veka: the clicks in other apps are unknown: {e}"))
                 .ok();
         }
@@ -647,14 +645,16 @@ impl PlatformContext for Ctx {
             false,
             crate::access::Actions {
                 window: id,
-                thread: self.thread,
+                inbox: self.inbox.address(),
             },
         ));
 
         // The window may open on a screen whose scale is not the system's. SAFETY: HWND just created.
         unsafe {
             let real = GetDpiForWindow(hwnd);
-            if real != 0 && real != dpi {
+            let real = if real == 0 { dpi } else { real };
+            // Windows opens no window smaller than a title bar, and lets it shrink afterwards.
+            if real != dpi || custom {
                 data.scale.set(real as f32 / BASE_DPI);
                 let (w, h) = outer_size(desc.size, style, ex_style, real, custom);
                 let _ = SetWindowPos(hwnd, None, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
@@ -754,7 +754,7 @@ impl PlatformContext for Ctx {
     }
 
     fn post_notification(&mut self, app_id: &str, notification: &veka_platform::Notification) -> bool {
-        crate::notify::post(app_id, notification, self.thread)
+        crate::notify::post(app_id, notification, self.inbox.address())
     }
 
     fn post_event(&mut self, event: PlatformEvent) {
@@ -767,11 +767,8 @@ impl PlatformContext for Ctx {
     }
 
     fn waker(&self) -> Option<veka_platform::Waker> {
-        let thread = self.thread;
-        // SAFETY: a message without a pointer; a finished thread simply makes the call fail.
-        Some(std::sync::Arc::new(move || unsafe {
-            let _ = PostThreadMessageW(thread, WM_VEKA_WAKE, WPARAM(0), LPARAM(0));
-        }))
+        let inbox = self.inbox.address();
+        Some(std::sync::Arc::new(move || inbox.post(crate::messages::WAKE)))
     }
 }
 
@@ -1143,8 +1140,8 @@ impl Platform for WindowsPlatform {
                 windows: HashMap::new(),
                 next_id: 1,
                 frequency: frequency.max(1),
-                thread: GetCurrentThreadId(),
                 presses: None,
+                inbox: crate::messages::Inbox::open(hinstance)?,
             };
             APPEARANCE.with(|a| a.set(read_appearance()));
             RUNNER.with(|r| *r.borrow_mut() = Some(Runner { app, ctx }));
@@ -1157,23 +1154,8 @@ impl Platform for WindowsPlatform {
                 if got.0 == 0 || got.0 == -1 {
                     break;
                 }
-                if msg.hwnd.is_invalid() && msg.message == WM_VEKA_WAKE {
-                    push(PlatformEvent::Wake);
-                } else if msg.hwnd.is_invalid() && msg.message == crate::notify::WM_VEKA_NOTIFY {
-                    for event in crate::notify::take_clicks() {
-                        push(event);
-                    }
-                } else if msg.hwnd.is_invalid() && msg.message == crate::access::WM_VEKA_ACCESS {
-                    for (window, request) in crate::access::take_requests() {
-                        push(PlatformEvent::AccessibilityAction { window, request });
-                    }
-                } else {
-                    if msg.message == WM_INPUT && crate::presses::pressed_elsewhere(msg.lParam) {
-                        push(PlatformEvent::PressedElsewhere);
-                    }
-                    let _ = TranslateMessage(&msg);
-                    DispatchMessageW(&msg);
-                }
+                let _ = TranslateMessage(&msg);
+                DispatchMessageW(&msg);
                 pump();
                 drag_out();
             }
@@ -1481,7 +1463,13 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 let pos = &mut *(lparam.0 as *mut WINDOWPOS);
                 pos.hwndInsertAfter = HWND_BOTTOM;
                 pos.flags &= !SWP_NOZORDER;
+                if own_size(hwnd, &data, pos) {
+                    return LRESULT(0);
+                }
                 return DefWindowProcW(hwnd, msg, wparam, lparam);
+            }
+            WM_WINDOWPOSCHANGING if own_size(hwnd, &data, &mut *(lparam.0 as *mut WINDOWPOS)) => {
+                return LRESULT(0);
             }
             WM_ACTIVATE => {
                 let active = (wparam.0 & 0xffff) as u32 != WA_INACTIVE;
@@ -1740,6 +1728,33 @@ unsafe fn client_point(hwnd: HWND, lparam: LPARAM, scale: f32) -> Point {
     Point::new(p.x as f32 / scale, p.y as f32 / scale)
 }
 
+/// Whether `pos` makes a window without the system's decoration smaller than a title bar. `DefWindowProcW` would
+/// refuse it: it must not see the message, and the smallest size of the window is then kept here.
+///
+/// # Safety
+///
+/// `hwnd` must be a valid window.
+unsafe fn own_size(hwnd: HWND, data: &WinData, pos: &mut WINDOWPOS) -> bool {
+    // SAFETY: the contract of the function.
+    unsafe {
+        let minimized = IsIconic(hwnd).as_bool() || pos.x <= -32000;
+        if !data.custom || pos.flags.contains(SWP_NOSIZE) || minimized || IsZoomed(hwnd).as_bool() {
+            return false;
+        }
+        let dpi = GetDpiForWindow(hwnd);
+        let least = [SM_CXMINTRACK, SM_CYMINTRACK].map(|m| GetSystemMetricsForDpi(m, dpi));
+        if pos.cx >= least[0] && pos.cy >= least[1] {
+            return false;
+        }
+        if let Some(min) = data.min_size {
+            let (w, h) = outer_size(min, data.style, data.ex_style, dpi, true);
+            pos.cx = pos.cx.max(w);
+            pos.cy = pos.cy.max(h);
+        }
+        true
+    }
+}
+
 /// What the system must do at the given point: edges, drag, maximize button or content.
 ///
 /// # Safety
@@ -1792,6 +1807,8 @@ unsafe fn hit_test(hwnd: HWND, data: &WinData, lparam: LPARAM) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use windows::Win32::System::Threading::GetCurrentThreadId;
+    use windows::Win32::UI::WindowsAndMessaging::{PM_REMOVE, PeekMessageW, PostThreadMessageW, WM_QUIT};
 
     /// A window goes over its whole screen and comes back where it was, twice (the second time maximized).
     #[test]
@@ -1874,5 +1891,96 @@ mod tests {
         assert_eq!(maximized.info, (false, true));
         assert_eq!(full_again, screen);
         assert_eq!(back, maximized);
+    }
+
+    /// A loop of messages as Windows runs them for a dialog or a moved window: no thread message goes through.
+    fn modal_loop(time: std::time::Duration) {
+        let start = std::time::Instant::now();
+        let mut msg = MSG::default();
+        while start.elapsed() < time {
+            // SAFETY: a local structure, and the messages of this thread.
+            unsafe {
+                while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                    let _ = TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
+    /// What another thread asks while a dialog is open arrives once it is closed.
+    #[test]
+    fn a_dialog_loses_no_wake() {
+        struct App(Rc<Cell<bool>>);
+        impl PlatformApp for App {
+            fn event(&mut self, ctx: &mut dyn PlatformContext, event: PlatformEvent) {
+                match event {
+                    PlatformEvent::Resumed => {
+                        let wake = ctx.waker().unwrap();
+                        std::thread::spawn(move || wake()).join().unwrap();
+                        modal_loop(std::time::Duration::from_millis(50));
+                        // Ends the loop if the wake was lost.
+                        // SAFETY: no pointer.
+                        let thread = unsafe { GetCurrentThreadId() };
+                        std::thread::spawn(move || {
+                            std::thread::sleep(std::time::Duration::from_secs(5));
+                            // SAFETY: no pointer; the thread may be over.
+                            unsafe {
+                                let _ = PostThreadMessageW(thread, WM_QUIT, WPARAM(0), LPARAM(0));
+                            }
+                        });
+                    }
+                    PlatformEvent::Wake => {
+                        self.0.set(true);
+                        ctx.exit();
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let woken = Rc::new(Cell::new(false));
+        WindowsPlatform::new().run(Box::new(App(woken.clone()))).unwrap();
+        assert!(woken.get());
+    }
+
+    /// Without the system's decoration, a window is as small as asked: not as high as a title bar.
+    #[test]
+    fn a_window_can_be_smaller_than_a_title_bar() {
+        struct App(Rc<RefCell<Vec<Size>>>);
+        impl PlatformApp for App {
+            fn event(&mut self, ctx: &mut dyn PlatformContext, event: PlatformEvent) {
+                if event != PlatformEvent::Resumed {
+                    return;
+                }
+                let small = |title: &str| {
+                    WindowDesc::new(title)
+                        .chrome(Chrome::transparent())
+                        .size(Size::new(46.0, 30.0))
+                        .resizable(false)
+                };
+                let id = ctx.create_window(small("Small")).unwrap();
+                let w = ctx.window(id);
+                self.0.borrow_mut().push(w.size());
+                w.set_frame(Rect::new(40.0, 40.0, 300.0, 20.0));
+                self.0.borrow_mut().push(w.size());
+                let limited = small("Limited").min_size(Size::new(40.0, 24.0));
+                let id = ctx.create_window(limited).unwrap();
+                let w = ctx.window(id);
+                w.set_frame(Rect::new(40.0, 40.0, 10.0, 10.0));
+                self.0.borrow_mut().push(w.size());
+                ctx.exit();
+            }
+        }
+        let sizes = Rc::new(RefCell::new(Vec::new()));
+        WindowsPlatform::new().run(Box::new(App(sizes.clone()))).unwrap();
+        let wanted = [(46.0, 30.0), (300.0, 20.0), (40.0, 24.0)];
+        for (size, (w, h)) in sizes.borrow().iter().zip(wanted) {
+            assert!(
+                (size.width - w).abs() < 1.0 && (size.height - h).abs() < 1.0,
+                "{size:?} {w} {h}"
+            );
+        }
+        assert_eq!(sizes.borrow().len(), 3);
     }
 }

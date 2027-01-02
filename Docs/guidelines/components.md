@@ -66,6 +66,17 @@ Use segments for two to four short choices that fit side by side. Switch to a me
 | `ProgressView` | Indicate work or completion fraction | A completed result needs stable text |
 | `VideoPlayer` | Watch a video, flat or VR, with its controls | A picture that needs no controls is a `VideoView` |
 
+### VG-DATA-02 (should) Choose a row with one click, and open it with a double click or Enter.
+
+Use `.onPrimaryAction` on the list or the table, so that the mouse and the keyboard open the same rows. Name the action in
+the context menu too, for people who do not guess the double click. A row that can be dragged takes the other chosen rows
+with it (`.rowDraggable`). In a sidebar, one click is enough: it shows its page at once.
+
+### VG-DATA-03 (should) Show a search result in its text without taking the keyboard.
+
+Keep the focus in the search field, and let the text scroll to each result and mark it (`.textSelection`). Enter goes to the
+next one.
+
 ### VG-CONTROL-02 (should) Explain unavailable actions where people look for them.
 
 Keep “Export” visible while no rows are selected. Add “Select at least one row to export” beside the selection or action. Disable only the affected controls. Keep the explanation, Back and Cancel available.

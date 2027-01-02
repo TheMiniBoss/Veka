@@ -139,3 +139,69 @@ fn le_filtrage_se_choisit_par_image() {
         assert!(!pur(p), "{filter:?}: {p:?}");
     }
 }
+
+/// An image turns, leans and flips with its view: its pixels move, not only the box around it.
+#[test]
+fn an_image_turns_with_its_view() {
+    use veka_foundation::Transform2D;
+    use veka_graphics::DrawCommand;
+    let Ok(gpu) = Gpu::headless() else {
+        eprintln!("no GPU, test skipped");
+        return;
+    };
+    // Red, green / blue, white.
+    let image = Image::from_rgba(
+        2,
+        2,
+        vec![255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255],
+    )
+    .unwrap();
+    let whole = Rect::new(0.0, 0.0, 1.0, 1.0);
+    let draw = |around: Transform2D| {
+        let center = |x: f32, y: f32| Transform2D::translation(x, y);
+        let mut list = DrawList::new();
+        list.push(DrawCommand::PushTransform(
+            center(-32.0, -32.0).then(&around).then(&center(32.0, 32.0)),
+        ));
+        list.image(&image, Rect::new(16.0, 16.0, 32.0, 32.0), whole, 1.0);
+        list.push(DrawCommand::PopTransform);
+        rendre(&gpu, &list)
+    };
+    let (red, green) = ([255, 0, 0, 255], [0, 255, 0, 255]);
+    let (blue, white, clear) = ([0, 0, 255, 255], [255; 4], [0; 4]);
+    let corners = |img: &[u8]| [(20, 20), (44, 20), (20, 44), (44, 44)].map(|(x, y)| px(img, x, y));
+    let same = |img: &[u8], wanted: [[u8; 4]; 4]| {
+        let got = corners(img);
+        assert!(
+            got.iter().zip(wanted).all(|(&a, b)| proche(a, b, 3)),
+            "{got:?} {wanted:?}"
+        );
+    };
+    let turned = |degrees: f32| {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        Transform2D {
+            a: cos,
+            b: sin,
+            c: -sin,
+            d: cos,
+            tx: 0.0,
+            ty: 0.0,
+        }
+    };
+    same(&draw(turned(0.0)), [red, green, blue, white]);
+    // A quarter turn, clockwise: the left side comes on top.
+    same(&draw(turned(90.0)), [blue, red, white, green]);
+    same(&draw(turned(180.0)), [white, blue, green, red]);
+    let flipped = Transform2D {
+        a: -1.0,
+        ..turned(0.0)
+    };
+    same(&draw(flipped), [green, red, white, blue]);
+    // An eighth: a diamond, whole, with its red corner on top.
+    let img = draw(turned(45.0));
+    assert!(proche(px(&img, 32, 14), red, 3), "{:?}", px(&img, 32, 14));
+    assert!(proche(px(&img, 50, 32), green, 3), "{:?}", px(&img, 50, 32));
+    for (x, y) in [(17, 17), (46, 17), (17, 46), (46, 46)] {
+        assert!(proche(px(&img, x, y), clear, 3), "{:?}", px(&img, x, y));
+    }
+}

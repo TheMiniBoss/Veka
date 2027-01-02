@@ -25,6 +25,8 @@ mod fetch;
 #[cfg(windows)]
 mod locale;
 #[cfg(windows)]
+mod messages;
+#[cfg(windows)]
 mod notify;
 #[cfg(windows)]
 mod presses;

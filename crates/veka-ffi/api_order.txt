@@ -703,3 +703,6 @@ veka_video_look
 veka_video_add_subtitles
 veka_video_show_subtitles
 veka_video_on_ended
+veka_row_draggable
+veka_row_drag_add
+veka_on_primary_action

@@ -247,3 +247,48 @@ fn une_feuille_ou_une_bulle_qui_refuse_de_se_fermer() {
         assert!(!s.texts().is_empty());
     }
 }
+
+/// The words that a search field finds: shown by the text, in gray, without taking the focus.
+#[test]
+fn what_the_app_selects_in_a_text_shows_without_the_focus() {
+    for rich in [false, true] {
+        let cell = Rc::new(Cell::new(None));
+        let c = cell.clone();
+        let mut s = surface(component(move || {
+            let found = handed(&c, None::<std::ops::Range<usize>>);
+            let lines: String = (0..200).map(|i| format!("line {i:03}\n")).collect();
+            let editor = if rich {
+                TextEditor(State::new(AttributedString::new(&lines)))
+            } else {
+                TextEditor(State::new(lines))
+            };
+            VStack![
+                TextField("Search", State::new(String::new())),
+                editor.text_selection(found).frame_height(150)
+            ]
+        }));
+        let found = cell.get().unwrap();
+        let p = s.rects_of("TextField")[0].center();
+        click(&mut s, p);
+        // The gray rectangles in the editor that are as high as a line.
+        let gray = |s: &Surface| {
+            let area = s.rects_of("ScrollView")[0];
+            let fill = Environment::default().color(&veka_colora::Token::Fill.into());
+            let hits = s.draw_list().commands.iter().filter(|c| {
+                matches!(c, veka_graphics::DrawCommand::FillShape { rect, paint, .. }
+                    if area.contains(rect.center()) && paint.clone() == fill.into())
+            });
+            hits.count()
+        };
+        assert_eq!(gray(&s), 0, "rich: {rich}");
+        for line in [150, 3, 199] {
+            found.set(Some(line * 9..line * 9 + 8));
+            s.frame();
+            s.frame();
+            assert_eq!(gray(&s), 1, "rich: {rich}, line {line}");
+        }
+        // The keyboard stays in the search field.
+        type_text(&mut s, "x");
+        assert_eq!(found.get(), Some(199 * 9..199 * 9 + 8));
+    }
+}

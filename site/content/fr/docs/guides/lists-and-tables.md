@@ -75,6 +75,22 @@ static VekaElement *creneaux(VekaContext *cx, void *user) {
 
 La liste défile et conserve la sélection par identifiant. Donnez à chaque créneau un identifiant unique qui reste le même après un filtre ou un tri. Pour essayer une liste avec des sections et des suppressions, lancez `cargo run --example vk -- contacts`.
 
+## Ouvrez les lignes choisies
+
+Un clic choisit une ligne, un double-clic ou Entrée l'ouvre. L'action reçoit les identifiants des lignes choisies, dans une liste comme dans un tableau.
+
+```vk
+List(selection: $choisies) {
+    ForEach(notes) { n in Text(n.titre).id(n.id) }
+}
+.onPrimaryAction { ids in ouvrir(ids) }
+.rowDraggable(kind: "note") { ids in ids }
+```
+
+Avec `.rowDraggable`, les lignes se glissent vers une autre vue ou une autre app, voir [Glisser et déposer](@/docs/guides/drag-and-drop.md). La fermeture renvoie une valeur, ou une liste de valeurs. Quand la ligne sous le pointeur est l'une des lignes choisies, elles partent toutes ensemble. Une ligne reçoit son clic même quand ce qu'elle montre a son propre geste ou est `.draggable`. Seul un bouton ou un autre contrôle garde le clic pour lui.
+
+En Rust : `.on_primary_action(|keys| …)` et `.row_draggable(|keys| Payload::text("…"))`. En C : `veka_on_primary_action`, et `veka_row_draggable`, dont la fonction ajoute chaque élément avec `veka_row_drag_add`.
+
 ## Affichez les mêmes données en colonnes
 
 Utilisez un tableau quand vous voulez lire les horaires et les places côte à côte. Dans cette vue indépendante, cliquez sur l'en-tête « Places » pour trier les créneaux.

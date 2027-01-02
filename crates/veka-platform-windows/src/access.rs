@@ -5,12 +5,8 @@ use std::sync::Mutex;
 
 use veka_platform::WindowId;
 use veka_platform::accesskit::{ActionHandler, ActionRequest, ActivationHandler, TreeUpdate};
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Gdi::InvalidateRect;
-use windows::Win32::UI::WindowsAndMessaging::{PostThreadMessageW, WM_APP};
-
-/// Posted to the loop's thread when a screen reader asked something.
-pub(crate) const WM_VEKA_ACCESS: u32 = WM_APP + 2;
 
 /// What screen readers asked, from UI Automation's threads, for the loop.
 static REQUESTS: Mutex<Vec<(WindowId, ActionRequest)>> = Mutex::new(Vec::new());
@@ -41,7 +37,7 @@ impl ActivationHandler for Activation {
 /// What a screen reader asks: queued for the loop's thread, which is woken.
 pub(crate) struct Actions {
     pub window: WindowId,
-    pub thread: u32,
+    pub inbox: crate::messages::Address,
 }
 
 impl ActionHandler for Actions {
@@ -49,10 +45,7 @@ impl ActionHandler for Actions {
         if let Ok(mut r) = REQUESTS.lock() {
             r.push((self.window, request));
         }
-        // SAFETY: a message without pointers; a finished thread just makes it fail.
-        unsafe {
-            let _ = PostThreadMessageW(self.thread, WM_VEKA_ACCESS, WPARAM(0), LPARAM(0));
-        }
+        self.inbox.post(crate::messages::ACCESS);
     }
 }
 

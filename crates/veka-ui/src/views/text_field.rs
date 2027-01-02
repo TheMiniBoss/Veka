@@ -566,6 +566,7 @@ impl Primitive for TextFieldPrim {
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
         let value = (self.get)();
         let visible = cx.scroll_visible_rect();
+        let mut shown = false;
         cx.state_and_text(|st: &mut TextFieldState, text, env| {
             let value = st.draft.clone().unwrap_or(value);
             let insets = self.insets(env);
@@ -616,6 +617,7 @@ impl Primitive for TextFieldPrim {
                 if value.is_char_boundary(start) && value.is_char_boundary(end) {
                     st.buffer(&style, self.secure)
                         .apply(text, EditOp::Select { start, end });
+                    shown = self.multiline && (start != end || st.synced.is_some());
                 }
                 st.synced = Some(want);
             }
@@ -624,6 +626,9 @@ impl Primitive for TextFieldPrim {
             st.placeholder = Some(Rc::new(text.layout(&self.placeholder, &ph, None)));
             st.refresh(text);
         });
+        if shown {
+            cx.reveal();
+        }
     }
 
     fn paints_from_layout(&self) -> bool {
@@ -652,8 +657,7 @@ impl Primitive for TextFieldPrim {
             shape: Shape::Rectangle,
             rect: area,
         });
-        if focused {
-            let sel = env.color(&Token::Selection.into());
+        if let Some(sel) = selection_color(&env, focused) {
             for r in &view.selection {
                 list.fill(
                     Shape::Rectangle,
@@ -854,6 +858,13 @@ impl Primitive for TextFieldPrim {
         let c = st.view.cursor.or(st.view.selection.last().copied())?;
         Some(c.translate(veka_foundation::Vector::new(st.area.x() - st.scroll, st.area.y())))
     }
+}
+
+/// The color of the selection of a text. Without the focus, only a selection that the app follows shows
+/// (`.text_selection`: the words that a search field finds), in gray.
+pub(super) fn selection_color(env: &crate::env::Environment, focused: bool) -> Option<veka_colora::Color> {
+    let token = if focused { Token::Selection } else { Token::Fill };
+    (focused || env.text_selection.is_some()).then(|| env.color(&token.into()))
 }
 
 /// Registers the step that puts `old` back in a field's text, and whose own undo puts back `new`.

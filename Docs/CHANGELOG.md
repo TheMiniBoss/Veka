@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 0.133.1: Bugs found by AzOS
+### Added
+- Lists and tables: `.on_primary_action` opens the chosen rows with a double click or Enter, and `.row_draggable` lets them be
+  dragged to another view or another app. In `.vk`, `.onPrimaryAction` and `.rowDraggable`; in C, `veka_on_primary_action`,
+  `veka_row_draggable` and `veka_row_drag_add`.
+- Veka Guidelines: VG-DATA-02, a click chooses a row and a double click opens it, and VG-DATA-03, a search shows its results
+  without taking the keyboard.
+### Changed
+- Windows: an app no longer freezes its timers, network answers and screen reader while a dialog of the system is open, or
+  while a window is moved or resized.
+- Windows: a window with its own frame can be smaller than a title bar of the system, for a dock or a bar.
+- An image turns and leans with its view, instead of staying straight in a larger rectangle.
+- A row whose content has a gesture, a `.contentShape` or is `.draggable` is chosen by a click. A gesture around a list sees
+  the clicks on its rows.
+- When the app changes the `.text_selection` of a `TextEditor`, the text scrolls to it and shows it in gray, without the focus.
+
 ## 0.133.0: Videos, flat and VR
 ### Added
 - `VideoPlayer` plays a file or an address with its controls: play, time, volume, speed, subtitles, loop and full screen.

@@ -153,6 +153,8 @@ pub(crate) struct Tree {
     /// Where a menu or a popover that does not fit in the window can go, in the window's coordinates: the free area
     /// of its screen. `None`: the host shows nothing out of the window.
     pub overlay_area: Option<Rect>,
+    /// A view that asked during the layout to be shown ([`LayoutCx::reveal`](crate::primitive::LayoutCx::reveal)).
+    pub reveal: Option<NodeId>,
 }
 
 impl Tree {
@@ -212,6 +214,7 @@ impl Tree {
             generation: 0,
             above: RefCell::new(Vec::new()),
             overlay_area: None,
+            reveal: None,
         }
     }
 

@@ -724,6 +724,9 @@ typedef struct VekaApi {
     void (*video_add_subtitles)(struct VekaVideo *video, const char *name, const char *text);
     void (*video_show_subtitles)(struct VekaVideo *video, int32_t index);
     void (*video_on_ended)(struct VekaVideo *video, void (*f)(void *user), void *user);
+    struct VekaElement *(*row_draggable)(struct VekaElement *element, VekaRowDragFn callback, void *user);
+    void (*row_drag_add)(struct VekaRowDrag *drag, const char *kind, const uint8_t *data, size_t len);
+    struct VekaElement *(*on_primary_action)(struct VekaElement *element, VekaRowsFn callback, void *user);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

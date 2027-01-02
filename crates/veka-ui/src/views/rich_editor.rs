@@ -689,6 +689,7 @@ impl Primitive for RichEditorPrim {
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
         let model = (self.get)();
+        let mut shown = false;
         cx.state_and_text(|st: &mut RichEditorState, text, env| {
             st.area = rect.inset(PADDING);
             Self::layout(st, text, env, &model);
@@ -698,9 +699,13 @@ impl Primitive for RichEditorPrim {
             {
                 st.buffer.select(want.start, want.end);
                 st.view = st.buffer.view();
+                shown = want.start != want.end || st.synced.is_some();
                 st.synced = Some(want);
             }
         });
+        if shown {
+            cx.reveal();
+        }
     }
 
     fn paints_from_layout(&self) -> bool {
@@ -720,8 +725,7 @@ impl Primitive for RichEditorPrim {
             shape: Shape::Rectangle,
             rect: area,
         });
-        if focused {
-            let selection = env.color(&Token::Selection.into());
+        if let Some(selection) = super::text_field::selection_color(&env, focused) {
             for r in &view.selection {
                 list.fill(Shape::Rectangle, r.translate(origin), selection);
             }

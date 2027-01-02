@@ -43,6 +43,10 @@ static VekaElement *note(VekaContext *cx, void *user) {
 
 `.commands(TextFormattingCommands())` adds the Format menu (Bold, Italic, Underline, Strikethrough) to the menu bar. It acts on the editor that has the focus.
 
+## Show a place in the text
+
+`.text_selection(found)` reads and changes what is selected. When the app changes it, the editor scrolls there, even while the keyboard is in another field. The selection then shows in gray, so a search field can go from one result to the next without losing the focus. It also works with a plain `TextEditor`.
+
 ## Limit the styles
 
 `.attributed_text_formatting_definition(…)` chooses the styles that the shortcuts, the menu and pasting can set.

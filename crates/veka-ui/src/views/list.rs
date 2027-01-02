@@ -179,7 +179,7 @@ enum RowKind {
 }
 
 /// The primitive of a row: its margins, its background, its thin line and its selection.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct ListRowPrim {
     kind: RowKind,
     /// The identity of the row (for the selection).
@@ -192,6 +192,14 @@ pub struct ListRowPrim {
     selected: bool,
     /// Its list has a selection: a screen reader can choose the row.
     selectable: bool,
+    /// The selection of its list, read when the row is dragged.
+    selection: ListSelection,
+}
+
+impl std::fmt::Debug for ListRowPrim {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "ListRow({:?})", self.key)
+    }
 }
 
 impl PartialEq for ListRowPrim {
@@ -207,6 +215,16 @@ impl PartialEq for ListRowPrim {
 }
 
 impl ListRowPrim {
+    /// What moves when this row is dragged: the chosen rows, or this one alone when it is not one of them.
+    fn dragged(&self) -> Vec<Key> {
+        let chosen = self.selection.selected();
+        if chosen.contains(&self.key) {
+            in_order(chosen)
+        } else {
+            vec![self.key.clone()]
+        }
+    }
+
     fn padding(&self) -> Insets {
         match self.kind {
             RowKind::Row => ROW_PADDING,
@@ -231,6 +249,17 @@ struct RowContext {
     index: usize,
     key: Key,
     request: Option<crate::views::ContextRequest>,
+}
+
+/// A click that a row reports once the button is released.
+#[derive(Clone, Debug)]
+struct RowClick {
+    index: usize,
+    key: Key,
+    /// The row was already chosen, maybe with others that a drag would have moved with it: only now is it alone.
+    choose: bool,
+    /// The second click of a double click.
+    open: bool,
 }
 
 impl Primitive for ListRowPrim {
@@ -404,11 +433,20 @@ impl Primitive for ListRowPrim {
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
         // The click is taken here; the `List` (which has the focus) chooses the rows.
         let movable = cx.env().on_move.is_some();
+        let source = cx.env().row_drag.clone();
+        let opens = cx.env().on_primary_action.is_some();
+        let (plain, now) = (cx.modifiers().is_empty(), cx.now());
         let st = cx.state::<RowState>();
         match event {
             PointerEvent::Down { position } if self.kind == RowKind::Row => {
-                CLICKED.with(|c| c.set(Some(self.index)));
-                st.down = movable.then_some(position);
+                let late = source.is_some() && plain && self.selected;
+                CLICKED.with(|c| c.set((self.selectable && !late).then_some(self.index)));
+                st.down = (movable || source.is_some()).then_some(position);
+                st.press = Some(Press {
+                    at: position,
+                    late,
+                    plain,
+                });
                 EventResult {
                     handled: true,
                     ..Default::default()
@@ -417,21 +455,59 @@ impl Primitive for ListRowPrim {
             // `.on_move`: past a few points, the row is dragged.
             PointerEvent::Move { position, .. } => match st.down {
                 Some(d) if (position.x - d.x).hypot(position.y - d.y) >= 4.0 => {
-                    st.down = None;
+                    *st = RowState::default();
+                    let mut payload = crate::views::Payload { items: Vec::new() };
+                    if let Some(f) = source {
+                        payload = (f.0)(self.dragged());
+                    }
+                    if movable {
+                        payload =
+                            payload.with(crate::views::DragItem::new(LIST_ROW_KIND, key_bytes(&self.key)));
+                    }
                     EventResult {
                         handled: true,
-                        drag: Some(crate::views::Payload::new(LIST_ROW_KIND, key_bytes(&self.key))),
+                        claim: true,
+                        drag: (!payload.items.is_empty()).then_some(payload),
                         ..Default::default()
                     }
                 }
                 _ => EventResult::default(),
             },
-            PointerEvent::Up { .. } => {
+            PointerEvent::Up { inside, .. } => {
                 st.down = None;
-                EventResult::default()
+                let Some(press) = st.press.take().filter(|_| inside) else {
+                    return EventResult::default();
+                };
+                let second = st.click.take().is_some_and(|(p, t)| {
+                    now - t <= super::gestures::MULTI_CLICK
+                        && (press.at.x - p.x).hypot(press.at.y - p.y) <= super::gestures::CLICK_SLOP
+                });
+                if press.plain && !second {
+                    st.click = Some((press.at, now));
+                }
+                let open = opens && press.plain && second;
+                if !open && !press.late {
+                    return EventResult::default();
+                }
+                EventResult {
+                    handled: true,
+                    message: Some(Rc::new(RowClick {
+                        index: self.index,
+                        key: self.key.clone(),
+                        choose: press.late,
+                        open,
+                    })),
+                    ..Default::default()
+                }
             }
             _ => EventResult::default(),
         }
+    }
+
+    fn cancel_pointer(&self, cx: &mut EventCx<'_>) {
+        // A gesture inside the row took the press.
+        let st = cx.state::<RowState>();
+        (st.down, st.press, st.click) = (None, None, None);
     }
 
     fn accepts_drop(
@@ -506,10 +582,22 @@ fn key_of_bytes(b: &[u8]) -> Option<Key> {
     }
 }
 
+/// A press on a row, until the button is released.
+struct Press {
+    at: veka_foundation::Point,
+    /// The row is chosen at the release (see [`RowClick::choose`]).
+    late: bool,
+    /// Without Shift, ⌘ or Ctrl.
+    plain: bool,
+}
+
 /// A row's press (to drag it) and the drop indicator over it: above (`false`) or below (`true`).
 #[derive(Default)]
 pub struct RowState {
     down: Option<veka_foundation::Point>,
+    press: Option<Press>,
+    /// The last click, for a double click.
+    click: Option<(veka_foundation::Point, f64)>,
     after: Option<bool>,
 }
 
@@ -621,6 +709,25 @@ impl Primitive for ListPrim {
     // #16: a right click chooses the row under it (keeping the selection if the row is in it), then the
     // context menu opens.
     fn message(&self, cx: &mut EventCx<'_>, message: &dyn Any) -> EventResult {
+        if let Some(click) = message.downcast_ref::<RowClick>() {
+            if click.choose {
+                let st = cx.state::<ListState>();
+                self.choose(st, click.index, click.key.clone(), Modifiers::NONE);
+            }
+            let open = cx.env().on_primary_action.clone().filter(|_| click.open);
+            return EventResult {
+                handled: true,
+                repaint: true,
+                action: open.map(|f| {
+                    let mut keys = in_order(self.selection.selected());
+                    if !keys.contains(&click.key) {
+                        keys = vec![click.key.clone()];
+                    }
+                    crate::element::Action::new(move || (f.0)(keys.clone()))
+                }),
+                ..Default::default()
+            };
+        }
         let Some(rc) = message.downcast_ref::<RowContext>() else {
             return EventResult::default();
         };
@@ -724,13 +831,24 @@ impl Primitive for ListPrim {
                 let keys = self.selection.selected();
                 match cx.env().on_delete.clone() {
                     Some(f) if !keys.is_empty() => {
-                        // In the order of the list.
-                        let mut keys: Vec<Key> = keys.into_iter().collect();
-                        keys.sort_by(key_order);
+                        let keys = in_order(keys);
                         let action = crate::element::Action::new(move || (f.0)(keys.clone()));
                         self.selection.set(HashSet::new());
                         EventResult {
                             action: Some(action),
+                            ..handled
+                        }
+                    }
+                    _ => EventResult::default(),
+                }
+            }
+            KeyCode::Enter if event.modifiers.is_empty() && !event.repeat => {
+                let keys = self.selection.selected();
+                match cx.env().on_primary_action.clone() {
+                    Some(f) if !keys.is_empty() => {
+                        let keys = in_order(keys);
+                        EventResult {
+                            action: Some(crate::element::Action::new(move || (f.0)(keys.clone()))),
                             ..handled
                         }
                     }
@@ -780,13 +898,48 @@ impl std::fmt::Debug for OnMove {
     }
 }
 
-/// The primitive of `.list_style`, `.on_delete` and `.on_move`.
+/// `.on_primary_action`: called with the chosen rows on a double click, or when Enter is pressed.
+#[derive(Clone)]
+pub struct OnPrimaryAction(pub Rc<dyn Fn(Vec<Key>)>);
+
+impl PartialEq for OnPrimaryAction {
+    fn eq(&self, o: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &o.0)
+    }
+}
+
+impl std::fmt::Debug for OnPrimaryAction {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("OnPrimaryAction")
+    }
+}
+
+/// `.row_draggable`: what a drag of rows carries.
+#[derive(Clone)]
+#[allow(clippy::type_complexity)]
+pub struct RowDrag(pub Rc<dyn Fn(Vec<Key>) -> crate::views::Payload>);
+
+impl PartialEq for RowDrag {
+    fn eq(&self, o: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &o.0)
+    }
+}
+
+impl std::fmt::Debug for RowDrag {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("RowDrag")
+    }
+}
+
+/// The primitive of `.list_style`, `.on_delete`, `.on_move`, `.on_primary_action` and `.row_draggable`.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ListEnv {
     Style(ListStyle),
     Alternating(bool),
     OnDelete(OnDelete),
     OnMove(OnMove),
+    PrimaryAction(OnPrimaryAction),
+    RowDrag(RowDrag),
 }
 
 impl Primitive for ListEnv {
@@ -796,6 +949,8 @@ impl Primitive for ListEnv {
             ListEnv::Alternating(_) => "alternatingRowBackgrounds",
             ListEnv::OnDelete(_) => "onDelete",
             ListEnv::OnMove(_) => "onMove",
+            ListEnv::PrimaryAction(_) => "onPrimaryAction",
+            ListEnv::RowDrag(_) => "rowDraggable",
         }
     }
 
@@ -805,6 +960,8 @@ impl Primitive for ListEnv {
             ListEnv::Alternating(a) => env.list_alternating = *a,
             ListEnv::OnDelete(f) => env.on_delete = Some(f.clone()),
             ListEnv::OnMove(f) => env.on_move = Some(f.clone()),
+            ListEnv::PrimaryAction(f) => env.on_primary_action = Some(f.clone()),
+            ListEnv::RowDrag(f) => env.row_drag = Some(f.clone()),
         }
         true
     }
@@ -834,6 +991,19 @@ impl Element {
     pub fn on_move(self, f: impl Fn(Vec<Key>, Key, bool) + 'static) -> Element {
         self.wrap(ListEnv::OnMove(OnMove(Rc::new(f))))
     }
+
+    /// Opens the chosen rows of the lists and tables in the subtree: `f` gets their identities on a double click,
+    /// and when Enter is pressed. As the `primaryAction` of SwiftUI's `.contextMenu(forSelectionType:)`.
+    pub fn on_primary_action(self, f: impl Fn(Vec<Key>) + 'static) -> Element {
+        self.wrap(ListEnv::PrimaryAction(OnPrimaryAction(Rc::new(f))))
+    }
+
+    /// The rows of the lists and tables in the subtree can be dragged, to another view or another app: `f` gets the
+    /// identities of the rows that move (all the chosen ones when the row under the pointer is one of them) and
+    /// gives what the drag carries.
+    pub fn row_draggable(self, f: impl Fn(Vec<Key>) -> crate::views::Payload + 'static) -> Element {
+        self.wrap(ListEnv::RowDrag(RowDrag(Rc::new(f))))
+    }
 }
 
 /// Wraps rows in [`ListRowPrim`]s, from the place `start` in the list.
@@ -842,7 +1012,7 @@ fn wrap_rows(
     kind: RowKind,
     start: usize,
     selected: Rc<HashSet<Key>>,
-    selectable: bool,
+    selection: ListSelection,
 ) -> ForEach {
     let n = rows.count;
     ForEach::from_fn(n, move |i| {
@@ -858,7 +1028,8 @@ fn wrap_rows(
             index,
             first: i == 0,
             last: i + 1 == n,
-            selectable,
+            selectable: selection.is_some(),
+            selection: selection.clone(),
         };
         let mut w = Element::new(row, vec![e]);
         w.key = Some(key);
@@ -872,12 +1043,11 @@ fn wrap_rows(
 pub fn list(selection: ListSelection, parts: Vec<ListPart>) -> Element {
     // Read here: the view that makes the list is evaluated again when the selection changes.
     let selected = Rc::new(selection.selected());
-    let selectable = selection.is_some();
     let mut all = Vec::new();
     let mut at = 0;
     let push = |rows: ForEach, kind: RowKind, all: &mut Vec<ForEach>, at: &mut usize| {
         let n = rows.count;
-        all.push(wrap_rows(rows, kind, *at, selected.clone(), selectable));
+        all.push(wrap_rows(rows, kind, *at, selected.clone(), selection.clone()));
         *at += n;
     };
     // The rows out of a section, one after the other, make a section without a title.
@@ -1086,6 +1256,12 @@ impl Bind<Option<Key>> {
             ListSelection::None => unreachable!("a binding gives a selection"),
         }
     }
+}
+
+fn in_order(keys: HashSet<Key>) -> Vec<Key> {
+    let mut keys: Vec<Key> = keys.into_iter().collect();
+    keys.sort_by(key_order);
+    keys
 }
 
 /// The order of identities: numbers, then texts.
