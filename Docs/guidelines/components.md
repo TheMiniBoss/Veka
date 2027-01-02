@@ -84,8 +84,8 @@ wiki from that project's menu.
 
 Build the app's own screens with Veka. Use `WebView` for content that only exists as a page, such as a sign-in or an
 online document, and `WebBrowser` when people choose where to go: its bar shows the address, which tells them whom
-they trust. Sheets, menus and panels pass over a page, and no material bends it: over a page, glass is as solid as over
-a plain window.
+they trust. Sheets, menus and panels pass over a page, and their materials bend it and take its colors. You do not choose what
+the page shows, so put text on the panel or a thick material there, never on clear glass.
 
 Say where a session is kept. Offer a command that clears the cookies (`clear_data`) in an app where people sign in, and
 open a page that must leave no trace with `WebProfile::private()`. Never add an extension without asking: people choose

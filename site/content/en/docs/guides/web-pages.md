@@ -84,7 +84,7 @@ For ads, [uBlock Origin Lite](https://github.com/uBlockOrigin/uBOL-home/releases
 
 ## Limits
 
-- The page stands under Veka's own drawing. Menus, sheets and panels pass over it, but glass and Abstract Waves do not bend it.
+- The page stands under Veka's own drawing. Menus, sheets and panels pass over it, and glass and Abstract Waves bend it and take its colors. With several pages in a window, they bend the largest one.
 - In a game engine (Unreal, Unity), there is no browser engine, and the view says so.
 - On Windows, pages need Direct3D 12 and the WebView2 Runtime, which comes with Windows 11. Files cannot be dropped on a page.
 - On macOS, extensions need macOS 15.4, and a named profile is kept between launches from macOS 14. Downloads are not handled. A page in `http://` needs an exception in the `Info.plist` of the app (`NSAppTransportSecurity`).

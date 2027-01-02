@@ -19,7 +19,7 @@
 
 A page is a layer of the system under Veka's surface. `WebView` erases its rectangle from the surface, and the page
 shows through, and the background of the window under it. What Veka draws later (a menu, a sheet) covers it: its
-materials take the background of the window as what is behind (`DrawList::behind`), so they are solid.
+materials bend the picture of the page (see below).
 
 - **Windows**: a DirectComposition tree holds the visuals of the pages, with Veka's visual in front. The
   renderer of the window moves to that visual when its first page shows. WebView2 is hosted by composition, so Veka
@@ -28,6 +28,18 @@ materials take the background of the window as what is behind (`DrawList::behind
 
 The engines call back at any time. Their answers wait in a box that the next event reads: the app never changes in the
 middle of a call.
+
+## The materials over a page
+
+The engine gives each page that has a material over it (`WebPlace::covered`) a live picture of itself
+(`WebPageInfo::picture`), which the surface puts behind the window (`DrawList::behind`). It is never drawn: only the
+materials read it. Until the first picture, and where there is none, they see the background of the window, so they are
+solid.
+
+- **Windows** (`picture_windows.rs`): `Windows.Graphics.Capture` captures the visual of the page alone, on the GPU of the
+  window. The system shows no frame around it, asks nothing, and gives a frame only when the page changes.
+- **macOS** (`picture_macos.rs`): `takeSnapshot`, one pixel a point, up to fifteen times a second, and four while nothing
+  changes.
 
 ## On the disk
 
@@ -38,6 +50,6 @@ middle of a call.
 
 ## Limits
 
-Glass and Abstract Waves do not bend a page, Tab does not enter it from Veka's views, and it does not show in a game
+With several pages in a window, the materials bend the largest one. Tab does not enter a page from Veka's views, and pages do not show in a game
 engine. On Windows it needs Direct3D 12, and nothing can be dropped on it. On macOS, extensions need 15.4, named profiles
 are kept from 14, and there are no downloads, no `prompt()` and no settings page for an extension.
