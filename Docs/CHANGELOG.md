@@ -2,6 +2,13 @@
 
 Le plus récent en premier.
 
+## 0.132.1: Long documents in a text editor
+### Changed
+- In a `TextEditor`, a key lays out the paragraph it changes, not the whole document: 1 ms instead of 26 in a document of 3000
+  lines. Resizing the window only wraps the lines again: 4 ms instead of 25.
+- Deleting the word before the cursor at the end of a text no longer takes two words when the last one has a single letter.
+- A double click past the end of a line selects its last word, not the line break.
+
 ## 0.132.0: OpenGL and SFML become a plugin
 ### Added
 - The `veka/opengl` plugin: Veka inside an OpenGL window (Windows, Linux), with the SFML 3 adapter. Each Release has it for

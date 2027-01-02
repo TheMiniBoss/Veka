@@ -1,13 +1,13 @@
-//! A text being edited (step 9): cursor, selection, IME composition, with Parley's `PlainEditor`. The text
-//! field of the interface (`TextField`) only sees [`EditBuffer`] and [`EditOp`].
+//! A text being edited (step 9): cursor, selection, IME composition, over the paragraphs of
+//! `lines.rs`. The text field of the interface (`TextField`) only sees [`EditBuffer`] and [`EditOp`].
 
 use std::ops::Range;
 use std::rc::Rc;
 
-use parley::{FontWeight, PlainEditor, StyleProperty};
 use veka_foundation::{Color, Point, Rect, Size};
 
-use crate::{TextLayout, TextStyle, TextSystem, convert};
+use crate::lines::{Lines, Place, char_start};
+use crate::{TextLayout, TextStyle, TextSystem};
 
 /// The character that hides the text of a secure field.
 const BULLET: char = '•';
@@ -117,17 +117,24 @@ pub struct EditView {
 
 /// A text being edited.
 pub struct EditBuffer {
-    editor: PlainEditor<Color>,
+    lines: Lines,
+    /// The selection: where it started, and the cursor.
+    pub(crate) anchor: Place,
+    pub(crate) focus: Place,
+    /// The word selected by a double click: the drag that follows goes word by word.
+    word: Option<[Place; 2]>,
+    /// Where moves from line to line stay.
+    column: Option<f32>,
+    /// The IME may hide the cursor while it composes.
+    cursor_shown: bool,
     style: TextStyle,
-    /// The style changed since the last layout.
-    restyle: bool,
     /// Secure field: each character is drawn as a dot.
     secure: bool,
     /// The colors per range (code highlighting), otherwise the color of the style everywhere.
     colors: Option<Vec<(Range<usize>, Color)>>,
     /// The width where lines wrap.
     width: Option<f32>,
-    /// Counts the editor's layouts and the changes of `colors`: what [`Self::shown`] was made from.
+    /// Counts the layouts of the text and the changes of `colors`: what [`Self::shown`] was made from.
     layouts: u64,
     colorings: u64,
     /// The rows of the text to draw (`set_visible`), in blocks of [`ROWS_BLOCK`].
@@ -136,7 +143,7 @@ pub struct EditBuffer {
     shown: Option<(ShownKey, Rc<TextLayout>)>,
 }
 
-/// What [`EditBuffer::shown`] was made from: the editor's layout, the colors, the rows.
+/// What [`EditBuffer::shown`] was made from: the layout of the text, the colors, the rows.
 type ShownKey = (u64, u64, Option<(i32, i32)>);
 
 /// The rows drawn are rounded out to blocks this tall, so that scrolling a little reuses them.
@@ -153,16 +160,15 @@ impl std::fmt::Debug for EditBuffer {
 
 impl EditBuffer {
     pub fn new(style: TextStyle, secure: bool) -> Self {
-        let mut editor = PlainEditor::new(style.size);
-        // A single line: no automatic line wrap.
-        editor.set_width(None);
-        // Same coordinates as `TextSystem::layout_colored`, which draws the colored code over this layout:
-        // rounded line heights would drift a little further from the drawn text on every line.
-        editor.set_quantize(false);
         Self {
-            editor,
+            // A single line: no automatic line wrap.
+            lines: Lines::new(),
+            anchor: Place::default(),
+            focus: Place::default(),
+            word: None,
+            column: None,
+            cursor_shown: true,
             style,
-            restyle: true,
             secure,
             colors: None,
             width: None,
@@ -175,67 +181,53 @@ impl EditBuffer {
 
     /// The width where lines wrap (`None`: a single line, without automatic wrap).
     pub fn set_width(&mut self, width: Option<f32>) {
-        // The editor lays its whole text out again after any `set_width`, even the same one.
         if width != self.width {
             self.width = width;
-            self.editor.set_width(width);
-            self.layouts += 1;
+            self.lines.set_width(width);
         }
     }
 
     pub fn set_style(&mut self, style: &TextStyle) {
         if *style != self.style {
             self.style = style.clone();
-            self.restyle = true;
+            self.lines.restyle();
         }
     }
 
     /// The text (without the composition under way).
     pub fn text(&self) -> String {
-        self.editor.text().chars().collect()
+        let text = self.lines.text();
+        match &self.lines.composed {
+            Some(c) => [&text[..c.start], &text[c.end..]].concat(),
+            None => text.to_string(),
+        }
     }
 
     /// Replaces the text (if it is different); the selection is kept, brought back into the text.
     pub fn set_text(&mut self, text: &str) {
-        if self.editor.raw_text() != text && !self.editor.is_composing() {
-            self.editor.set_text(text);
-            self.layouts += 1;
+        if self.lines.text() != text && !self.is_composing() {
+            self.lines.set_text(text);
+            for p in [&mut self.anchor, &mut self.focus] {
+                p.index = char_start(text, p.index);
+            }
+            self.word = None;
         }
     }
 
     /// The selection, in bytes of the text (empty: the cursor).
     pub fn selection(&self) -> Range<usize> {
-        self.editor.raw_selection().text_range()
+        self.anchor.index.min(self.focus.index)..self.anchor.index.max(self.focus.index)
     }
 
     /// The selected text (never for a secure field).
     pub fn selected_text(&self) -> Option<String> {
-        if self.secure {
-            return None;
-        }
-        self.editor.selected_text().map(str::to_owned)
+        let range = self.selection();
+        (!self.secure && !range.is_empty() && !self.is_composing())
+            .then(|| self.lines.text()[range].to_owned())
     }
 
     pub fn is_composing(&self) -> bool {
-        self.editor.is_composing()
-    }
-
-    fn apply_style(&mut self, ts: &TextSystem) {
-        if !self.restyle {
-            return;
-        }
-        self.restyle = false;
-        self.layouts += 1;
-        // The same families as the drawn layouts (the fallbacks too), so the lines have the same metrics.
-        let family = ts.family_of(&self.style);
-        let families = ts.families(&family).into_owned();
-        let styles = self.editor.edit_styles();
-        styles.insert(StyleProperty::FontFamily(families));
-        styles.insert(StyleProperty::FontSize(self.style.size));
-        styles.insert(StyleProperty::FontWeight(FontWeight::new(self.style.weight.0)));
-        styles.insert(StyleProperty::Brush(self.style.color));
-        // A word longer than the width is cut where needed (otherwise it would go past the edge).
-        styles.insert(StyleProperty::OverflowWrap(parley::OverflowWrap::Anywhere));
+        self.lines.composed.is_some()
     }
 
     /// A point of the text shown to a point of the real text (the same one, except for a secure field, where
@@ -256,69 +248,159 @@ impl EditBuffer {
 
     /// Applies a change or a move.
     pub fn apply(&mut self, ts: &mut TextSystem, op: EditOp<'_>) {
-        self.apply_style(ts);
+        self.refresh(ts);
         // Secure field: the dots aimed at with the mouse are found again in the real text.
         let secure_point = match op {
             EditOp::MoveTo(p) | EditOp::ExtendTo(p) | EditOp::SelectWordAt(p) => self.real_point(ts, p),
             _ => None,
         };
-        // The editor lays its text out again inside a change (not through `refresh`).
-        if op.modifies() || matches!(op, EditOp::ClearCompose) {
-            self.layouts += 1;
-        }
-        // Before the change: the editor lays its text out inside it.
-        ts.cover(self.editor.raw_text());
-        if let EditOp::Insert(text) | EditOp::Compose { text, .. } = op {
-            ts.cover(text);
-        }
-        let (fonts, layout) = ts.contexts();
-        let mut d = self.editor.driver(fonts, layout);
+        let column = self.column.take();
+        let selected = self.selection();
         match op {
-            EditOp::Insert(s) => d.insert_or_replace_selection(s),
-            EditOp::Backspace => d.backdelete(),
-            EditOp::Delete => d.delete(),
-            EditOp::BackspaceWord => d.backdelete_word(),
-            EditOp::DeleteWord => d.delete_word(),
-            EditOp::Left { select, word } => match (select, word) {
-                (false, false) => d.move_left(),
-                (false, true) => d.move_word_left(),
-                (true, false) => d.select_left(),
-                (true, true) => d.select_word_left(),
-            },
-            EditOp::Right { select, word } => match (select, word) {
-                (false, false) => d.move_right(),
-                (false, true) => d.move_word_right(),
-                (true, false) => d.select_right(),
-                (true, true) => d.select_word_right(),
-            },
-            EditOp::Home { select: false } => d.move_to_text_start(),
-            EditOp::Home { select: true } => d.select_to_text_start(),
-            EditOp::End { select: false } => d.move_to_text_end(),
-            EditOp::End { select: true } => d.select_to_text_end(),
-            EditOp::LineStart { select: false } => d.move_to_line_start(),
-            EditOp::LineStart { select: true } => d.select_to_line_start(),
-            EditOp::LineEnd { select: false } => d.move_to_line_end(),
-            EditOp::LineEnd { select: true } => d.select_to_line_end(),
-            EditOp::Up { select: false } => d.move_up(),
-            EditOp::Up { select: true } => d.select_up(),
-            EditOp::Down { select: false } => d.move_down(),
-            EditOp::Down { select: true } => d.select_down(),
-            EditOp::SelectAll => d.select_all(),
-            EditOp::Select { start, end } => d.select_byte_range(start, end),
-            EditOp::MoveTo(p) => match secure_point {
-                Some(i) => d.move_to_byte(i),
-                None => d.move_to_point(p.x, p.y),
-            },
-            EditOp::ExtendTo(p) => match secure_point {
-                Some(i) => d.extend_selection_to_byte(i),
-                None => d.extend_selection_to_point(p.x, p.y),
+            EditOp::Insert(s) => self.write(ts, selected, s),
+            EditOp::Backspace | EditOp::Delete | EditOp::BackspaceWord | EditOp::DeleteWord => {
+                let at = self.focus.index;
+                // Delete does not move the cursor: it stays at the end of a line that wraps, and in its column.
+                if op == EditOp::Delete && selected.is_empty() {
+                    self.column = column;
+                }
+                let after = selected.is_empty() && (op != EditOp::Delete || self.focus.after);
+                let range = match op {
+                    _ if !selected.is_empty() => selected,
+                    EditOp::Backspace | EditOp::Delete => {
+                        self.lines.character(self.focus, op == EditOp::Backspace)
+                    }
+                    EditOp::BackspaceWord => self.lines.word_start(self.focus, false)..at,
+                    _ => at..self.lines.word_start(self.focus, true),
+                };
+                if !range.is_empty() {
+                    self.write(ts, range, "");
+                    if after {
+                        self.go(self.lines.place(self.focus.index, true), false);
+                    }
+                }
+            }
+            EditOp::Left { select, word } | EditOp::Right { select, word } => {
+                let right = matches!(op, EditOp::Right { .. });
+                let to = if selected.is_empty() || select || word {
+                    self.lines.beside(self.focus, right, word)
+                } else {
+                    // The edge of the selection on that side.
+                    let place = |p: Place| {
+                        let r = self.lines.caret(p, 0.0);
+                        (r.y(), r.x())
+                    };
+                    let after = place(self.anchor) > place(self.focus);
+                    if after == right { self.anchor } else { self.focus }
+                };
+                self.go(to, select);
+            }
+            EditOp::Home { select } => self.go(self.lines.place(0, true), select),
+            EditOp::End { select } => self.go(self.lines.end(), select),
+            EditOp::LineStart { select } => self.go(self.lines.line_edge(self.focus, false), select),
+            EditOp::LineEnd { select } => self.go(self.lines.line_edge(self.focus, true), select),
+            EditOp::Up { select } | EditOp::Down { select } => {
+                let down = matches!(op, EditOp::Down { .. });
+                let (to, x) = self.lines.line_beside(self.focus, down, column);
+                self.go(to, select);
+                self.column = x;
+            }
+            EditOp::SelectAll => {
+                self.go(self.lines.place(0, true), false);
+                self.go(self.lines.end(), true);
+            }
+            EditOp::Select { start, end } => {
+                let text = self.lines.text();
+                if text.is_char_boundary(start) && text.is_char_boundary(end) {
+                    self.go(self.lines.place(start, true), false);
+                    self.go(self.lines.place(end, true), true);
+                }
+            }
+            EditOp::MoveTo(p) => self.go(self.aim(p, secure_point), false),
+            EditOp::ExtendTo(p) => match self.word.filter(|_| secure_point.is_none()) {
+                // Word by word, the first one always selected.
+                Some([start, end]) => {
+                    let [a, b] = self.lines.word_at(p);
+                    let after = a.index >= start.index;
+                    let places = [a, b, start, end];
+                    let by = |p: &&Place| p.index;
+                    let min = *places.iter().min_by_key(by).expect("four places");
+                    let max = *places.iter().max_by_key(by).expect("four places");
+                    (self.anchor, self.focus) = if after { (min, max) } else { (max, min) };
+                }
+                None => self.go(self.aim(p, secure_point), true),
             },
             // No words in a secure field: everything is selected.
-            EditOp::SelectWordAt(_) if self.secure => d.select_all(),
-            EditOp::SelectWordAt(p) => d.select_word_at_point(p.x, p.y),
-            EditOp::Compose { text, cursor } => d.set_compose(text, cursor),
-            EditOp::FinishCompose => d.finish_compose(),
-            EditOp::ClearCompose => d.clear_compose(),
+            EditOp::SelectWordAt(_) if self.secure => {
+                self.go(self.lines.place(0, true), false);
+                self.go(self.lines.end(), true);
+            }
+            EditOp::SelectWordAt(p) => {
+                let word = self.lines.word_at(p);
+                [self.anchor, self.focus] = word;
+                self.word = Some(word);
+            }
+            EditOp::Compose { text, cursor } => {
+                let range = self.lines.composed.take().unwrap_or(selected);
+                let start = range.start;
+                self.write(ts, range, text);
+                let composed = start..start + text.len();
+                self.lines.invalidate(composed.clone());
+                self.lines.composed = Some(composed);
+                self.cursor_shown = cursor.is_some();
+                self.refresh(ts);
+                let (a, b) = cursor.unwrap_or_default();
+                self.go(self.lines.place(start + a, true), false);
+                self.go(self.lines.place(start + b, true), true);
+            }
+            EditOp::FinishCompose => {
+                if let Some(c) = self.lines.composed.take() {
+                    self.lines.invalidate(c);
+                    self.cursor_shown = true;
+                }
+            }
+            EditOp::ClearCompose => {
+                if let Some(c) = self.lines.composed.take() {
+                    self.write(ts, c.clone(), "");
+                    self.go(self.lines.place(c.start, true), false);
+                    self.cursor_shown = true;
+                }
+            }
+        }
+    }
+
+    /// Writes `new` in place of `range`, and puts the cursor after it.
+    fn write(&mut self, ts: &mut TextSystem, range: Range<usize>, new: &str) {
+        let start = range.start;
+        // A composition under way moves with what is before it, and ends when something writes in it.
+        if let Some(c) = self.lines.composed.take() {
+            self.lines.invalidate(c.clone());
+            if c.end <= start {
+                self.lines.composed = Some(c);
+            } else if c.start >= range.end {
+                let moved = |i: usize| i + new.len() - range.len();
+                self.lines.composed = Some(moved(c.start)..moved(c.end));
+            }
+        }
+        self.lines.replace(range, new);
+        self.refresh(ts);
+        let after = new.ends_with(['\n', '\r', '\u{2028}', '\u{2029}']);
+        self.go(self.lines.place(start + new.len(), after), false);
+    }
+
+    /// Moves the cursor; `select` keeps the start of the selection.
+    fn go(&mut self, to: Place, select: bool) {
+        self.focus = to;
+        if !select {
+            self.anchor = to;
+        }
+        self.word = None;
+    }
+
+    fn aim(&self, p: Point, secure: Option<usize>) -> Place {
+        match secure {
+            Some(i) => self.lines.place(i, true),
+            None => self.lines.hit(p),
         }
     }
 
@@ -339,13 +421,9 @@ impl EditBuffer {
         });
     }
 
-    /// Lays the editor's text out again if it changed, and counts it.
+    /// Lays out again the paragraphs that changed.
     fn refresh(&mut self, ts: &mut TextSystem) {
-        self.apply_style(ts);
-        if self.editor.try_layout().is_none() {
-            ts.cover(self.editor.raw_text());
-            let (fonts, layout_cx) = ts.contexts();
-            self.editor.refresh_layout(fonts, layout_cx);
+        if self.lines.refresh(ts, &self.style) {
             self.layouts += 1;
         }
     }
@@ -353,8 +431,7 @@ impl EditBuffer {
     /// The height of the text laid out at the buffer's width (at least one line).
     pub fn height(&mut self, ts: &mut TextSystem) -> f32 {
         self.refresh(ts);
-        let h = self.editor.try_layout().map_or(0.0, |l| l.height());
-        h.max(self.style.size * 1.2)
+        self.lines.height().max(self.style.size * 1.2)
     }
 
     /// The layout, the cursor and the selection, in coordinates of the text.
@@ -373,8 +450,7 @@ impl EditBuffer {
             return i;
         }
         self.refresh(ts);
-        let layout = self.editor.try_layout().expect("laid out");
-        parley::Cursor::from_point(layout, p.x, p.y).index()
+        self.lines.hit(p).index
     }
 
     /// [`EditBuffer::view_with_warnings`], with the misspelled words (`misspelled`, byte ranges) too.
@@ -388,83 +464,32 @@ impl EditBuffer {
         if self.secure {
             return self.secure_view(ts, height);
         }
-        let layout = self.editor.try_layout().expect("laid out");
-        let rect = |b: parley::BoundingBox| {
-            Rect::new(
-                b.x0 as f32,
-                b.y0 as f32,
-                (b.x1 - b.x0) as f32,
-                (b.y1 - b.y0) as f32,
-            )
-        };
-        let cursor = if self.editor.is_cursor_visible() {
-            self.editor.cursor_geometry(1.5).map(rect)
-        } else {
-            None
-        };
-        let selection = self
-            .editor
-            .selection_geometry()
-            .into_iter()
-            .map(|(b, _)| rect(b))
-            .collect();
-        let compose = self.editor.raw_compose().clone().map(|r| {
-            let start = parley::Cursor::from_byte_index(layout, r.start, parley::Affinity::Downstream);
-            let end = parley::Cursor::from_byte_index(layout, r.end, parley::Affinity::Upstream);
-            let g = parley::Selection::new(start, end).geometry(layout);
-            g.into_iter()
-                .map(|(b, _)| rect(b))
-                .reduce(|a, b| a.union(&b))
-                .unwrap_or_default()
+        let text = self.lines.text();
+        let composed = self.lines.composed.clone();
+        let compose = composed.as_ref().map(|c| {
+            let rects = self.lines.rects(c.clone()).into_iter();
+            rects.reduce(|a, b| a.union(&b)).unwrap_or_default()
         });
-        let text_len = self.editor.raw_text().len();
-        let marks = |ranges: &[Range<usize>]| {
-            let mut out = Vec::new();
-            if ranges.is_empty() || compose.is_some() {
-                return out;
+        let marks = |ranges: &[Range<usize>]| -> Vec<Rect> {
+            if composed.is_some() {
+                return Vec::new();
             }
-            let raw = self.editor.raw_text();
-            for r in ranges {
-                if r.is_empty() || r.end > text_len || raw.get(r.clone()).is_none() {
-                    continue;
-                }
-                let start = parley::Cursor::from_byte_index(layout, r.start, parley::Affinity::Downstream);
-                let end = parley::Cursor::from_byte_index(layout, r.end, parley::Affinity::Upstream);
-                out.extend(
-                    parley::Selection::new(start, end)
-                        .geometry(layout)
-                        .into_iter()
-                        .map(|(b, _)| rect(b)),
-                );
-            }
-            out
+            let valid = ranges.iter().filter(|r| text.get((*r).clone()).is_some());
+            valid.flat_map(|r| self.lines.rects(r.clone())).collect()
         };
-        let warnings = marks(ranges);
-        let misspelled = marks(misspelled);
-        let ime_area = rect(self.editor.ime_cursor_area());
-        // Colored (not while composing: the composed text is not in the colored one).
-        let colored = self.colors.is_some() && compose.is_none();
-        // While composing, all of it with the composed text underlined.
-        let rows = if compose.is_none() { self.rows } else { None };
-        let key = (
-            self.layouts,
-            if colored { self.colorings } else { u64::MAX },
-            rows,
-        );
+        let (warnings, misspelled) = (marks(ranges), marks(misspelled));
+        let selection = self.lines.rects(self.selection());
+        let ime_area = self.ime_area(compose, &selection);
+        let cursor = self.cursor_shown.then(|| self.lines.caret(self.focus, 1.5));
+        // While composing, all of it, without colors (the composed text is not in the colored one).
+        let colors = self.colors.as_ref().filter(|_| composed.is_none());
+        let rows = self.rows.filter(|_| composed.is_none());
+        let key = (self.layouts, colors.map_or(u64::MAX, |_| self.colorings), rows);
         let layout = match &self.shown {
             Some((k, l)) if *k == key => l.clone(),
             _ => {
                 let rows = rows.map(|(a, b)| (a as f32 * ROWS_BLOCK, (b + 1) as f32 * ROWS_BLOCK));
-                let mut shown = match &self.colors {
-                    // Colored: the editor's own glyphs, painted by range (the editor has one style).
-                    Some(colors) if colored => {
-                        crate::rich::convert_colored(layout, self.editor.raw_text().len(), colors, rows)
-                    }
-                    _ if compose.is_none() => {
-                        crate::rich::convert_colored(layout, self.editor.raw_text().len(), &[], rows)
-                    }
-                    _ => convert(layout),
-                };
+                let mut shown = self.lines.draw(colors.map_or(&[], Vec::as_slice), rows);
                 shown.size.height = height;
                 let shown = Rc::new(shown);
                 self.shown = Some((key, shown.clone()));
@@ -473,7 +498,7 @@ impl EditBuffer {
         };
         EditView {
             layout,
-            empty: text_len == 0,
+            empty: self.lines.text().is_empty(),
             cursor,
             selection,
             warnings,
@@ -481,6 +506,21 @@ impl EditBuffer {
             compose,
             ime_area,
         }
+    }
+
+    /// Around the composed text, otherwise around what is selected on the line of the cursor: a little wider, so
+    /// that the window of the IME does not jump as the text grows.
+    fn ime_area(&self, compose: Option<Rect>, selection: &[Rect]) -> Rect {
+        let caret = self.lines.caret(self.focus, 0.0);
+        let on_line = selection.iter().filter(|r| r.y() == caret.y());
+        let area = compose
+            .filter(|c| c.height() > 0.0)
+            .unwrap_or_else(|| on_line.fold(caret, |a, r| a.union(r)));
+        // Three characters, 0.6 being their usual width.
+        let around = 3.0 * 0.6 * self.style.size;
+        let left = (area.x() - around).max(0.0);
+        let right = (area.max_x() + around).min(self.width.unwrap_or(f32::INFINITY));
+        Rect::new(left, area.y(), right - left, area.height())
     }
 
     /// A secure field: dots, one per character; cursor and selection found again by their rank.
@@ -494,13 +534,13 @@ impl EditBuffer {
         let sel = self.selection();
         let x0 = rank(sel.start) * bullet;
         let x1 = rank(sel.end) * bullet;
-        let focus = self.editor.raw_selection().focus().index();
+        let focus = self.focus.index;
         let cursor = Rect::new(rank(focus) * bullet, 0.0, 1.5, height);
         layout.size = Size::new(layout.size.width, height);
         EditView {
             layout: Rc::new(layout),
             empty: count == 0,
-            cursor: self.editor.is_cursor_visible().then_some(cursor),
+            cursor: self.cursor_shown.then_some(cursor),
             selection: if sel.is_empty() {
                 Vec::new()
             } else {
