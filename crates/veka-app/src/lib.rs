@@ -47,6 +47,7 @@ mod handles;
 mod image_renderer;
 mod monospace;
 mod output;
+mod popups;
 mod status;
 mod system_fonts;
 #[cfg(any(windows, target_os = "macos"))]
@@ -995,6 +996,8 @@ impl App {
             pending: self.windows,
             groups: self.groups,
             windows: HashMap::new(),
+            popups: HashMap::new(),
+            pointer_in: None,
             error: None,
             exit_after_first_frame,
             backdrop_quality: self.backdrop_quality,
@@ -1424,6 +1427,7 @@ struct HostWindow {
     floating: Option<Floating>,
     /// `WindowDesc::activates`.
     activates: bool,
+    level: veka_platform::WindowLevel,
     /// `WindowDesc::capture_behind`.
     capture_behind: bool,
     /// The desktop shows through it (`WindowDesc::is_transparent`).
@@ -1513,6 +1517,10 @@ struct Host {
     pending: Vec<(WindowDesc, Element)>,
     groups: Vec<Group>,
     windows: HashMap<WindowId, HostWindow>,
+    /// The menus and popovers shown out of their window.
+    popups: HashMap<WindowId, popups::Popup>,
+    /// The window the pointer moved in last.
+    pointer_in: Option<WindowId>,
     error: Option<AppError>,
     exit_after_first_frame: bool,
     backdrop_quality: BackdropQuality,
@@ -1709,6 +1717,7 @@ impl Host {
         };
         let click_through = desc.chrome.is_transparent();
         let activates = desc.activates;
+        let level = desc.level;
         let capture_behind = desc.capture_behind;
         #[cfg(windows)]
         if capture_behind {
@@ -1779,6 +1788,7 @@ impl Host {
                 group,
                 floating: None,
                 activates,
+                level,
                 capture_behind,
                 transparent,
                 web: Vec::new(),
@@ -2104,10 +2114,12 @@ impl Host {
             .map(|(&c, _)| c)
             .collect();
         for c in children {
+            self.close_popups(ctx, c);
             self.windows.remove(&c);
             self.web.iter_mut().for_each(|w| w.closing(c));
             ctx.close_window(c);
         }
+        self.close_popups(ctx, id);
         handles::closed(id);
         // Le renderer d'abord, la fenêtre ensuite.
         self.windows.remove(&id);
@@ -2224,6 +2236,7 @@ impl Host {
             match request {
                 WindowRequest::Hide(id) => {
                     if let Some(open) = self.find(&id) {
+                        self.close_popups(ctx, open);
                         ctx.window(open).set_visible(false);
                     }
                 }
@@ -2330,6 +2343,9 @@ impl Host {
     }
 
     fn event(&mut self, ctx: &mut dyn PlatformContext, event: PlatformEvent) {
+        let Some(event) = self.popup_event(ctx, event) else {
+            return;
+        };
         let drawn = match event {
             PlatformEvent::RedrawRequested { window } => Some(window),
             _ => None,
@@ -2584,6 +2600,8 @@ impl Host {
                     }
                 }
             }
+            // `popup_event` closed the menus.
+            PlatformEvent::PressedElsewhere => {}
             PlatformEvent::Wake => {
                 #[cfg(debug_assertions)]
                 if let Some(jobs) = &self.drive {
@@ -2647,6 +2665,8 @@ impl Host {
                 // L'heure de la plateforme : les animations avancent jusque-là. Tant qu'une animation
                 // tourne, `needs_frame` reste vrai et on redessine à chaque synchronisation verticale.
                 let t0 = std::time::Instant::now();
+                let area = popups::overlay_area(ctx.window(window), &veka_ui::window::screens());
+                w.surface.set_overlay_area(area);
                 let _ = w.surface.frame_at(ctx.now());
                 // Read now: the next event may be for another window.
                 if w.surface.take_force_close() && !self.dismissed.contains(&window) {
@@ -2736,6 +2756,7 @@ impl Host {
                     self.schedule_drift(ctx);
                 }
                 self.sync_floating(ctx, window);
+                self.sync_popups(ctx, window);
                 self.sync_menu_bar(ctx, window);
             }
             PlatformEvent::AccessibilityAction { window, request } => {

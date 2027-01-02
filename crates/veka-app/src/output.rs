@@ -23,7 +23,7 @@ impl Output {
         options: SurfaceOptions,
     ) -> Result<Self, RenderError> {
         #[cfg(debug_assertions)]
-        if crate::drive::folder().is_some() && window.window_handle().is_err() {
+        if (cfg!(test) || crate::drive::folder().is_some()) && window.window_handle().is_err() {
             let renderer = OffscreenRenderer::new(Gpu::headless()?);
             return Ok(Self::Memory(Box::new(renderer), frame));
         }

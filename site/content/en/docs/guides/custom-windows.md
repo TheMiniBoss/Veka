@@ -201,6 +201,7 @@ veka_show_window("dock");
 - **`in_task_switcher(false)`**: the window is not in the taskbar nor in Alt+Tab. On macOS, it is not in Mission Control nor in the Window menu.
 - **`visible(false)`**: the window opens hidden, ready to be shown.
 - A hidden window keeps the states of its views, and the app keeps running. Give another way to bring it back.
+- **Menus**: a menu or a popover that fits in its window stays in it. One that does not fit opens over it, on the screen, and a click anywhere else closes it. There is nothing to set.
 - Positions are in points, from the top-left corner of the main screen. macOS keeps a window below its menu bar.
 
 ## Place a window on a screen
