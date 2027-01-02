@@ -15,6 +15,7 @@
 use std::sync::Arc;
 
 mod edit;
+mod lines;
 mod rich;
 mod rich_edit;
 pub use edit::{EditBuffer, EditOp, EditView};
@@ -127,6 +128,19 @@ pub struct TextLayout {
 }
 
 impl TextLayout {
+    /// Adds the glyphs and the lines of `other`, `dy` lower.
+    pub(crate) fn append(&mut self, other: TextLayout, dy: f32) {
+        self.runs.extend(other.runs.into_iter().map(|mut r| {
+            r.baseline += dy;
+            for g in &mut r.glyphs {
+                g.y += dy;
+            }
+            r
+        }));
+        let moved = |(r, c): (Rect, Color)| (Rect::new(r.x(), r.y() + dy, r.width(), r.height()), c);
+        self.decorations.extend(other.decorations.into_iter().map(moved));
+    }
+
     /// Adds the glyphs to the list, the top left corner of the text at `origin`.
     pub fn draw(&self, list: &mut DrawList, origin: Point) {
         for run in &self.runs {

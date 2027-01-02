@@ -315,50 +315,66 @@ pub(crate) fn convert<B: AsInk>(layout: &parley::Layout<B>, line_spacing: f32) -
     out
 }
 
-/// The glyphs of a plain layout (the text editor's, one style) painted with `colors` (byte ranges of the
-/// text, the last one wins where they overlap; elsewhere the run's own color): code coloring without
-/// shaping the text a second time.
-/// Only the lines that cross `rows` (top and bottom, from the top of the text) get glyphs, when given.
-pub(crate) fn convert_colored(
-    layout: &parley::Layout<Color>,
-    text_len: usize,
-    colors: &[(Range<usize>, Color)],
-    rows: Option<(f32, f32)>,
-) -> TextLayout {
-    let lines = layout.len();
-    let mut out = TextLayout {
-        size: Size::new(layout.width(), layout.height()),
-        line_count: lines,
-        ..Default::default()
-    };
-    // The color of each byte, as an index in `colors` (`u32::MAX`: none).
-    let mut by_byte = if colors.is_empty() {
-        Vec::new()
-    } else {
-        vec![u32::MAX; text_len]
-    };
-    for (i, (r, _)) in colors.iter().enumerate() {
-        let end = r.end.min(text_len);
-        if r.start < end {
-            by_byte[r.start..end].fill(i as u32);
-        }
-    }
-    let color_at = |byte: usize, own: Color| match by_byte.get(byte) {
-        Some(&i) if i != u32::MAX => colors[i as usize].1,
-        _ => own,
-    };
-    for (i, line) in layout.lines().enumerate() {
-        let dy = centering(&line);
-        out.last_baseline = line.metrics().baseline + dy;
-        if i == 0 {
-            out.first_baseline = out.last_baseline;
-        }
-        if let Some((top, bottom)) = rows {
-            let m = line.metrics();
-            if m.block_max_coord < top || m.block_min_coord > bottom {
-                continue;
+/// The colors of a part of a text, by byte (code highlighting).
+pub(crate) struct Palette<'a> {
+    colors: &'a [(Range<usize>, Color)],
+    start: usize,
+    /// An index in `colors` for each byte from `start` (`u32::MAX`: none).
+    by_byte: Vec<u32>,
+}
+
+impl<'a> Palette<'a> {
+    /// The last range wins where they overlap.
+    pub fn new(colors: &'a [(Range<usize>, Color)], part: Range<usize>) -> Self {
+        let mut by_byte = vec![u32::MAX; if colors.is_empty() { 0 } else { part.len() }];
+        for (i, (r, _)) in colors.iter().enumerate() {
+            let (a, b) = (r.start.max(part.start), r.end.min(part.end));
+            if a < b {
+                by_byte[a - part.start..b - part.start].fill(i as u32);
             }
         }
+        Self {
+            colors,
+            start: part.start,
+            by_byte,
+        }
+    }
+
+    fn at(&self, byte: usize, own: Color) -> Color {
+        match self.by_byte.get(byte - self.start) {
+            Some(&i) if i != u32::MAX => self.colors[i as usize].1,
+            _ => own,
+        }
+    }
+}
+
+/// The baselines of the first and last lines.
+pub(crate) fn baselines(layout: &parley::Layout<Color>) -> (f32, f32) {
+    let of = |i: usize| {
+        layout
+            .get(i)
+            .map_or(0.0, |l| l.metrics().baseline + centering(&l))
+    };
+    (of(0), of(layout.len().saturating_sub(1)))
+}
+
+/// Adds the glyphs of a plain layout (a paragraph of the text editor, one style), `top` from the top of the text,
+/// painted with `palette`: code coloring without shaping the text a second time. `start`: its first byte in the
+/// text. Only the lines that cross `rows` get glyphs, when given.
+pub(crate) fn paint(
+    layout: &parley::Layout<Color>,
+    palette: &Palette<'_>,
+    start: usize,
+    top: f32,
+    rows: Option<(f32, f32)>,
+    out: &mut Vec<TextRun>,
+) {
+    for line in layout.lines() {
+        let m = line.metrics();
+        if rows.is_some_and(|(a, b)| m.block_max_coord + top < a || m.block_min_coord + top > b) {
+            continue;
+        }
+        let dy = top + centering(&line);
         for item in line.items() {
             let PositionedLayoutItem::GlyphRun(run) = item else {
                 continue;
@@ -378,7 +394,7 @@ pub(crate) fn convert_colored(
             let mut x = run.offset();
             let mut current: Option<TextRun> = None;
             for cluster in run.run().visual_clusters() {
-                let color = color_at(cluster.text_range().start, own);
+                let color = palette.at(start + cluster.text_range().start, own);
                 for g in cluster.glyphs() {
                     let glyph = Glyph {
                         id: g.id,
@@ -389,7 +405,7 @@ pub(crate) fn convert_colored(
                     match &mut current {
                         Some(r) if r.color == color => r.glyphs.push(glyph),
                         _ => {
-                            out.runs.extend(current.take());
+                            out.extend(current.take());
                             current = Some(TextRun {
                                 font: font.clone(),
                                 size,
@@ -402,10 +418,9 @@ pub(crate) fn convert_colored(
                     }
                 }
             }
-            out.runs.extend(current);
+            out.extend(current);
         }
     }
-    out
 }
 
 /// Where a run stands on the axes of a variable font (empty for the others).
