@@ -1,5 +1,8 @@
-//! WebView2, composed by DirectComposition: in each window that shows a page, a visual per page, and the one of
-//! Veka's drawing in front of them. WebView2 has no window of its own there, so the pointer is given to it.
+//! WebView2, composed by the system: in each window that shows a page, a visual per page, and the one of Veka's
+//! drawing in front of them. WebView2 has no window of its own there, so the pointer is given to it.
+//!
+//! The pages are visuals of `Windows.UI.Composition`, which the system can capture for the materials over them
+//! ([`picture`](super::picture)). Veka's drawing is a visual of DirectComposition, which wgpu presents to.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -11,12 +14,20 @@ use raw_window_handle::RawWindowHandle;
 use veka_foundation::{Key, Modifiers};
 use veka_platform::{MouseButton, Point, WindowId};
 use veka_platform_windows as platform;
+use veka_render_wgpu::gpu_views::NativeGpu;
 use veka_ui::web::{WeakWebPage, WebCommand, WebPage};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::*;
+use windows::System::{DispatcherQueue, DispatcherQueueController};
+use windows::UI::Composition::Desktop::DesktopWindowTarget;
+use windows::UI::Composition::{Compositor, ContainerVisual};
 use windows::Win32::Foundation::{E_INVALIDARG, ERROR_FILE_NOT_FOUND, HWND, POINT, RECT};
 use windows::Win32::Graphics::DirectComposition::{
     DCompositionCreateDevice2, IDCompositionDevice, IDCompositionTarget, IDCompositionVisual,
+};
+use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
+use windows::Win32::System::WinRT::{
+    CreateDispatcherQueueController, DQTAT_COM_NONE, DQTYPE_THREAD_CURRENT, DispatcherQueueOptions,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetDoubleClickTime, GetKeyState, SetFocus, VIRTUAL_KEY, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
@@ -29,7 +40,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_XBUTTONUP,
 };
 use windows::core::{BOOL, Error, HSTRING, IUnknown, Interface, PWSTR, Result};
+use windows_numerics::{Vector2, Vector3};
 
+use super::picture::Picture;
 use super::{Answer, Mouse, Record, Window, fail, key_of, pixels};
 use crate::output::Output;
 
@@ -69,12 +82,43 @@ impl Events {
     }
 }
 
-/// How a window is composed. Dropping the target puts the window back as it was.
+/// How a window is composed. Dropping the targets puts the window back as it was.
 struct Layer {
     hwnd: HWND,
+    /// Veka's drawing, in front.
     _target: IDCompositionTarget,
-    root: IDCompositionVisual,
     veka: IDCompositionVisual,
+    /// The pages, under it.
+    _under: DesktopWindowTarget,
+    pages: ContainerVisual,
+    /// The GPU that draws the window.
+    adapter: u64,
+}
+
+/// What makes the visuals of the pages. It needs a queue on its thread, which lives as long.
+struct Composer {
+    compositor: Compositor,
+    _queue: Option<DispatcherQueueController>,
+}
+
+impl Composer {
+    fn new() -> Result<Self> {
+        let queue = match DispatcherQueue::GetForCurrentThread() {
+            Ok(_) => None,
+            // SAFETY: a structure of the right size.
+            Err(_) => Some(unsafe {
+                CreateDispatcherQueueController(DispatcherQueueOptions {
+                    dwSize: size_of::<DispatcherQueueOptions>() as u32,
+                    threadType: DQTYPE_THREAD_CURRENT,
+                    apartmentType: DQTAT_COM_NONE,
+                })
+            }?),
+        };
+        Ok(Self {
+            compositor: Compositor::new()?,
+            _queue: queue,
+        })
+    }
 }
 
 enum Environment {
@@ -105,9 +149,12 @@ struct Page {
     view: Option<View>,
     creating: bool,
     /// The window it shows in, and its visual there.
-    shown: Option<(WindowId, IDCompositionVisual)>,
+    shown: Option<(WindowId, ContainerVisual)>,
     bounds: [i32; 4],
     scale: f32,
+    /// Its capture, for the materials over it, and the one that will replace it, at the new size.
+    picture: Option<Picture>,
+    next_picture: Option<Picture>,
 }
 
 #[derive(Default)]
@@ -143,8 +190,11 @@ pub(super) struct Engine {
     answers: Vec<Answer>,
     environment: Environment,
     device: Option<IDCompositionDevice>,
+    composer: Option<Composer>,
     layers: HashMap<WindowId, Layer>,
     refused: HashMap<WindowId, String>,
+    /// The system does not capture the pages.
+    no_picture: bool,
     pages: HashMap<u64, Page>,
     profiles: HashMap<String, Profile>,
     over: Option<(WindowId, u64)>,
@@ -204,8 +254,10 @@ impl Engine {
             answers: Vec::new(),
             environment: Environment::None,
             device: None,
+            composer: None,
             layers: HashMap::new(),
             refused: HashMap::new(),
+            no_picture: false,
             pages: HashMap::new(),
             profiles: HashMap::new(),
             over: None,
@@ -227,7 +279,8 @@ impl Engine {
             return Err("not a window of Windows".into());
         };
         let hwnd = HWND(h.hwnd.get() as *mut _);
-        let layer = self.compose(hwnd).map_err(|e| e.to_string())?;
+        let adapter = NativeGpu::of(output.gpu()).adapter_id;
+        let layer = self.compose(hwnd, adapter).map_err(|e| e.to_string())?;
         // SAFETY: the visual lives in the layer, until the window closes.
         unsafe { output.move_to_visual(layer.veka.as_raw()) }.map_err(|e| e.to_string())?;
         self.layers.insert(id, layer);
@@ -235,7 +288,7 @@ impl Engine {
         Ok(())
     }
 
-    fn compose(&mut self, hwnd: HWND) -> Result<Layer> {
+    fn compose(&mut self, hwnd: HWND, adapter: u64) -> Result<Layer> {
         // SAFETY: a window of this thread, and objects made here.
         unsafe {
             let device = match &self.device {
@@ -247,14 +300,23 @@ impl Engine {
                 }
             };
             let target = device.CreateTargetForHwnd(hwnd, true)?;
-            let (root, veka) = (device.CreateVisual()?, device.CreateVisual()?);
-            root.AddVisual(&veka, true, None::<&IDCompositionVisual>)?;
-            target.SetRoot(&root)?;
+            let veka = device.CreateVisual()?;
+            target.SetRoot(&veka)?;
+            let composer = match &mut self.composer {
+                Some(c) => c,
+                none => none.insert(Composer::new()?),
+            };
+            let desktop: ICompositorDesktopInterop = composer.compositor.cast()?;
+            let under = desktop.CreateDesktopWindowTarget(hwnd, false)?;
+            let pages = composer.compositor.CreateContainerVisual()?;
+            under.SetRoot(&pages)?;
             Ok(Layer {
                 hwnd,
                 _target: target,
-                root,
                 veka,
+                _under: under,
+                pages,
+                adapter,
             })
         }
     }
@@ -315,6 +377,7 @@ impl Engine {
                 if let Err(e) = self.place(id, w, pixels(place.rect, w.scale)) {
                     fail(&place.page, &e.message());
                 }
+                self.take_picture(id, w.id, place.covered);
             }
         }
         let gone: Vec<u64> = self
@@ -333,10 +396,10 @@ impl Engine {
 
     /// Puts the page at `bounds` in the window.
     fn place(&mut self, id: u64, w: &Window<'_>, bounds: [i32; 4]) -> Result<()> {
-        let (Some(page), Some(layer), Some(device)) = (
+        let (Some(page), Some(layer), Some(composer)) = (
             self.pages.get_mut(&id),
             self.layers.get(&w.id),
-            self.device.as_ref(),
+            self.composer.as_ref(),
         ) else {
             return Ok(());
         };
@@ -345,14 +408,14 @@ impl Engine {
         unsafe {
             let moved = !page.is_in(w.id);
             if moved {
-                let visual = device.CreateVisual()?;
-                layer.root.AddVisual(&visual, false, &layer.veka)?;
+                let visual = composer.compositor.CreateContainerVisual()?;
+                layer.pages.Children()?.InsertAtTop(&visual)?;
                 view.controller.SetParentWindow(layer.hwnd)?;
                 view.composition.SetRootVisualTarget(&visual)?;
                 if let Some((old, v)) = page.shown.replace((w.id, visual))
                     && let Some(old) = self.layers.get(&old)
                 {
-                    let _ = old.root.RemoveVisual(&v);
+                    let _ = old.pages.Children().and_then(|c| c.Remove(&v));
                 }
             }
             if moved || page.bounds != bounds || page.scale != w.scale {
@@ -368,8 +431,8 @@ impl Engine {
                     bottom,
                 })?;
                 if let Some((_, visual)) = &page.shown {
-                    visual.SetOffsetX2(left as f32)?;
-                    visual.SetOffsetY2(top as f32)?;
+                    visual.SetOffset(Vector3::new(left as f32, top as f32, 0.0))?;
+                    visual.SetSize(Vector2::new((right - left) as f32, (bottom - top) as f32))?;
                 }
             }
             if moved {
@@ -377,6 +440,38 @@ impl Engine {
             }
         }
         Ok(())
+    }
+
+    /// Captures the page while a material is over it, and gives it its picture.
+    fn take_picture(&mut self, id: u64, window: WindowId, covered: bool) {
+        let (Some(page), Some(layer)) = (self.pages.get_mut(&id), self.layers.get(&window)) else {
+            return;
+        };
+        let Some((_, visual)) = page.shown.as_ref().filter(|_| covered) else {
+            return page.forget_picture();
+        };
+        let [left, top, right, bottom] = page.bounds;
+        let size = ((right - left).max(1) as u32, (bottom - top).max(1) as u32);
+        let last = page.next_picture.as_ref().or(page.picture.as_ref());
+        if last.is_none_or(|p| p.size != size) && !self.no_picture {
+            match visual
+                .cast()
+                .and_then(|v| Picture::start(&v, size, layer.adapter))
+            {
+                Ok(p) => page.next_picture = Some(p),
+                Err(e) => {
+                    self.no_picture = true;
+                    eprintln!("Veka: the materials over a web page do not bend it: {e}");
+                }
+            }
+        }
+        // The one of the old size stays until the new one has a frame.
+        if page.next_picture.as_ref().is_some_and(|p| p.image().is_some()) {
+            page.picture = page.next_picture.take();
+        }
+        if let (Some(image), Some(p)) = (page.picture.as_ref().and_then(Picture::image), page.weak()) {
+            p.update_info(|i| i.picture = Some(image));
+        }
     }
 
     /// Takes the page out of its window (of `only`, if given). It stays loaded.
@@ -390,6 +485,7 @@ impl Engine {
         let Some((window, visual)) = page.shown.take() else {
             return;
         };
+        page.forget_picture();
         // SAFETY: an open controller, and visuals of this thread.
         unsafe {
             if let Some(view) = &page.view {
@@ -399,7 +495,7 @@ impl Engine {
                 let _ = view.controller.SetParentWindow(HWND_MESSAGE);
             }
             if let Some(layer) = self.layers.get(&window) {
-                let _ = layer.root.RemoveVisual(&visual);
+                let _ = layer.pages.Children().and_then(|c| c.Remove(&visual));
             }
         }
     }
@@ -1003,6 +1099,19 @@ impl Engine {
 }
 
 impl Page {
+    fn weak(&self) -> Option<WebPage> {
+        self.weak.as_ref()?.upgrade()
+    }
+
+    fn forget_picture(&mut self) {
+        self.next_picture = None;
+        if self.picture.take().is_some()
+            && let Some(p) = self.weak()
+        {
+            p.update_info(|i| i.picture = None);
+        }
+    }
+
     fn is_in(&self, window: WindowId) -> bool {
         self.shown.as_ref().is_some_and(|s| s.0 == window)
     }

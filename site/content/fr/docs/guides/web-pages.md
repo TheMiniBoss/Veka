@@ -84,7 +84,7 @@ Contre les publicités, [uBlock Origin Lite](https://github.com/uBlockOrigin/uBO
 
 ## Limites
 
-- La page se trouve sous le dessin de Veka. Les menus, les feuilles et les panneaux passent devant elle, mais le verre et les Abstract Waves ne la déforment pas.
+- La page se trouve sous le dessin de Veka. Les menus, les feuilles et les panneaux passent devant elle ; le verre et les Abstract Waves la déforment et prennent ses couleurs. Avec plusieurs pages dans une fenêtre, ils déforment la plus grande.
 - Dans un moteur de jeu (Unreal, Unity), il n'y a pas de moteur web, et la vue le dit.
 - Sous Windows, les pages demandent Direct3D 12 et le WebView2 Runtime, fourni avec Windows 11. On ne peut pas déposer de fichier sur une page.
 - Sur macOS, les extensions demandent macOS 15.4, et un profil nommé est gardé d'un lancement à l'autre à partir de macOS 14. Les téléchargements ne sont pas gérés. Une page en `http://` demande une exception dans l'`Info.plist` de l'app (`NSAppTransportSecurity`).

@@ -219,6 +219,8 @@ pub(crate) struct Picture<'a> {
     pub rect: [f32; 4],
     /// Its bytes are sRGB in a format without sRGB.
     pub srgb_bytes: bool,
+    /// What is where it is not: linear, premultiplied.
+    pub around: [f32; 4],
 }
 
 /// What is behind the window, ready for the captures of a frame.
@@ -621,14 +623,18 @@ impl Backdrop {
                 layout,
                 uniform: device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some("veka behind"),
-                    size: 32,
+                    size: 48,
                     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                     mapped_at_creation: false,
                 }),
             }
         });
         let how = [f32::from(u8::from(picture.srgb_bytes)), 0.0, 0.0, 0.0];
-        queue.write_buffer(&behind.uniform, 0, bytemuck::cast_slice(&[picture.rect, how]));
+        queue.write_buffer(
+            &behind.uniform,
+            0,
+            bytemuck::cast_slice(&[picture.rect, how, picture.around]),
+        );
         Under {
             drawn: device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("veka behind: drawn"),

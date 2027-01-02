@@ -109,6 +109,7 @@ impl Surface {
                 Some(b) => veka_graphics::Behind {
                     image: b.image.clone(),
                     rect: b.rect.translate(back),
+                    around: b.around,
                 },
                 None => veka_graphics::Behind {
                     image: crate::views::web_backing(
@@ -117,6 +118,7 @@ impl Surface {
                             .color(&veka_colora::Token::WindowBackground.into()),
                     ),
                     rect: Rect::from_origin_size(Point::ZERO, frame.size),
+                    around: None,
                 },
             });
             // The window draws the next frames.

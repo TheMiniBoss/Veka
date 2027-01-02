@@ -309,6 +309,8 @@ pub struct WebPlace {
     pub page: crate::web::WebPage,
     /// Where, in points of the window.
     pub rect: Rect,
+    /// A material is over it, which bends its picture ([`WebPageInfo::picture`](crate::web::WebPageInfo::picture)).
+    pub covered: bool,
 }
 
 impl Surface {
@@ -326,6 +328,7 @@ impl Surface {
                 out.push(WebPlace {
                     page: w.page.clone(),
                     rect,
+                    covered: crate::views::web_covered(&self.list.commands, rect),
                 });
             }
         }
@@ -865,12 +868,25 @@ impl Surface {
             }
             let behind = self.list.behind.clone();
             self.paint_outside(apart, behind.as_ref());
-            // The page is not in the picture: a menu over it is solid, as over a plain window.
+            // The materials over a page bend its picture. Without one, they are solid, as over a plain window.
             if self.list.behind.is_none() && !crate::views::web_holes(&self.list.commands).is_empty() {
                 let color = self.env.color(&veka_colora::Token::WindowBackground.into());
+                let picture = |p: WebPlace| {
+                    let image = p.page.untracked_info(|i| i.picture.clone())?;
+                    p.covered.then_some((image, p.rect))
+                };
+                let pictures = self.web_pages().into_iter().filter_map(picture);
+                // One picture at most is bent: the largest page under a material.
+                let (image, rect) = pictures
+                    .max_by(|a, b| (a.1.width() * a.1.height()).total_cmp(&(b.1.width() * b.1.height())))
+                    .unwrap_or_else(|| {
+                        let window = Rect::from_origin_size(Point::ZERO, self.size);
+                        (crate::views::web_backing(color), window)
+                    });
                 self.list.behind = Some(veka_graphics::Behind {
-                    image: crate::views::web_backing(color),
-                    rect: Rect::from_origin_size(Point::ZERO, self.size),
+                    image,
+                    rect,
+                    around: Some(veka_foundation::Color { a: 1.0, ..color }),
                 });
             }
             crate::drift::drop_hidden(&mut self.list, self.size);

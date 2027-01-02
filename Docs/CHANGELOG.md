@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.128.1: Menus leave a window too small for them
+## 0.128.2: Menus leave a window too small for them
 ### Changed
 - A menu, a context menu, a submenu or a popover that does not fit in its window opens out of it, on the screen: the
   menu of a dock is no longer cut. One that fits stays in its window, as before.
@@ -10,6 +10,15 @@ Le plus récent en premier.
 - Veka Guidelines: VG-PLATFORM-06, a small window keeps its real size and its menus leave it.
 ### Known issues
 - The hints of `.help`, and the menus of an interface shown by a game engine, stay in their window.
+
+## 0.128.1: Materials bend the web page under them
+### Added
+- Glass, Abstract Waves and the blurred materials over a web page bend it and take its colors, as over the views of Veka,
+  and follow it while it scrolls or plays. Nobody is asked anything, and nothing is captured while no material is over the
+  page. Veka does it by itself: no setting, in Rust, `.vk` and C.
+### Known issues
+- On macOS, it has not been tried on a real Mac yet, and the materials follow the page up to fifteen times a second.
+- With several pages in a window, the materials bend the largest one, and are solid over the others.
 
 ## 0.128.0: Web pages and a browser
 ### Added
