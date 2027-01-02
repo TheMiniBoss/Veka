@@ -26,7 +26,7 @@ veka_host_free(host);   // synchronous: no callback afterwards, resources releas
 ```
 
 Rust: `veka::app::host::Host` (`new(gpu, view)` or `headless(view)`, `resize`, `event`, `wants`, `cursor`,
-`needs_frame`, `render_rgba`). Example: `cargo run --example hote`.
+`needs_frame`, `render_rgba`). Example: `cargo run --example host`.
 
 ## What Veka takes
 

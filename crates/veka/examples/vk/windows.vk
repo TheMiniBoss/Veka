@@ -1,0 +1,105 @@
+// Windows: `cargo run --example vk -- windows`.
+// Each `window` is declared once, then opened by its name with `openWindow(id:)`, as in SwiftUI. If it
+// is already open, it comes to the front.
+
+window Settings(title: "Settings", width: 420, height: 240, chrome: .hidden) {
+    Settings()
+}
+
+window Bubble(title: "Bubble", width: 380, height: 220, chrome: .transparent) {
+    Bubble()
+}
+
+window Studio(title: "Studio", width: 640, height: 400, chrome: .custom) {
+    Studio()
+}
+
+view Windows {
+    VStack(alignment: .leading, spacing: 12) {
+        Text("Windows")
+            .font(.title)
+        Text("Each window is declared once, then opened by its name.")
+        Button("Settings (hidden title bar)") {
+            openWindow(id: "Settings")
+        }
+        Button("Bubble (transparent window)") {
+            openWindow(id: "Bubble")
+        }
+        Button("Studio (buttons in the sidebar)") {
+            openWindow(id: "Studio")
+        }
+        Button("Close all three") {
+            dismissWindow(id: "Settings")
+            dismissWindow(id: "Bubble")
+            dismissWindow(id: "Studio")
+        }
+    }
+    .padding(24)
+}
+
+view Settings {
+    @State var volume = 50.0
+
+    VStack(alignment: .leading, spacing: 16) {
+        Text("Settings")
+            .font(.title2)
+        Slider(value: $volume, in: 0...100)
+        Text("Volume: \(Int(volume))")
+        Button("Close") {
+            dismissWindow()
+        }
+    }
+    .padding(24)
+    // The bar is hidden: leave room for the system's buttons.
+    .padding(vertical: 12)
+}
+
+view Bubble {
+    @State var clicks = 0
+
+    ZStack {
+        RoundedRectangle(16)
+            .fill(.WindowBackground)
+        VStack(spacing: 12) {
+            HStack {
+                Text("Transparent window")
+                    .font(.headline)
+                Spacer()
+                WindowButton(.close)
+            }
+            .windowDragArea()
+            Text("All around is the desktop.")
+            Button("Clicks: \(clicks)") {
+                clicks += 1
+            }
+        }
+        .padding(20)
+    }
+    .padding(16)
+}
+
+view Studio {
+    HStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 12) {
+            WindowControls()
+            Text("Projects")
+                .font(.headline)
+            Text("Veka")
+            Text("Colora")
+            Spacer()
+        }
+        .padding(14)
+        .frame(width: 200)
+        .background(.Fill)
+        .windowDragArea()
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Studio")
+                .font(.title2)
+            Text("The window buttons are at the top of the sidebar. With the Option key, the green one zooms.")
+            Spacer()
+        }
+        .padding(24)
+        // The content takes the rest of the width: the sidebar stays on the left once maximized.
+        Spacer()
+    }
+}

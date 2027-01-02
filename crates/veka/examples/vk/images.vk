@@ -1,6 +1,6 @@
-// Les images : `cargo run --example vk -- images`, lancé depuis la racine du dépôt.
-// `Image("chemin.png")` lit un PNG ou un JPEG ; sans `.resizable()` elle garde sa taille, avec elle
-// prend la place proposée (`.scaledToFit()` et `.scaledToFill()` gardent ses proportions).
+// Images: `cargo run --example vk -- images`, run from the root of the repository.
+// `Image("path.png")` reads a PNG or a JPEG; without `.resizable()` it keeps its size, with it it takes the
+// proposed space (`.scaledToFit()` and `.scaledToFill()` keep its proportions).
 
 view Images {
     @State var logo = loadImage("crates/veka/examples/vk/logo.png")
@@ -11,14 +11,14 @@ view Images {
         HStack(spacing: 16) {
             VStack {
                 Image(logo)
-                Text("Taille d'origine")
+                Text("Original size")
                     .font(.footnote)
             }
             VStack {
                 Image(logo)
                     .resizable()
                     .frame(width: 150, height: 150)
-                Text("Étirée")
+                Text("Stretched")
                     .font(.footnote)
             }
             VStack {

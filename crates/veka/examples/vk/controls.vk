@@ -1,0 +1,67 @@
+// The controls, in .vk: `cargo run --example vk -- controls`
+// (the same drawing as `controls.rs`, tested).
+
+view Controls {
+    @State var visible = true
+    @State var size = 60.0
+    @State var count = 3
+    @State var shape = 0
+    @State var color = "Blue"
+
+    let tint = color == "Green" ? .Green : (color == "Orange" ? .Orange : .Blue)
+
+    VStack(spacing: 12) {
+        Text("Controls")
+            .font(.title)
+        Toggle("Show the shapes", isOn: $visible)
+        HStack(spacing: 12) {
+            Text("Size")
+            Slider(value: $size, in: 20.0...80.0, step: 5)
+        }
+        Stepper("Count: \(count)", value: $count, in: 1...4)
+        Picker("Shape", selection: $shape) {
+            Text("Circle").tag(0)
+            Text("Square").tag(1)
+            Text("Capsule").tag(2)
+        }
+        Picker("Color", selection: $color) {
+            Text("Blue")
+            Text("Green")
+            Text("Orange")
+        }
+        .pickerStyle(.menu)
+        HStack(spacing: 12) {
+            Button("Reset") {
+                size = 60.0
+                count = 3
+            }
+            Button("Save") { }
+                .buttonStyle(.prominent)
+            Button("Help") { }
+                .buttonStyle(.plain)
+        }
+        Divider()
+        HStack(spacing: 8) {
+            if visible {
+                ForEach(0..<count) { i in
+                    if shape == 1 {
+                        RoundedRectangle(8)
+                            .fill(tint)
+                            .frame(size, size)
+                    } else if shape == 2 {
+                        Capsule()
+                            .fill(tint)
+                            .frame(size * 1.4, size)
+                    } else {
+                        Circle()
+                            .fill(tint)
+                            .frame(size, size)
+                    }
+                }
+            }
+        }
+        .frame(height: 110)
+        Spacer()
+    }
+    .padding(24)
+}

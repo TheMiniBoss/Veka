@@ -18,22 +18,22 @@ const PALETTE: [Token; 12] = [
     Token::Brown,
 ];
 
-fn nuancier() -> Element {
-    let pastilles = PALETTE
+fn swatches() -> Element {
+    let dots = PALETTE
         .iter()
         .map(|t| Circle().fill(t.clone()).frame(28, 28))
         .collect();
-    veka::ui::views::stack(Axis::Horizontal, Some(8.0), pastilles)
+    veka::ui::views::stack(Axis::Horizontal, Some(8.0), dots)
 }
 
-fn carte(titre: &str, peinture: impl Into<Paint>) -> Element {
+fn card(title: &str, paint: impl Into<Paint>) -> Element {
     VStack![spacing: 6;
-        RoundedRectangle(14).fill(peinture).frame(112, 84),
-        Text(titre).font(Font::Footnote),
+        RoundedRectangle(14).fill(paint).frame(112, 84),
+        Text(title).font(Font::Footnote),
     ]
 }
 
-fn degrades() -> Element {
+fn gradients() -> Element {
     let arc = [
         Token::Red,
         Token::Yellow,
@@ -43,7 +43,7 @@ fn degrades() -> Element {
         Token::Purple,
         Token::Red,
     ];
-    let maille = MeshGradient::grid(
+    let mesh_colors = MeshGradient::grid(
         3,
         3,
         [
@@ -59,68 +59,68 @@ fn degrades() -> Element {
         ],
     );
     HStack![spacing: 12;
-        carte(
-            "Linéaire",
+        card(
+            "Linear",
             LinearGradient::new([Token::Blue, Token::Purple])
                 .from(UnitPoint::TOP_LEADING)
                 .to(UnitPoint::BOTTOM_TRAILING),
         ),
-        carte("Radial", RadialGradient::new([Token::Yellow, Token::Orange, Token::Red], 60.0)),
-        carte("Elliptique", EllipticalGradient::new([Color::White, Color::hex(0x5AC8FA), Color::hex(0x0040DD)])),
-        carte("Angulaire", AngularGradient::new(arc)),
-        carte("Maillé", maille),
+        card("Radial", RadialGradient::new([Token::Yellow, Token::Orange, Token::Red], 60.0)),
+        card("Elliptical", EllipticalGradient::new([Color::White, Color::hex(0x5AC8FA), Color::hex(0x0040DD)])),
+        card("Angular", AngularGradient::new(arc)),
+        card("Mesh", mesh_colors),
     ]
 }
 
-fn marque() -> Theme {
-    Theme::new("Marque")
+fn brand() -> Theme {
+    Theme::new("Brand")
         .color(Token::Tint, Color::hex(0xFF6A00), Color::hex(0xFF8A33))
         .color(
-            Token::custom("Marque.Bandeau"),
+            Token::custom("Brand.Banner"),
             LinearGradient::new([Color::hex(0xFF6A00), Color::hex(0xFF2D55)]),
             LinearGradient::new([Color::hex(0x7A2E00), Color::hex(0x4A0018)]),
         )
 }
 
-pub fn vue() -> impl View {
+pub fn view() -> impl View {
     // 0 = as the system, 1 = light, 2 = dark.
     let mode = State::new(0);
-    let gris = State::new(false);
-    let libelle = match mode.get() {
-        0 => "Mode : système",
-        1 => "Mode : clair",
-        _ => "Mode : sombre",
+    let gray = State::new(false);
+    let label = match mode.get() {
+        0 => "Mode: system",
+        1 => "Mode: light",
+        _ => "Mode: dark",
     };
 
-    let contenu = VStack![spacing: 20;
+    let content = VStack![spacing: 20;
         Text("Colora").font(Font::LargeTitle),
         VStack![spacing: 8;
-            Text("Jetons").font(Font::Headline),
-            nuancier(),
+            Text("Tokens").font(Font::Headline),
+            swatches(),
         ],
         VStack![spacing: 8;
-            Text("Dégradés (Oklab)").font(Font::Headline),
-            degrades(),
+            Text("Gradients (Oklab)").font(Font::Headline),
+            gradients(),
         ],
         VStack![spacing: 8;
-            Text("Thème « Marque » sur cette partie").font(Font::Headline),
+            Text("\"Brand\" theme on this part").font(Font::Headline),
             HStack![spacing: 12;
-                Button("Valider", || {}),
-                Capsule().fill(Token::custom("Marque.Bandeau")).frame(160, 36),
+                Button("Submit", || {}),
+                Capsule().fill(Token::custom("Brand.Banner")).frame(160, 36),
             ]
-            .theme(marque()),
+            .theme(brand()),
         ],
         HStack![spacing: 12;
-            Button(libelle, move || mode.update(|m| *m = (*m + 1) % 3)),
-            Button(if gris.get() { "Couleurs" } else { "Niveaux de gris" }, move || gris.update(|g| *g = !*g)),
+            Button(label, move || mode.update(|m| *m = (*m + 1) % 3)),
+            Button(if gray.get() { "Colors" } else { "Grayscale" }, move || gray.update(|g| *g = !*g)),
         ],
     ]
     .padding(24);
 
-    let contenu = if gris.get() {
-        contenu.grayscale(1.0)
+    let content = if gray.get() {
+        content.grayscale(1.0)
     } else {
-        contenu
+        content
     };
     // The whole window follows the chosen mode, title bar of the system included.
     let mode = match mode.get() {
@@ -128,13 +128,13 @@ pub fn vue() -> impl View {
         2 => Some(ColorScheme::Dark),
         _ => None,
     };
-    ZStack![Rectangle().fill(Token::WindowBackground), contenu].preferred_color_scheme(mode)
+    ZStack![Rectangle().fill(Token::WindowBackground), content].preferred_color_scheme(mode)
 }
 
 fn main() {
-    let fenetre = Window::new("Colora").size(Size::new(680.0, 520.0));
-    if let Err(e) = App::new().window_with(fenetre, vue).run() {
-        eprintln!("Veka : {e}");
+    let window = Window::new("Colora").size(Size::new(680.0, 520.0));
+    if let Err(e) = App::new().window_with(window, view).run() {
+        eprintln!("Veka: {e}");
         std::process::exit(1);
     }
 }

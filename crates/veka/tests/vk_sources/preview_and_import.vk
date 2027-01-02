@@ -1,35 +1,35 @@
 // The source of an example, editable, with its preview, beside the same file imported.
 
-import "compteur.vk" as Exemple
+import "counter.vk" as Example
 
-view Atelier {
-    @State var code = source("compteur.vk")
-    @State var verrou = false
+view Studio {
+    @State var code = source("counter.vk")
+    @State var locked = false
 
     VStack(spacing: 12) {
         HStack(spacing: 12) {
-            Text("Atelier")
+            Text("Studio")
                 .font(.title)
             Spacer()
-            Toggle("Lecture seule", isOn: $verrou)
+            Toggle("Read only", isOn: $locked)
                 .frame(width: 170)
-            Button("Rétablir") {
-                code = source("compteur.vk")
+            Button("Restore") {
+                code = source("counter.vk")
             }
         }
         HStack(spacing: 16) {
             TextEditor(text: $code)
                 .codeHighlighting(.vk)
-                .readOnly(verrou)
+                .readOnly(locked)
                 .frame(width: 420)
             VStack(spacing: 12) {
-                Text("Aperçu")
+                Text("Preview")
                     .font(.headline)
-                VkPreview(source: code, view: "Compteur")
+                VkPreview(source: code, view: "Counter")
                 Divider()
-                Text("Le fichier d'origine, importé")
+                Text("The original file, imported")
                     .font(.headline)
-                Exemple.Compteur()
+                Example.Counter()
             }
         }
     }

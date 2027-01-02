@@ -69,21 +69,21 @@ int main(void) {
 }
 ```
 
-Depuis la racine du dépôt, lancez la commande correspondant à votre exemple. Pour la commande `.vk`, enregistrez d'abord le code dans `compteur.vk`.
+Depuis la racine du dépôt, lancez la commande correspondant à votre exemple. Pour la commande `.vk`, enregistrez d'abord le code dans `counter.vk`.
 
 ```sh
-cargo run --example compteur
-cargo run -p veka-run -- compteur.vk --view Compteur --size 480x320
+cargo run --example counter
+cargo run -p veka-run -- counter.vk --view Counter --size 480x320
 ```
 
-Pour essayer la version C du dépôt, construisez la cible `compteur` avec CMake depuis la racine du dépôt.
+Pour essayer la version C du dépôt, construisez la cible `counter` avec CMake depuis la racine du dépôt.
 
 ```sh
 cmake -S examples/c -B build/c
-cmake --build build/c --config Debug --target compteur
+cmake --build build/c --config Debug --target counter
 ```
 
-Ouvrez `build/c/compteur` sur macOS ou `build/c/Debug/compteur.exe` sous Windows avec le générateur Visual Studio.
+Ouvrez `build/c/counter` sur macOS ou `build/c/Debug/counter.exe` sous Windows avec le générateur Visual Studio.
 
 ## Ce qui se passe
 
@@ -94,6 +94,6 @@ Ouvrez `build/c/compteur` sur macOS ou `build/c/Debug/compteur.exe` sous Windows
 > [!TIP]
 > Avec le `.vk`, enregistrez le fichier pendant que la fenêtre est ouverte : elle se recharge sans perdre l'état.
 
-Pour vérifier le modèle d'état sans ouvrir de fenêtre : `cargo run --example compteur_sans_fenetre`.
+Pour vérifier le modèle d'état sans ouvrir de fenêtre : `cargo run --example headless_counter`.
 
 Pour comprendre comment ces vues s'assemblent, poursuivez avec [le parcours Concepts](@/docs/concepts/_index.md).

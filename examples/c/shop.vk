@@ -1,0 +1,51 @@
+// The shop of `shop.c`: the items come from C (`model`), and the purchase goes back to it (`emit`). Edit
+// this file while the window is open: it updates.
+
+view Item {
+    @Param var name: String = "Item"
+    @Param var price: Int = 10
+    @Slot badge
+    @Event buy(Int)
+
+    HStack(spacing: 10) {
+        Text(name)
+            .font(.headline)
+        Slot(badge)
+        Spacer()
+        Button("Buy for \(price) gold") {
+            emit buy(price)
+        }
+    }
+    .padding(horizontal: 14, vertical: 8)
+    .background(.Fill, shape: .capsule)
+}
+
+view Shop {
+    @Event purchase(String)
+    @State var last = "nothing"
+    @State var spent = 0
+
+    VStack(spacing: 10) {
+        Text("Shop")
+            .font(.largeTitle)
+        ForEach(model.items) { a in
+            Item(name: a.name, price: a.price) {
+                if a.fresh {
+                    Text("NEW")
+                        .font(.caption)
+                        .foregroundStyle(.Orange)
+                }
+            }
+            .on(buy) { price in
+                withAnimation(.snappy) {
+                    last = a.name
+                    spent += price
+                }
+                emit purchase(a.name)
+            }
+        }
+        Text("Last purchase: \(last), \(spent) gold spent")
+            .font(.footnote)
+    }
+    .padding(24)
+}

@@ -28,7 +28,7 @@ Une faute dans `VStack(spcing: 8)`, par exemple, porte sur le nom du paramètre 
 Le message « pas encore de plateforme Veka pour ce système » vient du lancement d'une fenêtre native hors de Windows et macOS. Pour vérifier le cœur sur Linux, lancez cette commande depuis le dépôt.
 
 ```sh
-cargo run --example compteur_sans_fenetre
+cargo run --example headless_counter
 ```
 
 Une capture `render_vk` utilise le GPU même sans fenêtre. Si Veka indique qu'il ne trouve aucun adaptateur, vérifiez que l'environnement expose un pilote compatible ou un adaptateur logiciel. Vous pouvez encore vérifier le fichier avec `check_vk`.

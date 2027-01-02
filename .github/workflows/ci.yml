@@ -102,7 +102,7 @@ jobs:
           cargo test -p veka --release --test mesure -- --ignored --nocapture
       - name: Example (without a window)
         if: steps.tested.outputs.skip != 'true'
-        run: cargo run --example compteur_sans_fenetre
+        run: cargo run --example headless_counter
       - name: C example (CMake)
         if: matrix.os != 'windows-latest' && steps.tested.outputs.skip != 'true'
         run: |
@@ -147,14 +147,14 @@ jobs:
         run: |
           set -e
           ex=target/debug/examples
-          for e in compteur fenetre_perso fenetre_transparente colora anima backdrop fusion clavier formulaire contacts controles; do
+          for e in counter custom_window transparent_window colora anima backdrop blend_modes keyboard sign_up_form contacts controls; do
             echo "::group::$e"; "$ex/$e.exe"; echo "::endgroup::"
           done
           "$ex/backdrop.exe" mica
       - name: .vk examples (one frame then close)
         run: |
           set -e
-          for v in compteur colora anima backdrop fusion clavier formulaire contacts controles fenetres panneaux menus feuilles images; do
+          for v in counter colora anima backdrop blend_modes keyboard sign_up_form contacts controls windows panels menus sheets images; do
             echo "::group::$v"; target/debug/examples/vk.exe "$v"; echo "::endgroup::"
           done
           target/debug/veka-run.exe crates/veka/examples/vk/contacts.vk --size 420x640
@@ -165,7 +165,7 @@ jobs:
       - name: C examples (one frame then close)
         run: |
           set -e
-          for c in compteur fenetre_perso colora anima boutique fusion formulaire contacts controles; do
+          for c in counter custom_window colora anima shop blend_modes sign_up_form contacts controls; do
             echo "::group::$c"; "build/c/Debug/$c.exe"; echo "::endgroup::"
           done
       - name: VekaEditor.exe (one frame then close, a .veka as argument)

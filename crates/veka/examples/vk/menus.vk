@@ -1,54 +1,54 @@
-// Les menus et les onglets : `cargo run --example vk -- menus`.
-// `Menu` ouvre un menu sous son bouton ; `.contextMenu` en ouvre un au clic droit ; `.toolbar` met une
-// barre d'outils au-dessus de la vue ; `TabView` montre l'onglet choisi.
+// Menus and tabs: `cargo run --example vk -- menus`.
+// `Menu` opens a menu under its button; `.contextMenu` opens one on a right click; `.toolbar` puts a toolbar
+// above the view; `TabView` shows the chosen tab.
 
 view Menus {
-    @State var dernier = "Aucune action"
-    @State var onglet = "fichiers"
+    @State var last = "No action"
+    @State var tab = "files"
 
-    TabView(selection: $onglet) {
+    TabView(selection: $tab) {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Clic droit sur le nom du fichier")
+            Text("Right click on the name of the file")
                 .font(.headline)
             Text("main.vk")
                 .padding(12)
                 .contextMenu {
-                    Button("Renommer") {
-                        dernier = "Renommer"
+                    Button("Rename") {
+                        last = "Rename"
                     }
-                    Button("Dupliquer") {
-                        dernier = "Dupliquer"
+                    Button("Duplicate") {
+                        last = "Duplicate"
                     }
                     Divider()
-                    Button("Supprimer") {
-                        dernier = "Supprimer"
+                    Button("Delete") {
+                        last = "Delete"
                     }
                 }
         }
         .padding(16)
-        .tabItem("Fichiers")
-        .tag("fichiers")
+        .tabItem("Files")
+        .tag("files")
 
-        Text("Rien à voir ici")
+        Text("Nothing to see here")
             .padding(16)
-            .tabItem("Réglages")
-            .tag("reglages")
+            .tabItem("Settings")
+            .tag("settings")
     }
     .toolbar {
-        Menu("Fichier") {
-            Button("Nouveau") {
-                dernier = "Nouveau"
+        Menu("File") {
+            Button("New") {
+                last = "New"
             }
-            Button("Ouvrir…") {
-                dernier = "Ouvrir"
+            Button("Open…") {
+                last = "Open"
             }
             Divider()
-            Button("Quitter") {
-                dernier = "Quitter"
+            Button("Quit") {
+                last = "Quit"
             }
         }
         Spacer()
-        Text(dernier)
+        Text(last)
             .font(.footnote)
     }
 }
