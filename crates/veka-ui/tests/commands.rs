@@ -137,7 +137,7 @@ fn id_of(items: &[MenuItem], t: &str) -> u32 {
 }
 
 #[test]
-fn la_barre_de_menus_de_windows_et_du_mac() {
+fn the_menu_bar_of_windows_and_of_the_mac() {
     set_app_name("Notes");
     let (v, _) = notes(Text("Body"));
     let mut s = surface(v);
@@ -217,7 +217,7 @@ fn la_barre_de_menus_de_windows_et_du_mac() {
 }
 
 #[test]
-fn une_ligne_choisie_et_son_raccourci() {
+fn a_chosen_row_and_its_shortcut() {
     let (v, count) = notes(Text("Body"));
     let mut s = surface(v);
     let bar = s.menu_bar_for(false);
@@ -245,7 +245,7 @@ fn une_ligne_choisie_et_son_raccourci() {
 }
 
 #[test]
-fn les_commandes_du_systeme_vont_a_la_fenetre_et_au_champ() {
+fn the_system_commands_go_to_the_window_and_the_field() {
     let field: Rc<std::cell::RefCell<Option<State<String>>>> = Rc::default();
     let f = field.clone();
     let v = component(move || {
@@ -284,7 +284,7 @@ fn les_commandes_du_systeme_vont_a_la_fenetre_et_au_champ() {
 }
 
 #[test]
-fn la_barre_dessinee_par_veka() {
+fn the_bar_drawn_by_veka() {
     let (v, count) = notes(VStack![MenuBarWith(false), Text("Body"), Spacer()].into_element());
     let mut s = surface(v);
     for t in ["File", "Edit", "Tools", "Help"] {
@@ -346,7 +346,7 @@ fn a_long_menu_of_the_bar_stays_in_the_window_and_scrolls() {
 }
 
 #[test]
-fn la_barre_de_titre_de_windows_montre_les_menus() {
+fn the_title_bar_of_windows_shows_the_menus() {
     let (v, _) = notes(
         VStack![
             TitleBarWith("Notes", TitleBarStyle::Windows),

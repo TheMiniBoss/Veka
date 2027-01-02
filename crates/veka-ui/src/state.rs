@@ -72,9 +72,9 @@ thread_local! {
 ///
 /// ```
 /// # use veka_ui::prelude::*;
-/// # fn vue() -> impl View {
-/// let ouvert = State::new(false);
-/// Button("Ouvrir", move || with_animation(Animation::bouncy(), || ouvert.set(true)))
+/// # fn view() -> impl View {
+/// let open = State::new(false);
+/// Button("Open", move || with_animation(Animation::bouncy(), || open.set(true)))
 /// # }
 /// ```
 pub fn with_animation<R>(spec: Animation, f: impl FnOnce() -> R) -> R {

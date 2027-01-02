@@ -16,7 +16,7 @@ fn frame(view: Element) -> (Surface, Vec<DrawCommand>) {
 }
 
 #[test]
-fn le_canvas_dessine_a_sa_place() {
+fn the_canvas_draws_in_its_place() {
     let taille = Rc::new(Cell::new(Size::ZERO));
     let t = taille.clone();
     let view = VStack![
@@ -64,7 +64,7 @@ fn le_canvas_dessine_a_sa_place() {
 }
 
 #[test]
-fn une_image_teintee_dans_un_canvas() {
+fn a_tinted_image_in_a_canvas() {
     let img = ImageData::from_rgba(2, 2, vec![255; 16]).unwrap();
     let view = Canvas(move |ctx, _| {
         ctx.draw_image(&img, Rect::new(0.0, 0.0, 10.0, 10.0));

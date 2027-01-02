@@ -39,7 +39,7 @@ fn drag(s: &mut Surface, b: PointerButton, from: Point, dx: f32) {
 }
 
 #[test]
-fn un_glisser_au_bouton_droit_ou_du_milieu() {
+fn a_drag_with_the_right_or_middle_button() {
     let changed: Rc<RefCell<Vec<DragValue>>> = Rc::default();
     let ended: Rc<RefCell<Vec<DragValue>>> = Rc::default();
     let (c, e) = (changed.clone(), ended.clone());

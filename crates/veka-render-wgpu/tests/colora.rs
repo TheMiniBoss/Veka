@@ -9,7 +9,7 @@ use veka::prelude::*;
 use veka_render_wgpu::{FrameInfo, Gpu, render_to_rgba};
 
 #[test]
-fn colora_clair_et_sombre() {
+fn colora_light_and_dark() {
     let gpu = match Gpu::headless() {
         Ok(g) => g,
         Err(e) => {

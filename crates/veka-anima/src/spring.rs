@@ -67,7 +67,7 @@ mod tests {
     }
 
     #[test]
-    fn trois_regimes() {
+    fn three_regimes() {
         for zeta in [0.3, 1.0, 2.5] {
             let p = SpringParams::from_response(0.5, zeta);
             let (x, v) = spring_at(p, 1.0, 0.0, 0.0);

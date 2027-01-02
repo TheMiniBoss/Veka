@@ -563,7 +563,7 @@ mod tests {
     }
 
     #[test]
-    fn ecrire_effacer_deplacer() {
+    fn write_erase_and_move() {
         let (mut ts, mut b) = buffer(false);
         b.apply(&mut ts, EditOp::Insert("bonjour monde"));
         assert_eq!(b.text(), "bonjour monde");
@@ -614,7 +614,7 @@ mod tests {
     }
 
     #[test]
-    fn la_vue_suit_le_curseur() {
+    fn the_view_follows_the_cursor() {
         let (mut ts, mut b) = buffer(false);
         b.apply(&mut ts, EditOp::Insert("abc"));
         let v = b.view(&mut ts);
@@ -626,7 +626,7 @@ mod tests {
     }
 
     #[test]
-    fn plusieurs_lignes() {
+    fn several_lines() {
         let (mut ts, mut b) = buffer(false);
         b.set_width(Some(120.0));
         b.apply(
@@ -650,7 +650,7 @@ mod tests {
     }
 
     #[test]
-    fn un_mot_trop_long_se_coupe() {
+    fn a_word_too_long_is_broken() {
         let (mut ts, mut b) = buffer(false);
         b.set_width(Some(120.0));
         b.apply(&mut ts, EditOp::Insert(&"abcdefghij".repeat(7)));
@@ -785,7 +785,7 @@ mod tests {
     }
 
     #[test]
-    fn champ_secret() {
+    fn a_secure_field() {
         let (mut ts, mut b) = buffer(true);
         b.apply(&mut ts, EditOp::Insert("mot2passe"));
         assert_eq!(b.text(), "mot2passe");

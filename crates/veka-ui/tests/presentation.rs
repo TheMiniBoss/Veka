@@ -38,7 +38,7 @@ fn escape(s: &mut Surface) {
     s.frame();
 }
 
-fn avec(kind: &'static str) -> (Surface, Etat, Rc<Cell<u32>>) {
+fn with(kind: &'static str) -> (Surface, Etat, Rc<Cell<u32>>) {
     let etat: Etat = Rc::new(Cell::new(None));
     let (e, clics) = (etat.clone(), Rc::new(Cell::new(0)));
     let c = clics.clone();
@@ -64,17 +64,17 @@ fn avec(kind: &'static str) -> (Surface, Etat, Rc<Cell<u32>>) {
     (s, etat, clics)
 }
 
-fn centre_du_texte(s: &Surface, nom: &str) -> Point {
+fn center_of_the_text(s: &Surface, nom: &str) -> Point {
     let i = s.texts().iter().position(|t| t == nom).unwrap();
     s.rects_of("Text")[i].center()
 }
 
 #[test]
-fn la_feuille_s_ouvre_au_centre_et_se_ferme_par_echap() {
-    let (mut s, etat, clics) = avec("sheet");
+fn the_sheet_opens_in_the_center_and_closes_with_escape() {
+    let (mut s, etat, clics) = with("sheet");
     let ouvert = etat.get().unwrap();
     assert_eq!(s.rects_of("Sheet")[0].width(), 0.0, "fermée");
-    let p = centre_du_texte(&s, "Ouvrir");
+    let p = center_of_the_text(&s, "Ouvrir");
     click(&mut s, p);
     assert!(ouvert.get());
     let couche = s.rects_of("Sheet")[0];
@@ -87,7 +87,7 @@ fn la_feuille_s_ouvre_au_centre_et_se_ferme_par_echap() {
     let bonjour = s.rects_of("Text")[s.texts().iter().position(|t| t == "Bonjour").unwrap()];
     assert!((bonjour.center().x - 200.0).abs() < 30.0 && (bonjour.center().y - 150.0).abs() < 40.0);
     // The button of the sheet answers.
-    let p = centre_du_texte(&s, "Dans la feuille");
+    let p = center_of_the_text(&s, "Dans la feuille");
     click(&mut s, p);
     assert_eq!(clics.get(), 1);
     // Modal: a click outside the sheet closes nothing and does not reach the button below.
@@ -100,17 +100,17 @@ fn la_feuille_s_ouvre_au_centre_et_se_ferme_par_echap() {
 }
 
 #[test]
-fn le_popover_s_ouvre_sous_la_vue_et_se_ferme_d_un_clic_a_cote() {
-    let (mut s, etat, clics) = avec("popover");
+fn the_popover_opens_under_the_view_and_closes_on_a_click_beside() {
+    let (mut s, etat, clics) = with("popover");
     let ouvert = etat.get().unwrap();
-    let p = centre_du_texte(&s, "Ouvrir");
+    let p = center_of_the_text(&s, "Ouvrir");
     click(&mut s, p);
     assert!(ouvert.get());
     let bulle = s.rects_of("Popover")[0];
     let base = s.rects_of("popover")[0];
     assert!(bulle.width() > 0.0 && bulle.y() >= base.y(), "{bulle:?} {base:?}");
     // The button of the bubble answers without closing it.
-    let p = centre_du_texte(&s, "Dans la feuille");
+    let p = center_of_the_text(&s, "Dans la feuille");
     click(&mut s, p);
     assert_eq!(clics.get(), 1);
     assert!(ouvert.get());
@@ -119,7 +119,7 @@ fn le_popover_s_ouvre_sous_la_vue_et_se_ferme_d_un_clic_a_cote() {
     assert!(!ouvert.get());
     assert_eq!(s.rects_of("Popover")[0].width(), 0.0);
     // Échap aussi.
-    let p = centre_du_texte(&s, "Ouvrir");
+    let p = center_of_the_text(&s, "Ouvrir");
     click(&mut s, p);
     assert!(ouvert.get());
     escape(&mut s);
@@ -127,7 +127,7 @@ fn le_popover_s_ouvre_sous_la_vue_et_se_ferme_d_un_clic_a_cote() {
 }
 
 #[test]
-fn le_curseur_du_texte_se_signale_pour_placer_une_completion() {
+fn the_text_cursor_is_reported_to_place_a_completion() {
     // A completion: under the cursor of the `TextEditor`.
     let pos = Rc::new(Cell::new(None));
     let p2 = pos.clone();
@@ -148,7 +148,7 @@ fn le_curseur_du_texte_se_signale_pour_placer_une_completion() {
 }
 
 #[test]
-fn on_appear_et_on_change() {
+fn on_appear_and_on_change() {
     let log = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
     let (l, etat): (_, Rc<Cell<Option<State<i32>>>>) = (log.clone(), Rc::new(Cell::new(None)));
     let e = etat.clone();
@@ -195,7 +195,7 @@ fn on_appear_et_on_change() {
 }
 
 #[test]
-fn une_bulle_trop_haute_reste_dans_la_fenetre() {
+fn a_popover_too_tall_stays_in_the_window() {
     // The anchor in the middle of a window of 300: there are not 200 points either below or above.
     let s = surface(component(|| {
         let ouvert = State::new(true);

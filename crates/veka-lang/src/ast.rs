@@ -175,7 +175,7 @@ pub struct FuncDecl {
     pub span: Span,
 }
 
-/// `timeline Nom(loop: true, length: 0.9) { track nom { 0: 1 .easeOut ; 0.5: 2 } ; event 0.15 nom }`.
+/// `timeline Name(loop: true, length: 0.9) { track name { 0: 1 .easeOut ; 0.5: 2 } ; event 0.15 name }`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TimelineDecl {
     pub name: String,
@@ -191,7 +191,7 @@ pub struct TrackDecl {
     pub keys: Vec<KeyDecl>,
 }
 
-/// `temps: valeur .courbe`.
+/// `time: value .curve`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct KeyDecl {
     pub time: Expr,
@@ -203,11 +203,11 @@ pub struct KeyDecl {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ViewDecl {
     pub name: String,
-    /// `@Param var nom: Type = défaut`.
+    /// `@Param var name: Type = default`.
     pub params: Vec<ParamDecl>,
-    /// `@Slot nom`.
+    /// `@Slot name`.
     pub slots: Vec<String>,
-    /// `@Event nom(Type)`.
+    /// `@Event name(Type)`.
     pub events: Vec<EventDecl>,
     pub states: Vec<StateDecl>,
     /// `@Environment(Document.self) var doc`.
@@ -220,7 +220,7 @@ pub struct ViewDecl {
     pub span: Span,
 }
 
-/// `@State var nom: Type = valeur`.
+/// `@State var name: Type = value`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StateDecl {
     pub name: String,
@@ -263,7 +263,7 @@ pub enum TypeName {
     Array(Box<TypeName>),
 }
 
-/// `theme Nom { Jeton: clair / sombre ; métrique: nombre }`.
+/// `theme Name { Token: light / dark ; metric: number }`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ThemeDecl {
     pub name: String,
@@ -303,7 +303,7 @@ pub enum Stmt {
         value: Option<Expr>,
         span: Span,
     },
-    /// `cible = valeur`, `cible += valeur`…
+    /// `target = value`, `target += value`…
     Assign {
         target: Expr,
         op: AssignOp,

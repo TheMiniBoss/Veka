@@ -218,7 +218,7 @@ mod tests {
     use crate::paint::MeshGradient;
 
     #[test]
-    fn rampe_aux_extremites() {
+    fn a_ramp_at_its_ends() {
         let r = ramp(&Gradient::new([Color::Red, Color::Blue]), 256);
         assert_eq!(r.len(), 256);
         assert_eq!(r[0], Color::Red.to_linear_premultiplied());
@@ -226,7 +226,7 @@ mod tests {
     }
 
     #[test]
-    fn cles() {
+    fn keys() {
         let a = Gradient::new([Color::Red, Color::Blue]);
         let b = Gradient::new([Color::Red, Color::Green]);
         assert_eq!(ramp_key(&a), ramp_key(&a.clone()));
@@ -234,7 +234,7 @@ mod tests {
     }
 
     #[test]
-    fn maillage_coins() {
+    fn mesh_corners() {
         let m = MeshGradient::grid(2, 2, [Color::Red, Color::Green, Color::Blue, Color::White]).smooth(false);
         let img = mesh_image(&m, 64);
         let close = |a: [f32; 4], b: Color| {
@@ -248,7 +248,7 @@ mod tests {
     }
 
     #[test]
-    fn maillage_lisse_couvre_tout() {
+    fn a_smooth_mesh_covers_everything() {
         let m = MeshGradient::grid(3, 3, [Color::Red, Color::Orange, Color::Yellow, Color::Purple]);
         let img = mesh_image(&m, 32);
         assert!(img.iter().all(|p| p[3] > 0.99));

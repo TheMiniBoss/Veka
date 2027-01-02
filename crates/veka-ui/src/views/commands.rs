@@ -4,7 +4,7 @@
 //!
 //! ```
 //! # use veka_ui::prelude::*;
-//! # fn vue() -> Element {
+//! # fn view() -> Element {
 //! Text("Notes").commands(vec![
 //!     CommandMenu("Tools", vec![
 //!         Button("Count words", || {}).keyboard_shortcut(KeyEquivalent::Character('k'), Modifiers::COMMAND),

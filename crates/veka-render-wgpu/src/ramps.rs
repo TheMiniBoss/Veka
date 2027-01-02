@@ -174,7 +174,7 @@ mod tests {
     use super::f16_bits;
 
     #[test]
-    fn demi_precision() {
+    fn half_precision() {
         assert_eq!(f16_bits(0.0), 0);
         assert_eq!(f16_bits(1.0), 0x3C00);
         assert_eq!(f16_bits(0.5), 0x3800);

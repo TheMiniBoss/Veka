@@ -3,7 +3,7 @@
 //!
 //! ```
 //! # use veka_ui::prelude::*;
-//! # fn vue() -> impl View {
+//! # fn view() -> impl View {
 //! DisclosureGroup("Fichiers", vec![Text("a.vk"), Text("b.vk")])
 //! # }
 //! ```
@@ -132,9 +132,9 @@ impl View for DisclosureGroupView {
 /// ```
 /// # use veka_ui::prelude::*;
 /// #[derive(Clone)]
-/// struct Noeud { nom: String, enfants: Vec<Noeud> }
-/// # fn vue(racine: Vec<Noeud>) -> impl View {
-/// OutlineGroup(racine, |n| n.enfants.clone(), |n| Text(n.nom.clone()))
+/// struct Node { name: String, children: Vec<Node> }
+/// # fn view(roots: Vec<Node>) -> impl View {
+/// OutlineGroup(roots, |n| n.children.clone(), |n| Text(n.name.clone()))
 /// # }
 /// ```
 ///

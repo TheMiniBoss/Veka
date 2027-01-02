@@ -65,7 +65,7 @@ fn slider(cell: &Handed<f64>) -> impl Fn() -> Element + 'static {
 }
 
 #[test]
-fn un_clic_immobile_sur_le_curseur_ouvre_la_saisie() {
+fn a_still_click_on_the_slider_opens_typing() {
     let cell: Handed<f64> = Rc::new(Cell::new(None));
     let mut s = surface(component(slider(&cell)));
     let v = cell.get().unwrap();
@@ -146,7 +146,7 @@ fn fills(s: &mut Surface) -> Vec<Color> {
 
 /// #10: the knob of a slider takes the theme's color per state.
 #[test]
-fn le_bouton_du_curseur_prend_la_couleur_de_son_etat() {
+fn the_slider_thumb_takes_the_color_of_its_state() {
     use veka_colora::ControlState;
     let theme = Theme::new("États")
         .state_color(Token::SliderKnob, ControlState::Hovered, VERT, VERT)
@@ -170,7 +170,7 @@ fn le_bouton_du_curseur_prend_la_couleur_de_son_etat() {
 
 /// #10: the scroll thumb takes `ScrollThumb` and its states.
 #[test]
-fn la_poignee_de_defilement_prend_le_theme() {
+fn the_scroll_thumb_takes_the_theme() {
     use veka_colora::ControlState;
     let theme = Theme::new("Défilement")
         .color(Token::ScrollThumb, VERT, VERT)
@@ -199,21 +199,21 @@ fn la_poignee_de_defilement_prend_le_theme() {
 }
 
 #[derive(Clone)]
-struct Ligne {
+struct Row {
     nom: &'static str,
 }
 
 /// #2: lines between the cells, independent of the alternating rows.
 #[test]
-fn des_filets_entre_les_cellules() {
+fn rules_between_the_cells() {
     let table = |v: bool, h: bool| {
         Table(
-            vec![Ligne { nom: "a" }, Ligne { nom: "b" }],
-            |l: &Ligne| Key::from(l.nom),
+            vec![Row { nom: "a" }, Row { nom: "b" }],
+            |l: &Row| Key::from(l.nom),
             vec![
-                TableColumn("Nom", |l: &Ligne| Text(l.nom)),
-                TableColumn("Taille", |_: &Ligne| Text("1")),
-                TableColumn("Sorte", |_: &Ligne| Text("x")),
+                TableColumn("Nom", |l: &Row| Text(l.nom)),
+                TableColumn("Taille", |_: &Row| Text("1")),
+                TableColumn("Sorte", |_: &Row| Text("x")),
             ],
         )
         .alternating_rows(false)
@@ -233,7 +233,7 @@ fn des_filets_entre_les_cellules() {
 
 /// #5: a `.help` on a submenu row stays on the row.
 #[test]
-fn une_aide_sur_un_sous_menu() {
+fn a_hint_on_a_submenu() {
     let s = surface(Menu(
         "Objet",
         vec![
@@ -248,7 +248,7 @@ fn une_aide_sur_un_sous_menu() {
 /// #16: the context menu opens on release if the pointer stayed; a drag with the right button opens none;
 /// `.context_menu_accepts` refuses; the app opens it itself.
 #[test]
-fn un_menu_contextuel_au_relachement() {
+fn a_context_menu_on_release() {
     let ouvert = |s: &Surface| {
         s.rects_of("Text")
             .into_iter()

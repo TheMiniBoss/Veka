@@ -172,7 +172,7 @@ mod tests {
     }
 
     #[test]
-    fn oklab_aller_retour() {
+    fn oklab_round_trip() {
         for c in [
             Color::Red,
             Color::Blue,
@@ -194,13 +194,13 @@ mod tests {
     }
 
     #[test]
-    fn blanc_en_oklab() {
+    fn white_in_oklab() {
         let w = linear_to_oklab([1.0, 1.0, 1.0]);
         assert!((w.l - 1.0).abs() < 1e-3 && w.a.abs() < 1e-3 && w.b.abs() < 1e-3);
     }
 
     #[test]
-    fn extremites() {
+    fn ends() {
         let (a, b) = (Color::Blue, Color::Yellow);
         for space in [ColorSpace::Srgb, ColorSpace::Oklab, ColorSpace::OkLch] {
             assert!(close(mix(a, b, 0.0, space), a));
@@ -209,7 +209,7 @@ mod tests {
     }
 
     #[test]
-    fn milieu_oklab_plus_lumineux_que_srgb() {
+    fn the_oklab_middle_is_brighter_than_srgb() {
         // Blue → yellow: in sRGB the middle is a dull gray; in Oklab it keeps its lightness.
         let srgb = mix(Color::Blue, Color::Yellow, 0.5, ColorSpace::Srgb);
         let ok = mix(Color::Blue, Color::Yellow, 0.5, ColorSpace::Oklab);
@@ -218,14 +218,14 @@ mod tests {
     }
 
     #[test]
-    fn transparent_n_assombrit_pas() {
+    fn transparent_does_not_darken() {
         // Red → transparent: the middle stays red (only the alpha goes down).
         let m = mix(Color::Red, Color::Clear, 0.5, ColorSpace::Oklab);
         assert!(close(m, Color::Red.with_alpha(0.5)), "{m:?}");
     }
 
     #[test]
-    fn teinte_par_le_plus_court_chemin() {
+    fn hue_by_the_shortest_path() {
         let a = [0.5, 0.1, 350.0, 1.0];
         let b = [0.5, 0.1, 10.0, 1.0];
         let m = lerp_in_space(a, b, 0.5, ColorSpace::OkLch);

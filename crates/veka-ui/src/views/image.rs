@@ -2,8 +2,8 @@
 //!
 //! ```
 //! # use veka_ui::prelude::*;
-//! # fn vue(octets: &[u8]) -> impl View {
-//! let logo = ImageData::decode(octets).unwrap();
+//! # fn view(bytes: &[u8]) -> impl View {
+//! let logo = ImageData::decode(bytes).unwrap();
 //! Image(logo).resizable().scaled_to_fit().frame(120, 120)
 //! # }
 //! ```

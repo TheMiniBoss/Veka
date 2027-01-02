@@ -1,8 +1,8 @@
 //! The system functions of a `.vk`: read, write, list, create, rename, delete.
 //!
 //! ```text
-//! let texte = readFile("notes.txt")
-//! writeFile("copie.txt", texte)
+//! let text = readFile("notes.txt")
+//! writeFile("copy.txt", text)
 //! ForEach(listDir("Sources")) { f in Text(f.name) }   // f.name, f.path, f.isDir
 //! ```
 //!
@@ -12,16 +12,16 @@
 //! The dialogs come from the host ([`Dialogs`]); they return the chosen path, or `""` if it is cancelled:
 //!
 //! ```text
-//! let fichier = openFileDialog(["vk", "veka"])
-//! let cible = saveFileDialog("Sans titre.vk", ["vk"])
-//! let dossier = chooseFolderDialog("Où créer le projet ?")   // un titre facultatif, pour les trois
+//! let file = openFileDialog(["vk", "veka"])
+//! let target = saveFileDialog("Untitled.vk", ["vk"])
+//! let folder = chooseFolderDialog("Where to create the project?")   // an optional title, for all three
 //! ```
 //!
 //! The files that the system asked the app to open (double-click on a `.veka`), from the oldest to the most
 //! recent; the list grows if macOS sends others while the app runs:
 //!
 //! ```text
-//! let fichiers = launchFiles()   // ["C:/Projets/MonApp/MonApp.veka"]
+//! let files = launchFiles()   // ["C:/Projects/MyApp/MyApp.veka"]
 //! ```
 
 use std::fs;
@@ -668,7 +668,7 @@ mod tests {
     }
 
     #[test]
-    fn example_fichiers_opens_a_file_and_lists_a_folder() {
+    fn the_files_example_opens_a_file_and_lists_a_folder() {
         use veka_ui::{InputEvent, PointerButton};
         let d = tmp("exemple");
         fs::write(d.join("note.txt"), "bonjour").unwrap();
@@ -961,7 +961,7 @@ mod tests {
     }
 
     #[test]
-    fn load_image_decode_un_png_et_garde_le_resultat() {
+    fn load_image_decodes_a_png_and_keeps_the_result() {
         let dir = std::env::temp_dir().join(format!("veka-img-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join("p.png");

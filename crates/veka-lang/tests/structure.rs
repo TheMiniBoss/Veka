@@ -34,12 +34,12 @@ fn text_rect(s: &Surface, start: &str) -> Rect {
     s.rects_of("Text")[i]
 }
 
-fn noms(s: &Surface) -> Vec<String> {
+fn names(s: &Surface) -> Vec<String> {
     s.texts().into_iter().filter(|t| t.ends_with(".png")).collect()
 }
 
 #[test]
-fn table_en_vk() {
+fn table_in_vk() {
     let (_p, mut s) = surface(
         "view Vue {
     @State var choix = \"\"
@@ -53,15 +53,15 @@ fn table_en_vk() {
     }
 }",
     );
-    assert_eq!(noms(&s), ["b.png", "a.png", "c.png"]);
+    assert_eq!(names(&s), ["b.png", "a.png", "c.png"]);
     assert!(s.texts().contains(&"30 o".to_string()));
 
     let p = text_rect(&s, "Taille").center();
     click(&mut s, p);
-    assert_eq!(noms(&s), ["c.png", "a.png", "b.png"]);
+    assert_eq!(names(&s), ["c.png", "a.png", "b.png"]);
     let p = text_rect(&s, "Nom").center();
     click(&mut s, p);
-    assert_eq!(noms(&s), ["a.png", "b.png", "c.png"]);
+    assert_eq!(names(&s), ["a.png", "b.png", "c.png"]);
 
     let p = text_rect(&s, "b.png").center();
     click(&mut s, p);
@@ -71,7 +71,7 @@ fn table_en_vk() {
 }
 
 #[test]
-fn une_table_sans_colonne_dit_ce_qui_manque() {
+fn a_table_without_a_column_says_what_is_missing() {
     let p = Program::new(
         "view Vue {
     Table([1, 2]) {
@@ -90,7 +90,7 @@ fn une_table_sans_colonne_dit_ce_qui_manque() {
 }
 
 #[test]
-fn arbre_en_vk() {
+fn a_tree_in_vk() {
     let (_p, mut s) = surface(
         "view Vue {
     @State var choix = \"\"
@@ -137,7 +137,7 @@ fn arbre_en_vk() {
 }
 
 #[test]
-fn defilement_en_vk() {
+fn scrolling_in_vk() {
     let (_p, mut s) = surface(
         "view Vue {
     @State var n = 30
@@ -182,7 +182,7 @@ fn defilement_en_vk() {
 
 /// #2 of the KrampusEngine audit: `.weight(…)` shares the width between columns.
 #[test]
-fn des_colonnes_par_poids_en_vk() {
+fn columns_by_weight_in_vk() {
     let (_p, s) = surface(
         "view Vue {
     let fichiers = [{ nom: \"b.png\", taille: 30, sorte: \"png\" }]

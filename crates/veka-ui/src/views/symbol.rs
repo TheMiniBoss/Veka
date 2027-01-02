@@ -2,7 +2,7 @@
 //!
 //! ```
 //! # use veka_ui::prelude::*;
-//! # fn vue(level: f32) -> Element {
+//! # fn view(level: f32) -> Element {
 //! VStack![
 //!     Label("Favorites", "star.fill"),
 //!     SystemImage("wifi")

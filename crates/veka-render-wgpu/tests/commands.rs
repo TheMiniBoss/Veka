@@ -16,7 +16,7 @@ fn red(p: [u8; 4]) -> bool {
 }
 
 #[test]
-fn un_menu_s_ouvre_sous_son_titre() {
+fn a_menu_opens_under_its_title() {
     let gpu = match Gpu::headless() {
         Ok(gpu) => gpu,
         Err(e) => {

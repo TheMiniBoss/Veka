@@ -30,7 +30,7 @@ fn ok(src: &str) -> Program {
 }
 
 #[test]
-fn menu_en_vk_lance_les_actions() {
+fn a_menu_in_vk_runs_its_actions() {
     let p = ok(r#"
 view Barre {
     @State var dernier = "rien"
@@ -61,7 +61,7 @@ view Barre {
 }
 
 #[test]
-fn context_menu_et_toolbar_en_vk() {
+fn context_menu_and_toolbar_in_vk() {
     let p = ok(r#"
 view Zone {
     @State var dernier = "rien"
@@ -101,7 +101,7 @@ view Zone {
 }
 
 #[test]
-fn tab_view_en_vk() {
+fn tab_view_in_vk() {
     let p = ok(r#"
 view Onglets {
     @State var onglet = "b"
@@ -129,7 +129,7 @@ view Onglets {
 }
 
 #[test]
-fn les_blocs_se_relisent() {
+fn the_blocks_read_back() {
     let src = r#"
 view Vue {
     Text("x")
@@ -152,7 +152,7 @@ view Vue {
 }
 
 #[test]
-fn sheet_et_popover_en_vk() {
+fn sheet_and_popover_in_vk() {
     let p = ok(r#"
 view Fenetre {
     @State var reglages = false
@@ -201,7 +201,7 @@ view Fenetre {
 }
 
 #[test]
-fn on_cursor_change_en_vk() {
+fn on_cursor_change_in_vk() {
     let p = ok(r#"
 view Editeur {
     @State var code = ""
@@ -257,7 +257,7 @@ view Editor {
 }
 
 #[test]
-fn on_appear_et_on_change_en_vk() {
+fn on_appear_and_on_change_in_vk() {
     let p = ok(r#"
 view Vue {
     @State var n = 0
@@ -288,7 +288,7 @@ view Vue {
 }
 
 #[test]
-fn color_picker_en_vk() {
+fn color_picker_in_vk() {
     let p = ok(r#"
 view Couleurs {
     @State var fond = rgb(0, 0, 1)

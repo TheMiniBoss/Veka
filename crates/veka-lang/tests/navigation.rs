@@ -80,7 +80,7 @@ const STACK: &str = r#"view Vue {
 }"#;
 
 #[test]
-fn une_pile_en_vk() {
+fn a_stack_in_vk() {
     let mut s = surface(STACK, "Vue");
     assert!(
         shown(&s, "Files").is_some() && shown(&s, "New").is_some(),
@@ -138,7 +138,7 @@ const SPLIT: &str = r#"view Vue {
 }"#;
 
 #[test]
-fn des_colonnes_et_une_recherche_en_vk() {
+fn columns_and_a_search_in_vk() {
     let mut s = surface(SPLIT, "Vue");
     let inbox = shown(&s, "Inbox").unwrap();
     assert!(inbox.max_x() <= 250.0, "{inbox:?}");
@@ -182,7 +182,7 @@ fn des_colonnes_et_une_recherche_en_vk() {
 
 /// The `.vk` example of the site's guide, read from the page itself.
 #[test]
-fn l_exemple_du_guide() {
+fn the_example_of_the_guide() {
     let page = include_str!("../../../site/content/fr/docs/guides/navigation.md").replace("\r\n", "\n");
     let start = page.find("```vk tab\n").expect("a .vk example") + "```vk tab\n".len();
     let src = &page[start..start + page[start..].find("```").unwrap()];

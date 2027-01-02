@@ -10,7 +10,7 @@ use veka::prelude::*;
 use veka::ui::{InputEvent, PointerButton};
 use veka_render_wgpu::{FrameInfo, Gpu, render_to_rgba};
 
-fn clic(s: &mut Surface, p: Point) {
+fn click(s: &mut Surface, p: Point) {
     s.handle(InputEvent::PointerDown {
         position: p,
         button: PointerButton::Primary,
@@ -22,7 +22,7 @@ fn clic(s: &mut Surface, p: Point) {
 }
 
 #[test]
-fn anima_image_par_image() {
+fn anima_frame_by_frame() {
     let gpu = match Gpu::headless() {
         Ok(g) => g,
         Err(e) => {
@@ -50,7 +50,7 @@ fn anima_image_par_image() {
     // Warm, Play the curves, Move, Pause (the pulse), Add, Remove.
     let boutons = s.rects_of("Button");
     assert_eq!(boutons.len(), 6, "{boutons:?}");
-    clic(&mut s, boutons[3].center());
+    click(&mut s, boutons[3].center());
     // The highlight and the drop of matter under the pointer settle, and the wave of the press ends.
     for i in 0..300 {
         t(&mut s, f64::from(i) / 60.0);
@@ -61,10 +61,10 @@ fn anima_image_par_image() {
 
     // The card, then "Warm", "Play the curves", "Move" and "Add".
     let carte = s.rects_of("onTapGesture")[0].center();
-    clic(&mut s, carte);
+    click(&mut s, carte);
     for b in [0usize, 1, 2, 4] {
         let b = s.rects_of("Button")[b].center();
-        clic(&mut s, b);
+        click(&mut s, b);
     }
     t(&mut s, 5.0);
     assert!(s.is_animating());

@@ -39,7 +39,7 @@ struct TransitionAnim {
     animator: Animator,
     effects: Vec<TransitionEffect>,
     removal: bool,
-    /// 1 = vue normale, 0 = absente.
+    /// 1: a normal view, 0: absent.
     progress: f32,
     /// The control it comes from ([`TransitionEffect::Zoom`]).
     zoom: Option<Zoom>,

@@ -3,7 +3,7 @@
 //!
 //! ```
 //! # use veka_ui::prelude::*;
-//! # fn vue(count: i32, searching: bool) -> Element {
+//! # fn view(count: i32, searching: bool) -> Element {
 //! VStack![
 //!     // Once each time `count` changes.
 //!     SystemImage("bell").symbol_effect_value(SymbolEffect::bounce(), count),

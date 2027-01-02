@@ -3,12 +3,12 @@
 //!
 //! ```
 //! # use veka_ui::prelude::*;
-//! # fn vue(chargement: bool) -> impl View {
+//! # fn view(loading: bool) -> impl View {
 //! VStack![
-//!     Text("Titre de l'article").font(Font::Headline),
-//!     Text("Deux lignes de résumé qui arriveront bientôt."),
+//!     Text("Title of the article").font(Font::Headline),
+//!     Text("Two lines of summary that will arrive soon."),
 //! ]
-//! .redacted(if chargement { RedactionReasons::PLACEHOLDER } else { RedactionReasons::NONE })
+//! .redacted(if loading { RedactionReasons::PLACEHOLDER } else { RedactionReasons::NONE })
 //! # }
 //! ```
 

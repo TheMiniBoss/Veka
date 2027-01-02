@@ -79,7 +79,7 @@ fn run(options: &Options) {
     }
 }
 
-/// Veka Editor, dans ce processus (le même que `VekaEditor.exe` / `VekaEditor.app`). The command installed on
+/// Veka Editor, in this process (the same as `VekaEditor.exe` / `VekaEditor.app`). The command installed on
 /// its own opens the editor Veka installed, when there is one.
 fn editor(files: &[impl AsRef<Path>]) {
     let files: Vec<_> = files.iter().map(|f| f.as_ref().to_path_buf()).collect();

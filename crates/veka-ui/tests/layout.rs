@@ -8,7 +8,7 @@ fn layout(view: Element, w: f32, h: f32) -> Surface {
 }
 
 #[test]
-fn vstack_empile_et_centre() {
+fn vstack_stacks_and_centers() {
     let s = layout(
         VStack![spacing: 10; Rectangle().frame(40, 20), Rectangle().frame(60, 30)],
         200.0,
@@ -20,7 +20,7 @@ fn vstack_empile_et_centre() {
 }
 
 #[test]
-fn hstack_alignement_par_defaut_au_centre() {
+fn hstack_aligns_to_the_center_by_default() {
     let s = layout(
         HStack![Rectangle().frame(10, 10), Rectangle().frame(10, 30)],
         100.0,
@@ -32,7 +32,7 @@ fn hstack_alignement_par_defaut_au_centre() {
 }
 
 #[test]
-fn spacer_pousse_aux_extremites() {
+fn spacer_pushes_to_the_ends() {
     let s = layout(
         HStack![spacing: 0; Rectangle().frame(10, 10), Spacer(), Rectangle().frame(10, 10)],
         100.0,
@@ -46,7 +46,7 @@ fn spacer_pousse_aux_extremites() {
 }
 
 #[test]
-fn forme_flexible_prend_le_reste() {
+fn a_flexible_shape_takes_the_rest() {
     let s = layout(
         VStack![spacing: 0; Rectangle().frame_height(20), Circle()],
         100.0,
@@ -58,7 +58,7 @@ fn forme_flexible_prend_le_reste() {
 }
 
 #[test]
-fn padding_et_frame() {
+fn padding_and_frame() {
     let s = layout(
         Rectangle().frame(10, 10).padding(5).background(Color::Red),
         100.0,
@@ -69,7 +69,7 @@ fn padding_et_frame() {
 }
 
 #[test]
-fn texte_revient_a_la_ligne() {
+fn text_wraps() {
     let long = "Un texte assez long pour ne pas tenir sur une seule ligne dans une petite fenêtre";
     let large = layout(Text(long), 2000.0, 400.0).rects_of("Text")[0];
     let etroit = layout(Text(long), 200.0, 400.0).rects_of("Text")[0];
@@ -78,7 +78,7 @@ fn texte_revient_a_la_ligne() {
 }
 
 #[test]
-fn zstack_superpose() {
+fn zstack_overlays() {
     let s = layout(
         ZStack![Rectangle().frame(50, 50), Circle().frame(20, 20)],
         100.0,
@@ -91,7 +91,7 @@ fn zstack_superpose() {
 }
 
 #[test]
-fn spacer_laisse_la_place_au_texte() {
+fn spacer_leaves_room_for_the_text() {
     // The Spacer comes after the text: the text fits on one line if there is room.
     let titre = "Veka — fenêtre transparente";
     let seul = layout(Text(titre), 2000.0, 400.0).rects_of("Text")[0];
@@ -106,7 +106,7 @@ fn spacer_laisse_la_place_au_texte() {
 }
 
 #[test]
-fn bouton_dans_une_pile_reste_sur_une_ligne() {
+fn a_button_in_a_stack_stays_on_one_line() {
     // Rounding: the exact room given to the button must not make it wrap.
     let seul = layout(Button("Clics : 0", || {}), 2000.0, 400.0).rects_of("Text")[0];
     for largeur in [300.0, 333.3, 360.0, 401.7] {
@@ -120,7 +120,7 @@ fn bouton_dans_une_pile_reste_sur_une_ligne() {
 }
 
 #[test]
-fn deux_boutons_dans_une_pile() {
+fn two_buttons_in_a_stack() {
     let seul = layout(Button("Mode : système", || {}), 2000.0, 400.0).rects_of("Text")[0];
     let s = layout(
         VStack![spacing: 20;

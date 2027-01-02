@@ -2,7 +2,7 @@
 //!
 //! ```
 //! # use veka_ui::prelude::*;
-//! # fn vue() -> Element {
+//! # fn view() -> Element {
 //! Canvas(|ctx, size| {
 //!     let mid = size.height * 0.5;
 //!     ctx.stroke(Path::line(Point::new(0.0, mid), Point::new(size.width, mid)), Color::Gray, 1.0);

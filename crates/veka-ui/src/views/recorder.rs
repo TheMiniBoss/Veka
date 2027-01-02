@@ -2,10 +2,10 @@
 //!
 //! ```
 //! # use veka_ui::prelude::*;
-//! # fn vue() -> impl View {
+//! # fn view() -> impl View {
 //! component(|| {
-//!     let raccourci = State::new(None::<(KeyEquivalent, Modifiers)>);
-//!     ShortcutRecorder(raccourci)
+//!     let shortcut = State::new(None::<(KeyEquivalent, Modifiers)>);
+//!     ShortcutRecorder(shortcut)
 //! })
 //! # }
 //! ```

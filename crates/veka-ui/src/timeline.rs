@@ -4,13 +4,13 @@
 //!
 //! ```
 //! # use veka_ui::prelude::*;
-//! fn pulsation() -> impl View {
+//! fn pulse() -> impl View {
 //!     let tl = TimelineState::playing(
 //!         Timeline::new()
-//!             .track("échelle", [Keyframe::new(0.0, 1.0), Keyframe::new(0.4, 1.3), Keyframe::new(0.8, 1.0)])
+//!             .track("scale", [Keyframe::new(0.0, 1.0), Keyframe::new(0.4, 1.3), Keyframe::new(0.8, 1.0)])
 //!             .looping(true),
 //!     );
-//!     Circle().frame(20, 20).scale_effect(tl.value("échelle"))
+//!     Circle().frame(20, 20).scale_effect(tl.value("scale"))
 //! }
 //! ```
 

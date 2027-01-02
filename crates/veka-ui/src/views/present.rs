@@ -3,11 +3,11 @@
 //!
 //! ```
 //! # use veka_ui::prelude::*;
-//! # fn vue() -> impl View {
+//! # fn view() -> impl View {
 //! component(|| {
-//!     let ouvert = State::new(false);
-//!     Button("Réglages", move || ouvert.set(true))
-//!         .sheet(ouvert, Text("Les réglages").padding(24))
+//!     let open = State::new(false);
+//!     Button("Settings", move || open.set(true))
+//!         .sheet(open, Text("The settings").padding(24))
 //! })
 //! # }
 //! ```

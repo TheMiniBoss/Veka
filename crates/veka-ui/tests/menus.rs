@@ -40,7 +40,7 @@ fn key(s: &mut Surface, k: KeyEquivalent) {
     s.frame();
 }
 
-fn fichier(log: Rc<RefCell<Vec<&'static str>>>) -> Element {
+fn file(log: Rc<RefCell<Vec<&'static str>>>) -> Element {
     let (a, b) = (log.clone(), log);
     Menu(
         "Fichier",
@@ -53,10 +53,10 @@ fn fichier(log: Rc<RefCell<Vec<&'static str>>>) -> Element {
 }
 
 #[test]
-fn menu_s_ouvre_et_lance_l_action_choisie() {
+fn a_menu_opens_and_runs_the_chosen_action() {
     let log = Rc::new(RefCell::new(Vec::new()));
     let mut s = surface(
-        VStack![fichier(log.clone()), Text("dessous")].padding(20),
+        VStack![file(log.clone()), Text("dessous")].padding(20),
         300.0,
         200.0,
     );
@@ -81,9 +81,9 @@ fn menu_s_ouvre_et_lance_l_action_choisie() {
 }
 
 #[test]
-fn le_clavier_saute_le_filet() {
+fn the_keyboard_skips_the_rule() {
     let log = Rc::new(RefCell::new(Vec::new()));
-    let mut s = surface(fichier(log.clone()).padding(20), 300.0, 200.0);
+    let mut s = surface(file(log.clone()).padding(20), 300.0, 200.0);
     let bouton = s.rects_of("Picker")[0];
     click(&mut s, bouton.center());
     for k in [
@@ -107,9 +107,9 @@ fn le_clavier_saute_le_filet() {
 }
 
 #[test]
-fn un_clic_a_cote_ferme_le_menu_sans_rien_lancer() {
+fn a_click_beside_closes_the_menu_without_running_anything() {
     let log = Rc::new(RefCell::new(Vec::new()));
-    let mut s = surface(fichier(log.clone()).padding(20), 300.0, 200.0);
+    let mut s = surface(file(log.clone()).padding(20), 300.0, 200.0);
     let bouton = s.rects_of("Picker")[0];
     click(&mut s, bouton.center());
     click(&mut s, Point::new(280.0, 190.0));
@@ -193,7 +193,7 @@ fn a_highlighted_destructive_line_takes_the_color_of_the_other_lines() {
 }
 
 #[test]
-fn le_texte_d_un_menu_ne_se_choisit_pas() {
+fn the_text_of_a_menu_is_not_chosen() {
     let log = Rc::new(RefCell::new(Vec::new()));
     let a = log.clone();
     let mut s = surface(
@@ -216,7 +216,7 @@ fn le_texte_d_un_menu_ne_se_choisit_pas() {
 }
 
 #[test]
-fn le_menu_contextuel_s_ouvre_au_clic_droit() {
+fn the_context_menu_opens_on_a_right_click() {
     let log = Rc::new(RefCell::new(Vec::new()));
     let (a, b) = (log.clone(), log.clone());
     let v = VStack![
@@ -255,7 +255,7 @@ fn le_menu_contextuel_s_ouvre_au_clic_droit() {
 }
 
 #[test]
-fn le_menu_contextuel_reste_dans_la_fenetre() {
+fn the_context_menu_stays_in_the_window() {
     let mut s = surface(
         Text("zone")
             .frame_flex(Flex::new().max(f32::INFINITY), Flex::new().max(f32::INFINITY))
@@ -269,7 +269,7 @@ fn le_menu_contextuel_reste_dans_la_fenetre() {
 }
 
 #[test]
-fn la_barre_d_outils_est_au_dessus_de_la_vue() {
+fn the_toolbar_is_above_the_view() {
     let n = Rc::new(Cell::new(0));
     let c = n.clone();
     let v = Text("contenu").toolbar(vec![
@@ -291,7 +291,7 @@ fn la_barre_d_outils_est_au_dessus_de_la_vue() {
 }
 
 #[test]
-fn les_onglets_montrent_celui_qui_est_choisi() {
+fn the_tabs_show_the_chosen_one() {
     let cell = Rc::new(Cell::new(None));
     let c = cell.clone();
     let v = component(move || {

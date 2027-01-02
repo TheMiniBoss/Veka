@@ -24,7 +24,7 @@ fn largeur() -> State<f32> {
     LARGEUR.with(|c| c.get()).unwrap()
 }
 
-fn vue_largeur() -> impl View {
+fn width_view() -> impl View {
     let w = State::new(100.0f32);
     LARGEUR.with(|c| c.set(Some(w)));
     Rectangle().frame(w.get(), 40)
@@ -39,7 +39,7 @@ fn surface(view: Element) -> Surface {
 
 #[test]
 fn layout_anime() {
-    let mut s = surface(component(vue_largeur));
+    let mut s = surface(component(width_view));
     assert_eq!(width(&s), 100.0);
     with_animation(Animation::linear(1.0), || largeur().set(200.0));
     at(&mut s, 10.0);
@@ -56,8 +56,8 @@ fn layout_anime() {
 }
 
 #[test]
-fn sans_transaction_rien_ne_bouge() {
-    let mut s = surface(component(vue_largeur));
+fn without_a_transaction_nothing_moves() {
+    let mut s = surface(component(width_view));
     largeur().set(300.0);
     at(&mut s, 10.0);
     assert_eq!(width(&s), 300.0);
@@ -65,8 +65,8 @@ fn sans_transaction_rien_ne_bouge() {
 }
 
 #[test]
-fn ressort_interrompu_sans_a_coup() {
-    let mut s = surface(component(vue_largeur));
+fn an_interrupted_spring_does_not_jolt() {
+    let mut s = surface(component(width_view));
     with_animation(Animation::snappy(), || largeur().set(300.0));
     at(&mut s, 10.0);
     at(&mut s, 10.1);
@@ -95,7 +95,7 @@ fn fills(s: &Surface) -> Vec<Paint> {
         .collect()
 }
 
-fn vue_couleur() -> impl View {
+fn color_view() -> impl View {
     let rouge = State::new(true);
     ROUGE.with(|c| c.set(Some(rouge)));
     Rectangle()
@@ -110,8 +110,8 @@ fn vue_couleur() -> impl View {
 }
 
 #[test]
-fn couleur_en_oklab_avec_animation_valeur() {
-    let mut s = surface(component(vue_couleur));
+fn color_in_oklab_with_a_value_animation() {
+    let mut s = surface(component(color_view));
     ROUGE.with(|c| c.get()).unwrap().set(false);
     at(&mut s, 10.0);
     let c = fills(&s)[1].solid().unwrap();
@@ -131,8 +131,8 @@ fn couleur_en_oklab_avec_animation_valeur() {
 }
 
 #[test]
-fn animation_coupee() {
-    fn vue() -> impl View {
+fn animation_turned_off() {
+    fn sample_view() -> impl View {
         let rouge = State::new(true);
         ROUGE.with(|c| c.set(Some(rouge)));
         Rectangle()
@@ -143,7 +143,7 @@ fn animation_coupee() {
             })
             .animation(None, rouge.get())
     }
-    let mut s = surface(component(vue));
+    let mut s = surface(component(sample_view));
     with_animation(Animation::linear(1.0), || {
         ROUGE.with(|c| c.get()).unwrap().set(false)
     });
@@ -164,13 +164,13 @@ fn opacites(s: &Surface) -> Vec<f32> {
 }
 
 #[test]
-fn opacite_animee() {
-    fn vue() -> impl View {
+fn animated_opacity() {
+    fn sample_view() -> impl View {
         let visible = State::new(false);
         ROUGE.with(|c| c.set(Some(visible)));
         Text("Bonjour").opacity(if visible.get() { 1.0 } else { 0.0 })
     }
-    let mut s = surface(component(vue));
+    let mut s = surface(component(sample_view));
     with_animation(Animation::linear(1.0), || {
         ROUGE.with(|c| c.get()).unwrap().set(true)
     });
@@ -183,7 +183,7 @@ fn opacite_animee() {
     assert!(opacites(&s).is_empty());
 }
 
-fn vue_liste() -> impl View {
+fn list_view() -> impl View {
     let n = State::new(2u32);
     LISTE.with(|c| c.set(Some(n)));
     let lignes = (1..=n.get())
@@ -205,8 +205,8 @@ fn glyph_runs(s: &Surface) -> usize {
 }
 
 #[test]
-fn transitions_d_entree_et_de_sortie() {
-    let mut s = surface(component(vue_liste));
+fn enter_and_exit_transitions() {
+    let mut s = surface(component(list_view));
     let n = || LISTE.with(|c| c.get()).unwrap();
     assert_eq!(s.texts(), ["Élément 1", "Élément 2"]);
 
@@ -248,8 +248,8 @@ fn transitions_d_entree_et_de_sortie() {
 }
 
 #[test]
-fn delai_et_repetition() {
-    let mut s = surface(component(vue_largeur));
+fn delay_and_repeat() {
+    let mut s = surface(component(width_view));
     with_animation(Animation::linear(1.0).delay(0.5).repeat(2, true), || {
         largeur().set(200.0)
     });
@@ -269,7 +269,7 @@ thread_local! {
     static EVENEMENTS: Cell<u32> = const { Cell::new(0) };
 }
 
-fn vue_timeline() -> impl View {
+fn timeline_view() -> impl View {
     let t = TimelineState::new(
         Timeline::new()
             .track(
@@ -290,8 +290,8 @@ fn vue_timeline() -> impl View {
 }
 
 #[test]
-fn timeline_lecture_evenement_retour() {
-    let mut s = surface(component(vue_timeline));
+fn timeline_play_event_and_reverse() {
+    let mut s = surface(component(timeline_view));
     let t = TL.with(|c| c.get()).unwrap();
     assert_eq!(width(&s), 100.0);
     assert!(!s.needs_frame(), "en pause : rien à faire");
@@ -328,7 +328,7 @@ thread_local! {
     static FINS: Cell<u32> = const { Cell::new(0) };
 }
 
-fn vue_liee() -> impl View {
+fn matched_view() -> impl View {
     let droite = State::new(false);
     COTE.with(|c| c.set(Some(droite)));
     let pastille = |taille: f32, id: i64| {
@@ -358,8 +358,8 @@ fn transforms(s: &Surface) -> Vec<veka_foundation::Transform2D> {
 }
 
 #[test]
-fn geometrie_liee_et_fin_d_animation() {
-    let mut s = surface(component(vue_liee));
+fn matched_geometry_and_animation_end() {
+    let mut s = surface(component(matched_view));
     let avant = s.rects_of("Circle")[0];
     assert_eq!(avant.width(), 20.0);
     with_animation(Animation::linear(1.0), || {
@@ -398,8 +398,8 @@ fn geometrie_liee_et_fin_d_animation() {
 }
 
 #[test]
-fn reduire_les_animations() {
-    let mut s = surface(component(vue_largeur));
+fn reduce_motion() {
+    let mut s = surface(component(width_view));
     s.set_reduce_motion(true);
     at(&mut s, 10.0);
     with_animation(Animation::linear(1.0), || largeur().set(200.0));
@@ -408,7 +408,7 @@ fn reduire_les_animations() {
     assert!(!s.is_animating());
 
     // Transitions only keep the fade.
-    let mut s = surface(component(vue_liste));
+    let mut s = surface(component(list_view));
     s.set_reduce_motion(true);
     at(&mut s, 10.0);
     with_animation(Animation::linear(1.0), || LISTE.with(|c| c.get()).unwrap().set(3));
@@ -418,10 +418,10 @@ fn reduire_les_animations() {
     assert!(transforms(&s).is_empty(), "pas de glissement");
 
     // `.ignore_reduce_motion()`: animated anyway.
-    fn vue() -> impl View {
-        component(vue_largeur).ignore_reduce_motion()
+    fn sample_view() -> impl View {
+        component(width_view).ignore_reduce_motion()
     }
-    let mut s = surface(component(vue));
+    let mut s = surface(component(sample_view));
     s.set_reduce_motion(true);
     at(&mut s, 10.0);
     with_animation(Animation::linear(1.0), || largeur().set(200.0));
@@ -431,7 +431,7 @@ fn reduire_les_animations() {
 }
 
 #[test]
-fn anima_dans_le_schema() {
+fn anima_in_the_schema() {
     use veka_ui::schema::{Params, Schema, Value};
     let schema = Schema::builtin();
     let rust = Circle()
@@ -492,13 +492,13 @@ fn anima_dans_le_schema() {
 }
 
 #[test]
-fn timeline_avant_la_premiere_heure() {
+fn a_timeline_before_the_first_time() {
     // The host draws (or receives an event) before it gives the time, then gives a very large time (since the
     // PC started): the timeline starts from there, without catching up.
     thread_local! {
         static BATTEMENTS: Cell<u32> = const { Cell::new(0) };
     }
-    fn vue() -> impl View {
+    fn sample_view() -> impl View {
         let t = TimelineState::playing(
             Timeline::new()
                 .track("x", [Keyframe::new(0.0, 0.0), Keyframe::new(1.0, 1.0)])
@@ -508,7 +508,7 @@ fn timeline_avant_la_premiere_heure() {
         t.on_event(|_| BATTEMENTS.with(|b| b.set(b.get() + 1)));
         Rectangle().frame(10, 10)
     }
-    let mut s = Surface::new(component(vue));
+    let mut s = Surface::new(component(sample_view));
     s.resize(Size::new(100.0, 100.0), 1.0);
     s.frame();
     s.frame();
@@ -521,9 +521,9 @@ fn timeline_avant_la_premiere_heure() {
 }
 
 #[test]
-fn insertion_suit_le_parent_qui_bouge() {
+fn an_insertion_follows_its_moving_parent() {
     // The stack centers again as it grows: the new row goes with it and does not overlap the row shown above.
-    fn vue() -> impl View {
+    fn sample_view() -> impl View {
         let n = State::new(2u32);
         LISTE.with(|c| c.set(Some(n)));
         let lignes = (1..=n.get())
@@ -536,7 +536,7 @@ fn insertion_suit_le_parent_qui_bouge() {
             .collect();
         veka_ui::views::stack(veka_ui::Axis::Vertical, Some(0.0), lignes)
     }
-    let mut s = surface(component(vue));
+    let mut s = surface(component(sample_view));
     with_animation(Animation::linear(1.0), || LISTE.with(|c| c.get()).unwrap().set(3));
     at(&mut s, 10.0);
     let r = s.rects_of("Rectangle");
@@ -590,7 +590,7 @@ fn reduced_motion_holds_loops_and_ends_timelines_at_once() {
         static UNE_FOIS: Cell<Option<TimelineState>> = const { Cell::new(None) };
         static FINS: Cell<u32> = const { Cell::new(0) };
     }
-    fn vue() -> impl View {
+    fn sample_view() -> impl View {
         let boucle = TimelineState::playing(
             Timeline::new()
                 .track("x", [Keyframe::new(0.0, 0.0), Keyframe::new(4.0, 1.0)])
@@ -606,7 +606,7 @@ fn reduced_motion_holds_loops_and_ends_timelines_at_once() {
         UNE_FOIS.with(|c| c.set(Some(une_fois)));
         Rectangle().frame(10, 10)
     }
-    let mut s = Surface::new(component(vue));
+    let mut s = Surface::new(component(sample_view));
     s.resize(Size::new(100.0, 100.0), 1.0);
     s.set_reduce_motion(true);
     s.frame();

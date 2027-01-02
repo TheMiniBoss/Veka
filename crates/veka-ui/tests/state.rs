@@ -4,14 +4,14 @@ use std::rc::Rc;
 use veka_ui::prelude::*;
 
 #[test]
-fn etat_conserve_et_vues_imbriquees() {
-    fn ligne() -> impl View {
+fn state_is_kept_and_views_are_nested() {
+    fn row() -> impl View {
         let mut n = State::new(10);
         Button(format!("ligne {n}"), move || n += 5)
     }
     fn parent() -> impl View {
         let mut n = State::new(0);
-        VStack![Button(format!("parent {n}"), move || n += 1), component(ligne)]
+        VStack![Button(format!("parent {n}"), move || n += 1), component(row)]
     }
     let mut s = Surface::new(component(parent));
     s.resize(Size::new(300.0, 300.0), 1.0);
@@ -37,14 +37,14 @@ fn etat_conserve_et_vues_imbriquees() {
 }
 
 #[test]
-fn le_waker_est_appele_hors_evenement() {
+fn the_waker_is_called_outside_an_event() {
     thread_local!(static ETAT: Cell<Option<State<i32>>> = const { Cell::new(None) });
-    fn vue() -> impl View {
+    fn sample_view() -> impl View {
         let n = State::new(1);
         ETAT.with(|e| e.set(Some(n)));
         Text(format!("{n}"))
     }
-    let mut s = Surface::new(component(vue));
+    let mut s = Surface::new(component(sample_view));
     s.resize(Size::new(100.0, 100.0), 1.0);
     s.frame();
     let woken = Rc::new(Cell::new(0));
@@ -60,14 +60,14 @@ fn le_waker_est_appele_hors_evenement() {
 }
 
 #[test]
-fn etats_supprimes_avec_la_surface() {
+fn states_go_away_with_the_surface() {
     thread_local!(static ETAT: Cell<Option<State<i32>>> = const { Cell::new(None) });
-    fn vue() -> impl View {
+    fn sample_view() -> impl View {
         let n = State::new(1);
         ETAT.with(|e| e.set(Some(n)));
         Text("x")
     }
-    let s = Surface::new(component(vue));
+    let s = Surface::new(component(sample_view));
     let n = ETAT.with(|e| e.get()).unwrap();
     assert!(n.is_alive());
     drop(s);
@@ -76,15 +76,15 @@ fn etats_supprimes_avec_la_surface() {
 
 #[test]
 #[should_panic(expected = "while a view is evaluated")]
-fn state_hors_vue() {
+fn state_outside_a_view() {
     let _ = State::new(0);
 }
 
 #[test]
 #[should_panic(expected = "same order")]
-fn ordre_des_etats_verifie() {
+fn the_order_of_the_states_is_checked() {
     thread_local!(static FLAG: Cell<bool> = const { Cell::new(false) });
-    fn vue() -> impl View {
+    fn sample_view() -> impl View {
         if FLAG.with(|f| f.get()) {
             let _texte = State::new(String::new());
         }
@@ -94,7 +94,7 @@ fn ordre_des_etats_verifie() {
             n += 1;
         })
     }
-    let mut s = Surface::new(component(vue));
+    let mut s = Surface::new(component(sample_view));
     s.resize(Size::new(100.0, 100.0), 1.0);
     s.frame();
     let at = s.rects_of("Button")[0].center();

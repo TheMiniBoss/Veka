@@ -232,7 +232,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn la_version_vient_du_workspace() {
+    fn the_version_comes_from_the_workspace() {
         let v = version();
         assert!(v.split('.').count() == 3, "{v}");
     }
@@ -252,7 +252,7 @@ mod tests {
     }
 
     #[test]
-    fn le_plist_declare_le_paquet_veka() {
+    fn the_plist_declares_the_veka_package() {
         let p = info_plist("1.2.3", "261207.2");
         assert!(p.contains("<string>1.2.3</string>"));
         assert!(p.contains("<string>261207.2</string>"));

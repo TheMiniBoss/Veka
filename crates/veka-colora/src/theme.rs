@@ -483,7 +483,7 @@ mod tests {
     }
 
     #[test]
-    fn valeurs_de_veka() {
+    fn the_values_of_veka() {
         let id = ColorMatrix::IDENTITY;
         let light = palette(None, ColorScheme::Light, &id);
         let dark = palette(None, ColorScheme::Dark, &id);
@@ -494,7 +494,7 @@ mod tests {
     }
 
     #[test]
-    fn jetons_de_controle_et_hierarchie() {
+    fn control_tokens_and_hierarchy() {
         let id = ColorMatrix::IDENTITY;
         let p = palette(None, ColorScheme::Light, &id);
         assert_eq!(p.color(&Token::ToggleAccent.into()), Color::hex(0x007AFF));
@@ -509,7 +509,7 @@ mod tests {
     }
 
     #[test]
-    fn alpha_corrige_comme_un_melange_srgb() {
+    fn alpha_is_corrected_like_an_srgb_blend() {
         let id = ColorMatrix::IDENTITY;
         for scheme in [ColorScheme::Light, ColorScheme::Dark] {
             let p = palette(None, scheme, &id);
@@ -534,7 +534,7 @@ mod tests {
     }
 
     #[test]
-    fn parent_et_inconnu() {
+    fn parent_and_unknown() {
         let id = ColorMatrix::IDENTITY;
         let base = Theme::new("base").color(Token::custom("Marque"), Color::Green, Color::Blue);
         let enfant = Theme::new("enfant").parent(base);
@@ -544,7 +544,7 @@ mod tests {
     }
 
     #[test]
-    fn cycle_protege() {
+    fn a_cycle_is_guarded() {
         let id = ColorMatrix::IDENTITY;
         let t = Theme::new("t")
             .color_all(Token::custom("A"), Token::custom("B"))
@@ -554,7 +554,7 @@ mod tests {
     }
 
     #[test]
-    fn jeton_dans_un_degrade() {
+    fn a_token_in_a_gradient() {
         let id = ColorMatrix::IDENTITY;
         let p = palette(None, ColorScheme::Light, &id);
         let g: Paint = LinearGradient::new([Ink::from(Token::Red), Ink::from(Token::Blue)]).into();

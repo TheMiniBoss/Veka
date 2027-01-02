@@ -26,7 +26,7 @@ fn click(s: &mut Surface, p: Point) {
     s.frame();
 }
 
-fn compteur_rust() -> impl View {
+fn counter_rust() -> impl View {
     let mut clicks = State::new(0);
     VStack![spacing: 16;
         Text("Hello Veka").font(Font::Title),
@@ -70,7 +70,7 @@ fn text_round_trip() {
 fn the_counter_draws_as_rust() {
     let p = program(COUNTER);
     let mut vk = surface(p.view("Counter"));
-    let mut rs = surface(component(compteur_rust));
+    let mut rs = surface(component(counter_rust));
     assert_eq!(vk.draw_list().to_string(), rs.draw_list().to_string());
     let button = rs.rects_of("Button")[0].center();
     assert_eq!(vk.rects_of("Button")[0].center(), button);

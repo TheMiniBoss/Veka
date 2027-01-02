@@ -101,7 +101,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn aller_retour() {
+    fn round_trip() {
         let mut d = AnimatableData::new();
         d.push(2.5)
             .push_color(Color::hex(0xFF6A00))

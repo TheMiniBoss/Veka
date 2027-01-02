@@ -12,12 +12,12 @@
 //!
 //! ```
 //! # use veka_ui::prelude::*;
-//! fn reglages() -> impl View {
+//! fn settings() -> impl View {
 //!     component(|| {
-//!         let taille = AppStorage::new("fontSize", 14.0);
+//!         let size = AppStorage::new("fontSize", 14.0);
 //!         let compact = AppStorage::new("compact", false);
 //!         VStack![
-//!             Slider(taille, 10.0..=24.0),
+//!             Slider(size, 10.0..=24.0),
 //!             Toggle("Compact", compact),
 //!         ]
 //!     })
