@@ -254,7 +254,7 @@ pub unsafe extern "C" fn veka_with_animation(
     user: *mut c_void,
 ) {
     guard((), || {
-        let f = f.ok_or("veka_with_animation : fonction NULL")?;
+        let f = f.ok_or("veka_with_animation: NULL function")?;
         // SAFETY : fonction et `user` valides pendant l'appel (contrat de l'API).
         with_animation(animation.into(), || unsafe { f(context(), user) });
         Ok(())
@@ -589,7 +589,7 @@ pub unsafe extern "C" fn veka_timeline_key(
     guard((), || {
         // SAFETY : contrat de l'API.
         let tl = unsafe { timeline_mut(t) }?;
-        let name = unsafe { string(track, "piste") }?;
+        let name = unsafe { string(track, "track") }?;
         let key = Keyframe::new(time, value).curve(curve.into());
         let i = match tl.tracks.iter().position(|tr| tr.name == name) {
             Some(i) => i,
@@ -614,7 +614,7 @@ pub unsafe extern "C" fn veka_timeline_event(t: *mut VekaTimeline, time: f32, na
     guard((), || {
         // SAFETY : contrat de l'API.
         let tl = unsafe { timeline_mut(t) }?;
-        let name = unsafe { string(name, "événement") }?;
+        let name = unsafe { string(name, "event") }?;
         *tl = std::mem::take(tl).event(time, name);
         Ok(())
     })
@@ -742,7 +742,7 @@ pub unsafe extern "C" fn veka_timeline_value(
 ) -> f32 {
     guard(0.0, || {
         // SAFETY : contrat de l'API.
-        let track = unsafe { string(track, "piste") }?;
+        let track = unsafe { string(track, "track") }?;
         Ok(timeline_handle(s)?.value(track))
     })
 }
@@ -772,7 +772,7 @@ pub extern "C" fn veka_timeline_on_event(
     user: *mut c_void,
 ) {
     guard((), || {
-        let cb = callback.ok_or("veka_timeline_on_event : fonction NULL")?;
+        let cb = callback.ok_or("veka_timeline_on_event: NULL function")?;
         let user = user as usize;
         timeline_handle(s)?.on_event(move |name| {
             let c = std::ffi::CString::new(name.replace('\0', " ")).unwrap_or_default();

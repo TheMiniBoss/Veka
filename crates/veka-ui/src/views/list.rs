@@ -895,7 +895,7 @@ pub fn list(selection: ListSelection, parts: Vec<ListPart>) -> Element {
                 }
                 if let Some(h) = s.header {
                     push(
-                        ForEach::from(h.id(Key::Str(format!("\u{0}en-tête {at}").into()))),
+                        ForEach::from(h.id(Key::Str(format!("\u{0}header {at}").into()))),
                         RowKind::Header,
                         &mut all,
                         &mut at,

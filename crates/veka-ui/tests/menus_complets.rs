@@ -227,14 +227,14 @@ fn un_raccourci_se_saisit() {
         VStack![ShortcutRecorder(r), Spacer()]
     }));
     let r = handed.get().unwrap();
-    assert!(s.texts().contains(&"Aucun raccourci".to_string()));
+    assert!(s.texts().contains(&"No shortcut".to_string()));
     // Not focused: keys pass.
     press(&mut s, KeyEquivalent::Character('k'), Modifiers::COMMAND);
     assert_eq!(r.get(), None);
-    let p = text_rect(&s, "Aucun raccourci").center();
+    let p = text_rect(&s, "No shortcut").center();
     click(&mut s, p);
     assert!(
-        s.texts().contains(&"Tapez le raccourci…".to_string()),
+        s.texts().contains(&"Type the shortcut…".to_string()),
         "{:?}",
         s.texts()
     );

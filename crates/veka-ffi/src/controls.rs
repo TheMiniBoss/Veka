@@ -106,7 +106,7 @@ pub unsafe extern "C" fn veka_picker(
         // SAFETY : contrat de l'API.
         let t = unsafe { label(title, "veka_picker") }?;
         if labels.is_null() && count > 0 {
-            return Err("veka_picker : libellés NULL".into());
+            return Err("veka_picker: NULL labels".into());
         }
         let mut names = Vec::with_capacity(count);
         for i in 0..count {

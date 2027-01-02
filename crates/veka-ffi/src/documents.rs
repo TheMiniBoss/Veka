@@ -53,7 +53,7 @@ pub unsafe extern "C" fn veka_app_document_group(
         if app.is_null() {
             return Err("application NULL".into());
         }
-        let editor = editor.ok_or("veka_app_document_group : editor NULL")?;
+        let editor = editor.ok_or("veka_app_document_group: NULL editor")?;
         // SAFETY: contract of the API.
         let name = unsafe { string(type_name, "veka_app_document_group") }?.to_owned();
         let mut exts = Vec::with_capacity(count);
@@ -63,7 +63,7 @@ pub unsafe extern "C" fn veka_app_document_group(
             exts.push(e.to_owned());
         }
         if exts.is_empty() {
-            return Err("veka_app_document_group : no extension".into());
+            return Err("veka_app_document_group: no extension".into());
         }
         let refs: Vec<&str> = exts.iter().map(String::as_str).collect();
         let types = vec![ContentType::new(name, &refs)];
@@ -136,7 +136,7 @@ pub unsafe extern "C" fn veka_document_set_bytes(d: *mut VekaDocument, data: *co
         let bytes = if len == 0 {
             Vec::new()
         } else if data.is_null() {
-            return Err("veka_document_set_bytes : data NULL".into());
+            return Err("veka_document_set_bytes: NULL data".into());
         } else {
             // SAFETY: `len` readable bytes (contract).
             unsafe { std::slice::from_raw_parts(data, len) }.to_vec()

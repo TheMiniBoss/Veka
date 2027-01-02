@@ -394,7 +394,7 @@ fn walk(tree: &mut Tree, id: NodeId, mut spec: Option<Animation>, fresh: bool, c
             }
             // Le parent se déplace encore (une liste qui se recentre…) : la vue insérée part avec
             // lui, au lieu d'apparaître d'emblée à sa place finale, par-dessus ses voisins.
-            let parent = &tree.nodes[tree.nodes[id].parent.expect("vérifié")];
+            let parent = &tree.nodes[tree.nodes[id].parent.expect("checked")];
             // Taken up again, it goes on from where it left instead.
             let (dx, dy) = taken.map_or_else(
                 || {
@@ -634,7 +634,7 @@ pub(crate) fn tick(tree: &mut Tree, now: f64) -> Ticked {
             continue;
         }
         tree.mark_reach(id);
-        let a = tree.anims.get_mut(&id).expect("présent");
+        let a = tree.anims.get_mut(&id).expect("present");
         if let Some(r) = &a.rect {
             let s = r.sample(now);
             let node = &mut tree.nodes[id];

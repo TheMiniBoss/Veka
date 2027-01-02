@@ -46,7 +46,7 @@ fn parse_expr_at(source: &str, at: Span) -> R<Expr> {
     let e = p.expr(false)?;
     p.skip_newlines();
     if !p.at_eof() {
-        return Err(p.unexpected("la fin de l'expression"));
+        return Err(p.unexpected("the end of the expression"));
     }
     Ok(e)
 }
@@ -64,11 +64,11 @@ fn describe(t: &Tok) -> String {
         Tok::Binding(n) => format!("`${n}`"),
         Tok::Int(v) => format!("`{v}`"),
         Tok::Float(v) => format!("`{v}`"),
-        Tok::Str(_) => "une chaîne".into(),
-        Tok::Color(..) => "une couleur".into(),
+        Tok::Str(_) => "a string".into(),
+        Tok::Color(..) => "a color".into(),
         Tok::Punct(p) => format!("`{p}`"),
-        Tok::Newline => "une fin de ligne".into(),
-        Tok::Eof => "la fin du fichier".into(),
+        Tok::Newline => "an end of line".into(),
+        Tok::Eof => "the end of the file".into(),
     }
 }
 
@@ -127,11 +127,9 @@ impl Parser {
     }
 
     fn unexpected(&self, wanted: &str) -> Diagnostic {
-        let feminine = ["une ", "la "].iter().any(|a| wanted.starts_with(a)) || wanted.contains(" ou une ");
-        let expected = if feminine { "attendue" } else { "attendu" };
         Diagnostic::error(
             self.span(),
-            format!("{wanted} {expected}, trouvé {}", describe(self.peek())),
+            format!("{wanted} is expected, found {}", describe(self.peek())),
         )
     }
 
@@ -199,7 +197,7 @@ impl Parser {
             } else if self.is_ident("use") {
                 let span = self.span();
                 self.bump();
-                self.ident("le préfixe d'un plugin (`use lyoka`)")
+                self.ident("the prefix of a plugin (`use lyoka`)")
                     .map(|prefix| Item::Use(UseDecl { prefix, span }))
             } else if self.is_ident("window") {
                 self.window().map(Item::Window)
@@ -213,11 +211,11 @@ impl Parser {
             } else if self.is_ident("class") {
                 Err(Diagnostic::error(
                     self.span(),
-                    "une classe partagée s'écrit `@Observable class Nom { var champ = valeur }`",
+                    "a shared class is written `@Observable class Name { var field = value }`",
                 ))
             } else {
                 Err(self.unexpected(
-                    "`view`, `window`, `theme`, `func`, `timeline`, `@Observable class`, `import` ou `use`",
+                    "`view`, `window`, `theme`, `func`, `timeline`, `@Observable class`, `import` or `use`",
                 ))
             };
             match r {
@@ -245,33 +243,33 @@ impl Parser {
                     match p {
                         StrPiece::Text(t) => path.push_str(&t),
                         StrPiece::Code(_, at) => {
-                            return Err(Diagnostic::error(at, "`import` : un chemin sans `\\(…)`"));
+                            return Err(Diagnostic::error(at, "`import`: a path without `\\(…)`"));
                         }
                     }
                 }
                 let alias = if self.is_ident("as") {
                     self.bump();
-                    Some(self.ident("le nom de l'import")?)
+                    Some(self.ident("the name of the import")?)
                 } else {
                     None
                 };
                 Ok(ImportDecl { path, alias, span })
             }
-            _ => Err(self.unexpected("un chemin entre guillemets")),
+            _ => Err(self.unexpected("a path between quotes")),
         }
     }
 
     fn func(&mut self) -> R<FuncDecl> {
         let span = self.span();
         self.bump();
-        let name = self.ident("le nom de la fonction")?;
+        let name = self.ident("the name of the function")?;
         self.expect("(")?;
         let mut params = Vec::new();
         loop {
             if self.eat(")") {
                 break;
             }
-            let p = self.ident("un paramètre")?;
+            let p = self.ident("a parameter")?;
             let ty = if self.eat(":") {
                 Some(self.type_name()?)
             } else {
@@ -292,7 +290,7 @@ impl Parser {
         if !matches!(body.last(), Some(Stmt::Expr(_))) {
             return Err(Diagnostic::error(
                 span,
-                format!("`func {name}` : la dernière ligne doit être une valeur"),
+                format!("`func {name}`: the last line must be a value"),
             ));
         }
         Ok(FuncDecl {
@@ -307,7 +305,7 @@ impl Parser {
     fn window(&mut self) -> R<WindowDecl> {
         let span = self.span();
         self.bump();
-        let name = self.ident("le nom de la fenêtre")?;
+        let name = self.ident("the name of the window")?;
         let args = if self.eat("(") { self.args()? } else { Vec::new() };
         let body = self.block()?;
         Ok(WindowDecl {
@@ -322,7 +320,7 @@ impl Parser {
     fn timeline(&mut self) -> R<TimelineDecl> {
         let span = self.span();
         self.bump();
-        let name = self.ident("le nom de la timeline")?;
+        let name = self.ident("the name of the timeline")?;
         let args = if self.eat("(") { self.args()? } else { Vec::new() };
         self.expect("{")?;
         let mut tracks = Vec::new();
@@ -335,7 +333,7 @@ impl Parser {
             if self.at_eof() {
                 return Err(Diagnostic::error(
                     span,
-                    format!("`timeline {name}` : `}}` de fin manquante"),
+                    format!("`timeline {name}`: the closing `}}` is missing"),
                 ));
             }
             let r = if self.is_ident("track") {
@@ -343,12 +341,12 @@ impl Parser {
             } else if self.is_ident("event") {
                 self.bump();
                 self.expr(true).and_then(|t| {
-                    let n = self.ident("le nom de l'événement")?;
+                    let n = self.ident("the name of the event")?;
                     events.push((t, n));
                     Ok(())
                 })
             } else {
-                Err(self.unexpected("`track` ou `event`"))
+                Err(self.unexpected("`track` or `event`"))
             };
             if let Err(e) = r {
                 self.errors.push(e);
@@ -366,7 +364,7 @@ impl Parser {
 
     fn track(&mut self) -> R<TrackDecl> {
         self.bump();
-        let name = self.ident("le nom de la piste")?;
+        let name = self.ident("the name of the track")?;
         self.expect("{")?;
         let mut keys = Vec::new();
         loop {
@@ -394,7 +392,7 @@ impl Parser {
             };
             keys.push(KeyDecl { time, value, curve });
             if !matches!(self.peek(), Tok::Punct(";") | Tok::Punct("}") | Tok::Newline) {
-                return Err(self.unexpected("`;` ou une fin de ligne"));
+                return Err(self.unexpected("`;` or an end of line"));
             }
         }
         Ok(TrackDecl { name, keys })
@@ -405,10 +403,10 @@ impl Parser {
         self.bump();
         self.skip_newlines();
         if !self.is_ident("class") {
-            return Err(self.unexpected("`class` après `@Observable`"));
+            return Err(self.unexpected("`class` after `@Observable`"));
         }
         self.bump();
-        let name = self.ident("le nom de la classe")?;
+        let name = self.ident("the name of the class")?;
         self.expect("{")?;
         let mut fields = Vec::new();
         loop {
@@ -419,15 +417,15 @@ impl Parser {
             if self.at_eof() {
                 return Err(Diagnostic::error(
                     span,
-                    format!("`class {name}` : `}}` de fin manquante"),
+                    format!("`class {name}`: the closing `}}` is missing"),
                 ));
             }
             let at = self.span();
             if !self.is_ident("var") {
-                return Err(self.unexpected("`var champ = valeur`"));
+                return Err(self.unexpected("`var field = value`"));
             }
             self.bump();
-            let field = self.ident("le nom du champ")?;
+            let field = self.ident("the name of the field")?;
             let ty = if self.eat(":") {
                 Some(self.type_name()?)
             } else {
@@ -449,7 +447,7 @@ impl Parser {
     fn view(&mut self) -> R<ViewDecl> {
         let span = self.span();
         self.bump();
-        let name = self.ident("le nom de la vue")?;
+        let name = self.ident("the name of the view")?;
         self.expect("{")?;
         let mut states = Vec::new();
         let mut environments = Vec::new();
@@ -467,7 +465,7 @@ impl Parser {
             if self.at_eof() {
                 return Err(Diagnostic::error(
                     span,
-                    format!("`view {name}` : `}}` de fin manquante"),
+                    format!("`view {name}`: the closing `}}` is missing"),
                 ));
             }
             let r = match self.peek().clone() {
@@ -480,17 +478,17 @@ impl Parser {
                 Tok::Attr(a) if a == "Param" => self.param().map(|p| params.push(p)),
                 Tok::Attr(a) if a == "Slot" => {
                     self.bump();
-                    self.ident("le nom de l'emplacement").map(|n| slots.push(n))
+                    self.ident("the name of the slot").map(|n| slots.push(n))
                 }
                 Tok::Attr(a) if a == "Clock" => {
                     self.bump();
                     self.is_ident("var").then(|| self.bump());
-                    self.ident("le nom de l'horloge").map(|n| clocks.push(n))
+                    self.ident("the name of the clock").map(|n| clocks.push(n))
                 }
                 Tok::Attr(a) if a == "Event" => {
                     let at = self.span();
                     self.bump();
-                    self.ident("le nom de l'événement").and_then(|n| {
+                    self.ident("the name of the event").and_then(|n| {
                         let ty = if self.eat("(") {
                             let t = self.type_name()?;
                             self.expect(")")?;
@@ -509,7 +507,7 @@ impl Parser {
                 Tok::Attr(a) => Err(Diagnostic::error(
                     self.span(),
                     format!(
-                        "`@{a}` inconnu (`@State`, `@AppStorage`, `@SceneStorage`, `@Param`, `@Slot`, `@Event`, `@Timeline`, `@Clock`, `@Environment`)"
+                        "unknown `@{a}` (`@State`, `@AppStorage`, `@SceneStorage`, `@Param`, `@Slot`, `@Event`, `@Timeline`, `@Clock`, `@Environment`)"
                     ),
                 )),
                 _ => self.stmt().map(|s| body.push(s)),
@@ -541,9 +539,9 @@ impl Parser {
         // `@Environment(\.undoManager) var undo`: a value of the environment, by its key.
         let ty = if self.eat("\\") {
             self.expect(".")?;
-            format!("\\.{}", self.ident("le nom d'une valeur (`\\.undoManager`)")?)
+            format!("\\.{}", self.ident("the name of a value (`\\.undoManager`)")?)
         } else {
-            let ty = self.ident("le nom d'une classe")?;
+            let ty = self.ident("the name of a class")?;
             self.expect(".")?;
             if !self.is_ident("self") {
                 return Err(self.unexpected("`.self` (`@Environment(Document.self)`)"));
@@ -556,7 +554,7 @@ impl Parser {
             return Err(self.unexpected("`var`"));
         }
         self.bump();
-        let name = self.ident("le nom du modèle")?;
+        let name = self.ident("the name of the model")?;
         Ok(EnvironmentDecl { name, ty, span })
     }
 
@@ -599,7 +597,7 @@ impl Parser {
             return Err(self.unexpected("`var`"));
         }
         self.bump();
-        let name = self.ident("le nom de l'état")?;
+        let name = self.ident("the name of the state")?;
         let ty = if self.eat(":") {
             Some(self.type_name()?)
         } else {
@@ -623,7 +621,7 @@ impl Parser {
             return Err(self.unexpected("`var`"));
         }
         self.bump();
-        let name = self.ident("le nom du paramètre")?;
+        let name = self.ident("the name of the parameter")?;
         let ty = if self.eat(":") {
             Some(self.type_name()?)
         } else {
@@ -648,15 +646,15 @@ impl Parser {
             self.expect("]")?;
             return Ok(TypeName::Array(Box::new(inner)));
         }
-        Ok(TypeName::Named(self.ident("un type")?))
+        Ok(TypeName::Named(self.ident("a type")?))
     }
 
     fn theme(&mut self) -> R<ThemeDecl> {
         let span = self.span();
         self.bump();
-        let name = self.ident("le nom du thème")?;
+        let name = self.ident("the name of the theme")?;
         let parent = if self.eat(":") {
-            Some(self.ident("le thème parent")?)
+            Some(self.ident("the parent theme")?)
         } else {
             None
         };
@@ -670,7 +668,7 @@ impl Parser {
             if self.at_eof() {
                 return Err(Diagnostic::error(
                     span,
-                    format!("`theme {name}` : `}}` de fin manquante"),
+                    format!("`theme {name}`: the closing `}}` is missing"),
                 ));
             }
             match self.theme_entry() {
@@ -691,10 +689,10 @@ impl Parser {
 
     fn theme_entry(&mut self) -> R<ThemeEntry> {
         let span = self.span();
-        let mut token = self.ident("un jeton")?;
+        let mut token = self.ident("a token")?;
         while self.eat(".") {
             token.push('.');
-            token.push_str(&self.ident("un nom")?);
+            token.push_str(&self.ident("a name")?);
         }
         self.expect(":")?;
         let value = self.expr(false)?;
@@ -756,7 +754,7 @@ impl Parser {
         }
         if self.is_ident("emit") {
             self.bump();
-            let name = self.ident("le nom de l'événement")?;
+            let name = self.ident("the name of the event")?;
             let value = if self.eat("(") {
                 let v = if self.is(")") {
                     None
@@ -772,7 +770,7 @@ impl Parser {
         }
         if self.is_ident("let") {
             self.bump();
-            let name = self.ident("un nom")?;
+            let name = self.ident("a name")?;
             self.expect("=")?;
             let value = self.expr(false)?;
             return Ok(Stmt::Let {
@@ -807,7 +805,7 @@ impl Parser {
             self.peek(),
             Tok::Newline | Tok::Eof | Tok::Punct("}") | Tok::Punct(";")
         ) {
-            return Err(self.unexpected("une fin de ligne"));
+            return Err(self.unexpected("an end of line"));
         }
         Ok(stmt)
     }
@@ -1036,7 +1034,7 @@ impl Parser {
                     self.bump();
                 }
                 let span = self.span();
-                let name = self.ident("un nom")?;
+                let name = self.ident("a name")?;
                 e = Expr {
                     cache: Cache::default(),
                     kind: ExprKind::Member {
@@ -1198,7 +1196,7 @@ impl Parser {
             }
             Tok::Punct(".") => {
                 self.bump();
-                ExprKind::Symbol(self.ident("un nom après `.`")?)
+                ExprKind::Symbol(self.ident("a name after `.`")?)
             }
             // `{ x: 1, y: 2 }` : un enregistrement, sur une ou plusieurs lignes.
             Tok::Punct("{") if self.record_ahead() => {
@@ -1209,7 +1207,7 @@ impl Parser {
                     if self.eat("}") {
                         break;
                     }
-                    let n = self.ident("un champ")?;
+                    let n = self.ident("a field")?;
                     self.expect(":")?;
                     fields.push((n, self.expr(false)?));
                     self.skip_newlines();
@@ -1242,7 +1240,7 @@ impl Parser {
                 }
                 ExprKind::Array(items)
             }
-            _ => return Err(self.unexpected("une expression")),
+            _ => return Err(self.unexpected("an expression")),
         };
         Ok(Expr {
             kind,

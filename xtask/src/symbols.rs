@@ -15,7 +15,7 @@ use serde_json::Value;
 
 pub fn symbols(args: &[String]) -> ExitCode {
     let Some(dir) = args.first() else {
-        eprintln!("usage : cargo xtask symbols <the unpacked @tabler/icons package>");
+        eprintln!("usage: cargo xtask symbols <the unpacked @tabler/icons package>");
         return ExitCode::FAILURE;
     };
     match build(Path::new(dir)) {

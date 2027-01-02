@@ -38,7 +38,7 @@ pub struct Ramps {
 impl Ramps {
     pub fn new(device: &wgpu::Device) -> Self {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("veka dégradés"),
+            label: Some("veka gradients"),
             size: wgpu::Extent3d {
                 width: SIZE,
                 height: SIZE,

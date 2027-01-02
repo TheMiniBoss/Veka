@@ -700,7 +700,7 @@ impl PlatformContext for Ctx {
     }
 
     fn window(&self, id: WindowId) -> &dyn PlatformWindow {
-        self.windows.get(&id).expect("fenêtre inconnue")
+        self.windows.get(&id).expect("unknown window")
     }
 
     fn close_window(&mut self, id: WindowId) {

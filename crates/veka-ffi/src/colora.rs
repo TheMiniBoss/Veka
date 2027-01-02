@@ -136,7 +136,7 @@ unsafe fn colors<'a>(colors: *const VekaColor, count: usize) -> Result<&'a [Veka
         return Ok(&[]);
     }
     if colors.is_null() {
-        return Err("tableau de couleurs NULL".into());
+        return Err("NULL array of colors".into());
     }
     // SAFETY : `count` couleurs lisibles (contrat de l'API).
     Ok(unsafe { std::slice::from_raw_parts(colors, count) })
@@ -162,7 +162,7 @@ pub extern "C" fn veka_solid(color: VekaColor) -> *mut VekaPaint {
 pub unsafe extern "C" fn veka_token(name: *const c_char, hierarchy: VekaHierarchy) -> *mut VekaPaint {
     guard(std::ptr::null_mut(), || {
         // SAFETY : contrat de l'API.
-        let name = unsafe { string(name, "jeton") }?;
+        let name = unsafe { string(name, "token") }?;
         Ok(boxed(Paint::Token(Token::named(name), hierarchy.into())))
     })
 }
@@ -258,7 +258,7 @@ pub unsafe extern "C" fn veka_mesh_gradient(
 ) -> *mut VekaPaint {
     guard(std::ptr::null_mut(), || {
         if width < 2 || height < 2 {
-            return Err("dégradé maillé : au moins 2 × 2 points".into());
+            return Err("mesh gradient: at least 2 × 2 points".into());
         }
         let n = width * height;
         // SAFETY : contrat de l'API.
@@ -291,7 +291,7 @@ pub unsafe extern "C" fn veka_paint_stops(
         // SAFETY : contrat de l'API.
         let mut paint = unsafe { take_paint(paint) }?;
         if count > 0 && stops.is_null() {
-            return Err("tableau d'arrêts NULL".into());
+            return Err("NULL array of stops".into());
         }
         let raw = if count == 0 {
             &[][..]
@@ -321,7 +321,7 @@ pub unsafe extern "C" fn veka_paint_stops(
                 }
                 return Ok(boxed(paint));
             }
-            Paint::Solid(_) | Paint::Token(..) => return Err("veka_paint_stops : pas un dégradé".into()),
+            Paint::Solid(_) | Paint::Token(..) => return Err("veka_paint_stops: not a gradient".into()),
         };
         gradient.stops = list;
         Ok(boxed(paint))
@@ -456,7 +456,7 @@ pub unsafe extern "C" fn veka_theme(element: *mut VekaElement, theme: *const Vek
         // SAFETY : contrat de l'API.
         let child = unsafe { take(element) }?;
         if theme.is_null() {
-            return Err("thème NULL".into());
+            return Err("NULL theme".into());
         }
         // SAFETY : thème valide (contrat de l'API).
         let theme = unsafe { &*theme }.theme.clone();
@@ -533,7 +533,7 @@ pub unsafe extern "C" fn veka_grayscale(element: *mut VekaElement, amount: f32) 
 pub unsafe extern "C" fn veka_theme_new(name: *const c_char, parent: *const VekaTheme) -> *mut VekaTheme {
     guard(std::ptr::null_mut(), || {
         // SAFETY : contrat de l'API.
-        let name = unsafe { string(name, "nom du thème") }?;
+        let name = unsafe { string(name, "name of the theme") }?;
         let mut theme = Theme::new(name);
         if !parent.is_null() {
             // SAFETY : thème valide (contrat de l'API).
@@ -567,9 +567,9 @@ pub unsafe extern "C" fn veka_theme_set_color(
             Some(d) => d?,
             None => light.clone(),
         };
-        let token = unsafe { string(token, "jeton") }?;
+        let token = unsafe { string(token, "token") }?;
         if theme.is_null() {
-            return Err("thème NULL".into());
+            return Err("NULL theme".into());
         }
         // SAFETY : thème valide et exclusif pendant l'appel (contrat de l'API).
         let t = Arc::make_mut(&mut unsafe { &mut *theme }.theme);
@@ -587,9 +587,9 @@ pub unsafe extern "C" fn veka_theme_set_metric(
 ) -> i32 {
     guard(-1, || {
         // SAFETY : contrat de l'API.
-        let name = unsafe { string(name, "mesure") }?;
+        let name = unsafe { string(name, "measure") }?;
         if theme.is_null() {
-            return Err("thème NULL".into());
+            return Err("NULL theme".into());
         }
         // SAFETY : thème valide et exclusif pendant l'appel (contrat de l'API).
         let t = Arc::make_mut(&mut unsafe { &mut *theme }.theme);

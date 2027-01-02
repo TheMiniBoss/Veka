@@ -204,7 +204,7 @@ pub unsafe extern "C" fn veka_on_scroll_visibility_change(
     guard(std::ptr::null_mut(), || {
         // SAFETY: contract of the API.
         let e = unsafe { take(element) }?;
-        let f = visible.ok_or("veka_on_scroll_visibility_change : fonction NULL")?;
+        let f = visible.ok_or("veka_on_scroll_visibility_change: NULL function")?;
         let user = user as usize;
         Ok(boxed(e.on_scroll_visibility_change(threshold, move |v| {
             // SAFETY: function and `user` given by the C, valid while the view exists.
@@ -226,7 +226,7 @@ pub unsafe extern "C" fn veka_scroll_transition(
     guard(std::ptr::null_mut(), || {
         // SAFETY: contract of the API.
         let e = unsafe { take(element) }?;
-        let f = transition.ok_or("veka_scroll_transition : fonction NULL")?;
+        let f = transition.ok_or("veka_scroll_transition: NULL function")?;
         let axis = match axis {
             crate::scroll::VEKA_SCROLL_HORIZONTAL => Some(Axis::Horizontal),
             crate::scroll::VEKA_SCROLL_VERTICAL => Some(Axis::Vertical),
@@ -253,7 +253,7 @@ pub unsafe extern "C" fn veka_visual_effect(
     guard(std::ptr::null_mut(), || {
         // SAFETY: contract of the API.
         let e = unsafe { take(element) }?;
-        let f = effect.ok_or("veka_visual_effect : fonction NULL")?;
+        let f = effect.ok_or("veka_visual_effect: NULL function")?;
         let user = user as usize;
         Ok(boxed(e.visual_effect(move |effect, proxy| {
             use veka_ui::views::CoordinateSpace;

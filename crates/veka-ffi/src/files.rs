@@ -73,11 +73,11 @@ pub unsafe extern "C" fn veka_file_importer(
     guard(std::ptr::null_mut(), || {
         // SAFETY: contract of the API.
         let e = unsafe { take(element) }?;
-        let done = done.ok_or("veka_file_importer : fonction NULL")?;
+        let done = done.ok_or("veka_file_importer: NULL function")?;
         let mut allowed = Vec::new();
         for i in 0..count {
             // SAFETY: `count` strings at `extensions`, by the contract of the API.
-            let ext = unsafe { string(*extensions.add(i), "veka_file_importer : extensions") }?;
+            let ext = unsafe { string(*extensions.add(i), "veka_file_importer: extensions") }?;
             allowed.push(ContentType::new(ext.to_uppercase(), &[ext]));
         }
         let s = state::<bool>(is_presented)?;
@@ -114,10 +114,10 @@ pub unsafe extern "C" fn veka_file_exporter(
     guard(std::ptr::null_mut(), || {
         // SAFETY: contract of the API.
         let e = unsafe { take(element) }?;
-        let contents = contents.ok_or("veka_file_exporter : contents NULL")?;
+        let contents = contents.ok_or("veka_file_exporter: NULL contents")?;
         // SAFETY: contract of the API.
-        let ext = unsafe { string(extension, "veka_file_exporter : extension") }?;
-        let name = unsafe { string(default_name, "veka_file_exporter : default_name") }?.to_owned();
+        let ext = unsafe { string(extension, "veka_file_exporter: extension") }?;
+        let name = unsafe { string(default_name, "veka_file_exporter: default_name") }?.to_owned();
         let s = state::<bool>(is_presented)?;
         let user = user as usize;
         let read = move || {
@@ -125,7 +125,7 @@ pub unsafe extern "C" fn veka_file_exporter(
             // SAFETY: function and `user` given by the C; `len` bytes at the pointer it returns.
             let data = unsafe { contents(&mut len, user as *mut c_void) };
             if data.is_null() {
-                return Err("veka_file_exporter : contents a renvoyé NULL".to_owned());
+                return Err("veka_file_exporter: contents returned NULL".to_owned());
             }
             Ok(if len == 0 {
                 Vec::new()

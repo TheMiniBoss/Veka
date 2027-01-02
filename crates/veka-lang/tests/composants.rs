@@ -131,7 +131,7 @@ fn erreurs_de_composant() {
         Program::new("view A {\n    @Param var n: Int\n    Text(\"\\(n)\")\n}\nview B {\n    A(m: 1)\n}\n");
     let s = surface(p.view("B"));
     assert!(
-        s.texts()[0].contains("`A` n'a pas de paramètre `m`"),
+        s.texts()[0].contains("`A` has no parameter `m`"),
         "{:?}",
         s.texts()
     );
@@ -139,12 +139,12 @@ fn erreurs_de_composant() {
         "view A {\n    @Param var n: Int\n    Text(\"\\(n)\")\n}\nview B {\n    A(n: \"x\")\n}\n",
     );
     let s = surface(p.view("B"));
-    assert!(s.texts()[0].contains("`Int` attendu"), "{:?}", s.texts());
+    assert!(s.texts()[0].contains("`Int` is expected"), "{:?}", s.texts());
     let p = Program::new(
         "view A {\n    @Event ok\n    Text(\"a\")\n}\nview B {\n    A()\n        .on(ko) {\n        }\n}\n",
     );
     let s = surface(p.view("B"));
-    assert!(s.texts()[0].contains("vouliez-vous dire `ok`"), "{:?}", s.texts());
+    assert!(s.texts()[0].contains("did you mean `ok`"), "{:?}", s.texts());
 }
 
 #[test]
@@ -184,7 +184,7 @@ view A {
 fn recursion_sans_fin_arretee() {
     let p = Program::new("func f(x: Int) -> Int {\n    f(x + 1)\n}\nview A {\n    Text(\"\\(f(0))\")\n}\n");
     let s = surface(p.view("A"));
-    assert!(s.texts()[0].contains("récursion"), "{:?}", s.texts());
+    assert!(s.texts()[0].contains("recursion"), "{:?}", s.texts());
 }
 
 #[test]
@@ -254,7 +254,7 @@ fn import_et_rechargement() {
     s.frame();
     assert_eq!(s.texts(), ["[salut]"]);
     let p = Program::new("import \"x.vk\"\nview A {\n    Text(\"a\")\n}\n");
-    assert!(p.errors()[0].message.contains("ne lit pas de fichiers"));
+    assert!(p.errors()[0].message.contains("does not read files"));
 }
 
 #[test]
@@ -495,7 +495,7 @@ view Hub {
     s.frame();
     let t = s.texts();
     assert!(t.contains(&"Verre 1".to_string()), "{t:?}");
-    assert!(t.iter().any(|x| x.contains("attendu")), "{t:?}");
+    assert!(t.iter().any(|x| x.contains("is expected")), "{t:?}");
 }
 
 /// A closure is copied each time its view is evaluated: the preview compiled inside it stays.

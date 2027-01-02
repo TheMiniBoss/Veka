@@ -88,7 +88,7 @@ pub unsafe extern "C" fn veka_disclosure_group(
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
         // SAFETY : contrat de l'API.
-        let title = unsafe { string(title, "titre") }?;
+        let title = unsafe { string(title, "title") }?;
         let content = unsafe { take(content) }?;
         let mut group = views::DisclosureGroup(title, vec![content]);
         if !is_expanded.is_null() {
@@ -154,21 +154,21 @@ unsafe fn outline(
     reveal: *mut VekaState,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        let row = row.ok_or("veka_outline_group : fonction NULL")?;
+        let row = row.ok_or("veka_outline_group: NULL function")?;
         if parents.is_null() && count > 0 {
-            return Err("veka_outline_group : parents NULL".into());
+            return Err("veka_outline_group: NULL parents".into());
         }
         // SAFETY : `count` entiers valides (contrat de l'API).
         let parents: Vec<i32> = (0..count).map(|i| unsafe { *parents.add(i) }).collect();
         if let Some(bad) = parents.iter().find(|&&p| p >= count as i32 || p < -1) {
-            return Err(format!("veka_outline_group : parent {bad} hors de 0..{count}"));
+            return Err(format!("veka_outline_group: parent {bad} out of 0..{count}"));
         }
         let mut kids: Vec<Vec<usize>> = vec![Vec::new(); count];
         let mut roots = Vec::new();
         for (i, &p) in parents.iter().enumerate() {
             match usize::try_from(p) {
                 Ok(p) if p == i => {
-                    return Err(format!("veka_outline_group : le nœud {i} est son propre parent"));
+                    return Err(format!("veka_outline_group: the node {i} is its own parent"));
                 }
                 Ok(p) => kids[p].push(i),
                 Err(_) => roots.push(i),
@@ -183,7 +183,7 @@ unsafe fn outline(
                 let e = unsafe { row(context(), i, user as *mut c_void) };
                 // SAFETY : élément rendu par le C (contrat de l'API).
                 unsafe { take(e) }.unwrap_or_else(|_| {
-                    crate::set_error("veka_outline_group : la ligne est NULL");
+                    crate::set_error("veka_outline_group: the row is NULL");
                     views::Text("")
                 })
             },

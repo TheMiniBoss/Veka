@@ -523,7 +523,7 @@ impl Pipelines {
         };
         let glyph_layout = texture_layout("veka atlas");
         let blit_layout = texture_layout("veka blit");
-        let ramps_layout = texture_layout("veka dégradés");
+        let ramps_layout = texture_layout("veka gradients");
         let shape_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("veka formes"),
             bind_group_layouts: &[Some(&globals_layout), Some(&ramps_layout)],
@@ -696,7 +696,7 @@ impl Painter {
         let groups = OnUse::new(groups, Groups::new);
         let ramps = Ramps::new(device);
         let ramps_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("veka dégradés"),
+            label: Some("veka gradients"),
             layout: &ramps_layout,
             entries: &[
                 wgpu::BindGroupEntry {
@@ -893,7 +893,7 @@ impl Painter {
             queue,
             &mut self.path_index_buf,
             bytemuck::cast_slice(&self.path_indices),
-            "veka indices des chemins",
+            "veka path indices",
             wgpu::BufferUsages::INDEX,
         );
         let glyph_buf = upload(
@@ -1002,7 +1002,7 @@ impl Painter {
                 "veka calques",
             )
         };
-        let (inter_tex, inter_view, inter_bg) = self.intermediate.as_ref().expect("texture intermédiaire");
+        let (inter_tex, inter_view, inter_bg) = self.intermediate.as_ref().expect("intermediate texture");
         let mut stats = FrameStats {
             captures: self.captures.len() as u32,
             effects: (self.effects.len() + self.glasses.len() + self.waves.len()) as u32,
@@ -1215,7 +1215,7 @@ impl Painter {
                         round = None;
                         continue;
                     }
-                    Kind::Clear => unreachable!("sauté plus haut"),
+                    Kind::Clear => unreachable!("skipped above"),
                 }
                 pass.draw(0..6, b.range.clone());
             }
@@ -1263,7 +1263,7 @@ impl Painter {
             return;
         }
         let tex = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("veka intermédiaire"),
+            label: Some("veka intermediate"),
             size: wgpu::Extent3d {
                 width: w,
                 height: h,
@@ -1345,9 +1345,9 @@ impl Painter {
         let mut target = 0usize;
 
         for (i, cmd) in list.commands.iter().enumerate() {
-            let t = *transforms.last().expect("pile");
-            let cut = *clips.last().expect("pile");
-            let alpha = *opacity.last().expect("pile");
+            let t = *transforms.last().expect("stack");
+            let cut = *clips.last().expect("stack");
+            let alpha = *opacity.last().expect("stack");
             match cmd {
                 DrawCommand::FillShape { shape, rect, paint } => {
                     let inst = shape_instance(&mut self.ramps, queue, shape, rect, paint, &t, s, alpha, 0.0)?;
@@ -2002,7 +2002,7 @@ impl Painter {
                             self.waves_capture.push(c);
                             (Kind::Waves, self.waves.len() as u32 - 1)
                         }
-                        _ => unreachable!("filtré plus haut"),
+                        _ => unreachable!("filtered above"),
                     };
                     if capture.is_some() {
                         self.batches.push(Batch {

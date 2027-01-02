@@ -25,7 +25,7 @@ pub const VEKA_MODIFIER_COMMAND: u32 = 16;
 
 fn handle(s: *mut VekaState) -> Result<u64, String> {
     if s.is_null() {
-        return Err("état NULL".into());
+        return Err("NULL state".into());
     }
     Ok(s as usize as u64)
 }
@@ -275,9 +275,9 @@ pub unsafe extern "C" fn veka_focused(
 
 fn key_params(key: *const c_char) -> Result<Params, String> {
     // SAFETY : contrat de l'API.
-    let key = unsafe { string(key, "touche") }?;
+    let key = unsafe { string(key, "key") }?;
     if veka_ui::prelude::KeyEquivalent::from_name(key.trim_start_matches('.')).is_none() {
-        return Err(format!("touche inconnue : « {key} »"));
+        return Err(format!("unknown key: \"{key}\""));
     }
     Ok(Params::new().with("key", Value::String(Rc::from(key))))
 }

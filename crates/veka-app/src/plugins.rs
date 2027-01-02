@@ -494,7 +494,7 @@ impl veka_lang::System for PluginSystem {
             Some(declared),
             move || {
                 build_view(f, bridge, &name, &args, &children, source_dir.as_deref())
-                    .unwrap_or_else(|m| error_view(&format!("`{name}` : {m}")))
+                    .unwrap_or_else(|m| error_view(&format!("`{name}`: {m}")))
             },
         )))
     }

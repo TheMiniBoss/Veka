@@ -24,21 +24,21 @@ pub struct Options {
     pub title: Option<String>,
 }
 
-pub const USAGE: &str = "usage : veka run fichier.vk [--view Nom] [--size 800x600] [--title \"Titre\"]";
+pub const USAGE: &str = "usage: veka run file.vk [--view Name] [--size 800x600] [--title \"Title\"]";
 
 /// L'aide de `veka`.
-pub const HELP: &str = "veka : Veka en ligne de commande
+pub const HELP: &str = "veka: Veka on the command line
 
-  veka fichier.vk [options]     ouvre un .vk dans une fenêtre (comme `veka run`)
-  veka run fichier.vk [options] options : --view Nom, --size 800x600, --title \"Titre\"
-  veka editor [MonApp.veka]     ouvre Veka Editor (et le projet donné)
-  veka mcp [--root DOSSIER]     serveur MCP pour Claude et les autres agents
+  veka file.vk [options]        opens a .vk in a window (as `veka run`)
+  veka run file.vk [options]    options: --view Name, --size 800x600, --title \"Title\"
+  veka editor [MyApp.veka]      opens Veka Editor (and the given project)
+  veka mcp [--root FOLDER]      the MCP server, for Claude and other agents
   veka check [path] [--design] [--deny-design]   check a .vk file or project (default .)
   veka guide [folder]           write or update AGENTS.md, so that an AI builds a modern app (default .)
   veka strings [path] [--languages fr,de] [--import F.xcstrings] [--export F.xcstrings]
                                 fill the project's .vktrad with the texts of its code
   veka --version                version
-  veka help                     cette aide";
+  veka help                     this help";
 
 /// Ce que demande `veka`.
 #[derive(Clone, Debug, PartialEq)]
@@ -149,7 +149,7 @@ pub fn parse_command(args: impl IntoIterator<Item = String>) -> Result<Command, 
             args.insert(0, first);
             parse_args(args).map(Command::Run)
         }
-        _ => Err(format!("commande `{first}` inconnue\n\n{HELP}")),
+        _ => Err(format!("unknown command `{first}`\n\n{HELP}")),
     }
 }
 
@@ -161,7 +161,7 @@ pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Options, Str
     let mut title = None;
     let mut it = args.into_iter();
     while let Some(a) = it.next() {
-        let mut value = |name: &str| it.next().ok_or_else(|| format!("`{name}` : une valeur attendue"));
+        let mut value = |name: &str| it.next().ok_or_else(|| format!("`{name}`: a value is expected"));
         match a.as_str() {
             "--view" => view = Some(value("--view")?),
             "--title" => title = Some(value("--title")?),
@@ -171,11 +171,11 @@ pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Options, Str
                     .split_once(['x', 'X', '×'])
                     .and_then(|(w, h)| Some((w.trim().parse().ok()?, h.trim().parse().ok()?)))
                     .filter(|&(w, h): &(f32, f32)| w > 0.0 && h > 0.0)
-                    .ok_or_else(|| format!("`--size {v}` : une taille comme 800x600 attendue"))?;
+                    .ok_or_else(|| format!("`--size {v}`: a size like 800x600 is expected"))?;
             }
             "-h" | "--help" => return Err(USAGE.to_string()),
-            s if s.starts_with("--") => return Err(format!("option `{s}` inconnue\n{USAGE}")),
-            _ if path.is_some() => return Err(format!("un seul fichier à la fois\n{USAGE}")),
+            s if s.starts_with("--") => return Err(format!("unknown option `{s}`\n{USAGE}")),
+            _ if path.is_some() => return Err(format!("only one file at a time\n{USAGE}")),
             _ => path = Some(PathBuf::from(a)),
         }
     }

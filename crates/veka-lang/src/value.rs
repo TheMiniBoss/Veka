@@ -94,7 +94,7 @@ impl Obj {
         let i = {
             let mut fields = self.0.fields.borrow_mut();
             let Some(i) = fields.iter().position(|(k, _)| &**k == name) else {
-                return Err(format!("`{}` n'a pas de champ `{name}`", self.0.class));
+                return Err(format!("`{}` has no field `{name}`", self.0.class));
             };
             let old = &fields[i].1;
             // Un `Float` reste un `Float` quand on lui donne un entier.
@@ -104,7 +104,7 @@ impl Obj {
             };
             if std::mem::discriminant(old) != std::mem::discriminant(&v) {
                 return Err(format!(
-                    "`{}.{name}` est un {}, on ne peut pas lui donner un {}",
+                    "`{}.{name}` is a {}, it cannot take a {}",
                     self.0.class,
                     old.type_name(),
                     v.type_name()
@@ -358,13 +358,13 @@ impl fmt::Display for Val {
                 f.write_str("]")
             }
             Val::Range(a, b) => write!(f, "{a}..<{b}"),
-            Val::Paint(_) => f.write_str("<peinture>"),
+            Val::Paint(_) => f.write_str("<paint>"),
             Val::Image(i) => write!(f, "<image {}×{}>", i.width, i.height),
             Val::Object(o) => write!(f, "<{}>", o.class()),
             Val::Path(p) => write!(f, "<path {}>", p.elements.len()),
             Val::Gesture(g) => write!(f, "<{g:?}>"),
             Val::Effect(_) => f.write_str("<effect>"),
-            Val::Theme(t) => write!(f, "<thème {}>", t.name),
+            Val::Theme(t) => write!(f, "<theme {}>", t.name),
             Val::Record(r) => {
                 f.write_str("{ ")?;
                 for (i, (k, v)) in r.iter().enumerate() {
@@ -496,7 +496,7 @@ pub fn fixed_color(name: &str) -> Option<Color> {
 /// Un jeton Colora : `.Accent`, `.Blue.secondary`, `.Marque.Fond` ; ou une couleur fixe : `.blue`.
 fn token_ink(s: &Sym) -> Result<Ink, String> {
     if s.args.is_some() {
-        return Err(format!("`.{}(…)` n'est pas une couleur", s.name));
+        return Err(format!("`.{}(…)` is not a color", s.name));
     }
     // The `.opacity(…)` at the end, on any color (several multiply).
     let mut chain = s.chain.as_slice();
@@ -504,13 +504,13 @@ fn token_ink(s: &Sym) -> Result<Ink, String> {
     while let [rest @ .., (m, Some(a))] = chain
         && m == "opacity"
     {
-        opacity *= num(a, 0, "opacity").ok_or("`.opacity(…)` attend un nombre")?;
+        opacity *= num(a, 0, "opacity").ok_or("`.opacity(…)` takes a number")?;
         chain = rest;
     }
     if let Some(c) = fixed_color(&s.name) {
         if !chain.is_empty() {
             return Err(format!(
-                "`.{}` est une couleur fixe : seul `.opacity(…)` la suit",
+                "`.{}` is a fixed color: only `.opacity(…)` follows it",
                 s.name
             ));
         }
@@ -526,7 +526,7 @@ fn token_ink(s: &Sym) -> Result<Ink, String> {
     for (i, (part, args)) in chain.iter().enumerate() {
         if args.is_some() {
             return Err(format!(
-                "`.{part}(…)` : seul `.opacity(…)`, à la fin, suit une couleur"
+                "`.{part}(…)`: only `.opacity(…)`, at the end, follows a color"
             ));
         }
         match hierarchy(part) {
@@ -539,7 +539,7 @@ fn token_ink(s: &Sym) -> Result<Ink, String> {
     }
     if !name.chars().next().is_some_and(char::is_uppercase) {
         return Err(format!(
-            "`.{name}` : un jeton de couleur commence par une majuscule (`.Accent`, `.Blue`)"
+            "`.{name}`: a color token starts with a capital (`.Accent`, `.Blue`)"
         ));
     }
     Ok(Token::named(&name).hierarchy(h).opacity(opacity))
@@ -549,7 +549,7 @@ pub fn to_ink(v: &Val) -> Result<Ink, String> {
     match v {
         Val::Color(c) => Ok(Ink::Color(*c)),
         Val::Sym(s) => token_ink(s),
-        _ => Err(format!("couleur ou jeton attendu, trouvé {}", v.type_name())),
+        _ => Err(format!("a color or a token is expected, found {}", v.type_name())),
     }
 }
 
@@ -559,7 +559,7 @@ pub fn to_paint(v: &Val) -> Result<Paint, String> {
         Val::Color(c) => Ok(Paint::Solid(*c)),
         Val::Sym(s) => token_ink(s).map(Paint::from),
         _ => Err(format!(
-            "couleur, jeton ou dégradé attendu, trouvé {}",
+            "a color, a token or a gradient is expected, found {}",
             v.type_name()
         )),
     }
@@ -575,8 +575,8 @@ pub fn to_unit_point(v: &Val) -> Result<UnitPoint, String> {
     }
     let name = v
         .enum_name()
-        .ok_or("point attendu (`.topLeading`, `.center`, `[0.2, 1]`…)")?;
-    unit_point(name).ok_or_else(|| format!("point inconnu `.{name}`"))
+        .ok_or("a point is expected (`.topLeading`, `.center`, `[0.2, 1]`…)")?;
+    unit_point(name).ok_or_else(|| format!("unknown point `.{name}`"))
 }
 
 /// The point of a name (`topLeading`).
@@ -596,19 +596,21 @@ pub fn unit_point(name: &str) -> Option<UnitPoint> {
 }
 
 fn to_edge(v: &Val) -> Result<Edge, String> {
-    Ok(match v.enum_name().ok_or("bord attendu (`.top`, `.leading`…)")? {
-        "top" => Edge::Top,
-        "bottom" => Edge::Bottom,
-        "leading" => Edge::Leading,
-        "trailing" => Edge::Trailing,
-        n => return Err(format!("bord inconnu `.{n}`")),
-    })
+    Ok(
+        match v.enum_name().ok_or("an edge is expected (`.top`, `.leading`…)")? {
+            "top" => Edge::Top,
+            "bottom" => Edge::Bottom,
+            "leading" => Edge::Leading,
+            "trailing" => Edge::Trailing,
+            n => return Err(format!("unknown edge `.{n}`")),
+        },
+    )
 }
 
 pub fn to_animation(v: &Val) -> Result<Animation, String> {
     let s = v
         .sym()
-        .ok_or_else(|| format!("animation attendue (`.smooth`…), trouvé {}", v.type_name()))?;
+        .ok_or_else(|| format!("an animation is expected (`.smooth`…), found {}", v.type_name()))?;
     let a: &Args = s.args.as_deref().unwrap_or(&[]);
     let d = |i| num(a, i, "duration").unwrap_or(0.35);
     let mut anim = match s.name.as_str() {
@@ -639,7 +641,7 @@ pub fn to_animation(v: &Val) -> Result<Animation, String> {
             num(a, 1, "stiffness").unwrap_or(170.0),
             num(a, 2, "damping").unwrap_or(15.0),
         ),
-        n => return Err(format!("animation inconnue `.{n}`")),
+        n => return Err(format!("unknown animation `.{n}`")),
     };
     for (m, args) in &s.chain {
         let a: &Args = args.as_deref().unwrap_or(&[]);
@@ -651,7 +653,7 @@ pub fn to_animation(v: &Val) -> Result<Animation, String> {
             "repeatForever" => {
                 anim.repeat_forever(arg(a, 0, "autoreverses").and_then(Val::as_bool).unwrap_or(false))
             }
-            n => return Err(format!("`.{n}` : inconnu sur une animation")),
+            n => return Err(format!("unknown `.{n}` on an animation")),
         };
     }
     Ok(anim)
@@ -830,10 +832,11 @@ pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
 pub fn to_transition(v: &Val) -> Result<Transition, String> {
     let s = v
         .sym()
-        .ok_or_else(|| format!("transition attendue (`.opacity`…), trouvé {}", v.type_name()))?;
+        .ok_or_else(|| format!("a transition is expected (`.opacity`…), found {}", v.type_name()))?;
     let a: &Args = s.args.as_deref().unwrap_or(&[]);
-    let need =
-        |i: usize, label: &str| arg(a, i, label).ok_or_else(|| format!("`.{}` : `{label}` manquant", s.name));
+    let need = |i: usize, label: &str| {
+        arg(a, i, label).ok_or_else(|| format!("`.{}`: `{label}` is missing", s.name))
+    };
     let mut t = match s.name.as_str() {
         "opacity" => Transition::opacity(),
         "identity" => Transition::identity(),
@@ -848,15 +851,15 @@ pub fn to_transition(v: &Val) -> Result<Transition, String> {
             to_transition(need(0, "insertion")?)?,
             to_transition(need(1, "removal")?)?,
         ),
-        n => return Err(format!("transition inconnue `.{n}`")),
+        n => return Err(format!("unknown transition `.{n}`")),
     };
     for (m, args) in &s.chain {
         let a: &Args = args.as_deref().unwrap_or(&[]);
         t = match m.as_str() {
             "combined" => t.combined(to_transition(
-                arg(a, 0, "with").ok_or("`.combined` : une transition attendue")?,
+                arg(a, 0, "with").ok_or("`.combined`: a transition is expected")?,
             )?),
-            n => return Err(format!("`.{n}` : inconnu sur une transition")),
+            n => return Err(format!("unknown `.{n}` on a transition")),
         };
     }
     Ok(t)
@@ -871,9 +874,9 @@ pub fn gradient(name: &str, a: &Args) -> Option<Result<Paint, String>> {
         return None;
     }
     let inks = || -> Result<Vec<Ink>, String> {
-        let list = arg(a, 0, "colors").ok_or("une liste de couleurs attendue")?;
+        let list = arg(a, 0, "colors").ok_or("a list of colors is expected")?;
         list.items()
-            .ok_or("une liste de couleurs attendue")?
+            .ok_or("a list of colors is expected")?
             .iter()
             .map(to_ink)
             .collect()
@@ -921,15 +924,15 @@ pub fn gradient(name: &str, a: &Args) -> Option<Result<Paint, String>> {
                 g.into()
             }
             "MeshGradient" => {
-                let w = num(a, 0, "width").ok_or("`width` manquant")? as usize;
-                let h = num(a, 1, "height").ok_or("`height` manquant")? as usize;
+                let w = num(a, 0, "width").ok_or("`width` is missing")? as usize;
+                let h = num(a, 1, "height").ok_or("`height` is missing")? as usize;
                 let list = arg(a, 2, "colors")
                     .and_then(Val::items)
-                    .ok_or("une liste de couleurs attendue")?;
+                    .ok_or("a list of colors is expected")?;
                 let inks: Vec<Ink> = list.iter().map(to_ink).collect::<Result<_, _>>()?;
                 let m = MeshGradient::grid(w, h, inks);
                 if !m.is_valid() {
-                    return Err(format!("MeshGradient : {w} × {h} points attendus"));
+                    return Err(format!("MeshGradient: {w} × {h} points are expected"));
                 }
                 m.into()
             }
@@ -1016,7 +1019,7 @@ pub fn to_param(
     to_schema(v, spec.ty)
 }
 pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
-    let wrong = || format!("{} attendu, trouvé {} ({v})", type_label(ty), v.type_name());
+    let wrong = || format!("{} is expected, found {} ({v})", type_label(ty), v.type_name());
     Ok(match ty {
         ValueType::Bool => Value::Bool(v.as_bool().ok_or_else(wrong)?),
         ValueType::Number => match v {
@@ -1062,16 +1065,16 @@ pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
                     Some([(Some(k), b)]) if k == "countsDown" => match b.as_bool() {
                         Some(true) => "numericText.countsDown".to_owned(),
                         Some(false) => "numericText".to_owned(),
-                        Option::None => return Err(format!("`countsDown:` attend un booléen, trouvé {b}")),
+                        Option::None => return Err(format!("`countsDown:` takes a boolean, found {b}")),
                     },
                     Some([(Some(k), n)]) if k == "value" => match n {
                         Val::Int(i) => format!("numericText.value:{i}"),
                         Val::Float(f) => format!("numericText.value:{f}"),
-                        _ => return Err(format!("`value:` attend un nombre, trouvé {n}")),
+                        _ => return Err(format!("`value:` takes a number, found {n}")),
                     },
                     _ => {
                         return Err(
-                            "`.numericText()`, `.numericText(countsDown:)` ou `.numericText(value:)` attendu"
+                            "`.numericText()`, `.numericText(countsDown:)` or `.numericText(value:)` is expected"
                                 .to_owned(),
                         );
                     }
@@ -1093,7 +1096,7 @@ pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
             };
             if !names.contains(&n) {
                 return Err(format!(
-                    "`.{n}` inconnu ; possibles : {}",
+                    "unknown `.{n}`; possible: {}",
                     names
                         .iter()
                         .map(|n| format!(".{n}"))
@@ -1136,12 +1139,12 @@ pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
             Val::Float(f) => Value::Float(*f),
             _ => to_schema(v, ValueType::Enum(veka_ui::schema::WEIGHTS))?,
         },
-        ValueType::Action => return Err("une action s'écrit entre `{ }`".into()),
+        ValueType::Action => return Err("an action is written between `{ }`".into()),
         ValueType::Binding => match v {
             Val::Binding(b) => Value::Binding(b.clone()),
             _ => {
                 return Err(format!(
-                    "un état attendu (`$nom`), trouvé {} ({v})",
+                    "a state is expected (`$name`), found {} ({v})",
                     v.type_name()
                 ));
             }
@@ -1162,20 +1165,20 @@ pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
 
 fn type_label(ty: ValueType) -> &'static str {
     match ty {
-        ValueType::Bool => "un booléen",
-        ValueType::Number => "un nombre",
-        ValueType::String => "une chaîne",
-        ValueType::Color => "une couleur",
-        ValueType::Paint => "une peinture",
-        ValueType::Theme => "un thème",
-        ValueType::Enum(_) => "un nom (`.leading`…)",
-        ValueType::Action => "une action",
-        ValueType::Animation => "une animation",
-        ValueType::Transition => "une transition",
+        ValueType::Bool => "a boolean",
+        ValueType::Number => "a number",
+        ValueType::String => "a string",
+        ValueType::Color => "a color",
+        ValueType::Paint => "a paint",
+        ValueType::Theme => "a theme",
+        ValueType::Enum(_) => "a name (`.leading`…)",
+        ValueType::Action => "an action",
+        ValueType::Animation => "an animation",
+        ValueType::Transition => "a transition",
         ValueType::Material => "a material (`.regular`, `.panel` or `.abstractWaves(...)`)",
         ValueType::Weight => "a weight (`.bold` or a number from 1 to 1000)",
-        ValueType::Binding => "un état (`$nom`)",
-        ValueType::Any => "une valeur",
+        ValueType::Binding => "a state (`$name`)",
+        ValueType::Any => "a value",
     }
 }
 

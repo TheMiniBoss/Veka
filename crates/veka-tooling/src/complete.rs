@@ -705,12 +705,12 @@ fn doc_params(entry: &Entry) -> String {
 
 fn type_name(ty: ValueType) -> String {
     match ty {
-        ValueType::Bool => "booléen".into(),
-        ValueType::Number => "nombre".into(),
-        ValueType::String => "texte".into(),
-        ValueType::Color => "couleur".into(),
-        ValueType::Paint => "peinture".into(),
-        ValueType::Theme => "thème".into(),
+        ValueType::Bool => "boolean".into(),
+        ValueType::Number => "number".into(),
+        ValueType::String => "text".into(),
+        ValueType::Color => "color".into(),
+        ValueType::Paint => "paint".into(),
+        ValueType::Theme => "theme".into(),
         ValueType::Enum(v) => v.iter().map(|n| format!(".{n}")).collect::<Vec<_>>().join(" | "),
         ValueType::Action => "action { }".into(),
         ValueType::Animation => "animation".into(),
@@ -719,8 +719,8 @@ fn type_name(ty: ValueType) -> String {
             "material (.ultraThin | .thin | .regular | .thick | .ultraThick | .panel | .abstractWaves(…))"
                 .into()
         }
-        ValueType::Binding => "état ($nom)".into(),
-        ValueType::Any => "valeur".into(),
+        ValueType::Binding => "state ($name)".into(),
+        ValueType::Any => "value".into(),
         ValueType::Weight => format!(
             "{} | 1…1000",
             type_name(ValueType::Enum(veka_ui::schema::WEIGHTS))
@@ -870,7 +870,7 @@ pub fn complete_in(
         v.extend(
             params
                 .iter()
-                .map(|n| item(n, CompletionKind::Variable, n, "paramètre", "")),
+                .map(|n| item(n, CompletionKind::Variable, n, "parameter", "")),
         );
         v.extend(
             nm.funcs
@@ -884,12 +884,12 @@ pub fn complete_in(
     if before_prefix == Some('@') {
         if sc.stack.len() == 1 && sc.stack[0].open == '{' {
             for (n, d) in [
-                ("State", "var nom = valeur : un état de la vue"),
-                ("Param", "var nom = défaut : un réglage donné par l'appelant"),
-                ("Slot", "nom : un emplacement rempli par l'appelant"),
-                ("Event", "nom(Type) : un événement émis par la vue"),
-                ("Timeline", "var nom = Courbes() : une timeline"),
-                ("Clock", "var nom : l'horloge"),
+                ("State", "var name = value: a state of the view"),
+                ("Param", "var name = default: a setting given by the caller"),
+                ("Slot", "name: a slot filled by the caller"),
+                ("Event", "name(Type): an event the view emits"),
+                ("Timeline", "var name = Curves(): a timeline"),
+                ("Clock", "var name: the clock"),
             ] {
                 let ins = if matches!(n, "State" | "Param" | "Timeline" | "Clock") && n != "Slot" {
                     format!("{n} var ")
@@ -966,8 +966,8 @@ pub fn complete_in(
                         n,
                         CompletionKind::Variable,
                         n,
-                        "champ",
-                        &format!("le champ `{n}` de `{word}`"),
+                        "field",
+                        &format!("the field `{n}` of `{word}`"),
                     )
                 })
                 .collect();
@@ -1073,7 +1073,7 @@ pub fn complete_in(
                     list.items.extend(
                         nm.views
                             .iter()
-                            .map(|v| item(&v.name, CompletionKind::View, &v.name, "vue du fichier", "")),
+                            .map(|v| item(&v.name, CompletionKind::View, &v.name, "view of the file", "")),
                     );
                     list.items.extend(scope.plugin_views());
                     list.items.extend(scope.addon_views(&parsed(source, line)));
@@ -1088,13 +1088,13 @@ pub fn complete_in(
             }
             None => {
                 for (k, d) in [
-                    ("view", "view Nom { … } : une vue"),
-                    ("import", "import \"fichier.vk\" : les vues d'un autre fichier"),
-                    ("use", "use lyoka : the views of a plugin without their prefix"),
-                    ("func", "func nom(a: Int) -> Int { … } : une fonction"),
-                    ("theme", "theme Nom { … } : un thème de couleurs"),
-                    ("window", "window Nom(title: …) { … } : une fenêtre"),
-                    ("timeline", "timeline Nom { … } : une timeline"),
+                    ("view", "view Name { … }: a view"),
+                    ("import", "import \"file.vk\": the views of another file"),
+                    ("use", "use lyoka: the views of a plugin without their prefix"),
+                    ("func", "func name(a: Int) -> Int { … }: a function"),
+                    ("theme", "theme Name { … }: a color theme"),
+                    ("window", "window Name(title: …) { … }: a window"),
+                    ("timeline", "timeline Name { … }: a timeline"),
                 ] {
                     list.items
                         .push(item(k, CompletionKind::Keyword, &format!("{k} "), "", d));
@@ -1257,7 +1257,7 @@ pub fn hover(
         let entry = schema.get(f.callee.as_deref()?)?;
         let ps = entry.params.iter().find(|p| p.name == word)?;
         format!(
-            "**{}** : {}{}\n\n{}",
+            "**{}**: {}{}\n\n{}",
             ps.name,
             type_name(ps.ty),
             if ps.required { "" } else { " (facultatif)" },
@@ -1280,11 +1280,11 @@ pub fn hover(
     } else {
         let nm = names(source, line, &loader);
         if nm.views.iter().any(|v| v.name == word) {
-            format!("**{word}** : vue du fichier")
+            format!("**{word}**: view of the file")
         } else if nm.funcs.contains(&word) {
-            format!("**{word}** : fonction du fichier")
+            format!("**{word}**: function of the file")
         } else if nm.vars.contains(&word) {
-            format!("**{word}** : état, réglage ou nom de la vue")
+            format!("**{word}**: state, setting or name of the view")
         } else {
             return None;
         }

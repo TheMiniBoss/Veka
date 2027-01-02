@@ -98,7 +98,7 @@ pub fn check_project(path: &Path) -> Result<ProjectReport, String> {
                 col: 0,
                 severity: Severity::Error,
                 message: format!(
-                    "la vue « {} » du manifeste n'existe pas (vues : {})",
+                    "the view \"{}\" of the manifest does not exist (views: {})",
                     project.manifest.vue,
                     program.view_names().join(", ")
                 ),

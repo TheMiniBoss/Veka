@@ -38,7 +38,7 @@ pub(crate) fn window_view(
                 None => std::ptr::null_mut(),
             };
             take(element).unwrap_or_else(|_| {
-                set_error("body a renvoyé NULL (voir l'erreur précédente)");
+                set_error("body returned NULL (see the error before)");
                 build("VStack", Params::new(), vec![]).expect("pile vide")
             })
         }
@@ -71,10 +71,10 @@ pub unsafe extern "C" fn veka_app_add_window(
             return Err("application NULL".into());
         }
         if body.is_none() {
-            return Err("veka_app_add_window : body NULL".into());
+            return Err("veka_app_add_window: NULL body".into());
         }
         // SAFETY : contrat de l'API.
-        let title = unsafe { string(title, "titre") }?;
+        let title = unsafe { string(title, "title") }?;
         let app = unsafe { &mut *app };
         let desc = WindowDesc::new(title).size(Size::new(width, height));
         app.app = std::mem::take(&mut app.app).window_with(desc, window_view(setup, body, user));
@@ -160,10 +160,10 @@ pub unsafe extern "C" fn veka_app_add_window_ex(
 ) -> i32 {
     guard(-1, || {
         if app.is_null() || desc.is_null() {
-            return Err("application ou réglages NULL".into());
+            return Err("NULL app or settings".into());
         }
         if body.is_none() {
-            return Err("veka_app_add_window_ex : body NULL".into());
+            return Err("veka_app_add_window_ex: NULL body".into());
         }
         // SAFETY : contrat de l'API.
         let (app, d) = unsafe { (&mut *app, *desc) };
@@ -220,14 +220,14 @@ pub unsafe extern "C" fn veka_app_window_group(
 ) -> i32 {
     guard(-1, || {
         if app.is_null() || desc.is_null() {
-            return Err("application ou réglages NULL".into());
+            return Err("NULL app or settings".into());
         }
         if body.is_none() {
-            return Err("veka_app_window_group : body NULL".into());
+            return Err("veka_app_window_group: NULL body".into());
         }
         // SAFETY : contrat de l'API.
         let (app, d) = unsafe { (&mut *app, *desc) };
-        let id = unsafe { string(id, "nom de la fenêtre") }?;
+        let id = unsafe { string(id, "name of the window") }?;
         let desc = unsafe { window_desc(&d) }?;
         app.app = std::mem::take(&mut app.app).window_group(id, desc, window_view(setup, body, user));
         Ok(0)
@@ -240,7 +240,7 @@ pub unsafe extern "C" fn veka_app_window_group(
 pub unsafe extern "C" fn veka_app_design_allow(app: *mut VekaApp, rule: *const c_char) -> i32 {
     guard(-1, || {
         if app.is_null() {
-            return Err("veka_app_design_allow : application NULL".into());
+            return Err("veka_app_design_allow: NULL application".into());
         }
         // SAFETY: the API's contract.
         let (app, rule) = unsafe { (&mut *app, string(rule, "veka_app_design_allow")?) };
@@ -260,10 +260,10 @@ pub unsafe extern "C" fn veka_app_settings(
 ) -> i32 {
     guard(-1, || {
         if app.is_null() {
-            return Err("veka_app_settings : application NULL".into());
+            return Err("veka_app_settings: NULL application".into());
         }
         if body.is_none() {
-            return Err("veka_app_settings : body NULL".into());
+            return Err("veka_app_settings: NULL body".into());
         }
         // SAFETY: the API's contract.
         let app = unsafe { &mut *app };
@@ -331,13 +331,13 @@ pub unsafe extern "C" fn veka_app_add_shell_window(
 ) -> i32 {
     guard(-1, || {
         if app.is_null() || desc.is_null() || shell.is_null() {
-            return Err("application ou réglages NULL".into());
+            return Err("NULL app or settings".into());
         }
         if body.is_none() {
-            return Err("veka_app_add_shell_window : body NULL".into());
+            return Err("veka_app_add_shell_window: NULL body".into());
         }
         // SAFETY : contrat de l'API.
-        let id = unsafe { string(id, "nom de la fenêtre") }?;
+        let id = unsafe { string(id, "name of the window") }?;
         // SAFETY : contrat de l'API.
         let (app, d, s) = unsafe { (&mut *app, *desc, *shell) };
         let mut desc = unsafe { window_desc(&d) }?
@@ -364,7 +364,7 @@ pub unsafe extern "C" fn veka_app_add_shell_window(
 pub unsafe extern "C" fn veka_show_window(id: *const c_char) -> i32 {
     guard(-1, || {
         // SAFETY : contrat de l'API.
-        let id = unsafe { string(id, "nom de la fenêtre") }?;
+        let id = unsafe { string(id, "name of the window") }?;
         veka_ui::window::show_window(id);
         Ok(0)
     })
@@ -376,7 +376,7 @@ pub unsafe extern "C" fn veka_show_window(id: *const c_char) -> i32 {
 pub unsafe extern "C" fn veka_hide_window(id: *const c_char) -> i32 {
     guard(-1, || {
         // SAFETY : contrat de l'API.
-        let id = unsafe { string(id, "nom de la fenêtre") }?;
+        let id = unsafe { string(id, "name of the window") }?;
         veka_ui::window::hide_window(id);
         Ok(0)
     })
@@ -394,7 +394,7 @@ pub unsafe extern "C" fn veka_set_window_frame(
 ) -> i32 {
     guard(-1, || {
         // SAFETY : contrat de l'API.
-        let id = unsafe { string(id, "nom de la fenêtre") }?;
+        let id = unsafe { string(id, "name of the window") }?;
         veka_ui::window::set_window_frame(id, veka_ui::Rect::new(x, y, width, height));
         Ok(0)
     })
@@ -571,7 +571,7 @@ pub unsafe extern "C" fn veka_window_gpu(id: *const c_char) -> u64 {
 pub unsafe extern "C" fn veka_open_window(id: *const c_char) -> i32 {
     guard(-1, || {
         // SAFETY : contrat de l'API.
-        let id = unsafe { string(id, "nom de la fenêtre") }?;
+        let id = unsafe { string(id, "name of the window") }?;
         veka_ui::window::open_window(id);
         Ok(0)
     })
@@ -588,7 +588,7 @@ pub extern "C" fn veka_dismiss_window() {
 pub unsafe extern "C" fn veka_dismiss_window_id(id: *const c_char) -> i32 {
     guard(-1, || {
         // SAFETY : contrat de l'API.
-        let id = unsafe { string(id, "nom de la fenêtre") }?;
+        let id = unsafe { string(id, "name of the window") }?;
         veka_ui::window::dismiss_window_id(id);
         Ok(0)
     })
@@ -633,7 +633,7 @@ pub enum VekaActivationPolicy {
 pub unsafe extern "C" fn veka_app_activation_policy(app: *mut VekaApp, policy: VekaActivationPolicy) -> i32 {
     guard(-1, || {
         if app.is_null() {
-            return Err("veka_app_activation_policy : application NULL".into());
+            return Err("veka_app_activation_policy: NULL application".into());
         }
         // SAFETY: the API's contract.
         let app = unsafe { &mut *app };

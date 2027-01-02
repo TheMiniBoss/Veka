@@ -598,7 +598,10 @@ impl LayoutCx<'_> {
         f: impl FnOnce(&mut S, &mut TextSystem, &Environment) -> R,
     ) -> R {
         let node = &mut self.tree.nodes[self.node];
-        let state = node.state.downcast_mut::<S>().expect("type d'état du primitive");
+        let state = node
+            .state
+            .downcast_mut::<S>()
+            .expect("state type of the primitive");
         f(state, self.text, &node.env)
     }
 }
@@ -653,7 +656,7 @@ impl PaintCx<'_> {
         self.tree.nodes[self.node]
             .state
             .downcast_ref::<S>()
-            .expect("type d'état du primitive")
+            .expect("state type of the primitive")
     }
 
     pub fn children(&self) -> smallvec::SmallVec<[NodeId; 4]> {
@@ -776,13 +779,17 @@ pub struct EventCx<'a> {
 
 impl EventCx<'_> {
     pub fn state<S: 'static>(&mut self) -> &mut S {
-        self.state.downcast_mut::<S>().expect("type d'état du primitive")
+        self.state
+            .downcast_mut::<S>()
+            .expect("state type of the primitive")
     }
 
     /// L'état du nœud et le système de texte, ensemble (un champ de texte qui se met à jour).
     pub fn state_and_text<S: 'static>(&mut self) -> (&mut S, &mut TextSystem) {
         (
-            self.state.downcast_mut::<S>().expect("type d'état du primitive"),
+            self.state
+                .downcast_mut::<S>()
+                .expect("state type of the primitive"),
             self.text,
         )
     }

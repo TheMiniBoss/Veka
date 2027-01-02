@@ -105,9 +105,9 @@ fn messages(src: &str) -> Vec<String> {
 #[test]
 fn types_des_litteraux() {
     let m = messages("view A { Text(\"a\").padding(\"x\") }");
-    assert!(m.iter().any(|x| x.contains("nombre attendu")), "{m:?}");
+    assert!(m.iter().any(|x| x.contains("number is expected")), "{m:?}");
     let m = messages("view A { Slider(value: 3) }");
-    assert!(m.iter().any(|x| x.contains("`$nom`")), "{m:?}");
+    assert!(m.iter().any(|x| x.contains("`$name`")), "{m:?}");
     let m = messages("view A { Text(\"a\").foregroundColor(3) }");
     assert!(!m.is_empty(), "{m:?}");
     // Position exacte : ligne 2.
@@ -120,7 +120,7 @@ fn enum_inconnue_avec_suggestion() {
     let m = messages("view A { Text(\"a\").font(.titel) }");
     assert!(
         m.iter()
-            .any(|x| x.contains("`.titel` inconnu") && x.contains("`title`")),
+            .any(|x| x.contains("unknown `.titel`") && x.contains("`title`")),
         "{m:?}"
     );
 }
@@ -128,16 +128,16 @@ fn enum_inconnue_avec_suggestion() {
 #[test]
 fn arguments_en_trop() {
     let m = messages("view A { Text(\"a\").padding(1, 2, 3, 4, 5) }");
-    assert!(m.iter().any(|x| x.contains("trop d'arguments")), "{m:?}");
+    assert!(m.iter().any(|x| x.contains("too many arguments")), "{m:?}");
 }
 
 #[test]
 fn variable_inconnue() {
     let m = messages("view A {\n    @State var nombre = 0\n    Text(\"\\(nombrre)\")\n    Text(machin)\n}\n");
-    assert!(m.iter().any(|x| x.contains("`machin` inconnu")), "{m:?}");
+    assert!(m.iter().any(|x| x.contains("unknown `machin`")), "{m:?}");
     assert!(
         m.iter()
-            .any(|x| x.contains("`nombrre` inconnu") && x.contains("`nombre`")),
+            .any(|x| x.contains("unknown `nombrre`") && x.contains("`nombre`")),
         "{m:?}"
     );
 }

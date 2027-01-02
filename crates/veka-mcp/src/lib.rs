@@ -39,7 +39,7 @@ pub fn handle_line(line: &str) -> Option<String> {
 pub fn handle_line_with(config: &Config, line: &str) -> Option<String> {
     let reply = match serde_json::from_str::<Value>(line) {
         Ok(v) => handle_with(config, &v)?,
-        Err(e) => error(Value::Null, -32700, &format!("JSON invalide : {e}")),
+        Err(e) => error(Value::Null, -32700, &format!("invalid JSON: {e}")),
     };
     Some(reply.to_string())
 }
@@ -86,10 +86,10 @@ pub fn handle_with(config: &Config, request: &Value) -> Option<Value> {
             let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
             match tools::call(config, name, &args) {
                 Some(content) => result(id, content),
-                None => error(id, -32602, &format!("outil inconnu : {name}")),
+                None => error(id, -32602, &format!("unknown tool: {name}")),
             }
         }
-        other => error(id, -32601, &format!("méthode inconnue : {other}")),
+        other => error(id, -32601, &format!("unknown method: {other}")),
     })
 }
 
@@ -109,16 +109,16 @@ pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Option<Confi
         match a.as_str() {
             "--root" => match args.next() {
                 Some(r) => config.root = r.into(),
-                None => return Err("veka mcp : `--root` attend un dossier".into()),
+                None => return Err("veka mcp: `--root` takes a folder".into()),
             },
             "--help" | "-h" => return Ok(None),
-            other => return Err(format!("veka mcp : option inconnue `{other}`\n{USAGE}")),
+            other => return Err(format!("veka mcp: unknown option `{other}`\n{USAGE}")),
         }
     }
     Ok(Some(config))
 }
 
-pub const USAGE: &str = "veka mcp [--root DOSSIER]\n  --root : seul dossier où Claude peut modifier des .vk (défaut : le dossier courant)";
+pub const USAGE: &str = "veka mcp [--root FOLDER]\n  --root: the only folder where Claude may change .vk files (default: the current folder)";
 
 /// Le serveur : lit l'entrée standard (un message JSON-RPC par ligne) et répond sur la sortie standard,
 /// jusqu'à la fin de l'entrée.

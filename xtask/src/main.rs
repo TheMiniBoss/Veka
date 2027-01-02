@@ -96,7 +96,7 @@ fn cargo() -> Command {
 fn root() -> PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
-        .expect("racine du dépôt")
+        .expect("root of the repository")
         .to_path_buf()
 }
 
@@ -135,7 +135,7 @@ fn check_core() -> ExitCode {
         for line in tree.lines() {
             let name = line.split_whitespace().next().unwrap_or("");
             if FORBIDDEN.contains(&name) {
-                eprintln!("✗ {krate} dépend de `{name}` : le cœur ne doit pas voir l'OS");
+                eprintln!("✗ {krate} depends on `{name}`: the core must not see the system");
                 ok = false;
             }
         }
@@ -146,11 +146,11 @@ fn check_core() -> ExitCode {
         wasm.args(["-p", krate]);
     }
     if !wasm.status().expect("cargo check").success() {
-        eprintln!("✗ le cœur ne compile pas pour WebAssembly");
+        eprintln!("✗ the core does not compile to WebAssembly");
         ok = false;
     }
     if ok {
-        println!("✓ cœur sans dépendance système, compile pour WebAssembly");
+        println!("✓ core without system dependencies, compiles to WebAssembly");
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
@@ -160,7 +160,7 @@ fn check_core() -> ExitCode {
 fn header(check: bool) -> ExitCode {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
-        .expect("racine du dépôt");
+        .expect("root of the repository");
     let mut ok = true;
     let mut veka_h = None;
     for (krate, file) in [("veka-ffi", "veka.h"), ("veka-plugin", "veka_plugin.h")] {
@@ -183,7 +183,7 @@ fn header_of(krate: &std::path::Path, file: &str, check: bool) -> Option<Vec<u8>
     let config = match cbindgen::Config::from_file(krate.join("cbindgen.toml")) {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("cbindgen.toml : {e}");
+            eprintln!("cbindgen.toml: {e}");
             return None;
         }
     };
@@ -196,7 +196,7 @@ fn header_of(krate: &std::path::Path, file: &str, check: bool) -> Option<Vec<u8>
     let bindings = match builder.with_config(config).generate() {
         Ok(b) => b,
         Err(e) => {
-            eprintln!("cbindgen : {e}");
+            eprintln!("cbindgen: {e}");
             return None;
         }
     };
@@ -205,17 +205,14 @@ fn header_of(krate: &std::path::Path, file: &str, check: bool) -> Option<Vec<u8>
     if check {
         let current = std::fs::read(&path).unwrap_or_default();
         if current != generated {
-            eprintln!(
-                "✗ {} n'est pas à jour : lancez `cargo xtask header`",
-                path.display()
-            );
+            eprintln!("✗ {} is out of date: run `cargo xtask header`", path.display());
             return None;
         }
-        println!("✓ {file} est à jour");
+        println!("✓ {file} is up to date");
     } else {
-        std::fs::create_dir_all(path.parent().unwrap()).expect("dossier include");
-        std::fs::write(&path, &generated).expect("écriture de l'en-tête");
-        println!("✓ {} régénéré", path.display());
+        std::fs::create_dir_all(path.parent().unwrap()).expect("include folder");
+        std::fs::write(&path, &generated).expect("writing the header");
+        println!("✓ {} written again", path.display());
     }
     Some(generated)
 }

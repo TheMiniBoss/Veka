@@ -163,7 +163,7 @@ pub(crate) fn gesture_value(name: &str, args: &Args) -> Result<Val, String> {
             Some(v) => v
                 .as_f64()
                 .map(Some)
-                .ok_or_else(|| format!("`{name}({label}:)` : un nombre attendu")),
+                .ok_or_else(|| format!("`{name}({label}:)`: a number is expected")),
         }
     };
     let g = match name {
@@ -185,8 +185,9 @@ pub(crate) fn gesture_value(name: &str, args: &Args) -> Result<Val, String> {
                     Val::Array(a) => a.iter().map(button_of).collect::<Option<Vec<_>>>(),
                     v => button_of(v).map(|b| vec![b]),
                 };
-                let list = list
-                    .ok_or_else(|| format!("`{name}(button:)` : `.left`, `.right` ou `.middle` attendu"))?;
+                let list = list.ok_or_else(|| {
+                    format!("`{name}(button:)`: `.left`, `.right` or `.middle` is expected")
+                })?;
                 g = g.buttons(list);
             }
             Gesture::SpatialTap(g)
@@ -209,7 +210,7 @@ pub(crate) fn with_callback(g: &Gesture, name: &str, h: Handler) -> Result<Val, 
                 Gesture::SpatialTap(_) => "onEnded",
                 _ => "onChanged, onEnded",
             };
-            return Err(format!("`{g:?}` n'a pas de `.{name}` ; possibles : {possible}"));
+            return Err(format!("`{g:?}` has no `.{name}`; possible: {possible}"));
         }
     };
     Ok(Val::Gesture(Rc::new(g)))

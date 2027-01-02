@@ -23,14 +23,14 @@ pub type VekaRowFn =
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_for_each(count: usize, row: VekaRowFn, user: *mut c_void) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        let row = row.ok_or("veka_for_each : fonction NULL")?;
+        let row = row.ok_or("veka_for_each: NULL function")?;
         let user = user as usize;
         let rows = ForEach::from_fn(count, move |i| {
             // SAFETY : fonction et `user` fournis par le C, valides tant que la vue existe.
             let e = unsafe { row(context(), i, user as *mut c_void) };
             // SAFETY : élément rendu par le C (contrat de l'API).
             unsafe { take(e) }.unwrap_or_else(|_| {
-                crate::set_error("veka_for_each : la ligne est NULL");
+                crate::set_error("veka_for_each: the row is NULL");
                 veka_ui::views::Text("")
             })
         });
@@ -227,7 +227,7 @@ pub unsafe extern "C" fn veka_on_delete(
     guard(std::ptr::null_mut(), || {
         // SAFETY : contrat de l'API.
         let e = unsafe { take(element) }?;
-        let callback = callback.ok_or("veka_on_delete : fonction NULL")?;
+        let callback = callback.ok_or("veka_on_delete: NULL function")?;
         let user = user as usize;
         Ok(boxed(e.on_delete(move |keys| {
             let ids: Vec<i64> = keys

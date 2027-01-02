@@ -31,9 +31,9 @@ pub fn ShortcutRecorder(shortcut: impl Into<Bind<Shortcut>>) -> Element {
         let current = (shortcut.get)();
         let recording = focused.get();
         let label = match (recording, current) {
-            (true, _) => Text("Tapez le raccourci…").foreground(Token::Accent),
+            (true, _) => Text("Type the shortcut…").foreground(Token::Accent),
             (false, Some((k, m))) => Text(shortcut_label(k, m, cfg!(target_os = "macos"))),
-            (false, None) => Text("Aucun raccourci").foreground(Token::Placeholder),
+            (false, None) => Text("No shortcut").foreground(Token::Placeholder),
         };
         let set = shortcut.set.clone();
         label

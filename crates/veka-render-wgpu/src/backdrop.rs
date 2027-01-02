@@ -269,11 +269,11 @@ impl BackdropPipelines {
             count: None,
         };
         let tex_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("veka pyramide : source"),
+            label: Some("veka pyramid: source"),
             entries: &[texture_entry(0), sampler_entry(1)],
         });
         let pass_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("veka pyramide : passe"),
+            label: Some("veka pyramid: pass"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
                 visibility: wgpu::ShaderStages::FRAGMENT,
@@ -288,7 +288,7 @@ impl BackdropPipelines {
         let mut entries: Vec<_> = (0..LEVELS as u32).map(texture_entry).collect();
         entries.push(sampler_entry(LEVELS as u32));
         let levels_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("veka pyramide : niveaux"),
+            label: Some("veka pyramid: levels"),
             entries: &entries,
         });
         let pass_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -302,7 +302,7 @@ impl BackdropPipelines {
             immediate_size: 0,
         });
         let shapes_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("veka verre : formes"),
+            label: Some("veka glass: shapes"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
                 visibility: wgpu::ShaderStages::FRAGMENT,
@@ -470,7 +470,7 @@ impl Backdrop {
             .collect();
         let source = |view: &wgpu::TextureView| {
             device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("veka pyramide : source"),
+                label: Some("veka pyramid: source"),
                 layout: &self.tex_layout,
                 entries: &[
                     wgpu::BindGroupEntry {
@@ -499,7 +499,7 @@ impl Backdrop {
             resource: wgpu::BindingResource::Sampler(&self.sampler),
         });
         let effect_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("veka pyramide : niveaux"),
+            label: Some("veka pyramid: levels"),
             layout: &self.levels_layout,
             entries: &entries,
         });
@@ -562,13 +562,13 @@ impl Backdrop {
             .is_none_or(|(b, _)| b.size() < bytes.len() as u64)
         {
             let buf = device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("veka pyramide : passes"),
+                label: Some("veka pyramid: passs"),
                 size: (bytes.len() as u64).next_power_of_two().max(PASS_STRIDE * 16),
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             });
             let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("veka pyramide : passes"),
+                label: Some("veka pyramid: passs"),
                 layout: &self.pass_layout,
                 entries: &[wgpu::BindGroupEntry {
                     binding: 0,
@@ -784,13 +784,13 @@ impl Backdrop {
             .is_none_or(|(b, _)| b.size() < bytes.len() as u64)
         {
             let buf = device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("veka verre : formes"),
+                label: Some("veka glass: shapes"),
                 size: (bytes.len() as u64).next_power_of_two().max(1024),
                 usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             });
             let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("veka verre : formes"),
+                label: Some("veka glass: shapes"),
                 layout: &self.shapes_layout,
                 entries: &[wgpu::BindGroupEntry {
                     binding: 0,

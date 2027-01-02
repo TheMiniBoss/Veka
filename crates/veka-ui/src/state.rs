@@ -145,10 +145,7 @@ pub(crate) fn begin_frame(owner: Owner, hooks: Vec<StateKey>) {
             index: 0,
             by_type: None,
         });
-        assert!(
-            prev.is_none(),
-            "Veka : une vue est évaluée pendant l'évaluation d'une autre"
-        );
+        assert!(prev.is_none(), "Veka: a view is evaluated while another one is");
     });
 }
 
@@ -169,13 +166,13 @@ pub fn match_states_by_type() {
 pub(crate) fn end_frame() -> Vec<StateKey> {
     let frame = FRAME
         .with(|f| f.borrow_mut().take())
-        .expect("évaluation en cours");
+        .expect("an evaluation under way");
     if frame.by_type.is_none() && frame.index < frame.hooks.len() {
         // Moins de `State::new` que la dernière fois : un état a été créé dans une condition.
         debug_assert!(
             false,
-            "Veka : cette vue a appelé State::new {} fois au lieu de {} ; \
-             appelez toujours les State::new dans le même ordre (pas dans un `if`)",
+            "Veka: this view called State::new {} times instead of {}; \
+             always call the State::new in the same order (not in an `if`)",
             frame.index,
             frame.hooks.len()
         );
@@ -275,8 +272,8 @@ impl<T: 'static> State<T> {
         let (existing, owner, i) = FRAME.with(|f| {
             let mut f = f.borrow_mut();
             let frame = f.as_mut().expect(
-                "Veka : State::new doit être appelé pendant l'évaluation d'une vue \
-                 (dans une fonction passée à `component` ou à la fenêtre)",
+                "Veka: State::new must be called while a view is evaluated \
+                 (in a function given to `component` or to the window)",
             );
             let i = frame.index;
             frame.index += 1;
@@ -303,8 +300,8 @@ impl<T: 'static> State<T> {
             });
             assert!(
                 ok,
-                "Veka : l'état n° {} de cette vue a changé de type ; \
-                 appelez toujours les State::new dans le même ordre (pas dans un `if`)",
+                "Veka: the state number {} of this view changed its type; \
+                 always call the State::new in the same order (not in an `if`)",
                 i + 1
             );
             key
@@ -335,8 +332,8 @@ impl<T: 'static> State<T> {
             let s = s.borrow();
             let slot = s
                 .get(self.key)
-                .expect("Veka : cet état appartient à une vue qui n'existe plus");
-            f(slot.value.downcast_ref::<T>().expect("type d'état"))
+                .expect("Veka: this state belongs to a view that no longer exists");
+            f(slot.value.downcast_ref::<T>().expect("state type"))
         })
     }
 
@@ -346,8 +343,8 @@ impl<T: 'static> State<T> {
             let mut s = s.borrow_mut();
             let slot = s
                 .get_mut(self.key)
-                .expect("Veka : cet état appartient à une vue qui n'existe plus");
-            let r = f(slot.value.downcast_mut::<T>().expect("type d'état"));
+                .expect("Veka: this state belongs to a view that no longer exists");
+            let r = f(slot.value.downcast_mut::<T>().expect("state type"));
             (r, slot.owner, slot.on_write.clone())
         });
         mark_dirty(owner);
@@ -391,8 +388,8 @@ impl<T: 'static> State<T> {
             let mut s = s.borrow_mut();
             let slot = s
                 .get_mut(self.key)
-                .expect("Veka : cet état appartient à une vue qui n'existe plus");
-            f(slot.value.downcast_mut::<T>().expect("type d'état"))
+                .expect("Veka: this state belongs to a view that no longer exists");
+            f(slot.value.downcast_mut::<T>().expect("state type"))
         })
     }
 
@@ -456,7 +453,7 @@ impl<T: fmt::Debug + 'static> fmt::Debug for State<T> {
         if self.is_alive() {
             self.with(|v| f.debug_tuple("State").field(v).finish())
         } else {
-            f.write_str("State(<supprimé>)")
+            f.write_str("State(<removed>)")
         }
     }
 }

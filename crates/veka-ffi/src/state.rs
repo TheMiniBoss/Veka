@@ -26,7 +26,7 @@ fn handle<T>(state: State<T>) -> *mut VekaState {
 
 pub(crate) fn state<T>(s: *mut VekaState) -> Result<State<T>, String> {
     if s.is_null() {
-        return Err("état NULL".into());
+        return Err("NULL state".into());
     }
     Ok(State::from_bits(s as usize as u64))
 }

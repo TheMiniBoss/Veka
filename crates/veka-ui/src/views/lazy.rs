@@ -56,7 +56,7 @@ impl ForEach {
         // Un morceau vide n'a pas de place : sans lui, chaque ligne trouve le sien.
         let parts: Vec<ForEach> = parts.into_iter().filter(|p| p.count > 0).collect();
         if parts.len() == 1 {
-            return parts.into_iter().next().expect("un morceau");
+            return parts.into_iter().next().expect("one piece");
         }
         let mut starts = Vec::with_capacity(parts.len());
         let mut count = 0;

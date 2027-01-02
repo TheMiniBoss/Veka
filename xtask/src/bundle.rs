@@ -215,15 +215,15 @@ fn plist(name: &str, id: &str, executable: &str, rank: &str, version: &str, buil
 pub fn copy(from: &Path, to: &Path) -> Result<(), String> {
     std::fs::copy(from, to)
         .map(|_| ())
-        .map_err(|e| format!("copie de {} : {e}", from.display()))
+        .map_err(|e| format!("copy of {}: {e}", from.display()))
 }
 
 pub fn run(cmd: &mut Command) -> Result<(), String> {
-    let status = cmd.status().map_err(|e| format!("{cmd:?} : {e}"))?;
+    let status = cmd.status().map_err(|e| format!("{cmd:?}: {e}"))?;
     if status.success() {
         Ok(())
     } else {
-        Err(format!("{cmd:?} a échoué ({status})"))
+        Err(format!("{cmd:?} failed ({status})"))
     }
 }
 

@@ -72,7 +72,7 @@ impl fmt::Display for RenderError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Invalid(p) => {
-                write!(f, "le fichier a {} erreur(s) :", p.len())?;
+                write!(f, "the file has {} error(s):", p.len())?;
                 for x in p {
                     write!(f, " [{}:{} {}]", x.line, x.col, x.message)?;
                 }
@@ -81,13 +81,13 @@ impl fmt::Display for RenderError {
             Self::UnknownView { name, available } => {
                 write!(
                     f,
-                    "la vue `{name}` n'existe pas (vues : {})",
+                    "the view `{name}` does not exist (views: {})",
                     available.join(", ")
                 )
             }
             Self::BadSize(m) => write!(f, "{m}"),
-            Self::NoGpu(m) => write!(f, "pas de GPU pour le rendu : {m}"),
-            Self::Png(m) => write!(f, "encodage PNG : {m}"),
+            Self::NoGpu(m) => write!(f, "no GPU for drawing: {m}"),
+            Self::Png(m) => write!(f, "PNG encoding: {m}"),
         }
     }
 }
@@ -114,7 +114,7 @@ pub fn render_rgba(
         || h > 8192
     {
         return Err(RenderError::BadSize(
-            "taille attendue entre 1 et 8192 pixels, échelle positive".into(),
+            "a size between 1 and 8192 pixels and a positive scale are expected".into(),
         ));
     }
     let program = Program::with_loader(source, veka_charts::schema::schema(), loader);

@@ -118,7 +118,7 @@ impl Manifest {
         let ExprKind::Record(fields) = &expr.kind else {
             return Err(vec![Diagnostic::error(
                 expr.span,
-                "le manifeste est un enregistrement : `{ nom: \"…\", … }`",
+                "the manifest is a record: `{ nom: \"…\", … }`",
             )]);
         };
         let mut errs = Vec::new();
@@ -126,11 +126,14 @@ impl Manifest {
         let text = |name: &str, errs: &mut Vec<Diagnostic>| -> Option<String> {
             match get(name) {
                 None => {
-                    errs.push(Diagnostic::error(expr.span, format!("champ `{name}` manquant")));
+                    errs.push(Diagnostic::error(
+                        expr.span,
+                        format!("the field `{name}` is missing"),
+                    ));
                     None
                 }
                 Some(e) => string(e).or_else(|| {
-                    errs.push(Diagnostic::error(e.span, format!("`{name}` doit être un texte")));
+                    errs.push(Diagnostic::error(e.span, format!("`{name}` must be a text")));
                     None
                 }),
             }
@@ -163,24 +166,21 @@ impl Manifest {
                         Some(_) => {}
                         None => errs.push(Diagnostic::error(
                             it.span,
-                            "plateforme inconnue (windows, macos ou web)",
+                            "unknown platform (windows, macos or web)",
                         )),
                     }
                 }
                 Some(out)
             }
             Some(e) => {
-                errs.push(Diagnostic::error(
-                    e.span,
-                    "`plateformes` est un tableau de textes",
-                ));
+                errs.push(Diagnostic::error(e.span, "`plateformes` is an array of texts"));
                 None
             }
         };
         let optional = |name: &str, errs: &mut Vec<Diagnostic>| match get(name) {
             None => None,
             Some(e) => string(e).or_else(|| {
-                errs.push(Diagnostic::error(e.span, format!("`{name}` doit être un texte")));
+                errs.push(Diagnostic::error(e.span, format!("`{name}` must be a text")));
                 None
             }),
         };
@@ -205,7 +205,7 @@ impl Manifest {
                 "couleurs",
             ];
             if !KNOWN.contains(&k.as_str()) {
-                errs.push(Diagnostic::warning(v.span, format!("champ `{k}` inconnu")));
+                errs.push(Diagnostic::warning(v.span, format!("unknown field `{k}`")));
             }
         }
         if errs.iter().any(Diagnostic::is_error) {
@@ -293,14 +293,14 @@ fn documents(e: &Expr, errs: &mut Vec<Diagnostic>) -> Vec<DocumentSpec> {
     let ExprKind::Array(items) = &e.kind else {
         errs.push(Diagnostic::error(
             e.span,
-            "`documents` est un tableau : `[{ nom: \"Note\", extensions: [\"note\"] }]`",
+            "`documents` is an array: `[{ nom: \"Note\", extensions: [\"note\"] }]`",
         ));
         return Vec::new();
     };
     let mut out = Vec::new();
     for it in items {
         let ExprKind::Record(f) = &it.kind else {
-            errs.push(Diagnostic::error(it.span, "un document : `{ nom, extensions }`"));
+            errs.push(Diagnostic::error(it.span, "a document: `{ nom, extensions }`"));
             continue;
         };
         let get = |n: &str| f.iter().find(|(k, _)| k == n).map(|(_, v)| v);
@@ -319,7 +319,7 @@ fn documents(e: &Expr, errs: &mut Vec<Diagnostic>) -> Vec<DocumentSpec> {
             }),
             _ => errs.push(Diagnostic::error(
                 it.span,
-                "un document a un `nom` (texte) et des `extensions` (tableau de textes)",
+                "a document has a `nom` (text) and `extensions` (array of texts)",
             )),
         }
     }
@@ -337,7 +337,7 @@ fn window(e: &Expr, nom: &str, errs: &mut Vec<Diagnostic>) -> Option<WindowSpec>
     let ExprKind::Record(f) = &e.kind else {
         errs.push(Diagnostic::error(
             e.span,
-            "`fenetre` est un enregistrement : `{ titre, largeur, hauteur }`",
+            "`fenetre` is a record: `{ titre, largeur, hauteur }`",
         ));
         return None;
     };
@@ -347,7 +347,7 @@ fn window(e: &Expr, nom: &str, errs: &mut Vec<Diagnostic>) -> Option<WindowSpec>
         Some(v) => int(v).unwrap_or_else(|| {
             errs.push(Diagnostic::error(
                 v.span,
-                format!("`{n}` doit être un entier positif"),
+                format!("`{n}` must be a positive integer"),
             ));
             default
         }),
@@ -357,7 +357,7 @@ fn window(e: &Expr, nom: &str, errs: &mut Vec<Diagnostic>) -> Option<WindowSpec>
     let titre = match get("titre") {
         None => nom.to_string(),
         Some(v) => string(v).unwrap_or_else(|| {
-            errs.push(Diagnostic::error(v.span, "`titre` doit être un texte"));
+            errs.push(Diagnostic::error(v.span, "`titre` must be a text"));
             String::new()
         }),
     };

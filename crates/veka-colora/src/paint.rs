@@ -276,7 +276,7 @@ impl Gradient {
         let Some(first) = self.stops.first() else {
             return Color::Clear;
         };
-        let last = self.stops.last().expect("au moins un stop");
+        let last = self.stops.last().expect("at least one stop");
         if self.stops.len() == 1 || t <= first.location {
             return color(first);
         }
@@ -297,7 +297,7 @@ impl Gradient {
                 return from_space(lerp_in_space(va, vb, u, self.space), self.space);
             }
         }
-        color(self.stops.last().expect("au moins un stop"))
+        color(self.stops.last().expect("at least one stop"))
     }
 
     /// Couleur moyenne (pour un texte ou un contour qui ne sait pas encore dessiner un dégradé).

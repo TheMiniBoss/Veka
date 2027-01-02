@@ -583,7 +583,7 @@ pub struct SliderPrim {
 
 impl std::fmt::Debug for SliderPrim {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Slider({} dans {}..={})", (self.value.get)(), self.lo, self.hi)
+        write!(f, "Slider({} in {}..={})", (self.value.get)(), self.lo, self.hi)
     }
 }
 

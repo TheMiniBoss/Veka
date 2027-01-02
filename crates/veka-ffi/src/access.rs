@@ -163,7 +163,7 @@ pub unsafe extern "C" fn veka_accessibility_action(
     unsafe {
         change(element, |e| {
             let name = string(name, "veka_accessibility_action")?;
-            let cb = callback.ok_or("veka_accessibility_action : fonction NULL")?;
+            let cb = callback.ok_or("veka_accessibility_action: NULL function")?;
             let user = user as usize;
             // SAFETY: function and `user` valid as long as the interface (contract of the API).
             Ok(e.accessibility_action(name, move || cb(context(), user as *mut c_void)))
@@ -183,7 +183,7 @@ pub unsafe extern "C" fn veka_accessibility_adjustable_action(
     // SAFETY: contract of the API.
     unsafe {
         change(element, |e| {
-            let cb = callback.ok_or("veka_accessibility_adjustable_action : fonction NULL")?;
+            let cb = callback.ok_or("veka_accessibility_adjustable_action: NULL function")?;
             let user = user as usize;
             Ok(e.accessibility_adjustable_action(move |d| {
                 let up = d == AccessibilityAdjustmentDirection::Increment;
@@ -252,7 +252,7 @@ pub unsafe extern "C" fn veka_host_set_native_window(
 ) -> i32 {
     guard(-1, || {
         if native.is_null() {
-            return Err("veka_host_set_native_window : fenêtre NULL".into());
+            return Err("veka_host_set_native_window: NULL window".into());
         }
         // SAFETY: contract of the API (a valid window, alive as long as the host).
         unsafe { host_ref(host)?.set_native_window(native, veka_ui::Point::new(x, y)) };

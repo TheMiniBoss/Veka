@@ -1010,13 +1010,7 @@ fn les_reglages_des_exemples() {
         ),
     ] {
         let s = avec(src, vue, params, taille);
-        assert!(
-            !s.texts()
-                .iter()
-                .any(|t| t.contains(" : ") && t.contains("attendu")),
-            "{:?}",
-            s.texts()
-        );
+        assert!(!s.texts().iter().any(|t| is_error_text(t)), "{:?}", s.texts());
         assert!(!s.texts().is_empty());
     }
     let s = avec(
@@ -1159,7 +1153,7 @@ fn the_abstract_waves_example_loads_and_draws_its_materials() {
     };
     s.frame();
     // No error banner: every setting is accepted.
-    assert!(!s.texts().iter().any(|t| t.contains(" : ")), "{:?}", s.texts());
+    assert!(!s.texts().iter().any(|t| is_error_text(t)), "{:?}", s.texts());
     // The bell, the active sidebar item, and one surface for the panel fused with its orb.
     assert_eq!(materials(&mut s), 3);
     // The field moves: the host keeps drawing frames.
@@ -1181,7 +1175,7 @@ view Waves {
 }
 "#;
     let mut s = surface(program(src).view("Waves"));
-    assert!(!s.texts().iter().any(|t| t.contains(" : ")), "{:?}", s.texts());
+    assert!(!s.texts().iter().any(|t| is_error_text(t)), "{:?}", s.texts());
     let waves: Vec<_> = s
         .frame()
         .commands
@@ -1588,7 +1582,7 @@ fn the_custom_views_example_fuses_unites_and_morphs() {
     at(&mut s, 1.0);
     at(&mut s, 1.0);
     // No error banner: every setting and modifier is accepted.
-    assert!(!s.texts().iter().any(|t| t.contains(" : ")), "{:?}", s.texts());
+    assert!(!s.texts().iter().any(|t| is_error_text(t)), "{:?}", s.texts());
     // The container's two shapes, the two unions (two views each), the pencil.
     let rest = groups(&s);
     assert_eq!(
@@ -1619,4 +1613,11 @@ fn the_custom_views_example_fuses_unites_and_morphs() {
     }
     let end = groups(&s);
     assert!(end[2].len() == 2 && (end[2][1] - 80.0).abs() < 0.5, "{end:?}");
+}
+
+/// An error of a view, written in its place: `12:3: …`.
+fn is_error_text(t: &str) -> bool {
+    let mut parts = t.splitn(3, ':');
+    let number = |p: Option<&str>| p.is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
+    number(parts.next()) && number(parts.next()) && parts.next().is_some_and(|m| m.starts_with(' '))
 }

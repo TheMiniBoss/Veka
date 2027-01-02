@@ -86,7 +86,7 @@ fn compile(
         let Some(load) = loader else {
             errors.push(Diagnostic::error(
                 at,
-                format!("`import \"{path}\"` : cet hôte ne lit pas de fichiers"),
+                format!("`import \"{path}\"`: this host does not read files"),
             ));
             continue;
         };
@@ -94,7 +94,7 @@ fn compile(
             Ok(text) => {
                 let (mut m, e) = parse(&text);
                 errors.extend(e.into_iter().map(|d| Diagnostic {
-                    message: format!("{path} : {}", d.message),
+                    message: format!("{path}: {}", d.message),
                     ..d
                 }));
                 todo.extend(
@@ -108,7 +108,7 @@ fn compile(
                     crate::uses::resolve(&mut m, n, schema)
                         .into_iter()
                         .map(|d| Diagnostic {
-                            message: format!("{path} : {}", d.message),
+                            message: format!("{path}: {}", d.message),
                             ..d
                         }),
                 );
@@ -131,7 +131,7 @@ fn compile(
                     }
                 }
             }
-            Err(e) => errors.push(Diagnostic::error(at, format!("`import \"{path}\"` : {e}"))),
+            Err(e) => errors.push(Diagnostic::error(at, format!("`import \"{path}\"`: {e}"))),
         }
     }
     // `use lyoka`: the short names of the file's own items, now that every name of the file is known (a
@@ -471,7 +471,7 @@ impl Program {
         let Some(decl) = shared.module.view(name) else {
             let names = shared.module.views().map(|v| v.name.as_str());
             let msg = format!(
-                "vue `{name}` absente du fichier{}",
+                "no view `{name}` in the file{}",
                 crate::eval::suggest(name, names)
             );
             return error_element(&msg);
@@ -501,7 +501,9 @@ impl Program {
                             Err(e) => return error_element(&e.to_string()),
                         }
                     }
-                    None => return error_element(&format!("`{name}` : le paramètre `{}` manque", p.name)),
+                    None => {
+                        return error_element(&format!("`{name}`: the parameter `{}` is missing", p.name));
+                    }
                 },
             };
             params.insert(p.name.clone(), v);
@@ -516,7 +518,7 @@ impl Program {
                     }
                     _ => {
                         return error_element(&format!(
-                            "`{name}` : `\\.{k}` inconnu dans `@Environment` (`\\.undoManager`)"
+                            "`{name}`: unknown `\\.{k}` in `@Environment` (`\\.undoManager`)"
                         ));
                     }
                 }
@@ -528,7 +530,7 @@ impl Program {
                 }
                 None => {
                     return error_element(&format!(
-                        "`{name}` : aucun `{}` n'est donné au-dessus de cette vue (`.environment({})`)",
+                        "`{name}`: no `{}` is given above this view (`.environment({})`)",
                         e.ty, e.name
                     ));
                 }
@@ -676,20 +678,20 @@ fn timelines(mut cx: Cx, decl: &ViewDecl) -> Element {
             } => match &callee.kind {
                 ExprKind::Ident(n) => match cx.shared.module.timeline(n) {
                     Some(td) => build_timeline(&cx, td, args),
-                    None => Err(Diagnostic::error(callee.span, format!("timeline `{n}` inconnue"))),
+                    None => Err(Diagnostic::error(callee.span, format!("unknown timeline `{n}`"))),
                 },
                 _ => Err(Diagnostic::error(
                     t.init.span,
-                    "`@Timeline var p = Nom(…)` attendu",
+                    "`@Timeline var p = Name(…)` is expected",
                 )),
             },
             ExprKind::Ident(n) => match cx.shared.module.timeline(n) {
                 Some(td) => build_timeline(&cx, td, &[]),
-                None => Err(Diagnostic::error(t.init.span, format!("timeline `{n}` inconnue"))),
+                None => Err(Diagnostic::error(t.init.span, format!("unknown timeline `{n}`"))),
             },
             _ => Err(Diagnostic::error(
                 t.init.span,
-                "`@Timeline var p = Nom(…)` attendu",
+                "`@Timeline var p = Name(…)` is expected",
             )),
         };
         let (timeline, autoplay) = match made {
@@ -826,18 +828,18 @@ pub(crate) fn preview(
         )
     }) {
         return Err(format!(
-            "`VkPreview` n'a pas de paramètre `{l}` (source, view, params, folder, document, window, platform, size, fit)"
+            "`VkPreview` has no parameter `{l}` (source, view, params, folder, document, window, platform, size, fit)"
         ));
     }
     let Some(Val::Str(source)) = arg("source") else {
-        return Err("`VkPreview(source: texte, view: \"Vue\")` : le texte `.vk` manque".into());
+        return Err("`VkPreview(source: text, view: \"View\")`: the `.vk` text is missing".into());
     };
     let view: Rc<str> = match arg("view") {
         None => "".into(),
         Some(Val::Str(v)) => v.clone(),
         Some(v) => {
             return Err(format!(
-                "`VkPreview` : `view` attend un nom de vue, trouvé {}",
+                "`VkPreview`: `view` takes the name of a view, found {}",
                 v.type_name()
             ));
         }
@@ -848,7 +850,7 @@ pub(crate) fn preview(
         Some(Val::Str(f)) => Some(f.clone()),
         Some(v) => {
             return Err(format!(
-                "`VkPreview` : `folder` attend un chemin, trouvé {}",
+                "`VkPreview`: `folder` takes a path, found {}",
                 v.type_name()
             ));
         }
@@ -858,7 +860,7 @@ pub(crate) fn preview(
         Some(Val::Str(d)) => d.clone(),
         Some(v) => {
             return Err(format!(
-                "`VkPreview` : `document` attend un texte, trouvé {}",
+                "`VkPreview`: `document` takes a text, found {}",
                 v.type_name()
             ));
         }
@@ -868,7 +870,7 @@ pub(crate) fn preview(
         Some(Val::Record(r)) => r.iter().map(|(k, v)| (k.to_string(), v.clone())).collect(),
         Some(v) => {
             return Err(format!(
-                "`VkPreview` : `params` attend un enregistrement, trouvé {}",
+                "`VkPreview`: `params` takes a record, found {}",
                 v.type_name()
             ));
         }
@@ -931,7 +933,7 @@ pub(crate) fn preview(
             }));
         }
     }
-    let p = slot.as_ref().expect("posé juste avant");
+    let p = slot.as_ref().expect("set just before");
     let name = if view.is_empty() {
         let names = p.program.view_names();
         names
@@ -950,7 +952,7 @@ pub(crate) fn preview(
         Some(Val::Str(n)) => Some(Some(n.clone())),
         Some(v) => {
             return Err(format!(
-                "`VkPreview` : `window` attend `true` ou le nom d'une `window`, trouvé {}",
+                "`VkPreview`: `window` takes `true` or the name of a `window`, found {}",
                 v.type_name()
             ));
         }
@@ -961,7 +963,7 @@ pub(crate) fn preview(
             let windows = p.program.window_names();
             let declared = match asked {
                 Some(n) if windows.iter().any(|w| **w == **n) => Some(n.to_string()),
-                Some(n) => return Err(format!("`VkPreview` : pas de `window {n}` dans le fichier")),
+                Some(n) => return Err(format!("`VkPreview`: no `window {n}` in the file")),
                 // The window of the view shown: the first one declared.
                 None => windows.first().cloned(),
             };
@@ -973,7 +975,7 @@ pub(crate) fn preview(
                         unsized_window = !args
                             .iter()
                             .any(|(l, _)| matches!(l.as_deref(), Some("width" | "height")));
-                        crate::window_settings(w, &args).map_err(|e| format!("`window {w}` : {e}"))?
+                        crate::window_settings(w, &args).map_err(|e| format!("`window {w}`: {e}"))?
                     }
                     Some(Err(d)) => return Err(d.to_string()),
                     None => veka_ui::window::PreviewWindow::new(w.as_str()),
@@ -987,9 +989,7 @@ pub(crate) fn preview(
                     Some("windows") => veka_ui::window::TitleBarStyle::Windows,
                     Some("macos" | "macOS" | "mac") => veka_ui::window::TitleBarStyle::Mac,
                     _ => {
-                        return Err(
-                            "`VkPreview` : `platform` attend `.windows`, `.macos` ou `.current`".into(),
-                        );
+                        return Err("`VkPreview`: `platform` takes `.windows`, `.macos` or `.current`".into());
                     }
                 },
             };
@@ -1006,7 +1006,7 @@ pub(crate) fn preview(
                 }
                 Some(v) => {
                     settings.size = crate::window::size_val(v)
-                        .ok_or("`VkPreview` : `size` attend `[largeur, hauteur]` ou `$taille`")?;
+                        .ok_or("`VkPreview`: `size` takes `[width, height]` or `$size`")?;
                     unsized_window = false;
                 }
             }

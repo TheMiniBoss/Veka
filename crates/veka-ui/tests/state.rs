@@ -75,13 +75,13 @@ fn etats_supprimes_avec_la_surface() {
 }
 
 #[test]
-#[should_panic(expected = "pendant l'évaluation d'une vue")]
+#[should_panic(expected = "while a view is evaluated")]
 fn state_hors_vue() {
     let _ = State::new(0);
 }
 
 #[test]
-#[should_panic(expected = "même ordre")]
+#[should_panic(expected = "same order")]
 fn ordre_des_etats_verifie() {
     thread_local!(static FLAG: Cell<bool> = const { Cell::new(false) });
     fn vue() -> impl View {

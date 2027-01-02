@@ -132,7 +132,7 @@ pub unsafe extern "C" fn veka_tab_view(
         // SAFETY : contrat de l'API.
         let contents = unsafe { take_all(contents, count) }?;
         if titles.is_null() && count > 0 {
-            return Err("veka_tab_view : titres NULL".into());
+            return Err("veka_tab_view: NULL titles".into());
         }
         let mut names = Vec::with_capacity(count);
         for i in 0..count {
@@ -260,7 +260,7 @@ pub unsafe extern "C" fn veka_on_cursor_change(
     user: *mut c_void,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        let callback = callback.ok_or("veka_on_cursor_change : fonction NULL")?;
+        let callback = callback.ok_or("veka_on_cursor_change: NULL function")?;
         // SAFETY : contrat de l'API.
         let element = unsafe { take(element) }?;
         // Le pointeur `user` n'est jamais déréférencé ici : il repart tel quel dans le rappel.
@@ -310,12 +310,12 @@ pub unsafe extern "C" fn veka_color_picker(
 pub unsafe extern "C" fn veka_image_rgba(width: u32, height: u32, pixels: *const u8) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
         if pixels.is_null() {
-            return Err("veka_image_rgba : pixels NULL".into());
+            return Err("veka_image_rgba: NULL pixels".into());
         }
         let n = (width as usize)
             .checked_mul(height as usize)
             .and_then(|n| n.checked_mul(4))
-            .ok_or("veka_image_rgba : image trop grande")?;
+            .ok_or("veka_image_rgba: the image is too large")?;
         // SAFETY : `width × height × 4` octets lisibles (contrat de l'API).
         let data = unsafe { std::slice::from_raw_parts(pixels, n) }.to_vec();
         let image = veka_ui::ImageData::from_rgba(width, height, data)?;
@@ -329,7 +329,7 @@ pub unsafe extern "C" fn veka_image_rgba(width: u32, height: u32, pixels: *const
 pub unsafe extern "C" fn veka_image_decode(data: *const u8, len: usize) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
         if data.is_null() {
-            return Err("veka_image_decode : données NULL".into());
+            return Err("veka_image_decode: NULL data".into());
         }
         // SAFETY : `len` octets lisibles (contrat de l'API).
         let bytes = unsafe { std::slice::from_raw_parts(data, len) };
@@ -384,7 +384,7 @@ pub unsafe extern "C" fn veka_on_any_key(
     guard(std::ptr::null_mut(), || {
         // SAFETY: API contract.
         let e = unsafe { take(element) }?;
-        let callback = callback.ok_or("veka_on_any_key: function NULL")?;
+        let callback = callback.ok_or("veka_on_any_key: NULL function")?;
         let user = user as usize;
         Ok(boxed(e.on_any_key_press(move |press| {
             let name = std::ffi::CString::new(press.key.id()).unwrap_or_default();
@@ -419,7 +419,7 @@ pub unsafe extern "C" fn veka_key_label(key: *const c_char, modifiers: u32, mac:
         // SAFETY: API contract.
         let name = unsafe { string(key, "veka_key_label") }?;
         let k = veka_ui::prelude::KeyEquivalent::from_name(name)
-            .ok_or_else(|| format!("unknown key « {name} »"))?;
+            .ok_or_else(|| format!("unknown key \"{name}\""))?;
         let mut m = veka_ui::prelude::Modifiers::from_bits(modifiers as u8);
         if modifiers & crate::keyboard::VEKA_MODIFIER_COMMAND != 0 {
             m |= veka_ui::prelude::Modifiers::COMMAND;
@@ -466,7 +466,7 @@ pub unsafe extern "C" fn veka_on_right_click(
     guard(std::ptr::null_mut(), || {
         // SAFETY: contract of the API.
         let e = unsafe { take(element) }?;
-        let f = f.ok_or("veka_on_right_click : fonction NULL")?;
+        let f = f.ok_or("veka_on_right_click: NULL function")?;
         let user = user as usize;
         // SAFETY: function and `user` given by the C, valid while the view exists.
         Ok(boxed(e.on_right_click(move |p| unsafe {
@@ -505,7 +505,7 @@ pub unsafe extern "C" fn veka_context_menu_accepts(
     guard(std::ptr::null_mut(), || {
         // SAFETY: contract of the API.
         let e = unsafe { take(element) }?;
-        let f = accepts.ok_or("veka_context_menu_accepts : fonction NULL")?;
+        let f = accepts.ok_or("veka_context_menu_accepts: NULL function")?;
         let user = user as usize;
         // SAFETY: function and `user` given by the C, valid while the view exists.
         Ok(boxed(e.context_menu_accepts(move |p| unsafe {

@@ -38,13 +38,13 @@ impl Image {
         let expected = (width as usize)
             .checked_mul(height as usize)
             .and_then(|n| n.checked_mul(4))
-            .ok_or("image trop grande")?;
+            .ok_or("the image is too large")?;
         if width == 0 || height == 0 {
             return Err("image vide".into());
         }
         if pixels.len() != expected {
             return Err(format!(
-                "{} octets pour une image {width}×{height} (attendu : {expected})",
+                "{} bytes for a {width}×{height} image (expected: {expected})",
                 pixels.len()
             ));
         }
@@ -64,7 +64,7 @@ impl Image {
         } else if bytes.starts_with(&[0xFF, 0xD8]) {
             decode_jpeg(bytes)
         } else {
-            Err("format d'image inconnu (PNG et JPEG seulement)".into())
+            Err("unknown image format (only PNG and JPEG)".into())
         }
     }
 
@@ -89,9 +89,9 @@ fn decode_png(bytes: &[u8]) -> Result<Image, String> {
     let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
     // Tout en 8 bits : palettes dépliées, 16 bits réduits, gris étendus.
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
-    let mut reader = decoder.read_info().map_err(|e| format!("PNG : {e}"))?;
-    let mut buf = vec![0; reader.output_buffer_size().ok_or("PNG : image trop grande")?];
-    let info = reader.next_frame(&mut buf).map_err(|e| format!("PNG : {e}"))?;
+    let mut reader = decoder.read_info().map_err(|e| format!("PNG: {e}"))?;
+    let mut buf = vec![0; reader.output_buffer_size().ok_or("PNG: the image is too large")?];
+    let info = reader.next_frame(&mut buf).map_err(|e| format!("PNG: {e}"))?;
     let data = &buf[..info.buffer_size()];
     let rgba: Vec<u8> = match info.color_type {
         png::ColorType::Rgba => data.to_vec(),
@@ -104,7 +104,7 @@ fn decode_png(bytes: &[u8]) -> Result<Image, String> {
             .flat_map(|p| [p[0], p[0], p[0], p[1]])
             .collect(),
         png::ColorType::Grayscale => data.iter().flat_map(|&g| [g, g, g, 255]).collect(),
-        png::ColorType::Indexed => return Err("PNG : palette non dépliée".into()),
+        png::ColorType::Indexed => return Err("PNG: palette not expanded".into()),
     };
     Image::from_rgba(info.width, info.height, rgba)
 }
@@ -115,8 +115,8 @@ fn decode_jpeg(bytes: &[u8]) -> Result<Image, String> {
     use zune_jpeg::zune_core::options::DecoderOptions;
     let options = DecoderOptions::default().jpeg_set_out_colorspace(ColorSpace::RGBA);
     let mut decoder = JpegDecoder::new_with_options(bytes, options);
-    let pixels = decoder.decode().map_err(|e| format!("JPEG : {e:?}"))?;
-    let info = decoder.info().ok_or("JPEG : pas d'en-tête")?;
+    let pixels = decoder.decode().map_err(|e| format!("JPEG: {e:?}"))?;
+    let info = decoder.info().ok_or("JPEG: no header")?;
     Image::from_rgba(u32::from(info.width), u32::from(info.height), pixels)
 }
 
@@ -149,6 +149,6 @@ mod tests {
 
     #[test]
     fn un_format_inconnu_est_refuse() {
-        assert!(Image::decode(b"GIF89a").unwrap_err().contains("inconnu"));
+        assert!(Image::decode(b"GIF89a").unwrap_err().contains("unknown"));
     }
 }

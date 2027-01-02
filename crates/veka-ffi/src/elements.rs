@@ -40,7 +40,7 @@ pub unsafe extern "C" fn veka_element(
     guard(std::ptr::null_mut(), || {
         // SAFETY : contrat de l'API.
         let children = unsafe { take_all(children, children_count) }?;
-        let name = unsafe { string(name, "nom") }?;
+        let name = unsafe { string(name, "name") }?;
         let params = unsafe { params(params_ptr, params_count) }?;
         build_boxed(name, params, children)
     })
@@ -58,7 +58,7 @@ pub unsafe extern "C" fn veka_modifier(
     guard(std::ptr::null_mut(), || {
         // SAFETY : contrat de l'API.
         let child = unsafe { take(element) }?;
-        let name = unsafe { string(name, "nom") }?;
+        let name = unsafe { string(name, "name") }?;
         let params = unsafe { params(params_ptr, params_count) }?;
         build_boxed(name, params, vec![child])
     })

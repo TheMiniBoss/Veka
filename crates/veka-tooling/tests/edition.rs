@@ -26,7 +26,7 @@ fn remplace_un_texte() {
     assert!(
         edit_file(&d, Path::new("a.vk"), "e", "x", false, false)
             .unwrap_err()
-            .contains("fois")
+            .contains("times")
     );
 }
 
@@ -66,11 +66,7 @@ fn reste_dans_le_dossier() {
     let autre = dossier("autre");
     fs::write(autre.join("x.vk"), BON).unwrap();
     assert!(confine(&d, Path::new("../x.vk")).unwrap_err().contains(".."));
-    assert!(
-        confine(&d, &autre.join("x.vk"))
-            .unwrap_err()
-            .contains("en dehors")
-    );
+    assert!(confine(&d, &autre.join("x.vk")).unwrap_err().contains("outside"));
     assert!(confine(&d, Path::new("a.txt")).unwrap_err().contains(".vk"));
     assert!(confine(&d, Path::new("a.vk")).is_ok());
     #[cfg(unix)]
@@ -79,7 +75,7 @@ fn reste_dans_le_dossier() {
         assert!(
             confine(&d, Path::new("lien/x.vk"))
                 .unwrap_err()
-                .contains("en dehors")
+                .contains("outside")
         );
     }
 }
@@ -96,7 +92,7 @@ fn cree_un_fichier_de_projet() {
     assert!(
         create_project_file(&d, &racine, "Ecrans/Accueil.vk", None)
             .unwrap_err()
-            .contains("existe déjà")
+            .contains("already exists")
     );
     assert!(create_project_file(&d, &racine, "../Hors.vk", None).is_err());
     assert!(create_project_file(&d, &racine, "x.txt", None).is_err());

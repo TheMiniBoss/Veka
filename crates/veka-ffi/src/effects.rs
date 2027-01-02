@@ -99,7 +99,7 @@ pub unsafe extern "C" fn veka_backdrop(
         let tint = (!tint.is_null()).then(|| unsafe { take_paint(tint) });
         let child = child?;
         if blur.is_null() {
-            return Err("veka_backdrop : réglages NULL".into());
+            return Err("veka_backdrop: NULL settings".into());
         }
         // SAFETY : contrat de l'API.
         let mut params = backdrop_params(unsafe { &*blur });

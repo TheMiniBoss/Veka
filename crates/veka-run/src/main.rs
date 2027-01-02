@@ -66,7 +66,7 @@ fn run(options: &Options) {
     let source = std::fs::read_to_string(&options.path).unwrap_or_default();
     let Some(view) = veka_run::main_view(&source, options.view.as_deref()) else {
         eprintln!(
-            "Veka : {} n'a aucune vue (`view Nom {{ … }}`)",
+            "Veka: {} has no view (`view Name {{ … }}`)",
             options.path.display()
         );
         std::process::exit(2);
@@ -74,7 +74,7 @@ fn run(options: &Options) {
     let title = options.title.clone().unwrap_or_else(|| view.clone());
     let window = Window::new(title).size(Size::new(options.size.0, options.size.1));
     if let Err(e) = App::new().window_vk_with(window, &options.path, &view).run() {
-        eprintln!("Veka : {e}");
+        eprintln!("Veka: {e}");
         std::process::exit(1);
     }
 }
@@ -86,11 +86,11 @@ fn editor(files: &[impl AsRef<Path>]) {
     if let Some(program) = veka_editor::hub::editor_for_this_command() {
         match std::process::Command::new(&program).args(&files).spawn() {
             Ok(_) => return,
-            Err(e) => eprintln!("Veka Editor : {} : {e}", program.display()),
+            Err(e) => eprintln!("Veka Editor: {}: {e}", program.display()),
         }
     }
     if let Err(e) = veka_editor::run(files) {
-        eprintln!("Veka Editor : {e}");
+        eprintln!("Veka Editor: {e}");
         std::process::exit(1);
     }
 }

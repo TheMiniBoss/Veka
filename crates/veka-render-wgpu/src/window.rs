@@ -344,7 +344,7 @@ fn see_through_mode(caps: &wgpu::SurfaceCapabilities) -> Result<wgpu::CompositeA
     ]
     .into_iter()
     .find(|m| caps.alpha_modes.contains(m))
-    .ok_or_else(|| RenderError::Other("surface transparente non prise en charge".into()))
+    .ok_or_else(|| RenderError::Other("transparent surface not supported".into()))
 }
 
 /// A GPU opened for windows, kept for the next ones.

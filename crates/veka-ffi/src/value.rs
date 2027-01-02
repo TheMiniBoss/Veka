@@ -63,7 +63,7 @@ pub struct VekaAction {
 }
 
 pub(crate) fn action(callback: VekaActionFn, user: *mut c_void) -> Result<Action, String> {
-    let callback = callback.ok_or("action : fonction NULL")?;
+    let callback = callback.ok_or("action: NULL function")?;
     // SAFETY : la fonction et `user` viennent du C, qui garantit leur validité tant que l'interface
     // existe (contrat de l'API).
     Ok(Action::new(move || unsafe { callback(context(), user) }))
@@ -311,12 +311,12 @@ pub(crate) unsafe fn params(params: *const VekaParam, count: usize) -> Result<Pa
         return Ok(out);
     }
     if params.is_null() {
-        return Err("tableau de paramètres NULL".into());
+        return Err("NULL array of parameters".into());
     }
     // SAFETY : `count` paramètres lisibles (contrat de l'API).
     for p in unsafe { std::slice::from_raw_parts(params, count) } {
         // SAFETY : chaîne C valide (contrat de l'API).
-        let name = unsafe { string(p.name, "nom de paramètre") }?;
+        let name = unsafe { string(p.name, "name of the parameter") }?;
         // SAFETY : on ne lit que le champ indiqué par `kind`.
         let value = unsafe {
             match p.value.kind {
@@ -333,14 +333,14 @@ pub(crate) unsafe fn params(params: *const VekaParam, count: usize) -> Result<Pa
                 VekaValueKind::Paint => {
                     let p = p.value.data.paint;
                     if p.is_null() {
-                        return Err(format!("{name} : peinture NULL"));
+                        return Err(format!("{name}: NULL paint"));
                     }
                     Value::Paint((*p).paint.clone())
                 }
                 VekaValueKind::Theme => {
                     let t = p.value.data.theme;
                     if t.is_null() {
-                        return Err(format!("{name} : thème NULL"));
+                        return Err(format!("{name}: NULL theme"));
                     }
                     Value::Theme((*t).theme.clone())
                 }
@@ -348,21 +348,21 @@ pub(crate) unsafe fn params(params: *const VekaParam, count: usize) -> Result<Pa
                 VekaValueKind::Transition => {
                     let t = p.value.data.transition;
                     if t.is_null() {
-                        return Err(format!("{name} : transition NULL"));
+                        return Err(format!("{name}: NULL transition"));
                     }
                     Value::Transition((*t).transition.clone())
                 }
                 VekaValueKind::OwnedAction => {
                     let o = p.value.data.owned_action;
                     if o.is_null() {
-                        return Err(format!("{name} : action NULL"));
+                        return Err(format!("{name}: NULL action"));
                     }
                     // Consumed here (contract of `veka_action_owned`): freed with the action.
                     let o = Box::from_raw(o);
                     Value::Action(Action::new(move || (o.callback)(context(), o.user)))
                 }
                 VekaValueKind::State => Value::Binding(
-                    crate::state::binding(p.value.data.state).map_err(|e| format!("{name} : {e}"))?,
+                    crate::state::binding(p.value.data.state).map_err(|e| format!("{name}: {e}"))?,
                 ),
             }
         };

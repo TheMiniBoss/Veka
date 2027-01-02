@@ -43,7 +43,7 @@ pub fn check(source: &str, loader: impl Fn(&str) -> Result<String, String> + 'st
 
 /// Vérifie un fichier `.vk` ; ses imports sont lus depuis le dossier du fichier.
 pub fn check_file(path: &Path) -> Result<Vec<Problem>, String> {
-    let source = std::fs::read_to_string(path).map_err(|e| format!("{} : {e}", path.display()))?;
+    let source = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
     // `import "@author/name"`: the add-ons of the file's project.
     let imports = veka_project::loader_for_file(path);
@@ -59,7 +59,7 @@ pub fn check_file(path: &Path) -> Result<Vec<Problem>, String> {
             if rel.starts_with('@') {
                 e
             } else {
-                format!("{} : {e}", dir.join(rel).display())
+                format!("{}: {e}", dir.join(rel).display())
             }
         })
     }))

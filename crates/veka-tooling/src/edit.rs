@@ -24,18 +24,18 @@ pub struct EditReport {
 /// Le fichier peut ne pas exister encore (son dossier doit exister).
 pub fn confine(root: &Path, path: &Path) -> Result<PathBuf, String> {
     if path.components().any(|c| c == Component::ParentDir) {
-        return Err(format!("{} : `..` n'est pas permis", path.display()));
+        return Err(format!("{}: `..` is not allowed", path.display()));
     }
     let ext_ok = path.extension().is_some_and(|e| e == "vk" || e == "veka");
     if !ext_ok {
         return Err(format!(
-            "{} : seuls les fichiers .vk et .veka peuvent être modifiés",
+            "{}: only .vk and .veka files can be changed",
             path.display()
         ));
     }
     let root = root
         .canonicalize()
-        .map_err(|e| format!("dossier racine {} : {e}", root.display()))?;
+        .map_err(|e| format!("root folder {}: {e}", root.display()))?;
     let full = if path.is_absolute() {
         path.to_path_buf()
     } else {
@@ -44,17 +44,17 @@ pub fn confine(root: &Path, path: &Path) -> Result<PathBuf, String> {
     let resolved = match full.canonicalize() {
         Ok(p) => p,
         Err(_) => {
-            let parent = full.parent().ok_or("chemin sans dossier")?;
-            let name = full.file_name().ok_or("chemin sans nom de fichier")?;
+            let parent = full.parent().ok_or("path without a folder")?;
+            let name = full.file_name().ok_or("path without a file name")?;
             parent
                 .canonicalize()
-                .map_err(|e| format!("dossier {} : {e}", parent.display()))?
+                .map_err(|e| format!("folder {}: {e}", parent.display()))?
                 .join(name)
         }
     };
     if !resolved.starts_with(&root) {
         return Err(format!(
-            "{} est en dehors du dossier autorisé ({})",
+            "{} is outside the allowed folder ({})",
             path.display(),
             root.display()
         ));
@@ -70,7 +70,7 @@ fn problems_of(path: &Path, content: &str) -> Vec<FileProblem> {
         .unwrap_or_default();
     check(content, move |rel| {
         let p = dir.join(rel);
-        fs::read_to_string(&p).map_err(|e| format!("{} : {e}", p.display()))
+        fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))
     })
     .into_iter()
     .map(|p| FileProblem {
@@ -90,10 +90,10 @@ fn count_errors(p: &[FileProblem]) -> usize {
 /// Écrit sans jamais laisser un fichier à moitié écrit.
 fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
     let tmp = path.with_extension("vk.tmp");
-    fs::write(&tmp, content).map_err(|e| format!("{} : {e}", tmp.display()))?;
+    fs::write(&tmp, content).map_err(|e| format!("{}: {e}", tmp.display()))?;
     fs::rename(&tmp, path).map_err(|e| {
         let _ = fs::remove_file(&tmp);
-        format!("{} : {e}", path.display())
+        format!("{}: {e}", path.display())
     })
 }
 
@@ -132,17 +132,17 @@ pub fn edit_file(
     allow_errors: bool,
 ) -> Result<EditReport, String> {
     let path = confine(root, path)?;
-    let content = fs::read_to_string(&path).map_err(|e| format!("{} : {e}", path.display()))?;
+    let content = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     if old.is_empty() {
-        return Err("`old_text` est vide".into());
+        return Err("`old_text` is empty".into());
     }
     let n = content.matches(old).count();
     if n == 0 {
-        return Err("`old_text` est introuvable dans le fichier".into());
+        return Err("`old_text` is not in the file".into());
     }
     if n > 1 && !replace_all {
         return Err(format!(
-            "`old_text` apparaît {n} fois : ajoute du contexte pour l'identifier, ou `replace_all`"
+            "`old_text` appears {n} times: add context to tell it apart, or `replace_all`"
         ));
     }
     let updated = content.replace(old, new);
@@ -178,17 +178,17 @@ pub fn create_project_file(
     };
     let rel = Path::new(file);
     if rel.is_absolute() || rel.components().any(|c| c == Component::ParentDir) {
-        return Err("le chemin du fichier doit être relatif à Sources/ et sans `..`".into());
+        return Err("the path of the file must be relative to Sources/ and without `..`".into());
     }
     if rel.extension().is_none_or(|e| e != "vk") {
-        return Err("le fichier doit se terminer par .vk".into());
+        return Err("the file must end with .vk".into());
     }
     let target = project_root.join("Sources").join(rel);
     if target.exists() {
-        return Err(format!("{} existe déjà", target.display()));
+        return Err(format!("{} already exists", target.display()));
     }
     if let Some(dir) = target.parent() {
-        fs::create_dir_all(dir).map_err(|e| format!("{} : {e}", dir.display()))?;
+        fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
     let stem = rel
         .file_stem()
@@ -210,11 +210,11 @@ pub fn create_project_file(
 /// Comme [`confine`], pour un dossier ou un projet (pas de restriction d'extension).
 fn confine_dir(root: &Path, path: &Path) -> Result<PathBuf, String> {
     if path.components().any(|c| c == Component::ParentDir) {
-        return Err(format!("{} : `..` n'est pas permis", path.display()));
+        return Err(format!("{}: `..` is not allowed", path.display()));
     }
     let root = root
         .canonicalize()
-        .map_err(|e| format!("dossier racine {} : {e}", root.display()))?;
+        .map_err(|e| format!("root folder {}: {e}", root.display()))?;
     let full = if path.is_absolute() {
         path.to_path_buf()
     } else {
@@ -222,10 +222,10 @@ fn confine_dir(root: &Path, path: &Path) -> Result<PathBuf, String> {
     };
     let resolved = full
         .canonicalize()
-        .map_err(|e| format!("{} : {e}", full.display()))?;
+        .map_err(|e| format!("{}: {e}", full.display()))?;
     if !resolved.starts_with(&root) {
         return Err(format!(
-            "{} est en dehors du dossier autorisé ({})",
+            "{} is outside the allowed folder ({})",
             path.display(),
             root.display()
         ));

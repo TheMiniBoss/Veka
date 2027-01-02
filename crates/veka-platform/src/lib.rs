@@ -103,8 +103,8 @@ pub enum PlatformError {
 impl std::fmt::Display for PlatformError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            PlatformError::Unsupported(m) => write!(f, "non pris en charge : {m}"),
-            PlatformError::Os(m) => write!(f, "erreur du système : {m}"),
+            PlatformError::Unsupported(m) => write!(f, "not supported: {m}"),
+            PlatformError::Os(m) => write!(f, "system error: {m}"),
         }
     }
 }

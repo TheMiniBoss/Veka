@@ -29,7 +29,7 @@ impl fmt::Display for RenderError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             RenderError::Lost => f.write_str("cible de rendu perdue"),
-            RenderError::NoAdapter(e) => write!(f, "aucun GPU utilisable : {e}"),
+            RenderError::NoAdapter(e) => write!(f, "no usable GPU: {e}"),
             RenderError::Other(e) => f.write_str(e),
         }
     }

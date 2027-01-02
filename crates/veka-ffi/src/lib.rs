@@ -160,7 +160,7 @@ fn guard<R>(default: R, f: impl FnOnce() -> Result<R, String>) -> R {
                 .downcast_ref::<&str>()
                 .map(|s| s.to_string())
                 .or_else(|| panic.downcast_ref::<String>().cloned())
-                .unwrap_or_else(|| "erreur interne".into());
+                .unwrap_or_else(|| "internal error".into());
             set_error(message);
             default
         }
@@ -170,12 +170,12 @@ fn guard<R>(default: R, f: impl FnOnce() -> Result<R, String>) -> R {
 /// Lit une chaîne C (UTF-8).
 unsafe fn string<'a>(s: *const c_char, what: &str) -> Result<&'a str, String> {
     if s.is_null() {
-        return Err(format!("{what} : chaîne NULL"));
+        return Err(format!("{what}: NULL string"));
     }
     // SAFETY : chaîne C terminée par un zéro, valide pendant l'appel (contrat de l'API).
     unsafe { CStr::from_ptr(s) }
         .to_str()
-        .map_err(|_| format!("{what} : la chaîne n'est pas en UTF-8"))
+        .map_err(|_| format!("{what}: the string is not UTF-8"))
 }
 
 fn boxed(element: Element) -> *mut VekaElement {
@@ -185,7 +185,7 @@ fn boxed(element: Element) -> *mut VekaElement {
 /// Reprend un élément donné par le C.
 unsafe fn take(element: *mut VekaElement) -> Result<Element, String> {
     if element.is_null() {
-        return Err("élément NULL".into());
+        return Err("NULL element".into());
     }
     // SAFETY : pointeur obtenu de `boxed` et pas encore consommé (contrat de l'API).
     Ok(unsafe { Box::from_raw(element) }.element)
@@ -197,7 +197,7 @@ unsafe fn take_all(items: *const *mut VekaElement, count: usize) -> Result<Vec<E
         return Ok(Vec::new());
     }
     if items.is_null() {
-        return Err("tableau d'éléments NULL".into());
+        return Err("NULL array of elements".into());
     }
     // SAFETY : `count` pointeurs lisibles (contrat de l'API).
     let items = unsafe { std::slice::from_raw_parts(items, count) };
@@ -211,7 +211,7 @@ unsafe fn take_all(items: *const *mut VekaElement, count: usize) -> Result<Vec<E
         }
     }
     if missing {
-        return Err("un des éléments est NULL".into());
+        return Err("one of the elements is NULL".into());
     }
     Ok(out)
 }

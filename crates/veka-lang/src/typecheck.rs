@@ -308,13 +308,11 @@ impl Cx<'_> {
         if !button {
             self.out.push(err(
                 callee.span,
-                "`label: { … }` : seul un `Button` a un label, après son action",
+                "`label: { … }`: only a `Button` has a label, after its action",
             ));
         } else if let Some(a) = args.iter().find(|a| a.label.as_deref() != Some("role")) {
-            self.out.push(err(
-                a.value.span,
-                "`Button` : un titre ou `label: { … }`, pas les deux",
-            ));
+            self.out
+                .push(err(a.value.span, "`Button`: a title or `label: { … }`, not both"));
         }
     }
 
@@ -332,7 +330,7 @@ impl Cx<'_> {
         let names = self.known.names.iter().map(String::as_str);
         self.out.push(err(
             span,
-            format!("`{n}` inconnu dans `{}`{}", self.view.name, suggest(n, names)),
+            format!("unknown `{n}` in `{}`{}", self.view.name, suggest(n, names)),
         ));
     }
 
@@ -353,7 +351,7 @@ impl Cx<'_> {
                         Some(p) => break p,
                         None => {
                             self.out
-                                .push(err(a.value.span, format!("`{}` : trop d'arguments", entry.name)));
+                                .push(err(a.value.span, format!("`{}`: too many arguments", entry.name)));
                             return;
                         }
                     }
@@ -362,7 +360,7 @@ impl Cx<'_> {
             if given.contains(&spec.name) {
                 self.out.push(err(
                     a.value.span,
-                    format!("`{}` : `{}` donné deux fois", entry.name, spec.name),
+                    format!("`{}`: `{}` is given twice", entry.name, spec.name),
                 ));
                 continue;
             }
@@ -386,7 +384,7 @@ impl Cx<'_> {
             if let Err(m) = to_param(&v, entry, spec) {
                 let m = match (spec.ty, &v) {
                     (ValueType::Enum(names), Val::Sym(s)) if !names.contains(&s.name.as_str()) => format!(
-                        "`.{}` inconnu{} ; possibles : {}",
+                        "unknown `.{}`{}; possible: {}",
                         s.name,
                         suggest(&s.name, names.iter().copied()),
                         names
@@ -397,7 +395,7 @@ impl Cx<'_> {
                     ),
                     _ => m,
                 };
-                self.out.push(err(a.value.span, format!("`{}` : {m}", spec.name)));
+                self.out.push(err(a.value.span, format!("`{}`: {m}", spec.name)));
             }
         }
     }

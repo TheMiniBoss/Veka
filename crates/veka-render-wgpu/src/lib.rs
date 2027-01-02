@@ -141,7 +141,7 @@ pub fn render_to_rgba_with_stats(
     let format = wgpu::TextureFormat::Rgba8UnormSrgb;
     let mut painter = Painter::new(&gpu.device, format);
     let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("veka hors écran"),
+        label: Some("veka offscreen"),
         size: wgpu::Extent3d {
             width: frame.width,
             height: frame.height,
@@ -166,7 +166,7 @@ pub fn read_back(gpu: &Gpu, target: &wgpu::Texture, width: u32, height: u32) -> 
     let row = width * 4;
     let padded = row.div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT) * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
     let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("veka lecture"),
+        label: Some("veka readback"),
         size: (padded * height) as u64,
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
@@ -192,11 +192,11 @@ pub fn read_back(gpu: &Gpu, target: &wgpu::Texture, width: u32, height: u32) -> 
     );
     gpu.queue.submit([enc.finish()]);
     let slice = buffer.slice(..);
-    slice.map_async(wgpu::MapMode::Read, |r| r.expect("lecture de l'image"));
+    slice.map_async(wgpu::MapMode::Read, |r| r.expect("reading the image"));
     gpu.device
         .poll(wgpu::PollType::wait_indefinitely())
-        .expect("attente du GPU");
-    let data = slice.get_mapped_range().expect("accès à l'image");
+        .expect("waiting for the GPU");
+    let data = slice.get_mapped_range().expect("access to the image");
     let mut out = Vec::with_capacity((row * height) as usize);
     for y in 0..height {
         let start = (y * padded) as usize;

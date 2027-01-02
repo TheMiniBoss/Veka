@@ -102,7 +102,7 @@ fn show(kind: Kind, extensions: &[String], default_name: &str, title: &str) -> O
                 .collect::<Vec<_>>()
                 .join(";"),
         );
-        let all_name = HSTRING::from("Tous les fichiers");
+        let all_name = HSTRING::from("All files");
         let all_spec = HSTRING::from("*.*");
         if kind != Kind::Folder && !exts.is_empty() {
             let filters = [

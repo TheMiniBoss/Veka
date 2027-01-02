@@ -53,23 +53,19 @@ impl fmt::Display for ProjectError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io(e) => write!(f, "{e}"),
-            Self::NotAProject(p) => write!(
-                f,
-                "{} n'est pas un projet Veka (pas de fichier .veka)",
-                p.display()
-            ),
+            Self::NotAProject(p) => write!(f, "{} is not a Veka project (no .veka file)", p.display()),
             Self::Manifest(d) => {
-                write!(f, "manifeste invalide : ")?;
+                write!(f, "invalid manifest: ")?;
                 for (i, e) in d.iter().filter(|e| e.is_error()).enumerate() {
                     if i > 0 {
-                        write!(f, " ; ")?;
+                        write!(f, "; ")?;
                     }
                     write!(f, "{e}")?;
                 }
                 Ok(())
             }
-            Self::BadName(n) => write!(f, "« {n} » ne peut pas servir de nom de projet"),
-            Self::AlreadyExists(p) => write!(f, "{} existe déjà", p.display()),
+            Self::BadName(n) => write!(f, "\"{n}\" cannot be the name of a project"),
+            Self::AlreadyExists(p) => write!(f, "{} already exists", p.display()),
         }
     }
 }
@@ -515,7 +511,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(errs.len(), 2, "{errs:?}");
         assert!(errs[0].message.contains("nom"));
-        assert!(errs[1].message.contains("plateforme"));
+        assert!(errs[1].message.contains("platform"));
         assert!(Manifest::parse("[1]").is_err());
         assert!(Manifest::parse("{ nom: ").is_err());
     }

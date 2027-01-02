@@ -1604,6 +1604,9 @@ fn set_menu_bar(mtm: MainThreadMarker, bar: &veka_platform::menu::MenuBar) {
 /// Le menu d'application minimal que macOS attend : sans lui, ni ⌘Q ni ⌘H ni ⌘W.
 fn install_menu(mtm: MainThreadMarker, app: &NSApplication) {
     let name = app_name();
+    // The names macOS itself uses, in the two languages of the framework's catalog.
+    let fr = crate::locale::read_locale().identifier.starts_with("fr");
+    let tr = |en: &'static str, french: &'static str| if fr { french } else { en };
     let item = |title: &str, action: Option<objc2::runtime::Sel>, key: &str| {
         // SAFETY : initialiseur désigné ; les actions sont des méthodes standard d'AppKit, envoyées
         // à la chaîne de répondeurs.
@@ -1626,30 +1629,50 @@ fn install_menu(mtm: MainThreadMarker, app: &NSApplication) {
         (top, menu)
     };
 
-    let hide_others = item("Masquer les autres", Some(sel!(hideOtherApplications:)), "h");
+    let hide_others = item(
+        tr("Hide Others", "Masquer les autres"),
+        Some(sel!(hideOtherApplications:)),
+        "h",
+    );
     hide_others.setKeyEquivalentModifierMask(NSEventModifierFlags::Command | NSEventModifierFlags::Option);
     let (app_item, _) = submenu(
         &name,
         vec![
-            item(&format!("Masquer {name}"), Some(sel!(hide:)), "h"),
+            item(
+                &format!("{} {name}", tr("Hide", "Masquer")),
+                Some(sel!(hide:)),
+                "h",
+            ),
             hide_others,
-            item("Tout afficher", Some(sel!(unhideAllApplications:)), ""),
+            item(
+                tr("Show All", "Tout afficher"),
+                Some(sel!(unhideAllApplications:)),
+                "",
+            ),
             NSMenuItem::separatorItem(mtm),
-            item(&format!("Quitter {name}"), Some(sel!(terminate:)), "q"),
+            item(
+                &format!("{} {name}", tr("Quit", "Quitter")),
+                Some(sel!(terminate:)),
+                "q",
+            ),
         ],
     );
-    let full_screen = item("Plein écran", Some(sel!(toggleFullScreen:)), "f");
+    let full_screen = item(
+        tr("Full Screen", "Plein écran"),
+        Some(sel!(toggleFullScreen:)),
+        "f",
+    );
     full_screen.setKeyEquivalentModifierMask(NSEventModifierFlags::Command | NSEventModifierFlags::Control);
     // `miniaturize:` et `zoom:` plutôt que `performMiniaturize:` / `performZoom:` : ces derniers
     // simulent un clic sur les boutons, masqués avec `Chrome::Custom`.
     let (window_item, window_menu) = submenu(
-        "Fenêtre",
+        tr("Window", "Fenêtre"),
         vec![
-            item("Réduire", Some(sel!(miniaturize:)), "m"),
+            item(tr("Minimize", "Réduire"), Some(sel!(miniaturize:)), "m"),
             item("Zoom", Some(sel!(zoom:)), ""),
             full_screen,
             NSMenuItem::separatorItem(mtm),
-            item("Fermer", Some(sel!(performClose:)), "w"),
+            item(tr("Close", "Fermer"), Some(sel!(performClose:)), "w"),
         ],
     );
     let bar = NSMenu::new(mtm);
@@ -2050,7 +2073,7 @@ impl PlatformContext for Ctx {
     }
 
     fn window(&self, id: WindowId) -> &dyn PlatformWindow {
-        self.windows.get(&id).expect("fenêtre inconnue")
+        self.windows.get(&id).expect("unknown window")
     }
 
     fn close_window(&mut self, id: WindowId) {
@@ -2361,7 +2384,7 @@ unsafe extern "C" {
 
 extern "C" fn needs_display_on_main(view: *mut std::ffi::c_void) {
     // SAFETY : `view` vient de `Retained::into_raw` dans `request_frame`.
-    let view = unsafe { Retained::from_raw(view.cast::<VekaView>()) }.expect("vue");
+    let view = unsafe { Retained::from_raw(view.cast::<VekaView>()) }.expect("view");
     view.setNeedsDisplay(true);
 }
 
@@ -2373,7 +2396,7 @@ extern "C" fn wake_on_main(_: *mut std::ffi::c_void) {
 impl Platform for MacPlatform {
     fn run(self, app: Box<dyn PlatformApp>) -> Result<()> {
         let mtm = MainThreadMarker::new()
-            .ok_or_else(|| PlatformError::Os("AppKit doit tourner sur le fil principal".into()))?;
+            .ok_or_else(|| PlatformError::Os("AppKit must run on the main thread".into()))?;
         let ns_app = NSApplication::sharedApplication(mtm);
         ns_app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
         let delegate = AppDelegate::new(mtm);

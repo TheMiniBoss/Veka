@@ -13,7 +13,7 @@ fn main() {
     veka_editor::install_plugin_views();
     let files = veka_editor::launch_args(std::env::args_os().skip(1));
     if let Err(e) = veka_editor::run(files) {
-        eprintln!("Veka Editor : {e}");
+        eprintln!("Veka Editor: {e}");
         std::process::exit(1);
     }
 }

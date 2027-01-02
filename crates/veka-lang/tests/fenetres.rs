@@ -204,7 +204,7 @@ fn une_faute_dans_le_nom_est_signalee() {
     let mut s = surface(p.view("Accueil"));
     click_button(&mut s, 0);
     let e = Program::take_runtime_error().expect("erreur").to_string();
-    assert!(e.contains("vouliez-vous dire `Reglages`"), "{e}");
+    assert!(e.contains("did you mean `Reglages`"), "{e}");
     assert!(take_window_requests().is_empty());
     // Un nom sans rapport : peut-être une fenêtre de l'hôte.
     let p = ok(&APP.replace("openWindow(id: \"Reglages\")", "openWindow(id: \"Aide\")"));

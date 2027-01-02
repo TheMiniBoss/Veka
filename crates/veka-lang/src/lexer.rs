@@ -148,7 +148,7 @@ impl Lexer<'_> {
                     loop {
                         match self.peek(0) {
                             None => {
-                                self.error(start, "commentaire `/*` sans `*/`");
+                                self.error(start, "comment `/*` without `*/`");
                                 break;
                             }
                             Some(b'*') if self.peek(1) == Some(b'/') => {
@@ -168,7 +168,7 @@ impl Lexer<'_> {
                     self.bump();
                     let name = self.ident_text();
                     if name.is_empty() {
-                        self.error(start, "`@` doit être suivi d'un nom (`@State`…)");
+                        self.error(start, "`@` must be followed by a name (`@State`…)");
                     }
                     self.push(Tok::Attr(name), start);
                 }
@@ -176,7 +176,7 @@ impl Lexer<'_> {
                     self.bump();
                     let mut name = self.ident_text();
                     if name.is_empty() {
-                        self.error(start, "`$` doit être suivi du nom d'un `@State` (`$nom`)");
+                        self.error(start, "`$` must be followed by the name of a `@State` (`$name`)");
                     }
                     // `$doc.text`: a field of an `@Observable` object.
                     while self.text[self.pos..].starts_with('.')
@@ -215,7 +215,7 @@ impl Lexer<'_> {
                         }
                         None => {
                             let ch = self.bump().unwrap_or('?');
-                            self.error(start, format!("caractère inattendu `{ch}`"));
+                            self.error(start, format!("unexpected character `{ch}`"));
                         }
                     }
                 }
@@ -273,12 +273,12 @@ impl Lexer<'_> {
         if float {
             match text.parse() {
                 Ok(v) => self.push(Tok::Float(v), start),
-                Err(_) => self.error(start, format!("nombre invalide `{text}`")),
+                Err(_) => self.error(start, format!("invalid number `{text}`")),
             }
         } else {
             match text.parse() {
                 Ok(v) => self.push(Tok::Int(v), start),
-                Err(_) => self.error(start, format!("entier trop grand `{text}`")),
+                Err(_) => self.error(start, format!("the integer `{text}` is too large")),
             }
         }
     }
@@ -295,7 +295,7 @@ impl Lexer<'_> {
             (8, Ok(v)) => self.push(Tok::Color(v, true), start),
             _ => self.error(
                 start,
-                format!("couleur `#{hex}` : 6 ou 8 chiffres hexadécimaux attendus"),
+                format!("color `#{hex}`: 6 or 8 hexadecimal digits are expected"),
             ),
         }
     }
@@ -307,7 +307,7 @@ impl Lexer<'_> {
         loop {
             match self.peek(0) {
                 None | Some(b'\n') => {
-                    self.error(start, "chaîne sans `\"` de fin");
+                    self.error(start, "string without a closing `\"`");
                     break;
                 }
                 Some(b'"') => {
@@ -332,7 +332,7 @@ impl Lexer<'_> {
                             loop {
                                 match self.peek(0) {
                                     None | Some(b'\n') => {
-                                        self.error(esc, "`\\(` sans `)` de fin");
+                                        self.error(esc, "`\\(` without a closing `)`");
                                         break;
                                     }
                                     Some(b'(') => depth += 1,
@@ -350,7 +350,7 @@ impl Lexer<'_> {
                             self.bump();
                             pieces.push(StrPiece::Code(code, code_start));
                         }
-                        Some(c) => self.error(esc, format!("échappement inconnu `\\{c}`")),
+                        Some(c) => self.error(esc, format!("unknown escape `\\{c}`")),
                         None => {}
                     }
                 }

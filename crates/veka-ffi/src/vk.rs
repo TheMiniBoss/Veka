@@ -57,7 +57,7 @@ fn lend(v: &Val) -> *const VekaData {
 
 unsafe fn take_data(d: *mut VekaData) -> Result<Val, String> {
     if d.is_null() {
-        return Err("donnée NULL".into());
+        return Err("NULL data".into());
     }
     // SAFETY : obtenue de `data` et pas encore consommée (contrat de l'API).
     Ok(*unsafe { Box::from_raw(d.cast::<Val>()) })
@@ -89,7 +89,7 @@ fn errors_text(p: &Program) -> Option<String> {
 pub unsafe extern "C" fn veka_vk_load(source: *const c_char) -> *mut VekaVk {
     guard(std::ptr::null_mut(), || {
         // SAFETY : contrat de l'API.
-        let source = unsafe { string(source, "texte .vk") }?;
+        let source = unsafe { string(source, ".vk text") }?;
         let program = Program::new(source);
         match errors_text(&program) {
             Some(e) => Err(e),
@@ -103,8 +103,8 @@ pub unsafe extern "C" fn veka_vk_load(source: *const c_char) -> *mut VekaVk {
 pub unsafe extern "C" fn veka_vk_load_file(path: *const c_char) -> *mut VekaVk {
     guard(std::ptr::null_mut(), || {
         // SAFETY : contrat de l'API.
-        let path = PathBuf::from(unsafe { string(path, "chemin") }?);
-        let source = std::fs::read_to_string(&path).map_err(|e| format!("{} : {e}", path.display()))?;
+        let path = PathBuf::from(unsafe { string(path, "path") }?);
+        let source = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         // `import "@author/name"`: an add-on of the file's project; `Image(symbol:)`: its custom symbols.
         let imports = veka_project::loader_for_file(&path);
         // A wrong `.vkglyph` only loses its own symbols.
@@ -125,8 +125,8 @@ pub unsafe extern "C" fn veka_vk_load_file(path: *const c_char) -> *mut VekaVk {
 pub unsafe extern "C" fn veka_vk_reload(vk: *mut VekaVk, source: *const c_char) -> i32 {
     guard(-1, || {
         // SAFETY : contrat de l'API.
-        let vk = unsafe { vk.as_ref() }.ok_or("fichier .vk NULL")?;
-        let source = unsafe { string(source, "texte .vk") }?;
+        let vk = unsafe { vk.as_ref() }.ok_or("NULL .vk file")?;
+        let source = unsafe { string(source, ".vk text") }?;
         vk.program
             .reload(source)
             .map(|()| 0)
@@ -139,10 +139,10 @@ pub unsafe extern "C" fn veka_vk_reload(vk: *mut VekaVk, source: *const c_char) 
 pub unsafe extern "C" fn veka_vk_view(vk: *mut VekaVk, name: *const c_char) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
         // SAFETY : contrat de l'API.
-        let vk = unsafe { vk.as_ref() }.ok_or("fichier .vk NULL")?;
-        let name = unsafe { string(name, "nom de vue") }?;
+        let vk = unsafe { vk.as_ref() }.ok_or("NULL .vk file")?;
+        let name = unsafe { string(name, "name of the view") }?;
         if vk.program.module().view(name).is_none() {
-            return Err(format!("vue `{name}` absente du fichier"));
+            return Err(format!("no view `{name}` in the file"));
         }
         Ok(boxed(vk.program.view(name)))
     })
@@ -155,7 +155,7 @@ pub unsafe extern "C" fn veka_vk_set_model(vk: *mut VekaVk, model: *mut VekaData
     guard(-1, || {
         // SAFETY : contrat de l'API.
         let model = unsafe { take_data(model) }?;
-        let vk = unsafe { vk.as_ref() }.ok_or("fichier .vk NULL")?;
+        let vk = unsafe { vk.as_ref() }.ok_or("NULL .vk file")?;
         vk.program.set_model(model);
         Ok(0)
     })
@@ -177,7 +177,7 @@ pub type VekaVkEventFn = Option<
 pub unsafe extern "C" fn veka_vk_on_event(vk: *mut VekaVk, f: VekaVkEventFn, user: *mut c_void) -> i32 {
     guard(-1, || {
         // SAFETY : contrat de l'API.
-        let vk = unsafe { vk.as_ref() }.ok_or("fichier .vk NULL")?;
+        let vk = unsafe { vk.as_ref() }.ok_or("NULL .vk file")?;
         let f = f.ok_or("rappel NULL")?;
         let user = user as usize;
         vk.program.on_event(move |view, event, value| {
@@ -219,13 +219,13 @@ pub unsafe extern "C" fn veka_app_add_window_vk(
 ) -> *mut VekaVk {
     guard(std::ptr::null_mut(), || {
         if app.is_null() || desc.is_null() {
-            return Err("application ou réglages NULL".into());
+            return Err("NULL app or settings".into());
         }
         // SAFETY : contrat de l'API.
         let (app, d) = unsafe { (&mut *app, *desc) };
         let desc = unsafe { window_desc(&d) }?;
-        let path = unsafe { string(path, "chemin") }?;
-        let view = unsafe { string(view, "nom de vue") }?;
+        let path = unsafe { string(path, "path") }?;
+        let view = unsafe { string(view, "name of the view") }?;
         let program = app.app.window_vk_program(desc, path, view);
         Ok(Box::into_raw(Box::new(VekaVk { program })))
     })
@@ -253,7 +253,7 @@ pub extern "C" fn veka_data_bool(v: bool) -> *mut VekaData {
 pub unsafe extern "C" fn veka_data_string(s: *const c_char) -> *mut VekaData {
     guard(std::ptr::null_mut(), || {
         // SAFETY : contrat de l'API.
-        Ok(data(Val::from(unsafe { string(s, "texte") }?)))
+        Ok(data(Val::from(unsafe { string(s, "text") }?)))
     })
 }
 
@@ -275,14 +275,14 @@ pub unsafe extern "C" fn veka_data_push(array: *mut VekaData, item: *mut VekaDat
     guard(-1, || {
         // SAFETY : contrat de l'API.
         let item = unsafe { take_data(item) }?;
-        let array = unsafe { borrow_data_mut(array) }.ok_or("tableau NULL")?;
+        let array = unsafe { borrow_data_mut(array) }.ok_or("NULL array")?;
         match array {
             Val::Array(a) => {
                 Rc::make_mut(a).push(item);
                 Ok(0)
             }
             v => Err(format!(
-                "veka_data_push : un tableau attendu, trouvé {}",
+                "veka_data_push: an array is expected, found {}",
                 v.type_name()
             )),
         }
@@ -299,11 +299,11 @@ pub unsafe extern "C" fn veka_data_set(
     guard(-1, || {
         // SAFETY : contrat de l'API.
         let value = unsafe { take_data(value) }?;
-        let key = unsafe { string(key, "champ") }?;
+        let key = unsafe { string(key, "field") }?;
         let record = unsafe { borrow_data_mut(record) }.ok_or("enregistrement NULL")?;
         if !matches!(record, Val::Record(_)) {
             return Err(format!(
-                "veka_data_set : un enregistrement attendu, trouvé {}",
+                "veka_data_set: a record is expected, found {}",
                 record.type_name()
             ));
         }
@@ -405,8 +405,8 @@ pub unsafe extern "C" fn veka_data_at(d: *const VekaData, i: usize) -> *const Ve
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_data_get(d: *const VekaData, key: *const c_char) -> *const VekaData {
     // SAFETY : contrat de l'API.
-    let Ok(key) = (unsafe { string(key, "champ") }) else {
-        set_error("veka_data_get : champ invalide");
+    let Ok(key) = (unsafe { string(key, "field") }) else {
+        set_error("veka_data_get: invalid field");
         return std::ptr::null();
     };
     match unsafe { borrow_data(d) } {

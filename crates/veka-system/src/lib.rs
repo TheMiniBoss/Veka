@@ -94,7 +94,7 @@ fn project_fn(name: &str, args: &[Val]) -> Option<Result<Val, String>> {
         }),
         "createProject" => p(0).and_then(|dir| match args.get(1) {
             Some(Val::Str(nom)) => Project::create(&dir, nom, Layout::native()).map_err(|e| e.to_string()),
-            _ => Err("`createProject(dossier, nom)` : un nom (texte) attendu en argument 2".into()),
+            _ => Err("`createProject(folder, name)`: a name (text) is expected as argument 2".into()),
         }),
         _ => return None,
     };
@@ -175,12 +175,12 @@ fn extensions(name: &str, v: Option<&Val>) -> Result<Vec<String>, String> {
         None => Ok(Vec::new()),
         Some(v) => v
             .items()
-            .ok_or_else(|| format!("`{name}` : les extensions sont un tableau de textes, comme [\"vk\"]"))?
+            .ok_or_else(|| format!("`{name}`: the extensions are an array of texts, such as [\"vk\"]"))?
             .into_iter()
             .map(|e| match e {
                 Val::Str(s) => Ok(s.to_string()),
                 e => Err(format!(
-                    "`{name}` : extension texte attendue, trouvé {}",
+                    "`{name}`: a text extension is expected, found {}",
                     e.type_name()
                 )),
             })
@@ -192,11 +192,11 @@ fn path(name: &str, args: &[Val], i: usize) -> Result<PathBuf, String> {
     match args.get(i) {
         Some(Val::Str(s)) => Ok(PathBuf::from(s.to_string())),
         Some(v) => Err(format!(
-            "un chemin (texte) attendu en argument {}, trouvé {}",
+            "a path (text) is expected as argument {}, found {}",
             i + 1,
             v.type_name()
         )),
-        None => Err(format!("`{name}` : argument {} manquant", i + 1)),
+        None => Err(format!("`{name}`: the argument {} is missing", i + 1)),
     }
 }
 
@@ -219,7 +219,7 @@ fn load_image(p: &std::path::Path) -> Result<veka_graphics::Image, String> {
         return Ok(i);
     }
     let bytes = fs::read(p).map_err(|e| io(p, e))?;
-    let image = veka_graphics::Image::decode(&bytes).map_err(|e| format!("{} : {e}", p.display()))?;
+    let image = veka_graphics::Image::decode(&bytes).map_err(|e| format!("{}: {e}", p.display()))?;
     IMAGES.with(|c| {
         c.borrow_mut()
             .insert(p.to_path_buf(), (stamp.0, stamp.1, image.clone()))
@@ -228,7 +228,7 @@ fn load_image(p: &std::path::Path) -> Result<veka_graphics::Image, String> {
 }
 
 fn io(p: &std::path::Path, e: std::io::Error) -> String {
-    format!("{} : {e}", p.display())
+    format!("{}: {e}", p.display())
 }
 
 /// Check the unsaved buffer. Recompute before editing so stale locations cannot replace arbitrary bytes.
@@ -378,7 +378,7 @@ impl System for FsSystem {
             "writeFile" => {
                 let p = p(0)?;
                 let Some(Val::Str(text)) = args.get(1) else {
-                    return Err("`writeFile(chemin, texte)` : un texte attendu en argument 2".into());
+                    return Err("`writeFile(path, text)`: a text is expected as argument 2".into());
                 };
                 if let Some(dir) = p.parent().filter(|d| !d.as_os_str().is_empty()) {
                     fs::create_dir_all(dir).map_err(|e| io(dir, e))?;
@@ -450,7 +450,7 @@ impl System for FsSystem {
                 let d = self
                     .dialogs
                     .as_ref()
-                    .ok_or("les dialogues ne sont pas disponibles dans cet hôte")?;
+                    .ok_or("dialogs are not available in this host")?;
                 // Le dernier argument facultatif : la question en haut du dialogue.
                 let title_at = match name {
                     "openFileDialog" => 1,
@@ -462,7 +462,7 @@ impl System for FsSystem {
                     Some(Val::Str(s)) => s.to_string(),
                     Some(v) => {
                         return Err(format!(
-                            "`{name}` : le titre du dialogue est un texte, trouvé {}",
+                            "`{name}`: the title of the dialog is a text, found {}",
                             v.type_name()
                         ));
                     }
@@ -475,7 +475,7 @@ impl System for FsSystem {
                             Some(Val::Str(s)) => s.to_string(),
                             Some(v) => {
                                 return Err(format!(
-                                    "un nom de fichier (texte) attendu, trouvé {}",
+                                    "a file name (text) is expected, found {}",
                                     v.type_name()
                                 ));
                             }
