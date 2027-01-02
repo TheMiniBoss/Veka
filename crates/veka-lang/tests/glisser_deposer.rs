@@ -134,7 +134,7 @@ fn clic_droit_infobulle_vue_et_graphique_en_vk() {
             .frame(width: 100, height: 60)
             .gesture(SpatialTapGesture(button: .right).onEnded { v in log = \"\\(v.button) \\(v.modifiers.shift)\" })
             .help(HStack { Circle().frame(width: 8, height: 8); Text(\"Astuce\") })
-        Chart(values: [16.1, 16.9, 33.0, 16.5], rule: 16.7, area: true)
+        Chart { LineMark(x: 0, y: 16.1); LineMark(x: 1, y: 16.9) }
             .frame(width: 200, height: 80)
     }
 }
@@ -156,7 +156,7 @@ fn clic_droit_infobulle_vue_et_graphique_en_vk() {
     s.frame();
     assert_eq!(s.texts()[0], "log right false");
     assert_eq!(s.rects_of("help").len(), 1);
-    assert_eq!(s.rects_of("Canvas")[0].size, Size::new(200.0, 80.0));
+    assert_eq!(s.rects_of("Chart")[0].size, Size::new(200.0, 80.0));
 }
 
 #[test]
@@ -196,26 +196,6 @@ fn une_etiquette_de_depot_en_vk() {
 }
 
 #[test]
-fn le_point_survole_d_un_graphique_en_vk() {
-    let (_p, mut s) = surface(
-        "view Vue {
-    @State var survol = -1
-    VStack(spacing: 0) {
-        Text(\"survol \\(survol)\")
-        Chart(values: [1, 2, 3, 4, 5], labels: false, grid: 0, selection: $survol)
-            .frame(width: 400, height: 80)
-    }
-}
-",
-    );
-    let r = s.rects_of("Canvas")[0];
-    pointer(&mut s, "move", r.x() + 300.0, r.center().y);
-    assert_eq!(s.texts()[0], "survol 3");
-    pointer(&mut s, "move", r.x() + 300.0, r.max_y() + 50.0);
-    assert_eq!(s.texts()[0], "survol -1");
-}
-
-#[test]
 fn une_grille_paresseuse_en_vk() {
     let (_p, s) = surface(
         "view Vue {
@@ -247,11 +227,10 @@ fn un_theme_par_etats_en_vk() {
 
 view Vue {
     VStack {
-        Button(\"OK\") { }
+        Button(\"OK\") { }.buttonStyle(.prominent)
     }
     .padding(20)
     .theme(Etats)
-    .controlStyle(.classic)
 }
 ",
     );

@@ -264,7 +264,7 @@ impl Primitive for ProgressPrim {
         cx.list().fill(Shape::Capsule, bar, back);
         // Abstract Waves: the spectrum, as what a slider or a switch fills, unless a theme or `.tint` says.
         let own = token_color(&env, Token::ProgressAccent, Token::Accent);
-        let fill = if env.waves_controls() && own == env.color(&Paint::from(Token::Accent)) {
+        let fill = if own == env.color(&Paint::from(Token::Accent)) {
             super::waves_controls::spectrum_fill(&env, 1.0)
         } else {
             Paint::Solid(fill)

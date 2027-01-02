@@ -214,10 +214,10 @@ fn a_tall_alert_keeps_its_padding_in_a_small_window() {
         ],
         Some("Your changes will be lost if you don't save them."),
     );
-    let mut s = Surface::new(view.control_style(ControlStyle::Classic));
+    let mut s = Surface::new(view);
     s.resize(Size::new(480.0, 352.0), 1.0);
-    for _ in 0..30 {
-        s.frame();
+    for i in 1..=120 {
+        s.frame_at(veka_foundation::Instant::from_nanos(i * 16_000_000));
     }
     let i = s.texts().iter().position(|t| t == title).expect("the title");
     let text_top = s.rects_of("Text")[i].y();

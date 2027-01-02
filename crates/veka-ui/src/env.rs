@@ -263,9 +263,6 @@ pub struct Environment {
     pub differentiate_without_color: bool,
     /// Quality of the backdrop effects (set on the app).
     pub backdrop_quality: BackdropQuality,
-    /// `.control_style`: how the controls of the subtree are drawn (Abstract Waves by default, or the
-    /// classic look).
-    pub control_style: ControlStyle,
     /// `.button_style`: the style of the buttons of the subtree.
     pub button_style: crate::views::ButtonStyle,
     /// `.control_size`: the height, margins and text of the controls of the subtree.
@@ -416,38 +413,6 @@ impl BackdropQuality {
     }
 }
 
-/// How the controls (buttons, toggles, sliders, steppers, pickers…) are drawn.
-///
-/// Abstract Waves is Veka's look, the default: the controls are made of its matter. `Classic` keeps the
-/// look Veka had before, unchanged, for an app or a part of it (`.control_style(ControlStyle::Classic)`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum ControlStyle {
-    /// Controls made of Abstract Waves matter.
-    #[default]
-    AbstractWaves,
-    /// The classic look: flat fills in the accent and control colors.
-    Classic,
-}
-
-impl ControlStyle {
-    pub const NAMES: [&'static str; 2] = ["abstractWaves", "classic"];
-
-    pub fn from_name(name: &str) -> Option<ControlStyle> {
-        Some(match name {
-            "abstractWaves" => ControlStyle::AbstractWaves,
-            "classic" => ControlStyle::Classic,
-            _ => return None,
-        })
-    }
-
-    pub fn name(self) -> &'static str {
-        match self {
-            ControlStyle::AbstractWaves => "abstractWaves",
-            ControlStyle::Classic => "classic",
-        }
-    }
-}
-
 impl Default for Environment {
     fn default() -> Self {
         Self {
@@ -475,7 +440,6 @@ impl Default for Environment {
             layout_direction: crate::Locale::current().layout_direction(),
             differentiate_without_color: false,
             backdrop_quality: BackdropQuality::High,
-            control_style: ControlStyle::AbstractWaves,
             button_style: crate::views::ButtonStyle::Automatic,
             control_size: crate::views::ControlSize::Regular,
             in_control_group: false,
@@ -543,11 +507,6 @@ impl Default for Environment {
 }
 
 impl Environment {
-    /// The controls are drawn with Abstract Waves.
-    pub fn waves_controls(&self) -> bool {
-        self.control_style == ControlStyle::AbstractWaves
-    }
-
     /// True if motion must be avoided here: layout and moves without animation, transitions reduced to their
     /// fade.
     pub fn reduces_motion(&self) -> bool {

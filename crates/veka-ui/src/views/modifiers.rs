@@ -42,8 +42,6 @@ pub enum EnvModifier {
     BackdropQuality(crate::env::BackdropQuality),
     /// `.dynamic_type_size(…)`: the size of text in the subtree.
     DynamicTypeSize(crate::env::DynamicTypeSize),
-    /// `.control_style(…)`: how the controls of the subtree are drawn.
-    ControlStyle(crate::env::ControlStyle),
     /// `.button_style(…)`: the style of the buttons of the subtree.
     ButtonStyle(crate::views::ButtonStyle),
     /// `.control_tuning(…)`: how the controls of the subtree are adapted.
@@ -61,7 +59,7 @@ impl EnvModifier {
         match self {
             EnvModifier::Font(_) => "font",
             EnvModifier::FontWeight(_) => "fontWeight",
-            EnvModifier::Foreground(_) => "foregroundColor",
+            EnvModifier::Foreground(_) => "foregroundStyle",
             EnvModifier::Accent(_) => "tint",
             EnvModifier::Theme(_) => "theme",
             EnvModifier::ColorScheme(_) | EnvModifier::ParentColorScheme => "colorScheme",
@@ -75,7 +73,6 @@ impl EnvModifier {
             EnvModifier::IgnoreReduceMotion => "ignoreReduceMotion",
             EnvModifier::BackdropQuality(_) => "backdropQuality",
             EnvModifier::DynamicTypeSize(_) => "dynamicTypeSize",
-            EnvModifier::ControlStyle(_) => "controlStyle",
             EnvModifier::ButtonStyle(_) => "buttonStyle",
             EnvModifier::ControlTuning(_) => "controlTuning",
             EnvModifier::Vibrance(_) => "vibrance",
@@ -112,7 +109,6 @@ impl Primitive for EnvModifier {
             EnvModifier::ColorAdjust(a) => env.adjust(*a),
             EnvModifier::IgnoreReduceMotion => env.ignore_reduce_motion = true,
             EnvModifier::BackdropQuality(q) => env.backdrop_quality = *q,
-            EnvModifier::ControlStyle(c) => env.control_style = *c,
             EnvModifier::ButtonStyle(b) => env.button_style = *b,
             EnvModifier::ControlTuning(t) => env.control_tuning = t.clone(),
             EnvModifier::Vibrance(v) => env.vibrance = *v,

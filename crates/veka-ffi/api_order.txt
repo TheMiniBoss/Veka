@@ -167,7 +167,7 @@ veka_glass_regular
 veka_glass_clear
 veka_glass
 veka_glass_group
-veka_liquid_distortion
+- veka_liquid_distortion
 veka_app_set_backdrop_quality
 veka_blend_mode
 veka_compositing_group

@@ -79,7 +79,3 @@ view Main {
 ## Sélection
 
 `.chart_x_selection(&state)` (`xSelection: $mois` en `.vk`) donne la valeur sous le pointeur, met sa barre en avant et affiche les valeurs dans une bulle.
-
-## La courbe simple
-
-`Chart([16.1, 16.9, 33.0]).area(true)` et `Chart(values: temps)` marchent comme avant, pour une courbe rapide.

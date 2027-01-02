@@ -150,13 +150,13 @@ view Vue {
             .frame(width: 200)
     }
     .theme(Etats)
-    .controlStyle(.classic)
 }",
     );
     let red = |s: &mut Surface| {
         s.frame().commands.iter().any(|c| {
+            // The held knob becomes transparent matter: the color keeps its hue.
             matches!(c, veka_graphics::DrawCommand::FillShape { paint: veka_ui::Paint::Solid(c), .. }
-                if *c == veka_ui::Color::rgb(1.0, 0.0, 0.0))
+                if (c.r, c.g, c.b) == (1.0, 0.0, 0.0))
         })
     };
     assert!(!red(&mut s));

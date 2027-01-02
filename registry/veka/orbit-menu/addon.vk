@@ -1,8 +1,8 @@
 {
     id: "veka/orbit-menu",
     name: "Orbit Menu",
-    version: "1.0.4",
-    veka: "^0.128",
+    version: "1.0.5",
+    veka: "^0.130",
     description: "A menu whose choices turn around their button like planets, and wait for the pointer.",
     author: "Veka",
     license: "MIT",

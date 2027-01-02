@@ -27,13 +27,11 @@ pub(crate) struct EffectInstance {
     pub tint: [f32; 4],
     /// Captured area, in pixels: min.xy, max.xy.
     pub region: [f32; 4],
-    /// Ripple: strength (pixels), 1 / size of the waves (pixels), time.
-    pub flow: [f32; 4],
 }
 
-const EFFECT_ATTRS: [wgpu::VertexAttribute; 8] = wgpu::vertex_attr_array![
+const EFFECT_ATTRS: [wgpu::VertexAttribute; 7] = wgpu::vertex_attr_array![
     0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4,
-    4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4
+    4 => Float32x4, 5 => Float32x4, 6 => Float32x4
 ];
 
 /// A liquid glass to composite (its shapes are in [`GlassShapeGpu`]).

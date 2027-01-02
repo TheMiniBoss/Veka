@@ -3,7 +3,7 @@
 
 use veka_colora::{Paint, Token};
 use veka_foundation::{Rect, Size};
-use veka_graphics::{CornerRadii, Shape};
+use veka_graphics::Shape;
 
 use crate::element::Element;
 use crate::env::Environment;
@@ -40,7 +40,6 @@ impl ControlGroupStyle {
 
 /// Points between the buttons of a palette.
 const PALETTE_GAP: f32 = 4.0;
-const RADIUS: f32 = 7.0;
 
 /// The primitive of a [`ControlGroup`]: its children are its buttons.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -91,15 +90,7 @@ impl Primitive for ControlGroupPrim {
             cx.paint_children();
             return;
         }
-        let shape = Shape::RoundedRectangle(CornerRadii::all(RADIUS));
-        if env.waves_controls() {
-            super::waves_controls::button(cx, rect, super::ButtonStyle::Automatic, 0.0, 0.0, None);
-        } else {
-            cx.list()
-                .fill(shape, rect, env.color(&Token::TextFieldBackground.into()));
-            cx.list()
-                .stroke(shape, rect, env.color(&Token::Separator.into()), 1.0);
-        }
+        super::waves_controls::button(cx, rect, super::ButtonStyle::Automatic, 0.0, 0.0, None);
         cx.paint_children();
         // A line between two buttons.
         let line = env.color(&Paint::from(Token::Separator));
@@ -161,17 +152,13 @@ pub(crate) fn paint_group_button(
         0.0
     };
     let r = rect.inset(veka_foundation::Insets::all(inset));
-    if env.waves_controls() && (pressed || press > 0.02) {
+    if pressed || press > 0.02 {
         super::waves_controls::group_button(cx, drop.rect(r), press.max(0.0));
         return;
     }
     let fill = env.color(&Paint::from(Token::Fill));
     let strength = if pressed { 2.0 } else { hover };
-    let shape = if env.waves_controls() {
-        Shape::Capsule
-    } else {
-        Shape::RoundedRectangle(CornerRadii::all(RADIUS - inset))
-    };
+    let shape = Shape::Capsule;
     cx.list()
         .fill(shape, r, fill.with_alpha((fill.a * strength).min(1.0)));
 }

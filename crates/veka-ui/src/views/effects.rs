@@ -109,7 +109,6 @@ impl Primitive for BackdropBlur {
                 saturation: self.saturation.max(0.0),
                 noise: self.noise.clamp(0.0, 1.0),
                 low_quality: quality == BackdropQuality::Low,
-                ..BlurEffect::default()
             });
             cx.list().backdrop(self.shape, rect, effect);
         }
@@ -475,48 +474,6 @@ pub(crate) fn collect_members(list: &mut veka_graphics::DrawList, start: usize) 
     out
 }
 
-/// Ripple of the background in the shape (`.liquid_distortion`). The time comes from a clock.
-#[derive(Clone, Debug, PartialEq)]
-pub struct LiquidDistortion {
-    /// Displacement of the background, in points.
-    pub strength: f32,
-    /// Size of the waves, in points.
-    pub scale: f32,
-    /// 1 = normal, 0 = frozen.
-    pub speed: f32,
-    pub shape: Shape,
-    /// Time, in seconds (given by the clock).
-    pub time: f32,
-}
-
-impl Primitive for LiquidDistortion {
-    fn name(&self) -> &'static str {
-        "liquidDistortion"
-    }
-
-    fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
-        let env: &Environment = cx.env();
-        if !no_transparency(env) {
-            let time = if env.reduces_motion() {
-                0.0
-            } else {
-                self.time * self.speed
-            };
-            let effect = BackdropEffect::Blur(BlurEffect {
-                radius: 0.0,
-                tint_amount: 0.0,
-                saturation: 1.0,
-                distortion: self.strength.max(0.0),
-                wave: self.scale.max(1.0),
-                time,
-                ..BlurEffect::default()
-            });
-            cx.list().backdrop(self.shape, rect, effect);
-        }
-        cx.paint_children();
-    }
-}
-
 impl Element {
     /// Liquid glass (`regular` material, capsule).
     pub fn glass(self) -> Element {
@@ -536,34 +493,6 @@ impl Element {
     /// As [`glass_group`](Self::glass_group), with the material of the group.
     pub fn glass_group_with(self, smoothness: f32, glass: Glass) -> Element {
         self.wrap(GlassGroup { smoothness, glass })
-    }
-
-    /// The background ripples in the shape (water, heat). A clock asks for frames as long as the view is
-    /// there (frozen if the system reduces motion).
-    pub fn liquid_distortion(self, strength: f32, scale: f32, speed: f32, shape: Shape) -> Element {
-        let child = self;
-        let tag = (strength.to_bits() as u64) << 32 | scale.to_bits() as u64;
-        crate::element::component_tagged(tag ^ 0x6c69_7175_6964, "liquidDistortion", move || {
-            let clock = crate::timeline::TimelineState::playing(
-                veka_anima::Timeline::new()
-                    .track(
-                        "t",
-                        [
-                            // The curve of a key eases the segment that starts from it: linear from 0.
-                            veka_anima::Keyframe::new(0.0, 0.0).curve(veka_anima::Curve::Linear),
-                            veka_anima::Keyframe::new(1.0e6, 1.0e6),
-                        ],
-                    )
-                    .length(1.0e6),
-            );
-            child.clone().wrap(LiquidDistortion {
-                strength,
-                scale,
-                speed,
-                shape,
-                time: clock.value("t"),
-            })
-        })
     }
 }
 

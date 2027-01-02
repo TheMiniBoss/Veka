@@ -478,13 +478,7 @@ impl Pass<'_> {
             if matches!(v.kind, E::Color(_))
                 && matches!(
                     name,
-                    "foregroundColor"
-                        | "foregroundStyle"
-                        | "tint"
-                        | "fill"
-                        | "stroke"
-                        | "background"
-                        | "accentColor"
+                    "foregroundStyle" | "tint" | "fill" | "stroke" | "background" | "accentColor"
                 )
             {
                 self.warn(
@@ -610,9 +604,7 @@ impl Pass<'_> {
                 None,
             );
         }
-        if matches!(name, "glass" | "glassGroup" | "frostedGlass" | "backdropBlur")
-            || (name == "controlStyle" && value == Some("classic"))
-        {
+        if matches!(name, "glass" | "glassGroup" | "frostedGlass" | "backdropBlur") {
             self.warn(
                 "VG-MODERN-09",
                 at,

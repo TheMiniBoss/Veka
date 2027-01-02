@@ -54,6 +54,6 @@ fn main() {
 }
 ```
 
-Use `App::control_tuning()` if the same setting applies to every window. The [Abstract Waves Studio](@/design/abstract-waves-controls.md#essayer-les-composants) lets you compare these parameters on single controls and then on a whole screen.
+Use `App::control_tuning()` if the same setting applies to every window.
 
 If your program uses the native SDK, [go to the C interface](@/docs/reference/c-api.md).

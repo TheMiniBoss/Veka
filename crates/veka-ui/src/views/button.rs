@@ -30,10 +30,10 @@ pub struct ButtonState {
 /// The style of a button, like SwiftUI's `.buttonStyle` (`.button_style(ButtonStyle::Prominent)`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ButtonStyle {
-    /// Abstract Waves: a calm capsule of neutral matter. Classic: the accent capsule.
+    /// A calm capsule of neutral matter.
     #[default]
     Automatic,
-    /// The main action of a screen (one per screen): colored matter. Classic: the accent capsule.
+    /// The main action of a screen (one per screen): colored matter.
     Prominent,
     /// No background: the label alone, in the accent color.
     Plain,
@@ -166,13 +166,13 @@ impl Primitive for ButtonPrim {
     }
 
     fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
-        env.foreground = match (env.button_style, env.waves_controls()) {
+        env.foreground = match env.button_style {
             // A part of a `ControlGroup`: the title in the color of the text.
             _ if env.in_control_group => veka_colora::Token::Foreground.into(),
-            (ButtonStyle::Plain | ButtonStyle::Borderless, _) => env.accent.clone(),
+            ButtonStyle::Plain | ButtonStyle::Borderless => env.accent.clone(),
             // A destructive button of neutral matter: its title in red.
-            (ButtonStyle::Automatic, true) if env.destructive => veka_colora::Token::Red.into(),
-            (ButtonStyle::Automatic, true) => veka_colora::Token::Foreground.into(),
+            ButtonStyle::Automatic if env.destructive => veka_colora::Token::Red.into(),
+            ButtonStyle::Automatic => veka_colora::Token::Foreground.into(),
             // On a light tint, white would not read.
             _ if super::waves_controls::light_fill(env) => veka_foundation::Color::Black.into(),
             _ => veka_colora::Token::ButtonText.into(),
@@ -208,15 +208,14 @@ impl Primitive for ButtonPrim {
             false if env.reduces_motion() => 0.0,
             _ => st.hover,
         };
-        let waves = env.waves_controls();
         if env.in_control_group {
             super::control_group::paint_group_button(cx, rect, &st.drop, st.pressed, hover);
-            paint_label(cx, st.drop.transform(rect).filter(|_| waves));
+            paint_label(cx, st.drop.transform(rect));
             return;
         }
         if env.button_style == ButtonStyle::Plain {
             // Nothing behind it: the label itself fades under the press.
-            let press = if waves && !env.reduces_motion() {
+            let press = if !env.reduces_motion() {
                 st.drop.press().clamp(0.0, 1.0)
             } else {
                 f32::from(u8::from(st.pressed))
@@ -238,43 +237,24 @@ impl Primitive for ButtonPrim {
                 let fill = env
                     .resolve(&veka_colora::Token::Fill.into())
                     .map_colors(|c| c.with_alpha((c.a * shown).min(1.0)));
-                let r = if waves { st.drop.rect(rect) } else { rect };
+                let r = st.drop.rect(rect);
                 cx.list().fill(Shape::Capsule, r, fill);
             }
-            paint_label(cx, st.drop.transform(rect).filter(|_| waves));
-            return;
-        }
-        let state = control_state(env.disabled, st.pressed, st.hovered, false);
-        if env.waves_controls() {
-            let themed = match &env.accent {
-                veka_colora::Paint::Token(t, _) => env.state_color(t, state),
-                _ => None,
-            };
-            let style = env.button_style;
-            // Almost in place, stretched toward the pointer around its far side (see `jelly::PressDrop`);
-            // the label follows its matter.
-            let r = st.drop.rect(rect);
-            let press = st.drop.press();
-            super::waves_controls::button(cx, r, style, press, hover, themed);
             paint_label(cx, st.drop.transform(rect));
             return;
         }
-        // A theme may give the accent's token a color per state (`ButtonAccent.Hovered`…).
+        let state = control_state(env.disabled, st.pressed, st.hovered, false);
         let themed = match &env.accent {
             veka_colora::Paint::Token(t, _) => env.state_color(t, state),
             _ => None,
         };
-        let base = env.resolve(&env.accent);
-        let dark = if st.pressed { 0.25 } else { 0.1 * hover };
-        let paint = match themed {
-            Some(c) => veka_colora::Paint::Solid(c),
-            None if dark > 0.0 => {
-                base.map_colors(|c| c.mix(veka_foundation::Color::Black.with_alpha(c.a), dark))
-            }
-            None => base,
-        };
-        cx.list().fill(Shape::Capsule, rect, paint);
-        cx.paint_children();
+        let style = env.button_style;
+        // Almost in place, stretched toward the pointer around its far side (see `jelly::PressDrop`);
+        // the label follows its matter.
+        let r = st.drop.rect(rect);
+        let press = st.drop.press();
+        super::waves_controls::button(cx, r, style, press, hover, themed);
+        paint_label(cx, st.drop.transform(rect));
     }
 
     fn hit_shape(&self) -> Option<Shape> {
@@ -284,7 +264,7 @@ impl Primitive for ButtonPrim {
     fn tick(&self, cx: &mut EventCx<'_>) -> crate::primitive::TickResult {
         let now = cx.now();
         let rect = cx.rect();
-        let waves = cx.env().waves_controls() && !cx.env().reduces_motion();
+        let waves = !cx.env().reduces_motion();
         let st = cx.state::<ButtonState>();
         let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
         st.last = Some(now);
@@ -308,7 +288,6 @@ impl Primitive for ButtonPrim {
 
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
         let motion = !cx.env().reduces_motion();
-        let waves = cx.env().waves_controls() && motion;
         let before = *cx.state::<ButtonState>();
         let st = cx.state::<ButtonState>();
         let mut action = None;
@@ -339,7 +318,7 @@ impl Primitive for ButtonPrim {
         }
         let after = *st;
         let pressed_changed = before.tracking != after.tracking || before.pressed != after.pressed;
-        let animate = pressed_changed && waves || before.hovered != after.hovered && motion;
+        let animate = (pressed_changed || before.hovered != after.hovered) && motion;
         if animate {
             st.last = None;
         }

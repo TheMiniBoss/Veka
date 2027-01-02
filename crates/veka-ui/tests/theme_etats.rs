@@ -34,10 +34,9 @@ fn theme() -> Theme {
 #[test]
 fn le_bouton_prend_la_couleur_de_son_etat() {
     let mut s = Surface::new(
-        VStack![Button("OK", || {})]
+        VStack![Button("OK", || {}).button_style(ButtonStyle::Prominent)]
             .padding(20)
-            .theme(theme())
-            .control_style(ControlStyle::Classic),
+            .theme(theme()),
     );
     s.resize(Size::new(200.0, 100.0), 1.0);
     s.frame();
@@ -55,7 +54,7 @@ fn le_bouton_prend_la_couleur_de_son_etat() {
         button: PointerButton::Primary,
     });
     // Without a theme: Veka's own shade.
-    let mut s = Surface::new(VStack![Button("OK", || {})].padding(20));
+    let mut s = Surface::new(VStack![Button("OK", || {}).button_style(ButtonStyle::Prominent)].padding(20));
     s.resize(Size::new(200.0, 100.0), 1.0);
     s.handle(InputEvent::PointerMoved { position: b });
     assert!(!fills(&mut s).contains(&ROUGE));

@@ -65,10 +65,9 @@ fn gallery() -> impl View {
     ]
 }
 
-fn surface(style: ControlStyle, scheme: ColorScheme) -> Surface {
+fn surface(scheme: ColorScheme) -> Surface {
     let mut s = Surface::new(component(gallery));
     s.set_system_appearance(scheme, None);
-    s.set_control_style(style);
     s.resize(Size::new(W as f32, H as f32), 1.0);
     s.frame();
     s
@@ -126,7 +125,7 @@ fn render(gpu: &Gpu, s: &mut Surface, name: &str, frame: u64) {
 
 #[test]
 fn at_rest_only_the_button_and_the_tabs_are_matter() {
-    let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
+    let mut s = surface(ColorScheme::Dark);
     let list = at(&mut s, 1);
     // The sheet's button, the bar of the tabs and the chosen one; nothing else at rest (the fields are flat
     // wells).
@@ -141,19 +140,11 @@ fn at_rest_only_the_button_and_the_tabs_are_matter() {
         .filter(|r| r.x() > 340.0 && r.width() > 0.0)
         .collect();
     assert_eq!(tabs.len(), 1, "the tabs: {tabs:?}");
-    let classic = surface(ControlStyle::Classic, ColorScheme::Dark);
-    assert!(
-        classic
-            .rects_of("Picker")
-            .iter()
-            .all(|r| r.width() == 0.0 || r.max_x() < 0.0 || r.x() < 340.0),
-        "no visible picker in the classic tabs"
-    );
 }
 
 #[test]
 fn a_tab_is_chosen_from_the_capsule() {
-    let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Light);
+    let mut s = surface(ColorScheme::Light);
     let bar = s
         .rects_of("Picker")
         .into_iter()
@@ -172,7 +163,7 @@ fn a_tab_is_chosen_from_the_capsule() {
 
 #[test]
 fn a_focused_field_turns_into_neutral_matter_with_a_ring() {
-    let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
+    let mut s = surface(ColorScheme::Dark);
     let field = s.rects_of("TextField")[0];
     let before = matter_rects(&at(&mut s, 1)).len();
     click_at(&mut s, field.center(), 2);
@@ -206,7 +197,7 @@ fn a_focused_field_turns_into_neutral_matter_with_a_ring() {
 
 #[test]
 fn a_sheet_grows_out_of_its_button_and_back() {
-    let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
+    let mut s = surface(ColorScheme::Dark);
     let button = s.rects_of("Button")[0];
     let rest = matter_rects(&at(&mut s, 1));
     SHEET.with(|c| c.take()).unwrap().set(true);
@@ -261,18 +252,13 @@ fn a_sheet_grows_out_of_its_button_and_back() {
 }
 
 #[test]
-fn set3_renders_in_both_looks() {
+fn set3_renders_in_light_and_dark() {
     let Some(gpu) = gpu() else { return };
-    for (style, scheme, name) in [
-        (ControlStyle::AbstractWaves, ColorScheme::Dark, "set3-waves-dark"),
-        (
-            ControlStyle::AbstractWaves,
-            ColorScheme::Light,
-            "set3-waves-light",
-        ),
-        (ControlStyle::Classic, ColorScheme::Light, "set3-classic-light"),
+    for (scheme, name) in [
+        (ColorScheme::Dark, "set3-waves-dark"),
+        (ColorScheme::Light, "set3-waves-light"),
     ] {
-        let mut s = surface(style, scheme);
+        let mut s = surface(scheme);
         render(&gpu, &mut s, name, 1);
     }
 }

@@ -14,8 +14,8 @@
 //! ```
 //!
 //! The technical settings of the material (its relief, highlights, lens, blur, the swell of a press, the
-//! spring of a morph) stay inside Veka: they are tuned in the Abstract Waves Studio, then become Veka's
-//! defaults, per kind of control. A tuning's settings are relative to that look: with the defaults, the
+//! spring of a morph) stay inside Veka: Veka has its own
+//! defaults for each kind of control. A tuning's settings are relative to that look: with the defaults, the
 //! controls look exactly as without a tuning.
 
 use std::rc::Rc;
@@ -146,7 +146,7 @@ impl ControlLook {
 }
 
 /// The technical settings of one kind of control, as factors of Veka's values (1 everywhere is Veka's
-/// look). Not part of the public API: the Abstract Waves Studio tunes them.
+/// look). Not part of the public API.
 #[doc(hidden)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ControlInternals {
@@ -226,7 +226,7 @@ impl ControlInternals {
     }
 }
 
-/// Veka's own look of `kind`, tuned in the Abstract Waves Studio: what a neutral tuning (clarity 0,
+/// Veka's own look of `kind`: what a neutral tuning (clarity 0,
 /// every factor 1) draws. Its clarity is added to the tuning's; its relief and internals multiply them.
 fn veka(kind: ControlKind) -> (f32, f32, ControlInternals) {
     let one = ControlInternals::default();

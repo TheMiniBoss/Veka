@@ -6,7 +6,6 @@ view Overflow {
     @State var last = "No action"
     @State var grid = true
     @State var zoom = 1
-    @State var classic = false
 
     VStack(alignment: .leading, spacing: 16) {
         Text("Resize the window")
@@ -32,7 +31,6 @@ view Overflow {
                 Button("Next page") { last = "Next page" }
             }
         }
-        Toggle("Classic look", isOn: $classic)
         Spacer()
         Text(last)
             .font(.footnote)
@@ -60,5 +58,4 @@ view Overflow {
         }
         Button("Help") { last = "Help" }
     }
-    .controlStyle(classic ? .classic : .abstractWaves)
 }

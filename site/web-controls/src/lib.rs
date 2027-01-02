@@ -10,7 +10,7 @@ use veka_foundation::Instant;
 use veka_render_wgpu::{FrameInfo, Gpu, Painter};
 use veka_ui::prelude::*;
 use veka_ui::views::{AbstractWaves, Presentation, PresentationLayer};
-use veka_ui::{ControlStyle, InputEvent, PointerButton};
+use veka_ui::{InputEvent, PointerButton};
 use veka_ui::{LayoutCx, Primitive, Proposal};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, future_to_promise};
@@ -62,7 +62,6 @@ impl ControlsRenderer {
         let mut env = surface.environment().clone();
         env.background = Color::Clear.into();
         surface.set_environment(env);
-        surface.set_control_style(ControlStyle::AbstractWaves);
         WebControl {
             painter: self.painter.clone(),
             gpu: self.gpu.clone(),

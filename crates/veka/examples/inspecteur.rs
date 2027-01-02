@@ -5,13 +5,13 @@
 
 use veka::prelude::*;
 
-const IMAGES: [f32; 8] = [16.4, 16.9, 17.1, 33.2, 16.6, 16.8, 18.0, 16.5];
+const IMAGES: [f64; 8] = [16.4, 16.9, 17.1, 33.2, 16.6, 16.8, 18.0, 16.5];
 
 pub fn vue() -> impl View {
     let nom = State::new("Lampe".to_string());
     let couleur = State::new(Color::rgb(1.0, 0.8, 0.3));
     let raccourci = State::new(Some((KeyEquivalent::Character('l'), Modifiers::CONTROL)));
-    let survol = State::new(None::<usize>);
+    let survol = State::new(None::<veka::charts::Value>);
     let attache = State::new("Rien d'attaché".to_string());
     let dernier = State::new("Aucune action".to_string());
     let grille = State::new(true);
@@ -46,16 +46,17 @@ pub fn vue() -> impl View {
             nom.set(veka::ui::clipboard_text().unwrap_or_default())
         }),
     ]);
-    let courbe = Chart(IMAGES)
-        .rule(16.7, Token::Green)
-        .area(true)
-        .grid(if grille.get() { 4 } else { 0 })
-        .x_selection(survol)
+    let points = IMAGES.iter().enumerate();
+    let marks = points.flat_map(|(i, ms)| [AreaMark(i as i64, *ms), LineMark(i as i64, *ms)]);
+    let courbe = Chart(marks.chain([RuleMarkY(16.7).foreground_style(Token::Green)]))
+        .chart_x_axis(false)
+        .chart_grid(grille.get())
+        .chart_x_selection(survol)
         .into_element()
         .frame_height(90);
     let aide = match survol.get() {
-        Some(i) => format!("Image {i}"),
-        None => "Survolez la courbe".into(),
+        Some(veka::charts::Value::Number(i)) => format!("Image {i}"),
+        _ => "Survolez la courbe".into(),
     };
     let objet = Text(nom.get())
         .padding(10)

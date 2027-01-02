@@ -15,7 +15,7 @@ view Clavier {
                     .frame(100, 70)
                 Text("Rouge")
                     .font(.headline)
-                    .foregroundColor(.white)
+                    .foregroundStyle(.white)
             }
             .focusable()
             .focused($focus, equals: "Rouge")
@@ -26,7 +26,7 @@ view Clavier {
                     .frame(100, 70)
                 Text("Vert")
                     .font(.headline)
-                    .foregroundColor(.white)
+                    .foregroundStyle(.white)
             }
             .focusable()
             .focused($focus, equals: "Vert")
@@ -37,7 +37,7 @@ view Clavier {
                     .frame(100, 70)
                 Text("Bleu")
                     .font(.headline)
-                    .foregroundColor(.white)
+                    .foregroundStyle(.white)
             }
             .focusable()
             .focused($focus, equals: "Bleu")

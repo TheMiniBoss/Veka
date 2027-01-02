@@ -571,16 +571,6 @@ fn verre_liquide_en_c() {
         let d = dessin(Box::from_raw(grp).element);
         assert_eq!(d.matches("backdrop").count(), 1, "{d}");
 
-        let c = veka_liquid_distortion(
-            veka_text(c"Eau".as_ptr()),
-            6.0,
-            90.0,
-            1.0,
-            VekaBackdropShape::Circle,
-            0.0,
-        );
-        assert!(!c.is_null());
-        drop(Box::from_raw(c));
         assert!(veka_glass(std::ptr::null_mut(), std::ptr::null(), std::ptr::null_mut()).is_null());
     }
 }
@@ -787,7 +777,7 @@ mod formulaire {
     }
 }
 
-/// Le défilement de `examples/c/liste.c`, depuis Rust : la molette, puis `veka_scroll_to`.
+/// Scrolling in C: the wheel, then `veka_scroll_to`.
 mod liste {
     use super::*;
     use veka_ui::prelude::{ScrollPhase, Vector};
@@ -2380,13 +2370,16 @@ mod ecarts_etape13_en_c {
             assert!(l[1..].iter().all(|m| m.starts_with("accepts? 1 at 3")), "{l:?}");
             assert!(!l.contains(&"drop".to_string()), "{l:?}");
             assert_eq!(s.rects_of("help").len(), 1);
-            let dashes = s
+            let green = veka_foundation::Color::from(veka_chart_style().rule_color);
+            let rules = s
                 .draw_list()
                 .commands
                 .iter()
-                .filter(|c| matches!(c, DrawCommand::StrokePath { style, .. } if !style.dash.is_empty()))
+                .filter(
+                    |c| matches!(c, DrawCommand::StrokePath { paint, .. } if *paint == veka_ui::Paint::Solid(green)),
+                )
                 .count();
-            assert_eq!(dashes, 1, "the rule");
+            assert_eq!(rules, 1, "the rule");
         }
     }
 
@@ -3329,7 +3322,7 @@ mod graphique_survol_en_c {
         )));
         s.resize(Size::new(400.0, 200.0), 1.0);
         s.frame();
-        let r = s.rects_of("Canvas")[0];
+        let r = s.rects_of("Chart")[0];
         s.handle(InputEvent::PointerMoved {
             position: veka_ui::Point::new(r.x() + 100.0, r.center().y),
         });

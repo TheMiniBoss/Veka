@@ -15,7 +15,7 @@ use std::rc::Rc;
 
 use veka_colora::UnitPoint;
 use veka_foundation::{Key as KeyCode, Point, Rect, ScrollPhase, Size, Vector};
-use veka_graphics::{CornerRadii, DrawCommand, Shape};
+use veka_graphics::{DrawCommand, Shape};
 
 use crate::element::{Action, Element, Key};
 use crate::layout::Axis;
@@ -1090,35 +1090,25 @@ impl Primitive for ScrollViewPrim {
                 thumbs.push((i, t, color, grabbed));
             }
         }
-        if env.waves_controls() {
-            let jellies = st.jelly;
-            for (i, t, color, grabbed) in thumbs {
-                // Held, stretched along its axis by its speed (see `jelly`).
-                let j = jellies[i];
-                let t = if grabbed {
-                    let (s, p) = (j.scale().0, j.pivot());
-                    if i == 1 {
-                        let (c, l) = super::jelly::deform(t.center().y, t.height(), s, p);
-                        let w = t.width() / s.sqrt();
-                        Rect::new(t.center().x - w * 0.5, c - l * 0.5, w, l)
-                    } else {
-                        let (c, l) = super::jelly::deform(t.center().x, t.width(), s, p);
-                        let h = t.height() / s.sqrt();
-                        Rect::new(c - l * 0.5, t.center().y - h * 0.5, l, h)
-                    }
+        let jellies = st.jelly;
+        for (i, t, color, grabbed) in thumbs {
+            // Held, stretched along its axis by its speed (see `jelly`).
+            let j = jellies[i];
+            let t = if grabbed {
+                let (s, p) = (j.scale().0, j.pivot());
+                if i == 1 {
+                    let (c, l) = super::jelly::deform(t.center().y, t.height(), s, p);
+                    let w = t.width() / s.sqrt();
+                    Rect::new(t.center().x - w * 0.5, c - l * 0.5, w, l)
                 } else {
-                    t
-                };
-                super::waves_controls::scroll_thumb(cx, t, color, grabbed, alpha);
-            }
-            return;
-        }
-        for (_, t, color, _) in thumbs {
-            cx.list().fill(
-                Shape::RoundedRectangle(CornerRadii::all(t.width().min(t.height()) / 2.0)),
-                t,
-                color.with_alpha(color.a * alpha),
-            );
+                    let (c, l) = super::jelly::deform(t.center().x, t.width(), s, p);
+                    let h = t.height() / s.sqrt();
+                    Rect::new(c - l * 0.5, t.center().y - h * 0.5, l, h)
+                }
+            } else {
+                t
+            };
+            super::waves_controls::scroll_thumb(cx, t, color, grabbed, alpha);
         }
     }
 
@@ -1502,7 +1492,7 @@ impl Primitive for ScrollViewPrim {
             && st.axes.iter().any(|a| a.max > 0.0);
         // Abstract Waves: a held thumb stretches with its speed and wobbles when it stops.
         let mut wobbling = false;
-        if env.waves_controls() && !env.reduces_motion() {
+        if !env.reduces_motion() {
             let rect = cx.rect();
             let st = cx.state::<ScrollState>();
             for i in 0..2 {

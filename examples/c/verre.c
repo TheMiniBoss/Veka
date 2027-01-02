@@ -80,7 +80,6 @@ static VekaElement *goutte(void) {
     VekaGlass g = veka_glass_clear();
     g.shape = VEKA_BACKDROP_SHAPE_CIRCLE;
     VekaElement *eau = veka_frame(veka_font(veka_text("Eau"), VEKA_FONT_HEADLINE), 110, 110);
-    eau = veka_liquid_distortion(eau, 10, 90, 1, VEKA_BACKDROP_SHAPE_CIRCLE, 0);
     return veka_glass(eau, &g, NULL);
 }
 
