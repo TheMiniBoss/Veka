@@ -6,7 +6,7 @@ order: 40
 Depuis la racine du dépôt, ouvrez le compteur et fixez la taille et le titre de sa fenêtre.
 
 ```sh
-veka run crates/veka/examples/vk/compteur.vk --view Compteur --size 480x320 --title "Compteur"
+veka run crates/veka/examples/vk/counter.vk --view Counter --size 480x320 --title "Compteur"
 ```
 
 Après compilation depuis les sources, Cargo connaît ce programme sous le nom `veka-run`. Vous pouvez par exemple vérifier la version depuis le dépôt avec `cargo run -p veka-run -- --version`.

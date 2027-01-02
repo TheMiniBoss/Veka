@@ -350,6 +350,6 @@ veka_capture_behind_window("dock", true);
 
 Pour ce que Veka ne fait pas lui-même, comme réserver un bord de l'écran, `window_handle("dock")` donne la poignée du système : le `HWND` sur Windows, la `NSView` sur macOS. En C, c'est `veka_window_native_handle`. La fenêtre doit être ouverte, et elle reste à Veka : ne la détruisez pas.
 
-Le **chrome** désigne la décoration de la fenêtre, y compris son titre et ses boutons. Les exemples natifs du dépôt se lancent avec `cargo run --example fenetre_perso` ou `cargo run --example vk -- fenetres` sur Windows et macOS.
+Le **chrome** désigne la décoration de la fenêtre, y compris son titre et ses boutons. Les exemples natifs du dépôt se lancent avec `cargo run --example custom_window` ou `cargo run --example vk -- windows` sur Windows et macOS.
 
 Pour déplacer une donnée à l'intérieur d'une fenêtre, [ajoutez un glisser-déposer](@/docs/guides/drag-and-drop.md).

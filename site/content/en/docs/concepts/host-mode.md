@@ -6,10 +6,10 @@ order: 40
 Try host mode with the repository's Rust example. A program draws a scene, then composes a Veka panel on top. The example runs without a window, with a hardware or software GPU.
 
 ```sh
-cargo run --example hote
+cargo run --example host
 ```
 
-The command prints the path of the image `hote.ppm`. It simulates a click on the panel and one on the scene. The result line should read `panel clicks: 1` and `game clicks: 1`.
+The command prints the path of the image `host.ppm`. It simulates a click on the panel and one on the scene. The result line should read `panel clicks: 1` and `game clicks: 1`.
 
 ## Choose who owns the window
 

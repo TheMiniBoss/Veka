@@ -28,7 +28,7 @@ int main(void) {
 }
 ```
 
-To build with CMake, reuse the SDK's `compteur` target. Its `CMakeLists.txt` uses `find_package(Veka REQUIRED CONFIG)`, links `Veka::veka` and calls `veka_copy_dll`. On Windows, that last function copies the DLL next to the executable. On macOS, it adds the library's folder to the search path of the built program. Find [where the SDK is](@/docs/troubleshooting/installation.md).
+To build with CMake, reuse the SDK's `counter` target. Its `CMakeLists.txt` uses `find_package(Veka REQUIRED CONFIG)`, links `Veka::veka` and calls `veka_copy_dll`. On Windows, that last function copies the DLL next to the executable. On macOS, it adds the library's folder to the search path of the built program. Find [where the SDK is](@/docs/troubleshooting/installation.md).
 
 ## Find the families of functions
 

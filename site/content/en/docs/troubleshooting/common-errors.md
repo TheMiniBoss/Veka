@@ -28,7 +28,7 @@ A mistake in `VStack(spcing: 8)`, for instance, is in the name of the `spacing` 
 The message « pas encore de plateforme Veka pour ce système » (no Veka platform for this system yet) comes from opening a native window outside Windows and macOS. To check the core on Linux, run this command from the repository.
 
 ```sh
-cargo run --example compteur_sans_fenetre
+cargo run --example headless_counter
 ```
 
 A `render_vk` capture uses the GPU even without a window. If Veka says it finds no adapter, check that the environment exposes a compatible driver or a software adapter. You can still check the file with `check_vk`.

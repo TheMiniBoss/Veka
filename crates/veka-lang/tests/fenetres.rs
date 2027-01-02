@@ -243,15 +243,15 @@ view Accueil {
 
 #[test]
 fn l_exemple_fenetres_se_charge() {
-    let p = ok(include_str!("../../veka/examples/vk/fenetres.vk"));
-    assert_eq!(p.window_names(), vec!["Reglages", "Bulle", "Atelier"]);
+    let p = ok(include_str!("../../veka/examples/vk/windows.vk"));
+    assert_eq!(p.window_names(), vec!["Settings", "Bubble", "Studio"]);
     for w in p.window_names() {
         let args = p.window_args(&w).expect("déclarée");
         assert!(args.is_ok(), "{w} : {args:?}");
         let s = surface(p.window_view(&w));
         assert!(!s.texts().is_empty(), "{w}");
     }
-    let s = surface(p.view("Fenetres"));
+    let s = surface(p.view("Windows"));
     assert_eq!(s.rects_of("Button").len(), 4);
 }
 

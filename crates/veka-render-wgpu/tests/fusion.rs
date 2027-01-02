@@ -236,9 +236,9 @@ fn un_flou_dans_un_groupe_lit_le_groupe() {
     assert!(g[1] > 200 && g[0] < 10 && g[2] < 10, "{g:?}");
 }
 
-#[path = "../../veka/examples/fusion.rs"]
+#[path = "../../veka/examples/blend_modes.rs"]
 #[allow(dead_code)]
-mod exemple;
+mod example;
 
 /// The `fusion` example: a cutout does go through the cell to the background of the window, and the opacity
 /// of a group does not show the overlap. `VEKA_DUMP=path.rgba` writes the image.
@@ -247,7 +247,7 @@ fn l_exemple_fusion() {
     use veka::prelude::*;
     let Some(gpu) = gpu() else { return };
     let (w, h, scale) = (980u32, 600u32, 1.0f32);
-    let mut surface = Surface::new(component(exemple::vue));
+    let mut surface = Surface::new(component(example::view));
     surface.resize(Size::new(w as f32, h as f32), scale);
     let list = surface.frame().clone();
     let (img, stats) = render_to_rgba_with_stats(

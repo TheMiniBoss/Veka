@@ -58,6 +58,7 @@ mod system;
 mod timeline;
 mod tree;
 mod undo;
+mod video;
 pub mod views;
 mod waves_field;
 pub mod web;
@@ -158,6 +159,10 @@ pub use veka_graphics::{
 };
 pub use veka_text::SystemFonts;
 pub use veka_text::{TextStyle, Weight};
+pub use video::{
+    Cue, Video, VideoBackend, VideoEngine, VideoEvent, VideoEvents, VideoLook, VideoMode, VideoPicture,
+    VideoProjection, VideoStatus, VideoStereo, parse_subtitles, set_video_engine,
+};
 
 /// All it takes to write views: `use veka_ui::prelude::*;`.
 pub mod prelude {
@@ -186,5 +191,6 @@ pub mod prelude {
     pub use crate::{
         HSplitView, HStack, LazyHStack, LazyVStack, List, ScrollView, Section, VSplitView, VStack, ZStack,
     };
+    pub use crate::{Video, VideoLook, VideoMode, VideoProjection, VideoStatus, VideoStereo};
     pub use veka_foundation::{DropOperation, Key as KeyEquivalent, Modifiers, ScrollPhase, Vector};
 }

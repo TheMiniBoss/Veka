@@ -42,7 +42,13 @@ fn temps_par_image() {
         .and_then(|v| v.parse().ok())
         .unwrap_or(120);
     let grand = Size::new(720.0, 480.0);
-    mesure("feux", include_str!("../examples/vk/feux.vk"), "Feux", grand, n);
+    mesure(
+        "fireworks",
+        include_str!("../examples/vk/fireworks.vk"),
+        "Fireworks",
+        grand,
+        n,
+    );
     mesure(
         "anima",
         include_str!("../examples/vk/anima.vk"),
