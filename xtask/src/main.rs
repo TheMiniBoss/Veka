@@ -3,7 +3,8 @@
 //! - `check-core`: checks that the core of Veka depends on no system API and that it compiles for WebAssembly
 //!   (the first rule of the architecture).
 //! - `header`: generates `crates/veka-ffi/include/veka.h` and `crates/veka-plugin/include/veka_plugin.h` with
-//!   cbindgen, then the `VekaApi` table of plugins (`api.rs`).
+//!   cbindgen, then the `VekaApi` table of plugins (`api.rs`) and the generated half of the C# bindings
+//!   (`csharp.rs`, `bindings/csharp/Veka/Generated`).
 //! - `header --check`: fails if a header is out of date (CI).
 //! - `bundle [--universal]` (macOS): `target/package/VekaEditor.app`, the editor as an app.
 //! - `drive start hub|editor|… | click <view> | shot <file> | …` : tests a Veka app by commands, without
@@ -20,6 +21,7 @@ use std::process::{Command, ExitCode};
 mod api;
 mod bump;
 mod bundle;
+mod csharp;
 mod drive;
 mod package;
 mod published;

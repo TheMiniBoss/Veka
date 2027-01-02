@@ -2,6 +2,16 @@
 
 Newest first.
 
+## Veka in C#, first step
+### Added
+- `bindings/csharp`: Windows and macOS apps in C# (.NET 10), with views written as in SwiftUI. Every view and modifier of the
+  schema, states, bindings, windows, themes, gradients, materials, animations and transitions. `await` works in actions.
+- C interface, for languages with a garbage collector: `veka_view_owned`, `veka_state_object`, `veka_binding_owned`,
+  `veka_id_named`, and `veka_array` and `veka_material_value` for the parameters of `veka_element`.
+### Known issues
+- There is no C# package yet: the bindings are built from the repository. They have not been tried on a Mac.
+- Long lists, `Canvas`, drag and drop, file dialogs, menu bars and `.vk` views are not in C# yet.
+
 ## 0.133.0: Videos, flat and VR
 ### Added
 - `VideoPlayer` plays a file or an address with its controls: play, time, volume, speed, subtitles, loop and full screen.

@@ -703,3 +703,9 @@ veka_video_look
 veka_video_add_subtitles
 veka_video_show_subtitles
 veka_video_on_ended
+veka_view_owned
+veka_state_object
+veka_id_named
+veka_binding_owned
+veka_array
+veka_material_value

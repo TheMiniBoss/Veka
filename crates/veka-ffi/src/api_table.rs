@@ -5,7 +5,7 @@
 #[repr(C)]
 pub struct VekaApiTable {
     pub size: usize,
-    pub functions: [*const (); 704usize],
+    pub functions: [*const (); 710usize],
 }
 unsafe impl Sync for VekaApiTable {}
 #[doc = r" The table given to plugins."]
@@ -716,5 +716,11 @@ pub static VEKA_API: VekaApiTable = VekaApiTable {
         crate::video::veka_video_add_subtitles as *const (),
         crate::video::veka_video_show_subtitles as *const (),
         crate::video::veka_video_on_ended as *const (),
+        crate::owned::veka_view_owned as *const (),
+        crate::owned::veka_state_object as *const (),
+        crate::owned::veka_id_named as *const (),
+        crate::owned::veka_binding_owned as *const (),
+        crate::owned::veka_array as *const (),
+        crate::owned::veka_material_value as *const (),
     ],
 };

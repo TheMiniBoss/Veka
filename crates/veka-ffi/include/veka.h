@@ -429,6 +429,13 @@ typedef enum VekaValueKind {
   VEKA_VALUE_KIND_OWNED_ACTION,
   // A state read and changed by the view (`veka_state_value`), like `$name` in `.vk`.
   VEKA_VALUE_KIND_STATE,
+  // Simple values (`veka_array`).
+  VEKA_VALUE_KIND_ARRAY,
+  // A value read and changed through two functions (`veka_binding_owned`): consumed by the element it is
+  // given to.
+  VEKA_VALUE_KIND_OWNED_BINDING,
+  // A material (`VekaMaterial*`, copied: the C side keeps it).
+  VEKA_VALUE_KIND_MATERIAL,
 } VekaValueKind;
 
 // The type of a state (`veka_state_value`).
@@ -1115,6 +1122,9 @@ typedef struct VekaMaterial VekaMaterial;
 // An action that owns `user` (`veka_action_owned`). Opaque.
 typedef struct VekaOwnedAction VekaOwnedAction;
 
+// A binding that owns `user` (`veka_binding_owned`). Opaque.
+typedef struct VekaOwnedBinding VekaOwnedBinding;
+
 // A paint: color, theme token or gradient. Opaque.
 typedef struct VekaPaint VekaPaint;
 
@@ -1541,6 +1551,12 @@ typedef struct VekaStateValue {
   enum VekaStateKind kind;
 } VekaStateValue;
 
+// Simple values, read during the call only (`veka_array`).
+typedef struct VekaValueArray {
+  const struct VekaValue *items;
+  size_t count;
+} VekaValueArray;
+
 // Content of a [`VekaValue`], according to its type.
 typedef union VekaValueData {
   bool boolean;
@@ -1555,6 +1571,9 @@ typedef union VekaValueData {
   const struct VekaTransition *transition;
   struct VekaOwnedAction *owned_action;
   struct VekaStateValue state;
+  struct VekaValueArray array;
+  struct VekaOwnedBinding *owned_binding;
+  const struct VekaMaterial *material;
 } VekaValueData;
 
 // A parameter value. Built with `veka_number`, `veka_string`…
@@ -1938,6 +1957,15 @@ typedef bool (*VekaContextAcceptsFn)(float x, float y, void *user);
 // consumed by Veka; NULL: not a value of this destination.
 typedef struct VekaElement *(*VekaPageFn)(struct VekaContext *cx, const char *value, void *user);
 
+// Frees the `user` of an owned action.
+typedef void (*VekaFreeFn)(void *user);
+
+// Writes the current value in `value`. A text or an array only has to live until the next call.
+typedef void (*VekaBindingGetFn)(void *user, struct VekaValue *value);
+
+// Receives the value chosen in the view (valid during the call).
+typedef void (*VekaBindingSetFn)(void *user, const struct VekaValue *value);
+
 // Told the new shares of a split view's panels (`count`, valid during the call) when the person releases
 // a handle.
 typedef void (*VekaFractionsFn)(struct VekaContext *cx,
@@ -2104,9 +2132,6 @@ typedef struct VekaTip {
   // Not held back by `veka_tips_frequency`.
   bool ignores_frequency;
 } VekaTip;
-
-// Frees the `user` of an owned action.
-typedef void (*VekaFreeFn)(void *user);
 
 // Receives an `emit` that no view of the file listens to. `value` is only valid during the call (NULL for an
 // event without a value).
@@ -4592,6 +4617,42 @@ struct VekaElement *veka_search_suggestions(struct VekaElement *element,
 
 // The text a search suggestion (`element`, consumed) puts in the field when it is chosen.
 struct VekaElement *veka_search_completion(struct VekaElement *element, const char *text);
+
+// Like `veka_view`, for a language whose views all go through the same `body`: `view_type` is the number
+// of the kind of view (one per class). Two views at the same place with the same `view_type` are the same
+// view and keep their states. The element owns `user`.
+struct VekaElement *veka_view_owned(uint64_t view_type,
+                                    VekaBodyFn body,
+                                    void *user,
+                                    VekaFreeFn free);
+
+// An object kept by the view being built: the first time, `user` itself; the next times, `user` is freed at
+// once and the first one is given back. Call it in `body`, always in the same order, as the
+// `veka_state_new_…`. Veka owns the object and frees it with the view.
+void *veka_state_object(struct VekaContext *_cx,
+                        void *user,
+                        VekaFreeFn free);
+
+// As `veka_id`, with a text: the identity of the element among its siblings, and the value of a choice of a
+// picker or of a tab.
+struct VekaElement *veka_id_named(struct VekaElement *element,
+                                  const char *id);
+
+// A value read and changed by the view through two functions, where `veka_state_value` takes a state:
+// `veka_element("Toggle", …)` with `isOn`. It owns `user`, and is consumed by the element it is given to.
+struct VekaValue veka_binding_owned(VekaBindingGetFn get,
+                                    VekaBindingSetFn set,
+                                    void *user,
+                                    VekaFreeFn free);
+
+// `count` simple values (numbers, texts, colors, booleans, arrays), copied when the element is built: a
+// range (`in: 0...10` is the array of 0 and 10), several axes, the arguments of a shader.
+struct VekaValue veka_array(const struct VekaValue *items,
+                            size_t count);
+
+// A material as a parameter value (`material`, `materialGroup`). It is copied when the element is built:
+// the C side keeps it and frees it.
+struct VekaValue veka_material_value(const struct VekaMaterial *material);
 
 // Panels side by side, separated by handles that can be dragged. The `count` elements are consumed.
 // `.frame(minWidth:…)` (through `veka_modifier`) sets each panel.

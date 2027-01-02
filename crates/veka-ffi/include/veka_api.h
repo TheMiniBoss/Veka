@@ -724,6 +724,12 @@ typedef struct VekaApi {
     void (*video_add_subtitles)(struct VekaVideo *video, const char *name, const char *text);
     void (*video_show_subtitles)(struct VekaVideo *video, int32_t index);
     void (*video_on_ended)(struct VekaVideo *video, void (*f)(void *user), void *user);
+    struct VekaElement *(*view_owned)(uint64_t view_type, VekaBodyFn body, void *user, VekaFreeFn free);
+    void *(*state_object)(struct VekaContext *_cx, void *user, VekaFreeFn free);
+    struct VekaElement *(*id_named)(struct VekaElement *element, const char *id);
+    struct VekaValue (*binding_owned)(VekaBindingGetFn get, VekaBindingSetFn set, void *user, VekaFreeFn free);
+    struct VekaValue (*array)(const struct VekaValue *items, size_t count);
+    struct VekaValue (*material_value)(const struct VekaMaterial *material);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

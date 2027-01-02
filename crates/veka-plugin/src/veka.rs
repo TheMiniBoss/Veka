@@ -1699,6 +1699,14 @@ pub enum VekaSearchFieldPlacement {
 pub type VekaPageFn = Option<
     unsafe extern "C" fn(cx: *mut VekaContext, value: *const c_char, user: *mut c_void) -> *mut VekaElement,
 >;
+#[doc = " Writes the current value in `value`. A text or an array only has to live until the next call."]
+pub type VekaBindingGetFn = Option<unsafe extern "C" fn(user: *mut c_void, value: *mut VekaValue)>;
+#[doc = " Receives the value chosen in the view (valid during the call)."]
+pub type VekaBindingSetFn = Option<unsafe extern "C" fn(user: *mut c_void, value: *const VekaValue)>;
+#[doc = " A binding that owns `user` (`veka_binding_owned`). Opaque."]
+pub struct VekaOwnedBinding {
+    _private: [u8; 0],
+}
 #[doc = " Told the new shares of a split view's panels (`count`, valid during the call) when the person releases"]
 #[doc = " a handle."]
 pub type VekaFractionsFn = Option<
@@ -2050,6 +2058,20 @@ pub enum VekaValueKind {
     OwnedAction,
     #[doc = " A state read and changed by the view (`veka_state_value`), like `$name` in `.vk`."]
     State,
+    #[doc = " Simple values (`veka_array`)."]
+    Array,
+    #[doc = " A value read and changed through two functions (`veka_binding_owned`): consumed by the element it is"]
+    #[doc = " given to."]
+    OwnedBinding,
+    #[doc = " A material (`VekaMaterial*`, copied: the C side keeps it)."]
+    Material,
+}
+#[doc = " Simple values, read during the call only (`veka_array`)."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaValueArray {
+    pub items: *const VekaValue,
+    pub count: usize,
 }
 #[doc = " Content of a [`VekaValue`], according to its type."]
 #[repr(C)]
@@ -2067,6 +2089,9 @@ pub union VekaValueData {
     pub transition: *const VekaTransition,
     pub owned_action: *mut VekaOwnedAction,
     pub state: VekaStateValue,
+    pub array: VekaValueArray,
+    pub owned_binding: *mut VekaOwnedBinding,
+    pub material: *const VekaMaterial,
 }
 #[doc = " The type of a state (`veka_state_value`)."]
 #[repr(C)]
@@ -5131,4 +5156,35 @@ pub struct VekaApi {
         f: Option<unsafe extern "C" fn(user: *mut c_void)>,
         user: *mut c_void,
     ),
+    #[doc = " Like `veka_view`, for a language whose views all go through the same `body`: `view_type` is the number"]
+    #[doc = " of the kind of view (one per class). Two views at the same place with the same `view_type` are the same"]
+    #[doc = " view and keep their states. The element owns `user`."]
+    pub view_owned: unsafe extern "C" fn(
+        view_type: u64,
+        body: VekaBodyFn,
+        user: *mut c_void,
+        free: VekaFreeFn,
+    ) -> *mut VekaElement,
+    #[doc = " An object kept by the view being built: the first time, `user` itself; the next times, `user` is freed at"]
+    #[doc = " once and the first one is given back. Call it in `body`, always in the same order, as the"]
+    #[doc = " `veka_state_new_…`. Veka owns the object and frees it with the view."]
+    pub state_object:
+        unsafe extern "C" fn(cx: *mut VekaContext, user: *mut c_void, free: VekaFreeFn) -> *mut c_void,
+    #[doc = " As `veka_id`, with a text: the identity of the element among its siblings, and the value of a choice of a"]
+    #[doc = " picker or of a tab."]
+    pub id_named: unsafe extern "C" fn(element: *mut VekaElement, id: *const c_char) -> *mut VekaElement,
+    #[doc = " A value read and changed by the view through two functions, where `veka_state_value` takes a state:"]
+    #[doc = " `veka_element(\"Toggle\", …)` with `isOn`. It owns `user`, and is consumed by the element it is given to."]
+    pub binding_owned: unsafe extern "C" fn(
+        get: VekaBindingGetFn,
+        set: VekaBindingSetFn,
+        user: *mut c_void,
+        free: VekaFreeFn,
+    ) -> VekaValue,
+    #[doc = " `count` simple values (numbers, texts, colors, booleans, arrays), copied when the element is built: a"]
+    #[doc = " range (`in: 0...10` is the array of 0 and 10), several axes, the arguments of a shader."]
+    pub array: unsafe extern "C" fn(items: *const VekaValue, count: usize) -> VekaValue,
+    #[doc = " A material as a parameter value (`material`, `materialGroup`). It is copied when the element is built:"]
+    #[doc = " the C side keeps it and frees it."]
+    pub material_value: unsafe extern "C" fn(material: *const VekaMaterial) -> VekaValue,
 }
