@@ -69,6 +69,7 @@ mod text;
 mod text_field;
 mod tip;
 mod unavailable;
+mod video;
 mod waves_controls;
 mod web;
 pub(crate) mod zoom;
@@ -259,6 +260,7 @@ pub use text_field::{
 };
 pub use tip::{Tip, TipAction, TipFrequency, TipInvalidationReason, TipStatus, TipView, Tips};
 pub use unavailable::{ContentUnavailableView, INSPECTOR_WIDTH};
+pub use video::{VideoOptions, VideoPlayer, VideoPrim, VideoView, VideoViewWith, video_from_options};
 pub use web::{DEFAULT_SEARCH, WebBrowser, WebBrowserAt, WebBrowserView, WebView, WebViewAt, WebViewPrim};
 pub(crate) use web::{backing as web_backing, covered as web_covered, holes as web_holes};
 pub use zoom::TransitionSourcePrim;

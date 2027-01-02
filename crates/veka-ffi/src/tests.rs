@@ -1,4 +1,4 @@
-//! The counter of `examples/c/compteur.c`, written with the same functions, from Rust.
+//! The counter of `examples/c/counter.c`, written with the same functions, from Rust.
 
 use std::ffi::{CStr, c_void};
 
@@ -610,7 +610,7 @@ fn modes_de_fusion_en_c() {
     }
 }
 
-/// The form of `examples/c/formulaire.c`, from Rust: typing in the fields (Tab goes from one to the next),
+/// The form of `examples/c/sign_up_form.c`, from Rust: typing in the fields (Tab goes from one to the next),
 /// Enter submits, Escape clears, and the keys and the focus in C.
 mod formulaire {
     use super::*;
@@ -5636,6 +5636,43 @@ mod bulles_d_aide_en_c {
         unsafe { veka_tip_invalidate(c"fav".as_ptr(), VekaTipInvalidationReason::ActionPerformed) };
         s.frame();
         assert!(s.rects_of("Button").is_empty());
+    }
+}
+
+mod video {
+    use super::*;
+
+    #[test]
+    fn a_video_in_c() {
+        // SAFETY: test.
+        unsafe {
+            let v = veka_video_new(c"dive_360_TB.mp4".as_ptr());
+            assert_eq!(veka_video_status(v), VekaVideoStatus::Idle);
+            veka_video_set_volume(v, 0.5);
+            veka_video_seek(v, 3.0);
+            assert_eq!((veka_video_volume(v), veka_video_time(v)), (0.5, 3.0));
+            assert_eq!(veka_video_duration(v), 0.0);
+            veka_video_set_mode(v, VekaVideoProjection::Fisheye200, VekaVideoStereo::Mono);
+            veka_video_look(v, 10.0, 0.0, 1.0);
+            veka_video_add_subtitles(
+                v,
+                c"English".as_ptr(),
+                c"00:00:01.000 --> 00:00:09.000\nHello\n".as_ptr(),
+            );
+            veka_video_show_subtitles(v, 0);
+            // No engine in the tests: it says so, and the player shows it.
+            veka_video_play(v);
+            assert_eq!(veka_video_status(v), VekaVideoStatus::Failed);
+            assert!(!veka_video_is_playing(v));
+            let e = take(veka_video_player(v)).unwrap();
+            veka_video_free(v);
+            let mut s = Surface::new(e);
+            s.resize(Size::new(600.0, 400.0), 1.0);
+            s.frame();
+            let texts = s.texts().join("|");
+            assert!(texts.contains("This system cannot play videos."), "{texts}");
+            assert!(veka_video_view(std::ptr::null()).is_null());
+        }
     }
 }
 

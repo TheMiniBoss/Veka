@@ -73,7 +73,7 @@ static VekaElement *clavier(VekaContext *cx, void *user) {
 
 Le **focus** indique quelle vue reçoit les touches. Ces champs peuvent déjà le prendre. Les modificateurs `focused_equals`, `focused` en `.vk` et `veka_focused` associent chacun des champs à une valeur. Écrire `2` dans cet état demande le focus pour le second champ.
 
-Pour rendre une vue personnalisée accessible avec Tab, ajoutez `.focusable()` en Rust ou en `.vk`, ou enveloppez-la dans `veka_focusable` en C. Son anneau de focus apparaît quand on utilise le clavier, pas après un clic. Pour traiter une touche quand cette vue a le focus, utilisez `on_key_press`, `onKeyPress` ou `veka_on_key_press`. L'exemple `cargo run --example vk -- clavier` montre des tuiles qui réagissent à Entrée.
+Pour rendre une vue personnalisée accessible avec Tab, ajoutez `.focusable()` en Rust ou en `.vk`, ou enveloppez-la dans `veka_focusable` en C. Son anneau de focus apparaît quand on utilise le clavier, pas après un clic. Pour traiter une touche quand cette vue a le focus, utilisez `on_key_press`, `onKeyPress` ou `veka_on_key_press`. L'exemple `cargo run --example vk -- keyboard` montre des tuiles qui réagissent à Entrée.
 
 ## Choisissez où il commence, et comment il se déplace
 

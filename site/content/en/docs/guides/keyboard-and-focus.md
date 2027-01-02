@@ -73,7 +73,7 @@ static VekaElement *keyboard(VekaContext *cx, void *user) {
 
 The **focus** says which view receives the keys. These fields can already take it. The `focused_equals` modifier, `focused` in `.vk` and `veka_focused` each tie a field to a value. Writing `2` into this state asks for the focus on the second field.
 
-To make a custom view reachable with Tab, add `.focusable()` in Rust or `.vk`, or wrap it in `veka_focusable` in C. Its focus ring shows while the keyboard is in use, not after a click. To handle a key when that view has the focus, use `on_key_press`, `onKeyPress` or `veka_on_key_press`. The `cargo run --example vk -- clavier` example shows tiles that react to Enter.
+To make a custom view reachable with Tab, add `.focusable()` in Rust or `.vk`, or wrap it in `veka_focusable` in C. Its focus ring shows while the keyboard is in use, not after a click. To handle a key when that view has the focus, use `on_key_press`, `onKeyPress` or `veka_on_key_press`. The `cargo run --example vk -- keyboard` example shows tiles that react to Enter.
 
 ## Choose where it starts, and how it moves
 

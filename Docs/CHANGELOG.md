@@ -2,7 +2,7 @@
 
 Newest first.
 
-## 0.132.4: Long presses, turns and where the focus starts
+## 0.133.1: Long presses, turns and where the focus starts
 ### Added
 - `LongPressGesture` and `.onLongPressGesture`: an action when a view is held, without running its click.
 - `RotateGesture`: two fingers turning on the Mac's trackpad, along with a pinch.
@@ -15,6 +15,28 @@ Newest first.
 - Veka Guidelines: VG-ACCESS-05, every gesture has another way, and VG-ACCESS-06, announce a result that appears elsewhere.
 ### Known issues
 - On Windows, the trackpad does not send turns yet.
+
+## 0.133.0: Videos, flat and VR
+### Added
+- `VideoPlayer` plays a file or an address with its controls: play, time, volume, speed, subtitles, loop and full screen.
+  They hide while it plays. `VideoView` is the picture alone, to make one's own player. In Rust, `.vk` and C
+  (`veka_video_…`).
+- VR videos: 180°, 360° and fisheye (180, 190, 200 and 220°), in 2D, side by side or top and bottom. The name of the file
+  tells which (`dive_360_TB.mp4`), and the options of the player correct it. The left eye is shown.
+- Dragging looks around a VR video, and moves a flat one that is zoomed in. The wheel, a pinch, + and − zoom, and a button
+  recenters.
+- The system plays: Media Foundation on Windows, AVFoundation on macOS. The frames stay on the graphics card.
+- Subtitles: the `.srt` and `.vtt` files beside the video.
+- Veka Guidelines: VG-VIDEO-01 to VG-VIDEO-03.
+### Changed
+- The living add-ons of the Library ask for Veka 0.133.
+### Known issues
+- On macOS, videos have not been tried on a real Mac yet, and 8K ones have not been measured anywhere.
+- The formats are those of the system. On Windows, HEVC and AV1 may need an extension from the Microsoft Store. On macOS,
+  MKV and WebM do not play, and AV1 needs an M3 or later.
+- The subtitles and the audio tracks inside a file cannot be chosen yet.
+- The MKX200 and VRCA220 lenses are read as ordinary fisheyes: straight lines bend a little near the edges.
+- Protected videos and the pages of streaming sites do not play, nor do videos in Unreal and Unity.
 
 ## 0.132.3: Smoother merging views
 ### Changed
@@ -630,7 +652,7 @@ Newest first.
 ## 0.119.4: The editor offers to restart for the plugins of an opened project
 ### Changed
 - Editor: a project opened with **Open…** whose file uses a plugin that is not loaded shows **Restart to see the
-  preview** in place of « aucun plugin activé dans ce projet n'a le préfixe `lyoka` ». The button saves the file and
+  preview** in place of "no plugin turned on in this project has the prefix `lyoka`". The button saves the file and
   restarts the editor on the project.
 - The banner that offers to restart shows as soon as the project is opened, not only in **Add-ons and plugins**. It
   stays away when a plugin is missing, as a restart would not load it: the page says which one.
@@ -827,7 +849,7 @@ Newest first.
 - Editor: Run and Stop slide with the row they are in, never over its other buttons. With reduced motion, a leaving
   shape of a `materialGroup` goes at once when another view takes its place, instead of fading over it.
 - Icon Creator: the buttons under the layers have the same size, and « + » is a circle.
-- Compiler messages: « une expression attendue », « une fin de ligne attendue ».
+- Compiler messages: "expected an expression", "expected an end of line".
 - Screen readers: a label given after a shortcut, a size or a tint is the one of the control itself. They found a
   group and a button with the same name.
 - The sidebar button of a `NavigationSplitView` and the back button have a name and a tooltip.
@@ -1407,7 +1429,7 @@ Newest first.
 - `.vk`: `.colorEffect(source("tint.wgsl"), args: [0.5, #FF0000])`, `.distortionEffect(…, maxSampleOffset:)`,
   `.layerEffect(…)`; the shader file reloads when saved.
 - C: `veka_color_effect`, `veka_distortion_effect`, `veka_layer_effect`.
-- Guide "Shaders sur une vue".
+- Guide "Shaders on a view".
 - `veka-charts`: `Chart` with `BarMark` (stacked, grouped, lying down), `LineMark`, `AreaMark`, `PointMark`,
   `RectangleMark`, `RuleMarkX` / `RuleMarkY` and `SectorMark` (pie and donut).
 - Scales and graduations for numbers, dates and categories; series colors with a legend; annotations;
@@ -1592,7 +1614,7 @@ Newest first.
   `.scrollTransition { content, phase in … }`, `.visualEffect { content, proxy in … }` (with
   `proxy.scrollView`), `.containerRelativeFrame(.horizontal, count:, span:, spacing:)`,
   `.onScrollVisibilityChange(threshold:) { visible in … }`, `.scrollClipDisabled()`, `.contentMargins(…)`.
-- Guide "Défilement avancé".
+- Guide "Advanced scrolling".
 
 ### Changed
 - `.on_scroll_offset_change`, `.on_scroll_geometry_change` and `.scroll_position` reach the `ScrollView`
@@ -1618,7 +1640,7 @@ Newest first.
 - `.vk`: `ControlGroup { … }`, `.controlGroupStyle(.palette)`, `.fileImporter(isPresented:
   allowedContentTypes: allowsMultipleSelection:) { paths in … }` and `.fileExporter(isPresented: text:
   defaultFilename:) { path in … }`.
-- Guide "Groupes de contrôles et fichiers".
+- Guide "Control groups and files".
 
 ### Changed
 - Right to left, sliders, toggles, steppers, linear progress bars and gauges are mirrored (they fill from
@@ -2007,10 +2029,10 @@ Newest first.
 
 ## Website: a clearer changelog on the Downloads page
 ### Changed
-- The « Journal des modifications » of a release is a framed panel: its summary names the version's title, or
+- The "What's new" of a release is a framed panel: its summary names the version's title, or
   how many versions a stable release covers, with a chevron. Each segment shows how many points it holds.
 - Within a kind, the points are grouped by version, each with its number and title, and a colored dot marks
-  the kind (green for Ajouts, blue for Modifications, red for Suppressions, orange for Problèmes connus).
+  the kind (green for Added, blue for Changed, red for Removed, orange for Known issues).
 - `changelog.json` gives each version's title. Older points with no category show under « Autres ».
 
 ## 0.64.0: Design mode in Veka Editor
@@ -2029,8 +2051,8 @@ Newest first.
 
 ## Website: the changelog of each release on the Downloads page
 ### Added
-- Below the download actions, each release card has a collapsed « Journal des modifications ». A segmented
-  picker shows its Ajouts, Modifications, Suppressions or Problèmes connus, with only the kinds it contains.
+- Below the download actions, each release card has a collapsed "What's new". A segmented
+  picker shows its Added, Changed, Removed or Known issues, with only the kinds it contains.
   A stable release lists every version since the previous stable one.
 - `cargo xtask site` writes `changelog.json` from `Docs/CHANGELOG.md`. Entries now sort their points under
   `### Added`, `### Changed`, `### Removed` and `### Known issues` (`Docs/VERSIONING.md`), from 0.61.0 on.
@@ -2134,7 +2156,7 @@ Newest first.
 ## Website: the rules of the Veka Guidelines on the Design pages
 ### Added
 - Each Design page of the website ends with the rules of its guidelines (id, level, statement in French) and a
-  link to the full English text; a new « Règles des Veka Guidelines » page lists every rule.
+  link to the full English text; a new "Veka Guidelines rules" page lists every rule.
 - `guidelines: presentations, settings` in a page's front matter lists those rules; `<!-- rules: all -->` gives
   the index. The statements come from `site/i18n/fr-rules.txt`, and the build fails when a rule of
   `Docs/guidelines/` is missing there or no longer exists.
@@ -2517,7 +2539,7 @@ Newest first.
   `veka_shared_read`, `veka_shared_read_key`, `veka_shared_changed`, `veka_shared_changed_key`,
   `veka_environment_pointer`, `veka_environment_get_pointer`, `veka_environment_number`,
   `veka_environment_get_number`, `veka_preference` and `veka_on_preference_change`.
-- Studio: a "Data" scene. Site: the guide "Partager des données entre vues".
+- Studio: a "Data" scene. Site: the guide "Share data between views".
 
 ## 0.38.0: Grids, baselines, alignment guides, GeometryReader and custom layouts
 - `Grid` and `GridRow`, as in SwiftUI: columns take the width of their widest cell and rows the height of
@@ -2541,7 +2563,7 @@ Newest first.
   `veka_hstack_vertical`, `veka_horizontal_alignment_guide`, `veka_vertical_alignment_guide`,
   `veka_geometry_reader`, `veka_geometry_size`, `veka_geometry_frame`, `veka_coordinate_space`,
   `veka_custom_layout` with the `veka_subview_*` functions, `veka_layout_value` and `veka_any_layout`.
-- Studio: a "Grid" scene. Site: the guide "Grilles, géométrie et layouts".
+- Studio: a "Grid" scene. Site: the guide "Grids, geometry and layouts".
 
 ## 0.37.0: Rich text, line limits and real italics
 - `Text("a") + Text("b").bold()` joins texts into one, each piece keeping its font, weight, color, italic or
@@ -3389,509 +3411,494 @@ Newest first.
 - New projects say `Hello <name>`; project structure problems are reported in English.
 - From now on, code, interface text, commits and pull requests are written in English.
 
-## Fermeture de fenêtre et `replacing`
-- `.onCloseRequest { … }` (Rust : `.on_close_request(f)`) : appelé quand l'utilisateur veut fermer la fenêtre (croix, ⌘W, ⌘Q, Alt+F4). La fenêtre reste ouverte ; `dismissWindow()` la ferme pour de bon, sans redemander. Exemple : une feuille « Enregistrer / Ne pas enregistrer / Annuler ».
-- Changement : `dismissWindow()` ferme directement la fenêtre (sans passer par `.onCloseRequest`). Le bouton de fermeture de `TitleBar` passe par `.onCloseRequest`.
-- `"texte".replacing("a", with: "b")` comme en Swift.
+## Closing a window and `replacing`
+- `.onCloseRequest { … }` (Rust: `.on_close_request(f)`): called when the user wants to close the window (cross, ⌘W, ⌘Q, Alt+F4). The window stays open; `dismissWindow()` closes it for good, without asking again. Example: a "Save / Don't Save / Cancel" sheet.
+- Change: `dismissWindow()` closes the window at once (without going through `.onCloseRequest`). The close button of `TitleBar` goes through `.onCloseRequest`.
+- `"text".replacing("a", with: "b")` as in Swift.
 
-## Éditeur : corrections après l'essai sur le Mac
-- `TextEditor` : Tab et Maj+Tab indentent (une ligne ou toutes les lignes sélectionnées) au lieu de changer de
-  champ, sauf en lecture seule. Entrée garde le retrait ; en code, après `{`, `(` ou `[` la ligne avance d'un
-  niveau et la fermante qui suit passe sur sa ligne ; une fermante tapée en début de ligne recule. Un seul ⌘Z
-  annule. Nouvelle opération `EditOp::Select { start, end }`.
-- Couleurs du `.vk` : noms déclarés (`view App`, `let x`), appels (`.font(…)`, `joinPath(…)`), valeurs
-  (`.title`), opérateurs (`+`, `==`, `..<`) et code des interpolations `\(…)`. Nouveaux `CodeKind` :
-  `Declaration`, `Function`, `Operator`.
-- Dialogues : un titre facultatif (`chooseFolderDialog("Où créer le projet ?")`, `openFileDialog(exts, titre)`,
-  `saveFileDialog(nom, exts, titre)`) ; le trait `Dialogs` le reçoit. macOS : dialogues dans la langue du
-  système (`CFBundleLocalizations`), et l'app passe au premier plan quand le Finder lui envoie un fichier.
-- `editeur.vk` : feuille « Nouveau projet », confirmation avant de supprimer, fichier dupliqué ouvert, arbre
-  aligné à gauche avec des icônes, aperçu sombre sur fond sombre.
+## Editor: fixes after the trial on the Mac
+- `TextEditor`: Tab and Shift+Tab indent (one line, or all the selected lines) instead of changing field, except
+  in read-only. Enter keeps the indentation; in code, after `{`, `(` or `[` the line goes one level in and the
+  closing character that follows moves to its own line; a closing character typed at the start of a line goes one
+  level out. A single ⌘Z undoes it. New operation `EditOp::Select { start, end }`.
+- Colors of `.vk`: declared names (`view App`, `let x`), calls (`.font(…)`, `joinPath(…)`), values (`.title`),
+  operators (`+`, `==`, `..<`) and the code of interpolations `\(…)`. New `CodeKind`s: `Declaration`, `Function`,
+  `Operator`.
+- Dialogs: an optional title (`chooseFolderDialog("Where to create the project?")`, `openFileDialog(exts, title)`,
+  `saveFileDialog(name, exts, title)`); the `Dialogs` trait receives it. macOS: dialogs in the language of the
+  system (`CFBundleLocalizations`), and the app comes to the front when the Finder sends it a file.
+- `editeur.vk`: a "New project" sheet, a confirmation before deleting, a duplicated file opened, a tree aligned on
+  the left with icons, a dark preview on a dark background.
 
-## La commande `veka`
-- Une seule commande : `veka app.vk` (ou `veka run app.vk`), `veka editor [MonApp.veka]`, `veka mcp [--root]`,
-  `veka --version`, `veka help`. Les installateurs posent `veka` (Windows : `Veka\bin\veka.exe`, dans le `PATH` ;
-  macOS : `VekaEditor.app/Contents/Resources/bin/veka`) à la place de `veka-run` et `veka-mcp`.
-- Configuration MCP : `"command": "veka", "args": ["mcp"]`.
-- SDK macOS : `libveka.dylib` se lie avec Xcode 27 (plus de strip en release pour `veka-ffi`) et porte
-  l'identifiant `@rpath/libveka.dylib` au lieu du chemin de la machine de build.
+## The `veka` command
+- A single command: `veka app.vk` (or `veka run app.vk`), `veka editor [MyApp.veka]`, `veka mcp [--root]`,
+  `veka --version`, `veka help`. The installers put `veka` (Windows: `Veka\bin\veka.exe`, in the `PATH`; macOS:
+  `VekaEditor.app/Contents/Resources/bin/veka`) in place of `veka-run` and `veka-mcp`.
+- MCP configuration: `"command": "veka", "args": ["mcp"]`.
+- macOS SDK: `libveka.dylib` links with Xcode 27 (`veka-ffi` is no longer stripped in release) and carries the
+  identifier `@rpath/libveka.dylib` instead of the path of the build machine.
 
-## Installateurs
-- `cargo xtask package` : `VekaSetup-<version>-x64.exe` (Inno Setup, sans droits admin, association `.veka`, `PATH`,
-  `VEKA_SDK`, désinstallation propre) et `Veka-<version>-macOS.dmg` (`VekaEditor.app` universelle qui contient
-  `veka-run`, `veka-mcp` et le SDK).
-- SDK : `find_package(Veka)` → `Veka::veka` / `Veka::veka_static` (`VekaConfig.cmake`), exemple `compteur`.
-- Workflow « Installateurs » : vérifié à chaque PR ; Release GitHub sur un tag `v*`.
+## Installers
+- `cargo xtask package`: `VekaSetup-<version>-x64.exe` (Inno Setup, without administrator rights, `.veka`
+  association, `PATH`, `VEKA_SDK`, clean uninstall) and `Veka-<version>-macOS.dmg` (a universal `VekaEditor.app`
+  that holds `veka-run`, `veka-mcp` and the SDK).
+- SDK: `find_package(Veka)` → `Veka::veka` / `Veka::veka_static` (`VekaConfig.cmake`), example `compteur`.
+- "Installers" workflow: checked on each PR; GitHub Release on a `v*` tag.
 
-## Veka Editor en exécutable
-- `VekaEditor.exe` (Windows) et `VekaEditor.app` (macOS, `cargo xtask bundle`) : l'éditeur s'ouvre d'un
-  double-clic, sans commande. Le `.vk` de l'éditeur est embarqué dans l'exécutable.
-- `App::window_vk_source(fenêtre, source, vue)` : une fenêtre pour un `.vk` embarqué (`include_str!`).
-- `launchFiles()` dans `.vk` et `App::launch_files(…)` : les fichiers que le système demande d'ouvrir (arguments
-  sur Windows, Finder sur macOS, même pendant que l'app tourne). Nouvel événement `PlatformEvent::OpenFiles`.
+## Veka Editor as an executable
+- `VekaEditor.exe` (Windows) and `VekaEditor.app` (macOS, `cargo xtask bundle`): the editor opens with a
+  double-click, without a command. The editor's `.vk` is embedded in the executable.
+- `App::window_vk_source(window, source, view)`: a window for an embedded `.vk` (`include_str!`).
+- `launchFiles()` in `.vk` and `App::launch_files(…)`: the files the system asks to open (arguments on Windows,
+  Finder on macOS, even while the app runs). New event `PlatformEvent::OpenFiles`.
 
-## Vues pour l'éditeur
+## Views for the editor
 
-### Images (PR D, partie 2)
+### Images (PR D, part 2)
 
-- `Image(…)` : un PNG ou un JPEG (décodés en Rust pur, sans dépendance système ; compile pour WebAssembly). Sans `.resizable()` l'image garde sa taille (un pixel, un point) ; `.resizable()` l'étire ; `.scaledToFit()`, `.scaledToFill()` et `.aspectRatio(contentMode: .fit | .fill)` gardent ses proportions.
-- `.vk` : `Image("logo.png")`, ou `@State var logo = loadImage("logo.png")` puis `Image(logo)` (le système de l'hôte lit le fichier ; le même fichier n'est décodé qu'une fois tant qu'il ne change pas). Rust : `Image(ImageData::decode(octets)?)`, `ImageData::from_rgba`. C : `veka_image_decode`, `veka_image_rgba`, puis `veka_modifier(…, "scaledToFit")`.
-- Le moteur : nouvelle commande de dessin `DrawCommand::Image` (rectangle, partie montrée, opacité) et un pipeline de textures dans le renderer wgpu (alpha, opacité et découpes respectés ; les textures sont rendues quand l'image disparaît). Exemple : `cargo run --example vk -- images`, depuis la racine du dépôt.
+- `Image(…)`: a PNG or a JPEG (decoded in pure Rust, without a system dependency; compiles to WebAssembly). Without `.resizable()` the image keeps its size (one pixel, one point); `.resizable()` stretches it; `.scaledToFit()`, `.scaledToFill()` and `.aspectRatio(contentMode: .fit | .fill)` keep its proportions.
+- `.vk`: `Image("logo.png")`, or `@State var logo = loadImage("logo.png")` then `Image(logo)` (the host's system reads the file; the same file is decoded only once as long as it does not change). Rust: `Image(ImageData::decode(bytes)?)`, `ImageData::from_rgba`. C: `veka_image_decode`, `veka_image_rgba`, then `veka_modifier(…, "scaledToFit")`.
+- The engine: a new draw command `DrawCommand::Image` (rectangle, part shown, opacity) and a texture pipeline in the wgpu renderer (alpha, opacity and clips respected; textures are released when the image goes away). Example: `cargo run --example vk -- images`, from the root of the repository.
 
-### Sélecteur de couleur (PR D)
+### Color picker (PR D)
 
-- `ColorPicker("Fond", selection: $couleur)` : un libellé et une pastille ; un clic ouvre une bulle avec douze couleurs toutes faites, les curseurs R, V, B et l'opacité (`supportsOpacity: false` l'enlève) et le code `#RRGGBB`. Rust : `ColorPicker(titre, état)`. C : `veka_color_picker`, avec `veka_state_new_color`, `veka_state_get_color` et `veka_state_set_color`.
+- `ColorPicker("Background", selection: $color)`: a label and a swatch; a click opens a popover with twelve ready-made colors, the R, G, B sliders, the opacity (`supportsOpacity: false` removes it) and the `#RRGGBB` code. Rust: `ColorPicker(title, state)`. C: `veka_color_picker`, with `veka_state_new_color`, `veka_state_get_color` and `veka_state_set_color`.
 
-### Feuilles, bulles et curseur du texte (PR C)
+### Sheets, popovers and the text cursor (PR C)
 
-- `.sheet(isPresented:) { … }` : une feuille modale au centre de la fenêtre, derrière un voile ; Échap la ferme en remettant l'état à faux.
-- `.popover(isPresented:) { … }` : une bulle sous la vue (au-dessus s'il n'y a pas la place) ; un clic à côté ou Échap la ferme.
-- `.onCursorChange { c in … }` (Rust : `.on_cursor_change(|c| …)`) : le curseur d'un `TextEditor` bouge → `line` et `column` (à partir de 1), `offset` (octets), et le rectangle du curseur dans la fenêtre (`x`, `y`, `width`, `height`), pour placer une complétion.
-- `.onAppear { … }` et `.onChange(of: valeur) { nouvelle in … }` (Rust : `.on_appear(f)`, `.on_change(valeur, f)`) : agir quand une vue apparaît ou quand une valeur change, sans clic ; `onChange` n'appelle rien au premier affichage.
-- C : `veka_sheet`, `veka_popover`, `veka_on_cursor_change` (`.onAppear` passe par `veka_modifier`). Exemple : `cargo run --example vk -- feuilles`.
+- `.sheet(isPresented:) { … }`: a modal sheet in the center of the window, behind a veil; Escape closes it by setting the state back to false.
+- `.popover(isPresented:) { … }`: a bubble under the view (above it when there is no room); a click beside it or Escape closes it.
+- `.onCursorChange { c in … }` (Rust: `.on_cursor_change(|c| …)`): the cursor of a `TextEditor` moves → `line` and `column` (from 1), `offset` (bytes), and the rectangle of the cursor in the window (`x`, `y`, `width`, `height`), to place a completion.
+- `.onAppear { … }` and `.onChange(of: value) { new in … }` (Rust: `.on_appear(f)`, `.on_change(value, f)`): act when a view appears or when a value changes, without a click; `onChange` calls nothing on the first display.
+- C: `veka_sheet`, `veka_popover`, `veka_on_cursor_change` (`.onAppear` goes through `veka_modifier`). Example: `cargo run --example vk -- feuilles`.
 
-### Menus, barre d'outils et onglets (PR B)
+### Menus, toolbar and tabs (PR B)
 
-- `Menu("Fichier") { Button… Divider() … }` : un bouton qui ouvre un menu sous lui (clavier : ↑ ↓ sautent les filets, Entrée choisit, Échap ferme). Dessiné par Veka dans la fenêtre.
-- `.contextMenu { … }` : le même menu, ouvert au clic droit, au point du clic et sans sortir de la fenêtre. Le clic droit est désormais transmis aux vues (`ContextRequest`).
-- `.toolbar { … }` : une barre d'outils au-dessus de la vue ; un `Spacer()` pousse la suite à droite.
-- `TabView(selection:)` avec `.tabItem("Titre")` et `.tag(valeur)` : seul l'onglet choisi est construit.
-- En `.vk` (`Menu`, `TabView`, `.tabItem`, `.contextMenu`, `.toolbar`, avec bloc `{ … }`) et en C (`veka_menu`, `veka_context_menu`, `veka_toolbar`, `veka_tab_view`). Exemple : `cargo run --example vk -- menus`.
-- Correctif des panneaux (trouvé à l'essai sur PC) : une fenêtre rétrécie sous la somme des minimums ne laisse plus les panneaux écrasés quand elle regrandit ; une poignée relâchée loin d'elle n'est plus bleue.
+- `Menu("File") { Button… Divider() … }`: a button that opens a menu under it (keyboard: ↑ ↓ skip the rules, Enter chooses, Escape closes). Drawn by Veka in the window.
+- `.contextMenu { … }`: the same menu, opened with a right click, at the point of the click and without leaving the window. The right click now reaches the views (`ContextRequest`).
+- `.toolbar { … }`: a toolbar above the view; a `Spacer()` pushes what follows to the right.
+- `TabView(selection:)` with `.tabItem("Title")` and `.tag(value)`: only the chosen tab is built.
+- In `.vk` (`Menu`, `TabView`, `.tabItem`, `.contextMenu`, `.toolbar`, with a `{ … }` block) and in C (`veka_menu`, `veka_context_menu`, `veka_toolbar`, `veka_tab_view`). Example: `cargo run --example vk -- menus`.
+- Fix for the panels (found in a trial on a PC): a window shrunk below the sum of the minimums no longer leaves the panels crushed when it grows again; a handle released far from itself is no longer blue.
 
-### Panneaux et arbres (PR A)
-- `HSplitView` et `VSplitView` (`HSplitView![a, b]` en Rust, `HSplitView { … }` en `.vk`, `veka_hsplit_view` et
-  `veka_vsplit_view` en C) : des panneaux séparés par une poignée que l'on glisse. Chaque panneau part de sa
-  taille idéale ; les panneaux sans limite prennent le surplus. Quand la fenêtre change de taille, ce sont eux
-  qui absorbent la différence (la barre latérale garde sa largeur). Un panneau reste entre son minimum et son
-  maximum.
-- `.frame(minWidth:idealWidth:maxWidth:minHeight:idealHeight:maxHeight:)` comme SwiftUI (`.frame_flex(Flex, Flex)`
-  en Rust) : avec un maximum, la vue prend toute la place proposée jusque-là ; `.infinity` s'écrit `.infinity`
-  en `.vk`. C'est ce qui règle les panneaux.
-- `DisclosureGroup("Fichiers", isExpanded: $ouvert) { … }` : un titre avec un chevron qui montre ou cache son
-  contenu ; sans `isExpanded`, il garde son état (replié au départ). Rust : `DisclosureGroup(titre, contenu)`,
-  `.is_expanded(état)` ; C : `veka_disclosure_group`.
-- `OutlineGroup(données, children: .children) { nœud in … }` : un arbre dont chaque nœud se déplie. Seuls les
-  nœuds dépliés sont construits ; leur état suit leur `id` (champ `id` des données, sinon leur place). Rust :
-  `OutlineGroup(racines, enfants, ligne)` ; C : `veka_outline_group(parents, n, ligne, user)`.
-- Nouvel exemple : `cargo run --example vk -- panneaux` (arbre de fichiers, éditeur et console, détails).
+### Panels and trees (PR A)
+- `HSplitView` and `VSplitView` (`HSplitView![a, b]` in Rust, `HSplitView { … }` in `.vk`, `veka_hsplit_view` and
+  `veka_vsplit_view` in C): panels separated by a handle to drag. Each panel starts at its ideal size; the panels
+  without a limit take the surplus. When the window changes size, they are the ones that absorb the difference
+  (the sidebar keeps its width). A panel stays between its minimum and its maximum.
+- `.frame(minWidth:idealWidth:maxWidth:minHeight:idealHeight:maxHeight:)` as in SwiftUI (`.frame_flex(Flex, Flex)`
+  in Rust): with a maximum, the view takes all the proposed space up to it; `.infinity` is written `.infinity`
+  in `.vk`. This is what sets the panels.
+- `DisclosureGroup("Files", isExpanded: $open) { … }`: a title with a chevron that shows or hides its content;
+  without `isExpanded`, it keeps its own state (folded at first). Rust: `DisclosureGroup(title, content)`,
+  `.is_expanded(state)`; C: `veka_disclosure_group`.
+- `OutlineGroup(data, children: .children) { node in … }`: a tree whose nodes unfold. Only the unfolded nodes are
+  built; their state follows their `id` (the `id` field of the data, otherwise their place). Rust:
+  `OutlineGroup(roots, children, row)`; C: `veka_outline_group(parents, n, row, user)`.
+- New example: `cargo run --example vk -- panneaux` (file tree, editor and console, details).
 
-## Manques du hub
+## What the hub was missing
 
-### Ouvrir des fenêtres comme SwiftUI
-- Une fenêtre se déclare une fois sous un nom, puis s'ouvre par ce nom, comme `Window(id:)` et
-  `openWindow(id:)` de SwiftUI. Si elle est déjà ouverte, elle passe devant (et sort du Dock ou de la barre des
-  tâches).
-  - Rust : `App::window_group("Reglages", Window::new("Réglages").chrome(Chrome::Hidden), reglages)`, puis
-    `open_window("Reglages")` dans une action.
-  - `.vk` : `window Reglages(title: "Réglages", width: 420, height: 240, chrome: .hidden) { Reglages() }` en
-    haut du fichier, puis `openWindow(id: "Reglages")`. Réglages : `title`, `width`, `height`, `minWidth`,
-    `minHeight`, `resizable`, `chrome` (`.system`, `.hidden`, `.custom`, `.transparent`) et `backdrop`
-    (`.none`, `.mica`, `.micaAlt`, `.acrylic`). Un nom presque juste est signalé (« vouliez-vous dire »). Une
-    `window` d'un fichier importé garde son nom.
-  - C : `veka_app_window_group(app, "Reglages", &desc, setup, body, user)`, puis `veka_open_window("Reglages")`.
-- `dismiss_window()` (`dismissWindow()`, `veka_dismiss_window`) ferme la fenêtre de la vue ;
-  `dismiss_window_id("Reglages")` (`dismissWindow(id:)`, `veka_dismiss_window_id`) ferme une fenêtre par son nom.
-- `WindowAction::Activate` passe une fenêtre devant.
-- Nouvel exemple : `cargo run --example vk -- fenetres` (réglages avec la barre de titre cachée, bulle transparente).
+### Opening windows as in SwiftUI
+- A window is declared once under a name, then opened by that name, as with SwiftUI's `Window(id:)` and
+  `openWindow(id:)`. If it is already open, it comes to the front (and out of the Dock or the taskbar).
+  - Rust: `App::window_group("Settings", Window::new("Settings").chrome(Chrome::Hidden), settings)`, then
+    `open_window("Settings")` in an action.
+  - `.vk`: `window Settings(title: "Settings", width: 420, height: 240, chrome: .hidden) { Settings() }` at the
+    top of the file, then `openWindow(id: "Settings")`. Settings: `title`, `width`, `height`, `minWidth`,
+    `minHeight`, `resizable`, `chrome` (`.system`, `.hidden`, `.custom`, `.transparent`) and `backdrop` (`.none`,
+    `.mica`, `.micaAlt`, `.acrylic`). A name that is almost right is reported ("did you mean"). A `window` of an
+    imported file keeps its name.
+  - C: `veka_app_window_group(app, "Settings", &desc, setup, body, user)`, then `veka_open_window("Settings")`.
+- `dismiss_window()` (`dismissWindow()`, `veka_dismiss_window`) closes the window of the view;
+  `dismiss_window_id("Settings")` (`dismissWindow(id:)`, `veka_dismiss_window_id`) closes a window by its name.
+- `WindowAction::Activate` brings a window to the front.
+- New example: `cargo run --example vk -- fenetres` (settings with the title bar hidden, transparent bubble).
 
-### Modes de fusion comme SwiftUI
-- `.blend_mode(…)` (`.blendMode(…)` en `.vk`) mélange chaque dessin du sous-arbre à son tour, comme SwiftUI : deux
-  formes qui se recouvrent dans la pile se mélangent aussi entre elles (avant, la pile était d'abord composée,
-  puis mélangée d'un bloc). `.compositing_group().blend_mode(…)` garde l'ancien rendu d'un bloc.
+### Blend modes as in SwiftUI
+- `.blend_mode(…)` (`.blendMode(…)` in `.vk`) blends each drawing of the subtree in turn, as SwiftUI does: two
+  shapes that overlap in the stack also blend with each other (before, the stack was composed first, then blended
+  as one block). `.compositing_group().blend_mode(…)` keeps the former rendering as one block.
 
-### Avant le hub (PR 3)
-- Les exemples `.vk` ont des réglages (`@Param`), avec pour défaut la valeur d'avant (même dessin, testé) :
-  `Compteur(titre:, pas:)`, `Colora(schema:, gris:)` (les boutons reprennent la main), `Anima(vitesse:, rebond:)`,
-  `Verre(flou:, teinte:, fusion:, clarte:, fondAnime:)`, `Fusion(mode:, opacite:)` (`mode` : un seul mode en
-  grand), `Formulaire(largeur:)`, `Liste(lignes:, cartes:)`, `Milliers(nombre:)`, `Contacts(nombre:)`.
-- `.glass(tint: .clear)` : pas de teinte, comme sans `tint`.
-- La coloration du code : `.code_highlighting(CodeSyntax::Vk)` (Rust), `.codeHighlighting(.vk)` (`.vk`),
-  `veka_code_highlighting` (C). Les `TextEditor` du sous-arbre colorent les mots-clés, `@State` et les autres
-  attributs, les types, les `.membres`, les chaînes, les nombres et `#couleurs`, et les commentaires, aux couleurs
-  de Xcode en clair et en sombre. Le texte n'est recoloré que quand il change. L'exemple `atelier` s'en sert.
+### Before the hub (PR 3)
+- The `.vk` examples have settings (`@Param`), whose default is the former value (same drawing, tested):
+  `Compteur(titre:, pas:)`, `Colora(schema:, gris:)` (the buttons take over), `Anima(vitesse:, rebond:)`,
+  `Verre(flou:, teinte:, fusion:, clarte:, fondAnime:)`, `Fusion(mode:, opacite:)` (`mode`: a single mode, large),
+  `Formulaire(largeur:)`, `Liste(lignes:, cartes:)`, `Milliers(nombre:)`, `Contacts(nombre:)`.
+- `.glass(tint: .clear)`: no tint, as without `tint`.
+- Code highlighting: `.code_highlighting(CodeSyntax::Vk)` (Rust), `.codeHighlighting(.vk)` (`.vk`),
+  `veka_code_highlighting` (C). The `TextEditor`s of the subtree color keywords, `@State` and the other attributes,
+  types, `.members`, strings, numbers and `#colors`, and comments, with Xcode's colors in light and dark mode. The
+  text is colored again only when it changes. The `atelier` example uses it.
 
-### Le `.vk` pour les apps (PR 2)
-- Imports nommés : `import "anima.vk" as Anima`, puis `Anima.Liste()` (ou `Anima.Liste` sans parenthèses). Les
-  vues, fonctions et timelines du fichier importé prennent le préfixe, et ses appels internes suivent : deux
-  fichiers peuvent avoir une vue du même nom. Les thèmes restent communs.
-- `source("verre.vk")` : le texte d'un fichier, lu par le même chargeur que `import` (chemin fixe ou calculé),
-  relu à chaque rechargement ; `veka-app` surveille aussi ces fichiers.
-- `VkPreview(source: code, view: "Verre", params: { titre: "…" })` : compile un texte `.vk` et affiche sa vue. À
-  chaque changement du texte, l'aperçu se recharge en gardant ses états ; un texte faux affiche ses erreurs en
-  bandeau rouge par-dessus le dernier aperçu valide.
-- Lecture seule : `.read_only(true)` (Rust), `.readOnly()` (`.vk`), `veka_read_only` (C), pour `TextEditor` et
-  `TextField`. Le texte se sélectionne et se copie (clic, glisser, Maj + flèches, ⌘A, ⌘C), sans curseur ; la
-  frappe, le collage, couper et annuler ne le changent pas.
-- Le double-clic dans un champ de texte choisit le mot (aussi en lecture seule).
-- `veka-run` : `cargo run -p veka-run -- fichier.vk [--view Nom] [--size 800x600] [--title "…"]` ouvre n'importe
-  quel `.vk`, avec le rechargement à chaud. Sans `--view` : la vue `App`, sinon la dernière vue du fichier.
-- Exemple `atelier` : le code de `compteur.vk` modifiable, son aperçu qui suit chaque frappe, « Lecture seule »,
-  « Rétablir », et le compteur d'origine par un import nommé.
-- Écarts : les chaînes et tableaux (`lowercased`, `filter`, `sorted`…) sont arrivés avec `List` (PR Y). Un `Text`
-  sélectionnable (`.textSelection(.enabled)`) n'est pas encore là : le code se lit dans un `TextEditor` en lecture
-  seule. Les `@Param` des exemples viendront avec les fiches du hub, qui disent lesquels régler.
+### `.vk` for apps (PR 2)
+- Named imports: `import "anima.vk" as Anima`, then `Anima.Liste()` (or `Anima.Liste` without parentheses). The
+  views, functions and timelines of the imported file take the prefix, and its internal calls follow: two files
+  can have a view of the same name. Themes stay shared.
+- `source("verre.vk")`: the text of a file, read by the same loader as `import` (fixed or computed path), read
+  again at each reload; `veka-app` watches these files too.
+- `VkPreview(source: code, view: "Verre", params: { titre: "…" })`: compiles a `.vk` text and shows its view. Each
+  time the text changes, the preview reloads and keeps its states; a wrong text shows its errors in a red banner
+  over the last valid preview.
+- Read-only: `.read_only(true)` (Rust), `.readOnly()` (`.vk`), `veka_read_only` (C), for `TextEditor` and
+  `TextField`. The text can be selected and copied (click, drag, Shift + arrows, ⌘A, ⌘C), without a cursor;
+  typing, pasting, cutting and undoing do not change it.
+- A double-click in a text field selects the word (in read-only too).
+- `veka-run`: `cargo run -p veka-run -- file.vk [--view Name] [--size 800x600] [--title "…"]` opens any `.vk`, with
+  hot reload. Without `--view`: the `App` view, otherwise the last view of the file.
+- Example `atelier`: the code of `compteur.vk`, editable, its preview that follows each keystroke, "Read only",
+  "Restore", and the original counter through a named import.
+- Gaps: strings and arrays (`lowercased`, `filter`, `sorted`…) came with `List` (PR Y). A selectable `Text`
+  (`.textSelection(.enabled)`) is not there yet: code is read in a read-only `TextEditor`. The `@Param`s of the
+  examples will come with the hub's cards, which say which ones to set.
 
-### Les contrôles (PR 1)
-- `Toggle("Wi-Fi", wifi)` : un interrupteur qui glisse, avec son libellé à gauche ; il prend la largeur proposée.
-- `Slider(volume, 0.0..=100.0).step(5.0)` : glissière qu'on clique ou qu'on tire.
-- `Stepper("Quantité", n, 0..=10)` : − et +, bornés ; garder un bouton appuyé répète le pas.
-- `Picker("Taille", t, [(0, "Petit"), …])` : segmenté, avec le segment choisi qui glisse, ou
-  `.picker_style(PickerStyle::Menu)` : un bouton qui ouvre un menu dessiné par Veka (clic, ↑ ↓, Entrée, Échap,
-  un clic à côté le ferme).
-- `Divider()` : un filet, horizontal dans une `VStack` et vertical dans une `HStack`.
-- Les couches au-dessus de la fenêtre (`Primitive::is_overlay`) : dessinées après le reste, elles prennent le
-  pointeur et le clavier en premier. Les messages vers les parents (`EventResult::message`,
-  `Primitive::message`) et `EventResult::relayout`.
-- `.vk` : `Toggle("Wi-Fi", isOn: $wifi)`, `Slider(value: $v, in: 0.0...1.0, step: 0.1)`,
-  `Stepper("N", value: $n, in: 0...10)`, `Picker("Taille", selection: $t) { Text("Petit").tag(0) … }`,
-  `.pickerStyle(.menu)`, `Divider()`. `.tag(…)` comme `.id(…)` ; `0.0...1.0` est une plage de nombres.
-- C : `veka_toggle`, `veka_slider`, `veka_stepper`, `veka_picker` (`VEKA_PICKER_STYLE_SEGMENTED` ou `_MENU`) et
+### The controls (PR 1)
+- `Toggle("Wi-Fi", wifi)`: a switch that slides, with its label on the left; it takes the proposed width.
+- `Slider(volume, 0.0..=100.0).step(5.0)`: a track to click or drag.
+- `Stepper("Quantity", n, 0..=10)`: − and +, bounded; holding a button repeats the step.
+- `Picker("Size", t, [(0, "Small"), …])`: segmented, with the chosen segment that slides, or
+  `.picker_style(PickerStyle::Menu)`: a button that opens a menu drawn by Veka (click, ↑ ↓, Enter, Escape, a click
+  beside it closes it).
+- `Divider()`: a rule, horizontal in a `VStack` and vertical in an `HStack`.
+- Layers above the window (`Primitive::is_overlay`): drawn after the rest, they take the pointer and the keyboard
+  first. Messages to the parents (`EventResult::message`, `Primitive::message`) and `EventResult::relayout`.
+- `.vk`: `Toggle("Wi-Fi", isOn: $wifi)`, `Slider(value: $v, in: 0.0...1.0, step: 0.1)`,
+  `Stepper("N", value: $n, in: 0...10)`, `Picker("Size", selection: $t) { Text("Small").tag(0) … }`,
+  `.pickerStyle(.menu)`, `Divider()`. `.tag(…)` like `.id(…)`; `0.0...1.0` is a range of numbers.
+- C: `veka_toggle`, `veka_slider`, `veka_stepper`, `veka_picker` (`VEKA_PICKER_STYLE_SEGMENTED` or `_MENU`) and
   `veka_divider`.
-- Exemple `controles` (une forme réglée en direct) en Rust, en `.vk` (même dessin, testé) et en C.
+- Example `controles` (a shape set live) in Rust, in `.vk` (same drawing, tested) and in C.
 
-## Étape 11 — listes longues
+## Step 11: long lists
 
 ### `List` (PR Y)
-- `List![ForEach(…)]`, `List![selection: choix; Section!["Fruits"; ForEach(…)].footer("…"), …]` : une liste
-  paresseuse dans une vue qui défile, avec un filet entre les lignes, des en-têtes et des pieds de section.
-- Sélection d'une ligne (`State<Option<Key>>`) ou de plusieurs (`State<HashSet<Key>>`) : clic, ↑ et ↓, Maj pour
-  étendre, ⌘ (Mac) ou Ctrl (Windows) pour ajouter ou retirer, Échap pour tout enlever. La ligne choisie reste
-  visible.
-- `.on_delete(|ids| …)` : Suppr (ou ⌫) passe les identités des lignes choisies. `.list_style(ListStyle::Inset)` :
-  chaque section dans un groupe aux coins arrondis.
-- Des `ForEach` dans un `ForEach` se mettent à la suite (les lignes du dedans restent paresseuses), et un
-  `ForEach` de sections donne des sections.
-- La vue qui prend le focus apprend aussi un clic sur un de ses enfants ; `EventCx::modifiers()`.
-- `.vk` : `List(selection: $choix) { ForEach(lettres) { l in Section(l, footer: "…") { … } } }` (un tableau
-  donne une sélection multiple, un nombre ou un texte une seule ligne, `-1` ou `""` : rien),
-  `.listStyle(.inset)`, `.onDelete { ids in … }`, `tableau.remove(ids:)`. Un enregistrement avec un champ `id`
-  donne son identité à sa ligne. Nouveau aussi : `filter`, `map`, `contains`, `allSatisfy` et `count` avec une
-  fermeture, `sorted()`, `reversed()`, `lowercased()`, `uppercased()`, `trimmed()`, `contains`, `hasPrefix`,
-  `hasSuffix` sur les textes.
-- C : `veka_list(sélection, …)` (un état entier, `-1` : rien), `veka_section(titre, pied, …)`,
-  `veka_list_style`, `veka_on_delete(…, rappel(ids, count))`, et les piles alignées `veka_vstack_aligned` et
+- `List![ForEach(…)]`, `List![selection: choice; Section!["Fruits"; ForEach(…)].footer("…"), …]`: a lazy list in
+  a view that scrolls, with a rule between the rows, and section headers and footers.
+- Selection of one row (`State<Option<Key>>`) or several (`State<HashSet<Key>>`): click, ↑ and ↓, Shift to extend,
+  ⌘ (Mac) or Ctrl (Windows) to add or remove, Escape to clear. The chosen row stays visible.
+- `.on_delete(|ids| …)`: Delete (or ⌫) passes the identities of the chosen rows. `.list_style(ListStyle::Inset)`:
+  each section in a group with rounded corners.
+- `ForEach`s inside a `ForEach` follow one another (the inner rows stay lazy), and a `ForEach` of sections gives
+  sections.
+- The view that takes the focus is also told of a click on one of its children; `EventCx::modifiers()`.
+- `.vk`: `List(selection: $choice) { ForEach(letters) { l in Section(l, footer: "…") { … } } }` (an array gives a
+  multiple selection, a number or a text a single row, `-1` or `""`: nothing), `.listStyle(.inset)`,
+  `.onDelete { ids in … }`, `array.remove(ids:)`. A record with an `id` field gives its identity to its row. Also
+  new: `filter`, `map`, `contains`, `allSatisfy` and `count` with a closure, `sorted()`, `reversed()`,
+  `lowercased()`, `uppercased()`, `trimmed()`, `contains`, `hasPrefix`, `hasSuffix` on texts.
+- C: `veka_list(selection, …)` (an integer state, `-1`: nothing), `veka_section(title, footer, …)`,
+  `veka_list_style`, `veka_on_delete(…, callback(ids, count))`, and the aligned stacks `veka_vstack_aligned` and
   `veka_hstack_aligned`.
-- Exemple `contacts` (100 000 contacts par lettre, recherche, sélection, Suppr) en Rust, en `.vk` (même dessin,
-  testé) et en C.
+- Example `contacts` (100,000 contacts by letter, search, selection, Delete) in Rust, in `.vk` (same drawing,
+  tested) and in C.
 
-### Défilement paresseux (PR X)
-- `LazyVStack![ForEach(0..100_000, |&i| ligne(i))]` et `LazyHStack` : dans une `ScrollView`, seules les lignes
-  proches de la zone visible (une vue de marge de chaque côté) sont construites ; les autres n'ont ni nœud ni
-  état.
-- Hauteurs variables : une ligne jamais vue est estimée (moyenne des lignes mesurées), puis corrigée en
-  arrivant, sans faire sauter ce qui est à l'écran (la `ScrollView` suit).
-- `ForEach(données, |d| …)` en Rust ; une ligne garde son identité par `.id(…)`, sinon par sa place.
-- `proxy.scroll_to(id)` va aussi à une ligne pas encore construite ; Fin suit le bout de la liste.
-- `Primitive::manages_children` et `find_key` (un primitive qui crée ses enfants pendant le layout).
-- `.vk` : `LazyVStack { ForEach(0..<100000) { i in … } }`, dont chaque ligne est évaluée à la demande.
-- C : `veka_lazy_vstack`, `veka_lazy_hstack` et `veka_for_each(count, row, user)`.
-- Exemple `milliers` en Rust, en `.vk` (même dessin, testé) et en C. Mesure : 0,43 ms par image en défilant.
+### Lazy scrolling (PR X)
+- `LazyVStack![ForEach(0..100_000, |&i| row(i))]` and `LazyHStack`: in a `ScrollView`, only the rows near the
+  visible area (one view of margin on each side) are built; the others have neither node nor state.
+- Variable heights: a row never seen is estimated (the average of the measured rows), then corrected on arrival,
+  without moving what is on screen (the `ScrollView` follows).
+- `ForEach(data, |d| …)` in Rust; a row keeps its identity through `.id(…)`, otherwise through its place.
+- `proxy.scroll_to(id)` also goes to a row not built yet; End follows the end of the list.
+- `Primitive::manages_children` and `find_key` (a primitive that creates its children during the layout).
+- `.vk`: `LazyVStack { ForEach(0..<100000) { i in … } }`, whose rows are evaluated on demand.
+- C: `veka_lazy_vstack`, `veka_lazy_hstack` and `veka_for_each(count, row, user)`.
+- Example `milliers` in Rust, in `.vk` (same drawing, tested) and in C. Measured: 0.43 ms per frame while scrolling.
 
-## Étape 10 — défilement et texte sur plusieurs lignes
+## Step 10: scrolling and text on several lines
 
-### Défilement (PR V)
-- Molette et pavé tactile sur Windows (`WM_MOUSEWHEEL`, `WM_MOUSEHWHEEL`, Maj + molette) et macOS
-  (`scrollWheel:`), avec la phase du geste.
-- `ScrollView![contenu]`, `ScrollView![.horizontal; …]`, `ScrollAxes::BOTH` : le contenu garde sa taille idéale
-  sur l'axe qui défile, il est coupé, et ne prend pas les clics hors de la vue.
-- La même sensation partout : le pavé suit le doigt puis l'élan est calculé par Veka ; chaque cran de molette
-  glisse en douceur, sur Windows comme sur macOS ; bords élastiques (`.scroll_bounce(ScrollBounce::Never)` les
-  coupe).
-- Barres fines qui apparaissent en défilant puis s'effacent, s'élargissent au survol, se glissent, et un clic à
-  côté du pouce avance d'une page. `.scroll_indicators(…)`, `.scroll_disabled(…)`.
-- `ScrollViewReader(|proxy| …)` et `proxy.scroll_to(id, ancre)`, animé dans `with_animation`. Le focus (Tab)
-  fait défiler jusqu'au champ. Page préc. / suiv., Origine et Fin.
-- `.on_scroll_offset_change(|décalage| …)` (Rust).
-- Piles et `Primitive` : `scroll`, `tick` (une vue qui bouge seule), `clips_hits`, `hits_before_children`.
-- `.vk` : `ScrollView(.horizontal) { … }`, `ScrollViewReader { proxy in … proxy.scrollTo(50, anchor: .center) }`,
+### Scrolling (PR V)
+- Wheel and touchpad on Windows (`WM_MOUSEWHEEL`, `WM_MOUSEHWHEEL`, Shift + wheel) and macOS (`scrollWheel:`), with
+  the phase of the gesture.
+- `ScrollView![content]`, `ScrollView![.horizontal; …]`, `ScrollAxes::BOTH`: the content keeps its ideal size on
+  the axis that scrolls, it is clipped, and takes no clicks outside the view.
+- The same feel everywhere: the touchpad follows the finger, then the momentum is computed by Veka; each notch of
+  the wheel glides, on Windows as on macOS; elastic edges (`.scroll_bounce(ScrollBounce::Never)` turns them off).
+- Thin bars that appear while scrolling then fade, widen under the pointer and can be dragged; a click beside the
+  thumb moves by a page. `.scroll_indicators(…)`, `.scroll_disabled(…)`.
+- `ScrollViewReader(|proxy| …)` and `proxy.scroll_to(id, anchor)`, animated in `with_animation`. The focus (Tab)
+  scrolls to the field. Page Up / Page Down, Home and End.
+- `.on_scroll_offset_change(|offset| …)` (Rust).
+- Stacks and `Primitive`: `scroll`, `tick` (a view that moves by itself), `clips_hits`, `hits_before_children`.
+- `.vk`: `ScrollView(.horizontal) { … }`, `ScrollViewReader { proxy in … proxy.scrollTo(50, anchor: .center) }`,
   `.scrollIndicators(.hidden)`, `.scrollDisabled(true)`, `.scrollBounceBehavior(.never)`.
-- C : `veka_scroll_view`, `veka_scroll_indicators`, `veka_scroll_disabled`, `veka_scroll_bounce`,
-  `veka_scroll_to` et `veka_scroll_to_named`.
-- Exemple `liste` en Rust, en `.vk` (même dessin, testé) et en C.
+- C: `veka_scroll_view`, `veka_scroll_indicators`, `veka_scroll_disabled`, `veka_scroll_bounce`, `veka_scroll_to`
+  and `veka_scroll_to_named`.
+- Example `liste` in Rust, in `.vk` (same drawing, tested) and in C.
 
-### Texte sur plusieurs lignes (PR W)
-- `TextEditor(notes)`, relié à un `State<String>`, comme `TextEditor(text: $notes)` de SwiftUI : Entrée va à la
-  ligne, les lignes se coupent à la largeur, ↑ et ↓ changent de ligne, Origine et Fin (⌘← et ⌘→ sur Mac)
-  vont au début et à la fin de la ligne, Ctrl+Origine et Ctrl+Fin (⌘↑ et ⌘↓ sur Mac) au début et à la fin du
-  texte. Le collage garde les retours à la ligne.
-- Il défile dans sa propre `ScrollView` (molette, pavé, barres, élastique), qui suit le curseur. Il prend la
-  place proposée : `.frame(…)` règle sa taille. Un clic sous la dernière ligne y met le curseur.
-- `EditBuffer::set_width` et les déplacements `LineStart`, `LineEnd`, `Up`, `Down` dans `veka-text`.
-- `Primitive::reveal_rect` et `EventResult::reveal` : une vue montre une partie d'elle-même (le curseur) dans
-  les `ScrollView` qui la contiennent. `PaintCx::contains_focus`.
-- `.vk` : `TextEditor(text: $notes)`. C : `veka_text_editor`.
-- Une zone de notes dans l'exemple `liste` (Rust, `.vk` et C).
+### Text on several lines (PR W)
+- `TextEditor(notes)`, bound to a `State<String>`, like SwiftUI's `TextEditor(text: $notes)`: Enter starts a new
+  line, lines wrap at the width, ↑ and ↓ change line, Home and End (⌘← and ⌘→ on Mac) go to the start and the end
+  of the line, Ctrl+Home and Ctrl+End (⌘↑ and ⌘↓ on Mac) to the start and the end of the text. Pasting keeps the
+  line breaks.
+- It scrolls in its own `ScrollView` (wheel, touchpad, bars, elastic), which follows the cursor. It takes the
+  proposed space: `.frame(…)` sets its size. A click below the last line puts the cursor there.
+- `EditBuffer::set_width` and the movements `LineStart`, `LineEnd`, `Up`, `Down` in `veka-text`.
+- `Primitive::reveal_rect` and `EventResult::reveal`: a view shows a part of itself (the cursor) in the
+  `ScrollView`s that contain it. `PaintCx::contains_focus`.
+- `.vk`: `TextEditor(text: $notes)`. C: `veka_text_editor`.
+- A notes area in the `liste` example (Rust, `.vk` and C).
 
-## Étape 9 — clavier, focus et saisie de texte
+## Step 9: keyboard, focus and text input
 
-### Champs de texte (PR U)
-- `TextField("Nom", nom)` et `SecureField` (points à la place des caractères, sans copier), reliés à un
-  `State<String>`, avec l'éditeur de parley : curseur, sélection à la souris et au clavier (Maj+flèches,
-  Ctrl ou ⌥ de mot en mot, Origine, Fin), copier, couper, coller, tout sélectionner, annuler et rétablir.
-- `.on_submit(…)` à l'appui sur Entrée, `.text_field_style_plain(true)` pour un champ sans cadre.
-- IME : IMM32 sur Windows, `NSTextInputClient` sur macOS (aussi pour les touches mortes). La composition est
-  soulignée dans le champ et la fenêtre des candidats se place dessous.
-- Presse-papiers du système (`CF_UNICODETEXT`, `NSPasteboard`).
-- Piles alignées : `VStack![alignment: Alignment::Leading, spacing: 12; …]`.
-- `.vk` : `TextField("Nom", text: $nom)`, `SecureField`, `.onSubmit { … }`, `.textFieldStyle(.plain)`.
-- C : `veka_text_field`, `veka_secure_field`, `veka_state_new_string` (et `get` / `set`), `veka_on_submit`,
-  `veka_text_field_plain`, `veka_focusable`, `veka_focused`, `veka_on_key_press`, `veka_keyboard_shortcut`
-  et les bits `VEKA_MODIFIER_*`.
-- Exemple `formulaire` en Rust, en `.vk` (même dessin, testé) et en C.
+### Text fields (PR U)
+- `TextField("Name", name)` and `SecureField` (dots in place of the characters, without copying), bound to a
+  `State<String>`, with parley's editor: cursor, selection with the mouse and the keyboard (Shift+arrows, Ctrl or ⌥
+  word by word, Home, End), copy, cut, paste, select all, undo and redo.
+- `.on_submit(…)` when Enter is pressed, `.text_field_style_plain(true)` for a field without a frame.
+- IME: IMM32 on Windows, `NSTextInputClient` on macOS (for dead keys too). The composition is underlined in the
+  field and the candidate window sits under it.
+- The system's clipboard (`CF_UNICODETEXT`, `NSPasteboard`).
+- Aligned stacks: `VStack![alignment: Alignment::Leading, spacing: 12; …]`.
+- `.vk`: `TextField("Name", text: $name)`, `SecureField`, `.onSubmit { … }`, `.textFieldStyle(.plain)`.
+- C: `veka_text_field`, `veka_secure_field`, `veka_state_new_string` (and `get` / `set`), `veka_on_submit`,
+  `veka_text_field_plain`, `veka_focusable`, `veka_focused`, `veka_on_key_press`, `veka_keyboard_shortcut` and the
+  `VEKA_MODIFIER_*` bits.
+- Example `formulaire` in Rust, in `.vk` (same drawing, tested) and in C.
 
-### Clavier et focus (PR T)
-- Touches et caractères tapés sur Windows (`WM_KEYDOWN`, `WM_CHAR`) et macOS (`keyDown:`), avec les
-  modificateurs ; `Modifiers::COMMAND` vaut ⌘ sur le Mac et Ctrl ailleurs.
-- Focus : `.focusable()`, un clic le donne, Tab et Maj+Tab le passent, anneau à la couleur d'accent.
-  `.focused(état)` et `.focused_equals(état, valeur)` le relient à un état, dans les deux sens.
-- `.on_key_press(touche, …)` : la touche remonte de la vue qui a le focus jusqu'à la racine.
-  `.keyboard_shortcut(touche, modificateurs)` déclenche un bouton de n'importe où.
-- `.vk` : `$nom` passe un `@State` à une vue qui l'écrit ; `.focusable()`, `.focused($focus, equals: …)`,
+### Keyboard and focus (PR T)
+- Keys and typed characters on Windows (`WM_KEYDOWN`, `WM_CHAR`) and macOS (`keyDown:`), with the modifiers;
+  `Modifiers::COMMAND` is ⌘ on the Mac and Ctrl elsewhere.
+- Focus: `.focusable()`, a click gives it, Tab and Shift+Tab move it, with a ring in the accent color.
+  `.focused(state)` and `.focused_equals(state, value)` bind it to a state, both ways.
+- `.on_key_press(key, …)`: the key goes up from the view that has the focus to the root.
+  `.keyboard_shortcut(key, modifiers)` triggers a button from anywhere.
+- `.vk`: `$name` passes a `@State` to a view that writes it; `.focusable()`, `.focused($focus, equals: …)`,
   `.onKeyPress(.return) { … }`, `.keyboardShortcut("r", modifiers: .command)`, `.keyboardShortcut(.cancelAction)`.
-- Exemple `clavier` en Rust et en `.vk` (même dessin, testé après les mêmes touches).
+- Example `clavier` in Rust and in `.vk` (same drawing, tested after the same keys).
 
-## Correction des modes de fusion (PR S)
-- Comme SwiftUI, un `.blend_mode` se mélange avec tout ce que l'interface a dessiné derrière la vue, mais plus
-  avec le fond de la fenêtre, qui ne fait pas partie du contenu. Avant, un cercle en `multiply` devenait
-  presque noir sur un fond de fenêtre sombre. Le contenu passe dans un calque transparent seulement s'il
-  contient un mode de fusion.
+## Fix of the blend modes (PR S)
+- As in SwiftUI, a `.blend_mode` blends with everything the interface drew behind the view, but no longer with the
+  background of the window, which is not part of the content. Before, a circle in `multiply` became almost black
+  on a dark window background. The content goes through a transparent layer only if it contains a blend mode.
 
-## Petits restes (PR R)
-- Fenêtre transparente : les clics passent à travers la marge où Veka ne dessine rien, vers la fenêtre de
-  dessous (`DrawList::painted_bounds`, `PlatformWindow::set_hit_area`).
-- `.preferred_color_scheme(Some(ColorScheme::Dark))` (`.preferredColorScheme(.dark)`) : l'app impose son mode,
-  la barre de titre suit. `colora` s'en sert pour son bouton clair / sombre.
-- Hiérarchie : les jetons translucides (`secondary`…) ont le contraste d'un mélange en sRGB, comme chez Apple.
-- Verre liquide : le bord sombre est décalé vers l'intérieur et se voit ; `liquid_distortion` avance de nouveau
-  en continu (la courbe linéaire est portée par la première clé de la timeline).
+## Small leftovers (PR R)
+- Transparent window: clicks go through the margin where Veka draws nothing, to the window below
+  (`DrawList::painted_bounds`, `PlatformWindow::set_hit_area`).
+- `.preferred_color_scheme(Some(ColorScheme::Dark))` (`.preferredColorScheme(.dark)`): the app imposes its mode,
+  the title bar follows. `colora` uses it for its light / dark button.
+- Hierarchy: translucent tokens (`secondary`…) have the contrast of a blend in sRGB, as Apple's do.
+- Liquid glass: the dark edge is shifted inward and shows; `liquid_distortion` moves forward continuously again
+  (the linear curve is carried by the first key of the timeline).
 
-## Étape 8 — modes de fusion
+## Step 8: blend modes
 
-### Interface C (PR Q)
-- `VekaBlendMode` (21 modes, `VEKA_BLEND_MODE_MULTIPLY`…), `veka_blend_mode` et `veka_compositing_group`.
-  Le C++ les prend tels quels dans `veka.h`.
-- Exemple C `fusion` (même grille que l'exemple Rust), construit et lancé par la CI sur Windows.
+### C interface (PR Q)
+- `VekaBlendMode` (21 modes, `VEKA_BLEND_MODE_MULTIPLY`…), `veka_blend_mode` and `veka_compositing_group`. C++ takes
+  them as they are in `veka.h`.
+- C example `fusion` (same grid as the Rust example), built and run by the CI on Windows.
 
-### Calques et modes (PR P)
-- `.blend_mode(BlendMode::Multiply)` (`.blendMode(.multiply)` en `.vk`) : la vue est dessinée dans un calque à
-  part, puis mélangée d'un bloc avec ce qui est derrière. Les 21 modes de SwiftUI (formules W3C), mélangés en
-  sRGB comme SwiftUI et Figma ; normal et découpes (`sourceAtop`, `destinationOver`, `destinationOut`) restent
-  en lumière linéaire.
-- `.compositing_group()` (`.compositingGroup()`) : le même calque, sans mélange. Une opacité appliquée ensuite
-  rend le groupe transparent d'un bloc, et les modes ou les verres à l'intérieur ne lisent que le groupe.
-- Liste de dessin : `PushGroup { blend, opacity }` / `PopGroup`. Formules de référence côté processeur :
-  `veka_graphics::composite`, comparées au GPU par les tests.
-- Renderer : calques à la taille de la fenêtre (un par niveau d'imbrication, 8 au plus), zone composée limitée
-  à ce que le groupe a dessiné. Un groupe normal, opaque et sans rien à isoler ne coûte rien.
-- Exemple `fusion` en Rust et en `.vk` (même dessin, testé) : les 21 modes et l'opacité d'un groupe.
+### Layers and modes (PR P)
+- `.blend_mode(BlendMode::Multiply)` (`.blendMode(.multiply)` in `.vk`): the view is drawn in a layer of its own,
+  then blended as one block with what is behind. SwiftUI's 21 modes (W3C formulas), blended in sRGB like SwiftUI
+  and Figma; normal and the cut-outs (`sourceAtop`, `destinationOver`, `destinationOut`) stay in linear light.
+- `.compositing_group()` (`.compositingGroup()`): the same layer, without blending. An opacity applied afterwards
+  makes the group transparent as one block, and the modes or the glasses inside read only the group.
+- Draw list: `PushGroup { blend, opacity }` / `PopGroup`. Reference formulas on the processor side:
+  `veka_graphics::composite`, compared with the GPU by the tests.
+- Renderer: layers the size of the window (one per nesting level, 8 at most), composed area limited to what the
+  group drew. A group that is normal, opaque and has nothing to isolate costs nothing.
+- Example `fusion` in Rust and in `.vk` (same drawing, tested): the 21 modes and the opacity of a group.
 
-## Essais sur le Mac mini
+## Trials on the Mac mini
 
-- macOS : les animations (Anima, timelines, `@Clock`, feux d'artifice) s'arrêtaient après la première image,
-  car AppKit oublie un `setNeedsDisplay` demandé pendant `drawRect:`. Les images sont maintenant cadencées par
-  le `CADisplayLink` de la vue (macOS 14+, mis en pause quand rien ne bouge : toujours 0 % de CPU au repos).
-- macOS : menu d'application (Masquer ⌘H, Masquer les autres ⌥⌘H, Quitter ⌘Q ; Fenêtre : Réduire ⌘M, Zoom,
-  Plein écran ⌃⌘F, Fermer ⌘W). Quitter (menu, Dock) demande la fermeture de chaque fenêtre, comme sur Windows.
-- macOS : « Réduire les animations » et la couleur d'accent sont relus dès qu'ils changent dans les Réglages.
-- Barre de titre au style Mac : le feu vert passe en plein écran (convention de macOS) et chaque feu montre son
-  symbole au survol (×, −, flèches). Le menu porte le nom du paquet `.app` quand il y en a un.
-- Exemple `fenetre_transparente` : la carte prend le fond de fenêtre du thème (le blanc fixe rendait le texte
-  illisible en mode sombre).
+- macOS: animations (Anima, timelines, `@Clock`, fireworks) stopped after the first frame, because AppKit forgets a
+  `setNeedsDisplay` asked for during `drawRect:`. Frames are now paced by the view's `CADisplayLink` (macOS 14+,
+  paused when nothing moves: still 0% of CPU at rest).
+- macOS: application menu (Hide ⌘H, Hide Others ⌥⌘H, Quit ⌘Q; Window: Minimize ⌘M, Zoom, Full Screen ⌃⌘F, Close
+  ⌘W). Quitting (menu, Dock) asks each window to close, as on Windows.
+- macOS: "Reduce motion" and the accent color are read again as soon as they change in the Settings.
+- Mac-style title bar: the green button goes full screen (macOS convention) and each button shows its symbol under
+  the pointer (×, −, arrows). The menu carries the name of the `.app` bundle when there is one.
+- Example `fenetre_transparente`: the card takes the theme's window background (the fixed white made the text
+  unreadable in dark mode).
 
-## Étape 7 — un `.vk` rapide
+## Step 7: a fast `.vk`
 
-### Interpréteur avec caches (PR O)
-- Chaque nœud de l'arbre garde ce que l'interpréteur apprend à sa première évaluation : valeur d'une
-  expression constante (`2 * 3`, `.white`, `[.clear, .white]`), place d'une variable locale, fonction ou
-  fonction de base appelée, entrée du schéma d'une vue ou d'un modifier. L'arbre est refait au rechargement :
-  les caches repartent vides.
-- Fonctions pures mémorisées par site d'appel (au plus 4 096 résultats, arguments de base seulement) ; une
-  fonction qui lit `model`, elle ou celles qu'elle appelle, ne l'est pas.
-- Moins d'allocations : arguments sur la pile, une seule liste pour un `ForEach`, noms du schéma sans copie
-  (`Params::with_static`, `Schema::build_entry`), enfants parcourus sans copie dans le layout, Anima, la
-  réconciliation et l'environnement. Les états et paramètres utilisent un hachage rapide.
-- Feux d'artifice : −31 % d'instructions par image (release).
+### Interpreter with caches (PR O)
+- Each node of the tree keeps what the interpreter learns at its first evaluation: the value of a constant
+  expression (`2 * 3`, `.white`, `[.clear, .white]`), the place of a local variable, the function or built-in
+  called, the schema entry of a view or a modifier. The tree is made again on a reload: the caches start empty.
+- Pure functions remembered per call site (at most 4,096 results, basic arguments only); a function that reads
+  `model`, itself or through those it calls, is not.
+- Fewer allocations: arguments on the stack, a single list for a `ForEach`, schema names without a copy
+  (`Params::with_static`, `Schema::build_entry`), children walked without a copy in the layout, Anima, the
+  reconciliation and the environment. States and parameters use a fast hash.
+- Fireworks: −31% of instructions per frame (release).
 
-### Gains simples (PR N)
-- Le cœur de Veka (`veka-foundation`, `veka-graphics`, `veka-colora`, `veka-anima`, `veka-text`, `veka-ui`,
-  `veka-lang`) est compilé en `opt-level = 1` même en debug : les feux d'artifice passent de 31 à 6,5 ms par
-  image (720 × 480, hors GPU). Une application qui dépend de Veka peut copier ces lignes de `Cargo.toml`.
-- Interface : sans animation demandée ni en cours, plus de comparaison des valeurs animables après le layout ; le
-  relevé des zones de la fenêtre n'alloue plus.
-- Interpréteur : un appel de fonction ne crée plus de contexte neuf, les noms des `let`, paramètres et
-  fermetures sont partagés (`Rc<str>` dans l'AST). Feux en release : de 6,3 à 5,3 ms par image.
-- Mesure : `cargo test -p veka --release --test mesure -- --ignored --nocapture` (feux, anima, verre), affichée
-  par la CI sans seuil ; `VEKA_STATS=1` affiche chaque seconde les images par seconde et le temps d'une image
-  (interface, puis rendu et présentation).
+### Simple gains (PR N)
+- The core of Veka (`veka-foundation`, `veka-graphics`, `veka-colora`, `veka-anima`, `veka-text`, `veka-ui`,
+  `veka-lang`) is compiled with `opt-level = 1` even in debug: the fireworks go from 31 to 6.5 ms per frame
+  (720 × 480, without the GPU). An application that depends on Veka can copy these lines of `Cargo.toml`.
+- Interface: without an animation asked for or running, animatable values are no longer compared after the layout;
+  the survey of the window's regions no longer allocates.
+- Interpreter: a function call no longer creates a new context; the names of `let`s, parameters and closures are
+  shared (`Rc<str>` in the AST). Fireworks in release: from 6.3 to 5.3 ms per frame.
+- Measurements: `cargo test -p veka --release --test mesure -- --ignored --nocapture` (fireworks, anima, glass),
+  shown by the CI without a threshold; `VEKA_STATS=1` shows every second the frames per second and the time of a
+  frame (interface, then rendering and presentation).
 
-## Étape 6 — Liquid Glass
+## Step 6: Liquid Glass
 
-### Verre liquide (PR M)
-- `.glass()` et `.glass_with(Glass::regular() | Glass::clear())`, avec `.clarity(0…1)`, `.tint(…)`,
-  `.interactive(true)`, `.shape(…)`, réfraction, bord, séparation des couleurs, reflet et ombre : l'aspect de
-  Liquid Glass 27 (bord assombri à l'intérieur, reflet vif tourné vers la lumière, lumière interne plus claire en
-  haut, ombre douce). Un verre interactif est éclairé par le pointeur ; l'image n'est redessinée que si le
-  pointeur bouge au-dessus d'un tel verre.
-- `.glass_group(douceur)` : un seul verre pour tous les `glass` du sous-arbre, dont les formes fusionnent comme
-  des gouttes (minimum lisse des SDF, jusqu'à 8 formes) et suivent leurs transformations (`offset`, animations).
-- `.liquid_distortion(force, taille, vitesse, forme)` : le fond ondule dans la forme (eau, chaleur).
-- Fonds du système : `Window::backdrop(SystemBackdrop::Mica | MicaAlt | Acrylic)` (Mica, Mica Alt et Acrylic sur
-  Windows 11 ; fond de fenêtre, barre latérale et HUD sur macOS). Veka se dessine par-dessus, sur un fond
-  transparent ; un verre posé sur ce fond garde sa lumière sans noircir.
-- `.vk` : `.glass(clarity:, interactive:, shape:, cornerRadius:, …)`, `.glassGroup(smoothness:)`,
-  `.liquidDistortion(…)` ; C : `VekaGlass`, `veka_glass_regular`, `veka_glass_clear`, `veka_glass`,
-  `veka_glass_group`, `veka_liquid_distortion`, et `VekaWindowDesc.backdrop`.
-- Exemple `verre` complet en Rust, en `.vk` (`verre.vk`, même dessin, testé) et en C (`examples/c/verre.c`) ;
-  `cargo run --example verre -- mica` le montre sur le matériau du système.
-- « Réduire la transparence » et la qualité `Off` : chaque verre (et chaque forme d'un groupe) devient une
-  teinte unie.
-- `BackdropEffect::Glass` est en boîte (`Box<GlassEffect>`) pour ne pas alourdir les autres commandes.
+### Liquid glass (PR M)
+- `.glass()` and `.glass_with(Glass::regular() | Glass::clear())`, with `.clarity(0…1)`, `.tint(…)`,
+  `.interactive(true)`, `.shape(…)`, refraction, edge, color separation, highlight and shadow: the look of Liquid
+  Glass 27 (edge darkened on the inside, bright highlight turned toward the light, inner light brighter at the top,
+  soft shadow). An interactive glass is lit by the pointer; the frame is redrawn only if the pointer moves over
+  such a glass.
+- `.glass_group(smoothness)`: a single glass for all the `glass`es of the subtree, whose shapes merge like drops
+  (smooth minimum of the SDFs, up to 8 shapes) and follow their transforms (`offset`, animations).
+- `.liquid_distortion(strength, size, speed, shape)`: the background ripples inside the shape (water, heat).
+- System backdrops: `Window::backdrop(SystemBackdrop::Mica | MicaAlt | Acrylic)` (Mica, Mica Alt and Acrylic on
+  Windows 11; window background, sidebar and HUD on macOS). Veka draws over it, on a transparent background; a
+  glass placed on this backdrop keeps its light without going black.
+- `.vk`: `.glass(clarity:, interactive:, shape:, cornerRadius:, …)`, `.glassGroup(smoothness:)`,
+  `.liquidDistortion(…)`; C: `VekaGlass`, `veka_glass_regular`, `veka_glass_clear`, `veka_glass`,
+  `veka_glass_group`, `veka_liquid_distortion`, and `VekaWindowDesc.backdrop`.
+- Full example `verre` in Rust, in `.vk` (`verre.vk`, same drawing, tested) and in C (`examples/c/verre.c`);
+  `cargo run --example verre -- mica` shows it on the system's material.
+- "Reduce transparency" and the `Off` quality: each glass (and each shape of a group) becomes a plain tint.
+- `BackdropEffect::Glass` is boxed (`Box<GlassEffect>`) so the other commands stay light.
 
-### Flou d'arrière-plan (PR L)
-- `.backdrop_blur(rayon)`, `.frosted_glass()` et `.backdrop(BackdropBlur { … })` : ce qui est dessiné derrière
-  la vue est flouté, saturé, teinté (jeton Colora) et granuleux, découpé à sa forme (rectangle, rectangle arrondi,
-  capsule, cercle, ellipse). Tout est animable. Dans le `.vk` : `.backdropBlur(16, shape: .capsule)`,
-  `.frostedGlass()` ; en C : `veka_backdrop_blur`, `veka_frosted_glass`, `veka_backdrop`.
-- Renderer wgpu : une capture copie seulement la zone utile, puis une pyramide (réduction 2×2 et flou gaussien
-  par niveau) donne n'importe quel rayon en mélangeant deux niveaux. Les effets partagent une capture tant que
-  rien n'a été dessiné sur leur zone depuis ; un verre posé sur un autre le voit. Sans effet, rien ne change
-  (pas de copie ni de passe en plus).
-- Repli : `App::backdrop_quality(BackdropQuality::Off | Low | High)` (`veka_app_set_backdrop_quality`), et
-  « Réduire la transparence » de macOS / effets de transparence désactivés sur Windows : teinte unie et opaque.
-- Exemple `verre` (`cargo run --example verre`).
+### Backdrop blur (PR L)
+- `.backdrop_blur(radius)`, `.frosted_glass()` and `.backdrop(BackdropBlur { … })`: what is drawn behind the view is
+  blurred, saturated, tinted (a Colora token) and grained, cut to its shape (rectangle, rounded rectangle, capsule,
+  circle, ellipse). Everything can be animated. In `.vk`: `.backdropBlur(16, shape: .capsule)`, `.frostedGlass()`;
+  in C: `veka_backdrop_blur`, `veka_frosted_glass`, `veka_backdrop`.
+- wgpu renderer: a capture copies only the useful area, then a pyramid (2×2 reduction and a Gaussian blur per level)
+  gives any radius by mixing two levels. Effects share a capture as long as nothing has been drawn on their area
+  since; a glass placed on another sees it. Without an effect, nothing changes (no extra copy or pass).
+- Fallback: `App::backdrop_quality(BackdropQuality::Off | Low | High)` (`veka_app_set_backdrop_quality`), and
+  macOS's "Reduce transparency" / transparency effects turned off on Windows: a plain opaque tint.
+- Example `verre` (`cargo run --example verre`).
 
-## Étape 5 — le langage `.vk`
+## Step 5: the `.vk` language
 
-### Composants, données de l'hôte, logique, interface C (PR K)
-- Composants : `@Param var nom: Type = défaut`, `@Slot nom` et `Slot(nom)`, `@Event nom(Type)`, `emit nom(valeur)`
-  et `.on(nom) { valeur in … }` ; une vue du fichier s'utilise comme un composant (`Article(nom: a.nom) { … }`).
-- Données de l'hôte : `model` dans le fichier, `Program::set_model(Val)` (les vues affichées suivent),
-  `Program::on_event` reçoit les `emit` que personne n'écoute ; `Val` (nombres, textes, tableaux,
-  enregistrements) est public.
-- Expressions : enregistrements `{ x: 1, y: 2 }`, indices `a[i]`, `func` pures au niveau du fichier, maths
-  (`sin`, `cos`, `atan2`, `sqrt`, `pow`, `clamp`, `lerp`, `floor`, `round`, `pi`…), `random(graine)` et
-  `random(graine, min, max)` déterministes, `format("%.1f", x)`, `len`.
-- Temps : `@Clock var t` ; `timeline Nom(loop:, length:) { track … ; event … }`, `@Timeline var p = Nom(autoplay:)`,
-  `p.piste`, `p.play()` / `pause` / `seek` / `reverse` / `toggle`, `.onTimelineEvent(p, événement) { … }`.
-- `import "fichier.vk"` (le cœur reçoit un lecteur de l'hôte) ; veka-app relit aussi les imports à chaud.
-- Interface C : `veka_vk_load`, `veka_vk_load_file`, `veka_vk_reload`, `veka_vk_view`, `veka_vk_set_model`,
-  `veka_vk_on_event`, `veka_app_add_window_vk`, et `VekaData` (`veka_data_*`) pour les données. Exemple
+### Components, host data, logic, C interface (PR K)
+- Components: `@Param var name: Type = default`, `@Slot name` and `Slot(name)`, `@Event name(Type)`,
+  `emit name(value)` and `.on(name) { value in … }`; a view of the file is used as a component
+  (`Article(nom: a.nom) { … }`).
+- Host data: `model` in the file, `Program::set_model(Val)` (the views on screen follow), `Program::on_event`
+  receives the `emit`s nobody listens to; `Val` (numbers, texts, arrays, records) is public.
+- Expressions: records `{ x: 1, y: 2 }`, indices `a[i]`, pure `func`s at file level, maths (`sin`, `cos`, `atan2`,
+  `sqrt`, `pow`, `clamp`, `lerp`, `floor`, `round`, `pi`…), deterministic `random(seed)` and
+  `random(seed, min, max)`, `format("%.1f", x)`, `len`.
+- Time: `@Clock var t`; `timeline Name(loop:, length:) { track … ; event … }`, `@Timeline var p = Name(autoplay:)`,
+  `p.track`, `p.play()` / `pause` / `seek` / `reverse` / `toggle`, `.onTimelineEvent(p, event) { … }`.
+- `import "file.vk"` (the core receives a reader from the host); veka-app also hot-reloads the imports.
+- C interface: `veka_vk_load`, `veka_vk_load_file`, `veka_vk_reload`, `veka_vk_view`, `veka_vk_set_model`,
+  `veka_vk_on_event`, `veka_app_add_window_vk`, and `VekaData` (`veka_data_*`) for the data. Example
   `examples/c/boutique.c` + `boutique.vk`.
-- `anima.vk` gagne sa pulsation (même dessin que `anima.rs`) ; `feux.vk` : des feux d'artifice écrits seulement
-  en `.vk` (`cargo run --example vk -- feux`).
-- Correction : `rgb(…)` et les fonctions de base pouvaient paniquer (dégradé évalué trop tôt).
+- `anima.vk` gains its pulse (same drawing as `anima.rs`); `feux.vk`: fireworks written only in `.vk`
+  (`cargo run --example vk -- feux`).
+- Fix: `rgb(…)` and the built-in functions could panic (a gradient evaluated too early).
 
-### Parseur, interpréteur, rechargement à chaud (PR J)
-- Nouveau crate `veka-lang` (cœur, compile pour WebAssembly) : lexer, parseur avec reprise sur erreur, AST,
-  imprimeur canonique (relire le texte imprimé redonne le même arbre), analyse au chargement (vues, modifiers et
-  paramètres inconnus, avec « vouliez-vous dire »).
-- Interpréteur : `view`, `@State var nom: Type = valeur` (retrouvés par nom : le rechargement les garde),
-  expressions (arithmétique, comparaisons, ternaire, plages, chaînes `\(…)`, couleurs `#RRGGBB[AA]`),
-  `if` / `else`, `let`, `ForEach(tableau ou plage) { x, i in … }`, actions (`=`, `+=`…, `toggle`, `append`,
-  `insert(at:)`, `remove(at:)`, `removeLast`…), `withAnimation(.snappy) { … }`, les cinq dégradés, animations et
-  transitions, jetons Colora, `theme Nom: Parent { Jeton: clair / sombre }` dans le fichier.
-- `Program::new(source)`, `.view("Nom")`, `.reload(source)` (un fichier faux laisse l'ancien en place),
-  `.errors()` ; une vue fausse affiche son erreur (`ligne:colonne : message`).
-- veka-app : `App::window_vk(chemin, "Vue")`, rechargement à chaud (actif en debug, `App::hot_reload(false)`),
-  bandeau rouge des erreurs ; plateformes : `PlatformEvent::Wake` et `PlatformContext::waker()` (Windows :
-  message de fil, macOS : file principale de libdispatch).
-- veka-ui : `component_tagged` (deux vues `.vk` n'ont pas les mêmes états), `colorScheme(.system)`.
-- Exemples `examples/vk/compteur.vk`, `colora.vk`, `anima.vk` (`cargo run --example vk -- colora`) : même liste
-  de dessin que les exemples Rust, testé image par image.
+### Parser, interpreter, hot reload (PR J)
+- New crate `veka-lang` (core, compiles to WebAssembly): lexer, parser with error recovery, AST, canonical printer
+  (reading the printed text again gives the same tree), analysis on load (unknown views, modifiers and parameters,
+  with "did you mean").
+- Interpreter: `view`, `@State var name: Type = value` (found again by name: a reload keeps them), expressions
+  (arithmetic, comparisons, ternary, ranges, strings `\(…)`, colors `#RRGGBB[AA]`), `if` / `else`, `let`,
+  `ForEach(array or range) { x, i in … }`, actions (`=`, `+=`…, `toggle`, `append`, `insert(at:)`, `remove(at:)`,
+  `removeLast`…), `withAnimation(.snappy) { … }`, the five gradients, animations and transitions, Colora tokens,
+  `theme Name: Parent { Token: light / dark }` in the file.
+- `Program::new(source)`, `.view("Name")`, `.reload(source)` (a wrong file leaves the former one in place),
+  `.errors()`; a wrong view shows its error (`line:column: message`).
+- veka-app: `App::window_vk(path, "View")`, hot reload (on in debug, `App::hot_reload(false)`), a red banner for the
+  errors; platforms: `PlatformEvent::Wake` and `PlatformContext::waker()` (Windows: thread message, macOS:
+  libdispatch's main queue).
+- veka-ui: `component_tagged` (two `.vk` views do not have the same states), `colorScheme(.system)`.
+- Examples `examples/vk/compteur.vk`, `colora.vk`, `anima.vk` (`cargo run --example vk -- colora`): the same draw list
+  as the Rust examples, tested frame by frame.
 
-## Étape 4 — Anima
+## Step 4: Anima
 
-### Timelines, géométrie liée, interface C (PR I)
-- Timelines : `Timeline` (pistes à images clés `Keyframe`, événements nommés, durée, boucle, vitesse) et
-  `TimelineState` dans une vue (`playing`, `play`, `pause`, `stop`, `seek`, `reverse`, `value`, `on_event`).
-  La surface les fait avancer à chaque image ; au repos, plus aucune image.
-- `.matched_geometry_effect(id)` : une vue qui apparaît part de la place et de la taille de celle, de même
-  `id`, qui disparaît dans la même animation.
-- `.on_animation_end(|| ..)` : appelé quand les animations d'un sous-arbre sont finies.
-- « Réduire les animations » de Windows (effets d'animation) et de macOS (Accessibilité) : le layout et les
-  déplacements ne s'animent plus, les transitions gardent leur fondu ; `.ignore_reduce_motion()` pour s'en
-  passer ; `Surface::set_reduce_motion`.
-- Schéma : `opacity`, `offset`, `scaleEffect`, `rotationEffect`, `animation`, `transition`,
-  `matchedGeometryEffect`, `ignoreReduceMotion`, `onAnimationEnd` ; valeurs `Animation` et `Transition`.
-- Interface C : `VekaAnimation` (par valeur) et ses constructeurs, `veka_with_animation`, `veka_animation`,
-  `VekaTransition` et `veka_transition`, `veka_opacity` / `offset` / `scale_effect` / `rotation_effect`,
-  `veka_matched_geometry_effect`, `veka_on_animation_end`, `veka_ignore_reduce_motion`, `veka_id`, les timelines
-  (`VekaTimeline`, `veka_state_new_timeline`, `veka_timeline_*`). Exemple `examples/c/anima.c`.
-- L'exemple `anima` gagne une pastille à géométrie liée et une pulsation en timeline.
-- Schéma : `background` prend une forme (`shape` : rectangle, capsule, cercle, ellipse).
-- Une image d'avance au lieu de deux dans la chaîne d'affichage : un clic se voit plus tôt.
+### Timelines, matched geometry, C interface (PR I)
+- Timelines: `Timeline` (`Keyframe` tracks, named events, length, loop, speed) and `TimelineState` in a view
+  (`playing`, `play`, `pause`, `stop`, `seek`, `reverse`, `value`, `on_event`). The surface moves them forward at each
+  frame; at rest, no more frames.
+- `.matched_geometry_effect(id)`: a view that appears starts from the place and the size of the one, with the same
+  `id`, that goes away in the same animation.
+- `.on_animation_end(|| ..)`: called when the animations of a subtree are over.
+- "Reduce motion" of Windows (animation effects) and macOS (Accessibility): the layout and the movements are no longer
+  animated, transitions keep their fade; `.ignore_reduce_motion()` to do without it; `Surface::set_reduce_motion`.
+- Schema: `opacity`, `offset`, `scaleEffect`, `rotationEffect`, `animation`, `transition`, `matchedGeometryEffect`,
+  `ignoreReduceMotion`, `onAnimationEnd`; values `Animation` and `Transition`.
+- C interface: `VekaAnimation` (by value) and its constructors, `veka_with_animation`, `veka_animation`,
+  `VekaTransition` and `veka_transition`, `veka_opacity` / `offset` / `scale_effect` / `rotation_effect`,
+  `veka_matched_geometry_effect`, `veka_on_animation_end`, `veka_ignore_reduce_motion`, `veka_id`, the timelines
+  (`VekaTimeline`, `veka_state_new_timeline`, `veka_timeline_*`). Example `examples/c/anima.c`.
+- The `anima` example gains a dot with matched geometry and a pulse in a timeline.
+- Schema: `background` takes a shape (`shape`: rectangle, capsule, circle, ellipse).
+- One frame ahead instead of two in the display chain: a click shows earlier.
 
-### Animations implicites et transitions (PR H)
-- Nouveau crate `veka-anima` (cœur) : `Animation` (linéaire, *ease*, circulaires, Bézier cubique, ressorts
-  analytiques, préréglages `smooth` / `snappy` / `bouncy`, délai, vitesse, répétition, aller-retour),
-  `Animator` (un ressort interrompu garde sa vitesse), `Transition` (fondu, échelle, glissement, poussée,
-  décalage, combinées, asymétriques).
-- `with_animation(spec, || ..)` et `.animation(spec, valeur)` : layout, couleurs (en Oklab), dégradés, rayons,
-  réglages de couleur, opacité, décalage, échelle et rotation s'animent ; les vues entrent et sortent avec
-  `.transition()`.
-- Nouveaux modifiers `.opacity()`, `.offset()`, `.scale_effect()`, `.rotation_effect()`.
-- `Surface::frame_at(heure)` : le temps vient de l'hôte ; veka-app redessine seulement pendant une animation.
-- `.id()` passe aux modifiers qui l'enveloppent (une ligne identifiée garde son identité avec `.transition()`).
-- Exemple `anima`, tests image par image.
+### Implicit animations and transitions (PR H)
+- New crate `veka-anima` (core): `Animation` (linear, *ease*, circular, cubic Bézier, analytic springs, presets
+  `smooth` / `snappy` / `bouncy`, delay, speed, repeat, autoreverse), `Animator` (an interrupted spring keeps its
+  speed), `Transition` (fade, scale, slide, push, offset, combined, asymmetric).
+- `with_animation(spec, || ..)` and `.animation(spec, value)`: layout, colors (in Oklab), gradients, radii, color
+  adjustments, opacity, offset, scale and rotation are animated; views enter and leave with `.transition()`.
+- New modifiers `.opacity()`, `.offset()`, `.scale_effect()`, `.rotation_effect()`.
+- `Surface::frame_at(time)`: the time comes from the host; veka-app redraws only during an animation.
+- `.id()` passes to the modifiers around it (an identified row keeps its identity with `.transition()`).
+- Example `anima`, tests frame by frame.
 
-## Étape 3 — Colora
+## Step 3: Colora
 
-### Interface C, schéma et macOS (PR G)
-- Schéma : `fill`, `stroke`, `foregroundColor`, `tint` et `background` prennent un paramètre `paint` (couleur,
-  jeton ou dégradé) ; nouveaux modifiers `theme`, `colorScheme`, `brightness`, `contrast`, `saturation`,
-  `hueRotation`, `grayscale`.
-- C : `VekaPaint` (`veka_solid`, `veka_token`, les cinq dégradés, `veka_paint_stops` pour des arrêts en jetons,
-  `veka_paint_space`), `veka_fill_paint` et compagnie, `VekaTheme` (`veka_theme_new`, `veka_theme_set_color`,
-  `veka_theme_set_metric`), `veka_theme`, `veka_color_scheme` et les réglages. Exemple `examples/c/colora.c`.
-- macOS : mode clair / sombre (`effectiveAppearance`, suivi en direct) et couleur d'accent du système.
-- Exemple `colora` : légendes plus lisibles.
+### C interface, schema and macOS (PR G)
+- Schema: `fill`, `stroke`, `foregroundColor`, `tint` and `background` take a `paint` parameter (color, token or
+  gradient); new modifiers `theme`, `colorScheme`, `brightness`, `contrast`, `saturation`, `hueRotation`, `grayscale`.
+- C: `VekaPaint` (`veka_solid`, `veka_token`, the five gradients, `veka_paint_stops` for stops made of tokens,
+  `veka_paint_space`), `veka_fill_paint` and the like, `VekaTheme` (`veka_theme_new`, `veka_theme_set_color`,
+  `veka_theme_set_metric`), `veka_theme`, `veka_color_scheme` and the adjustments. Example `examples/c/colora.c`.
+- macOS: light / dark mode (`effectiveAppearance`, followed live) and the system's accent color.
+- Example `colora`: more readable captions.
 
-### Couleurs, dégradés, thèmes (PR F)
-- Nouveau crate `veka-colora` : espaces sRGB, linéaire, **Oklab**, OkLCH ; les 26 jetons d'Alpha 13 et les jetons
-  de contrôle (`ButtonAccent → ThemeAccent → Tint`) ; hiérarchie (60 %, 30 %, 18 %) ; `Theme` avec parent ;
-  réglages (luminosité, contraste, saturation, teinte, niveaux de gris).
-- `Paint` partout où l'on donne une couleur : couleur, jeton ou dégradé linéaire, radial, elliptique, angulaire,
-  maillé. Les jetons sont résolus avant le rendu.
-- Renderer : dégradés précalculés dans un atlas de rampes (demi-flottants), vérifiés pixel par pixel hors écran.
-- Windows : mode clair / sombre et couleur d'accent du système, suivis en direct ; barre de titre du système
-  sombre en mode sombre.
-- Piles : chaque enfant reçoit d'abord sa taille idéale quand elle tient (plus de bouton qui passe à la ligne).
-- Exemple `colora`.
+### Colors, gradients, themes (PR F)
+- New crate `veka-colora`: sRGB, linear, **Oklab** and OkLCH spaces; the 26 tokens of Alpha 13 and the control tokens
+  (`ButtonAccent → ThemeAccent → Tint`); hierarchy (60%, 30%, 18%); `Theme` with a parent; adjustments (brightness,
+  contrast, saturation, hue, grayscale).
+- `Paint` wherever a color is given: a color, a token or a linear, radial, elliptical, angular or mesh gradient.
+  Tokens are resolved before rendering.
+- Renderer: gradients precomputed in an atlas of ramps (half floats), checked pixel by pixel off screen.
+- Windows: light / dark mode and the system's accent color, followed live; the system's title bar is dark in dark
+  mode.
+- Stacks: each child first receives its ideal size when it fits (no more buttons that wrap).
+- Example `colora`.
 
-## Étape 2 — fenêtres personnalisées
+## Step 2: custom windows
 
-### Transparence, macOS et interface C (PR E)
-- `Chrome::transparent()` : sur Windows, présentation par DirectComposition (`WS_EX_NOREDIRECTIONBITMAP`, alpha
-  prémultiplié) ; sur macOS, fenêtre non opaque. Exemple `fenetre_transparente`.
-- macOS : `Hidden` (barre transparente, feux gardés) et `Custom` (feux masqués), déplacement par
-  `performWindowDragWithEvent`, double-clic selon le réglage du système, état agrandi / plein écran / actif.
-  Écrit et compilé, **pas encore essayé** sur un Mac.
-- C : `VekaWindowDesc`, `veka_app_add_window_ex`, `veka_window_drag_area`, `veka_window_control`,
-  `veka_window_button`, `veka_title_bar` ; `examples/c/fenetre_perso.c`.
+### Transparency, macOS and C interface (PR E)
+- `Chrome::transparent()`: on Windows, presentation through DirectComposition (`WS_EX_NOREDIRECTIONBITMAP`,
+  premultiplied alpha); on macOS, a window that is not opaque. Example `fenetre_transparente`.
+- macOS: `Hidden` (transparent bar, window buttons kept) and `Custom` (buttons hidden), moving through
+  `performWindowDragWithEvent`, double-click according to the system's setting, zoomed / full screen / active state.
+  Written and compiled, **not tried yet** on a Mac.
+- C: `VekaWindowDesc`, `veka_app_add_window_ex`, `veka_window_drag_area`, `veka_window_control`,
+  `veka_window_button`, `veka_title_bar`; `examples/c/fenetre_perso.c`.
 
-### Windows et cœur (PR D)
-- `.window_drag_area()`, `.window_control(…)`, `TitleBar`, `WindowButton`, état de la fenêtre dans l'environnement,
+### Windows and core (PR D)
+- `.window_drag_area()`, `.window_control(…)`, `TitleBar`, `WindowButton`, the state of the window in the environment,
   `WindowAction::…perform()`.
-- Windows : barre et bordure supprimées, bords de redimensionnement, Snap Layouts sur le bouton agrandir, ombre et
-  coins de DWM. Exemple `fenetre_perso`.
+- Windows: bar and border removed, resizing edges, Snap Layouts on the maximize button, DWM's shadow and corners.
+  Example `fenetre_perso`.
 
-## Étape 1 — 27/11/2026
+## Step 1: 27 November 2026
 
-### Interface C (PR C)
-- `veka-ffi` : `veka.dll` / `libveka.dylib`, en-tête `veka.h` généré par cbindgen (`cargo xtask header`, vérifié par la CI).
-- Fonctions `veka_*` : application et fenêtres, états (`int`, `number`, `bool`), texte, formes, piles, bouton,
-  modifiers ; `veka_element` / `veka_modifier` donnent accès à tout le schéma par des données.
-- Aucune panique ne traverse la frontière ; `veka_last_error()`.
-- `examples/c/compteur.c` avec CMake : essayé sur Windows (MSVC, `/W4` sans avertissement).
+### C interface (PR C)
+- `veka-ffi`: `veka.dll` / `libveka.dylib`, header `veka.h` generated by cbindgen (`cargo xtask header`, checked by the
+  CI).
+- `veka_*` functions: application and windows, states (`int`, `number`, `bool`), text, shapes, stacks, button,
+  modifiers; `veka_element` / `veka_modifier` give access to the whole schema through data.
+- No panic crosses the boundary; `veka_last_error()`.
+- `examples/c/compteur.c` with CMake: tried on Windows (MSVC, `/W4` without a warning).
 
-### Fenêtres natives et rendu GPU (PR B)
-- Renderer wgpu : formes en SDF analytique, texte rastérisé par swash dans un atlas, texture intermédiaire.
-- Plateforme Windows (Win32) : DPI par écran, souris, redessin à la demande, 0 % CPU au repos.
-- Plateforme macOS (AppKit) : écrite et compilée, **pas encore essayée** sur un Mac.
-- `App::new().window(titre, vue).run()`.
+### Native windows and GPU rendering (PR B)
+- wgpu renderer: shapes as analytic SDFs, text rasterized by swash in an atlas, intermediate texture.
+- Windows platform (Win32): DPI per screen, mouse, redrawing on demand, 0% CPU at rest.
+- macOS platform (AppKit): written and compiled, **not tried yet** on a Mac.
+- `App::new().window(title, view).run()`.
 
-### Cœur (PR A)
-- Géométrie, couleurs, formes, liste de dessin, texte (Parley + police LT Flode Neue).
-- Vues façon SwiftUI : piles, texte, formes, bouton, modifiers, `State<T>`, layout par proposition de taille.
-- Schéma : chaque composant et modifier constructible par des données.
+### Core (PR A)
+- Geometry, colors, shapes, draw list, text (Parley + the LT Flode Neue font).
+- SwiftUI-like views: stacks, text, shapes, button, modifiers, `State<T>`, layout by size proposal.
+- Schema: each component and modifier can be built from data.

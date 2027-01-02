@@ -630,7 +630,7 @@ mod tests {
             "include/veka_plugin.h",
             "lib/libveka.a",
             "cmake/VekaConfig.cmake",
-            "examples/compteur/compteur.c",
+            "examples/counter/counter.c",
         ] {
             assert!(installed.join(file).is_file(), "{file}");
         }

@@ -1,0 +1,108 @@
+// Blend modes in .vk: the same pattern in each box, mixed with the gradient of the box by a different
+// mode; at the bottom, an opacity without and with `compositingGroup`.
+// `cargo run --example vk -- blend_modes` (the same drawing as `blend_modes.rs`, tested).
+
+view BlendModes {
+    @Param var modes = ["normal", "multiply", "screen", "overlay", "darken", "lighten", "colorDodge", "colorBurn", "softLight", "hardLight", "difference", "exclusion", "hue", "saturation", "color", "luminosity", "sourceAtop", "destinationOver", "destinationOut", "plusDarker", "plusLighter"]
+    // `mode`: a single mode, large ("": all 21); `opacity`: the opacity of the circles at the bottom.
+    @Param var mode = ""
+    @Param var opacity: Float = 0.5
+    @State var turn: Float = 0
+
+    ZStack {
+        Rectangle()
+            .fill(.WindowBackground)
+        VStack(spacing: 16) {
+            HStack(spacing: 16) {
+                Text("Blend modes")
+                    .font(.title2)
+                Button("Rotate") {
+                    withAnimation(.smooth) {
+                        turn += 90
+                    }
+                }
+            }
+            if mode == "" {
+                ForEach(0..<3) { r in
+                    HStack(spacing: 10) {
+                        ForEach(0..<7) { c in
+                            Cell(mode: modes[r * 7 + c], angle: turn)
+                        }
+                    }
+                }
+            } else {
+                Cell(mode: mode, angle: turn)
+                    .scaleEffect(2)
+                    .frame(240, 220)
+            }
+            HStack(spacing: 40) {
+                Opacity(group: false, value: opacity)
+                Opacity(group: true, value: opacity)
+            }
+        }
+        .padding(24)
+    }
+}
+
+view Cell {
+    @Param var mode = "normal"
+    @Param var angle: Float = 0
+
+    VStack(spacing: 6) {
+        ZStack {
+            RoundedRectangle(12)
+                .fill(LinearGradient([.Yellow, .Teal], from: .topLeading, to: .bottomTrailing))
+            ZStack {
+                Circle()
+                    .fill(.Pink)
+                    .frame(56, 56)
+                    .offset(-14, -8)
+                Circle()
+                    .fill(.Indigo)
+                    .frame(56, 56)
+                    .offset(14, 8)
+            }
+            .rotationEffect(angle)
+            .blendMode(mode)
+        }
+        .frame(120, 96)
+        // The blend stays in the box (cut-outs do not pierce the window).
+        .compositingGroup()
+        Text(mode)
+            .font(.caption)
+    }
+}
+
+view Opacity {
+    @Param var group = false
+    @Param var value: Float = 0.5
+
+    VStack(spacing: 6) {
+        if group {
+            Circles()
+                .compositingGroup()
+                .opacity(value)
+            Text("compositingGroup().opacity(\(value))")
+                .font(.caption)
+        } else {
+            Circles()
+                .opacity(value)
+            Text("opacity(\(value))")
+                .font(.caption)
+        }
+    }
+}
+
+view Circles {
+    ZStack {
+        Circle()
+            .fill(.Blue)
+            .frame(60, 60)
+            .offset(-18, 0)
+        Circle()
+            .fill(.Blue)
+            .frame(60, 60)
+            .offset(18, 0)
+    }
+    .frame(120, 64)
+}

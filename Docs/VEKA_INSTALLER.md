@@ -1,51 +1,51 @@
-# VekaEditor.exe et installateur Veka : conception
+# VekaEditor.exe and the Veka installer: design
 
-Statut : **validé** par TheMiniBoss (2026-12-04).
-Noms des fichiers et des programmes en anglais.
+Status: **approved** by TheMiniBoss (2026-12-04).
+The names of files and programs are in English.
 
 > Since Veka, the hub, the installer installs Veka, which installs the editor, the veka command or the SDK:
 > see [`VEKA_HUB.md`](VEKA_HUB.md) and [`VEKA_SDKS.md`](VEKA_SDKS.md) for what is installed now.
 
-## 1. L'éditeur en exécutable autonome
+## 1. The editor as a standalone executable
 
-Nouveau crate `crates/veka-editor` (binaire `VekaEditor`) :
+New crate `crates/veka-editor` (binary `VekaEditor`):
 
-- Il **embarque** `apps/editor/editor.vk` dans l'exécutable (`include_str!`). Aucun fichier `.vk` à côté, aucune commande.
-  Les polices sont déjà embarquées par `veka-text`.
-- Il reprend la mécanique de `veka-run` (même moteur), avec une fenêtre de 1280×780 et le titre « Veka Editor ».
-- Windows : `windows_subsystem = "windows"` (pas de console noire au double-clic), icône et version dans les
-  propriétés du fichier (ressource Windows, `.ico`).
-- macOS : `VekaEditor.app` (dossier `.app` avec `Info.plist` et icône `.icns`), créé par `cargo xtask bundle`.
-- **Ouvrir un `.veka` au lancement** : Windows passe le chemin en argument ; macOS l'envoie par un événement
-  Apple (`application:openURLs:`), y compris quand l'éditeur est déjà ouvert. J'ajoute ce côté hôte
-  (`veka-app` / `veka-platform-macos`) et une fonction `.vk` `launchFiles()` (liste des chemins reçus). Le fil
-  « Construire l'éditeur Veka » branche ensuite `editeur.vk` dessus pour ouvrir le projet.
-- En développement, `cargo run -p veka-run -- apps/editor/editor.vk` reste possible (rechargement à chaud).
+- It **embeds** `apps/editor/editor.vk` in the executable (`include_str!`). No `.vk` file beside it, no command.
+  The fonts are already embedded by `veka-text`.
+- It reuses the machinery of `veka-run` (same engine), with a window of 1280×780 and the title "Veka Editor".
+- Windows: `windows_subsystem = "windows"` (no black console on a double-click), icon and version in the
+  properties of the file (Windows resource, `.ico`).
+- macOS: `VekaEditor.app` (an `.app` folder with `Info.plist` and a `.icns` icon), made by `cargo xtask bundle`.
+- **Opening a `.veka` at launch**: Windows passes the path as an argument; macOS sends it through an Apple event
+  (`application:openURLs:`), also when the editor is already open. This adds the host side (`veka-app` /
+  `veka-platform-macos`) and a `.vk` function `launchFiles()` (the list of the paths received), which the editor
+  uses to open the project.
+- During development, `cargo run -p veka-run -- apps/editor/editor.vk` still works (hot reload).
 
-Icône : provisoire (un « V » sur fond d'accent) tant que tu n'en fournis pas une.
+Icon: provisional (a "V" on the accent color) until one is provided.
 
-## 2. Ce que l'installateur installe
+## 2. What the installer installs
 
-| Élément | Rôle |
+| Element | Role |
 |---|---|
-| `VekaEditor` | L'éditeur, ouvert par double-clic sur un `.veka` |
-| `veka` | La commande : `veka app.vk`, `veka editor`, `veka mcp` (le serveur MCP) |
-| SDK : `include/veka.h`, `lib/veka.dll` + `veka.dll.lib` (Windows), `lib/libveka.dylib` (macOS), bibliothèque statique, exemple CMake | Utiliser Veka depuis C, C++, C#, Unreal, Unity |
+| `VekaEditor` | The editor, opened by a double-click on a `.veka` |
+| `veka` | The command: `veka app.vk`, `veka editor`, `veka mcp` (the MCP server) |
+| SDK: `include/veka.h`, `lib/veka.dll` + `veka.dll.lib` (Windows), `lib/libveka.dylib` (macOS), static library, CMake example | To use Veka from C, C++, C#, Unreal, Unity |
 
-Pas de Rust nécessaire chez l'utilisateur.
+The user does not need Rust.
 
-## 3. Windows : installateur `.exe` (Inno Setup)
+## 3. Windows: an `.exe` installer (Inno Setup)
 
-Fichier produit : `VekaSetup-0.1.0-x64.exe`.
+File produced: `VekaSetup-0.1.0-x64.exe`.
 
-Pourquoi Inno Setup plutôt qu'un `.msi` (WiX) : un seul script lisible, installation sans droits administrateur,
-désinstallateur intégré, association de fichiers et ajout au `PATH` en quelques lignes. Le `.msi` sert surtout au
-déploiement en entreprise ; on pourra l'ajouter plus tard.
+Why Inno Setup rather than an `.msi` (WiX): a single readable script, installation without administrator rights,
+a built-in uninstaller, the file association and the addition to the `PATH` in a few lines. The `.msi` is mostly
+for company deployments; it can be added later.
 
-Emplacement :
+Location:
 
-- Par défaut, **pour l'utilisateur seul, sans admin** : `%LOCALAPPDATA%\Programs\Veka\`.
-- Au choix dans l'installateur, **pour tous les utilisateurs** (admin) : `C:\Program Files\Veka\`.
+- By default, **for the user alone, without an administrator**: `%LOCALAPPDATA%\Programs\Veka\`.
+- As a choice in the installer, **for all users** (administrator): `C:\Program Files\Veka\`.
 
 ```
 Veka\
@@ -55,72 +55,70 @@ Veka\
 └─ unins000.exe
 ```
 
-Ce que l'installateur fait :
+What the installer does:
 
-- Raccourci « Veka Editor » dans le menu Démarrer (bureau en option).
-- `.veka` associé à VekaEditor (icône de projet, « Ouvrir avec Veka Editor »).
-- Option cochée : ajouter `Veka\bin` au `PATH` (pour la commande `veka` dans un terminal).
-- Variable `VEKA_SDK` qui pointe vers `Veka\sdk` (pour CMake, Unreal, Unity).
-- Désinstallation : « Paramètres > Applications » ou le menu Démarrer. Elle retire les fichiers, l'association,
-  le `PATH` et `VEKA_SDK`. Tes projets ne sont jamais touchés.
+- A "Veka Editor" shortcut in the Start menu (desktop as an option).
+- `.veka` associated with VekaEditor (project icon, "Open with Veka Editor").
+- An option, checked: add `Veka\bin` to the `PATH` (for the `veka` command in a terminal).
+- A `VEKA_SDK` variable that points to `Veka\sdk` (for CMake, Unreal, Unity).
+- Uninstall: "Settings > Apps" or the Start menu. It removes the files, the association, the `PATH` entry and
+  `VEKA_SDK`. Projects are never touched.
 
-## 4. macOS : image disque `.dmg`
+## 4. macOS: a `.dmg` disk image
 
-Fichier produit : `Veka-0.1.0-macOS.dmg` (binaire universel : Apple Silicon et Intel).
+File produced: `Veka-0.1.0-macOS.dmg` (universal binary: Apple Silicon and Intel).
 
-Le `.dmg` contient `VekaEditor.app` et un raccourci vers `Applications` : on glisse, c'est installé. C'est l'usage
-normal sur Mac, et désinstaller revient à mettre l'app à la corbeille.
+The `.dmg` holds `VekaEditor.app` and a shortcut to `Applications`: drag it, and it is installed. This is the
+normal way on a Mac, and uninstalling means putting the app in the trash.
 
-Tout est **dans** l'app :
+Everything is **inside** the app:
 
 ```
 VekaEditor.app/Contents/
 ├─ MacOS/VekaEditor
 ├─ Resources/bin/        veka
 ├─ Resources/sdk/        include/veka.h, lib/libveka.dylib, libveka.a, examples/c/
-└─ Info.plist            déclare le type « Projet Veka » (.veka, paquet) et l'ouvre avec l'éditeur
+└─ Info.plist            declares the "Veka Project" type (.veka, package) and opens it with the editor
 ```
 
-Le Finder affiche alors un projet `MonApp.veka` comme un seul élément, et le double-clic l'ouvre dans l'éditeur.
-Pour la ligne de commande, l'éditeur proposera plus tard « Installer les commandes dans le terminal » (lien dans
-`/usr/local/bin`, comme VS Code). Un `.pkg` n'apporterait rien de plus et macOS n'a pas de désinstallateur pour lui.
+The Finder then shows a project `MyApp.veka` as a single element, and a double-click opens it in the editor.
+For the command line, the editor will later offer "Install the commands in the terminal" (a link in
+`/usr/local/bin`, like VS Code). A `.pkg` would bring nothing more, and macOS has no uninstaller for it.
 
-## 5. Construction
+## 5. Build
 
-- `cargo xtask package` construit tout en release et produit l'installateur de la plateforme courante
-  (dossier `target/package/`).
-- Nouveau workflow GitHub `release.yml` : sur Windows et macOS, à chaque tag `v*` (et à la demande). Il publie
-  `VekaSetup-….exe` et `Veka-….dmg` dans une **Release GitHub** du dépôt. Pour les PR, la CI vérifie seulement que
-  l'empaquetage fonctionne.
+- `cargo xtask package` builds everything in release and produces the installer of the current platform
+  (folder `target/package/`).
+- New GitHub workflow `release.yml`: on Windows and macOS, at each `v*` tag (and on demand). It publishes
+  `VekaSetup-….exe` and `Veka-….dmg` in a **GitHub Release** of the repository. For PRs, the CI only checks that
+  packaging works.
 
 ## 6. Signature
 
-Pas de signature pour commencer :
+No signature to begin with:
 
-- Windows : SmartScreen affichera « Windows a protégé votre ordinateur » au premier lancement (« Informations
-  complémentaires > Exécuter quand même »).
-- macOS : signature ad hoc ; au premier lancement, clic droit > Ouvrir.
+- Windows: SmartScreen will show "Windows protected your PC" at the first launch ("More info > Run anyway").
+- macOS: ad hoc signature; at the first launch, right click > Open.
 
-Pour supprimer ces avertissements, il faudra plus tard un certificat de signature de code (Windows) et un compte
-Apple Developer à 99 $/an pour la notarisation (macOS). Le workflow prévoit l'emplacement pour ces secrets.
+To remove these warnings, a code signing certificate (Windows) and an Apple Developer account at $99 a year for
+notarization (macOS) will be needed later. The workflow keeps a place for these secrets.
 
-## 7. Découpage en PR
+## 7. Split into PRs
 
-1. `veka-editor` : `VekaEditor.exe` / `VekaEditor.app`, icône, `launchFiles()` et l'ouverture d'un fichier au
-   lancement (Windows et macOS).
-2. Installateur Windows (Inno Setup) + `.dmg` macOS + `cargo xtask package` + workflow de Release.
+1. `veka-editor`: `VekaEditor.exe` / `VekaEditor.app`, icon, `launchFiles()` and opening a file at launch (Windows
+   and macOS).
+2. Windows installer (Inno Setup) + macOS `.dmg` + `cargo xtask package` + Release workflow.
 
-Dépend de la PR #38 (l'éditeur) : la PR 1 attend sa fusion, ou part de sa branche.
+Depends on PR #38 (the editor): PR 1 waits for its merge, or starts from its branch.
 
-## État
-- PR 1 (#43) : `veka-editor` (`VekaEditor.exe`, `VekaEditor.app`), `launchFiles()`, `cargo xtask bundle`.
-- PR 2 : `cargo xtask package [--universal]` → `target/package/VekaSetup-<version>-x64.exe` (script
-  `installer/windows/Veka.iss`) ou `Veka-<version>-macOS.dmg`. SDK : `installer/sdk` (`VekaConfig.cmake`,
-  exemple `compteur`) + `veka.h` + bibliothèques + `lib/veka-static-libs.txt`. Workflow `package.yml` : à chaque PR,
-  installation silencieuse, vérifications (fichiers, association, PATH, exemple CMake du SDK) et désinstallation
-  sur Windows ; `.app` universelle, signature ad hoc et exemple du SDK sur macOS. Tag `v*` : Release GitHub.
-- PR 3 : une seule commande `veka` (crate `veka-run`, installée sous le nom `veka`) : `veka app.vk` /
-  `veka run app.vk`, `veka editor [MonApp.veka]`, `veka mcp [--root]`, `veka --version`, `veka help`.
-  `veka-run` et `veka-mcp` ne sont plus installés (le binaire `veka-mcp` disparaît ; son serveur est
-  `veka_mcp::serve`). SDK macOS : `libveka.dylib` non strippée (refusée par le linker d'Xcode 27 sinon) et
-  identifiée `@rpath/libveka.dylib`.
+## State
+- PR 1 (#43): `veka-editor` (`VekaEditor.exe`, `VekaEditor.app`), `launchFiles()`, `cargo xtask bundle`.
+- PR 2: `cargo xtask package [--universal]` → `target/package/VekaSetup-<version>-x64.exe` (script
+  `installer/windows/Veka.iss`) or `Veka-<version>-macOS.dmg`. SDK: `installer/sdk` (`VekaConfig.cmake`, example
+  `counter`) + `veka.h` + libraries + `lib/veka-static-libs.txt`. Workflow `package.yml`: on each PR, a silent
+  installation, checks (files, association, PATH, the SDK's CMake example) and an uninstall on Windows; a universal
+  `.app`, an ad hoc signature and the SDK's example on macOS. `v*` tag: GitHub Release.
+- PR 3: a single `veka` command (crate `veka-run`, installed under the name `veka`): `veka app.vk` /
+  `veka run app.vk`, `veka editor [MyApp.veka]`, `veka mcp [--root]`, `veka --version`, `veka help`. `veka-run` and
+  `veka-mcp` are no longer installed (the `veka-mcp` binary goes away; its server is `veka_mcp::serve`). macOS SDK:
+  `libveka.dylib` not stripped (Xcode 27's linker refuses it otherwise) and identified as `@rpath/libveka.dylib`.

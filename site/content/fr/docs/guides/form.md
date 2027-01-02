@@ -5,7 +5,7 @@ order: 10
 ---
 Créez un formulaire de réservation. Saisissez un nom, choisissez les options, puis cliquez sur « Réserver » ou appuyez sur Entrée depuis le champ. La vue affiche une confirmation si le nom a été renseigné.
 
-En Rust, remplacez la fonction de vue de votre [première fenêtre](@/docs/start/first-window.md) par `reservation`. En `.vk`, enregistrez `reservation.vk` puis lancez `veka reservation.vk`. En C, reprenez le `main` de [l'exemple C du formulaire](https://github.com/TheMiniBoss/Veka/blob/main/examples/c/formulaire.c), avec `Reservation r = {0}` puis passez `setup`, `reservation` et `&r` à `veka_app_add_window`.
+En Rust, remplacez la fonction de vue de votre [première fenêtre](@/docs/start/first-window.md) par `reservation`. En `.vk`, enregistrez `reservation.vk` puis lancez `veka reservation.vk`. En C, reprenez le `main` de [l'exemple C du formulaire](https://github.com/TheMiniBoss/Veka/blob/main/examples/c/sign_up_form.c), avec `Reservation r = {0}` puis passez `setup`, `reservation` et `&r` à `veka_app_add_window`.
 
 ```rust tab
 use veka::prelude::*;

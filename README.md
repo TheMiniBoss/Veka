@@ -51,7 +51,7 @@ fn main() {
 ```
 
 ```sh
-cargo run --example compteur      # a window
+cargo run --example counter      # a window
 cargo run --example modern_app    # a modern screen
 ```
 
@@ -80,7 +80,7 @@ examples of [`examples/c`](examples/c):
 ```sh
 cmake -S examples/c -B build/c
 cmake --build build/c
-build/c/compteur                 # Windows: build\c\Debug\compteur.exe
+build/c/counter                 # Windows: build\c\Debug\counter.exe
 ```
 
 ## With an AI
