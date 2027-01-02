@@ -15,15 +15,23 @@ mod access;
 #[cfg(target_os = "macos")]
 mod dialog;
 #[cfg(target_os = "macos")]
+mod dock;
+#[cfg(target_os = "macos")]
 mod fetch;
 #[cfg(target_os = "macos")]
+mod hotkeys;
+#[cfg(target_os = "macos")]
 mod locale;
+#[cfg(target_os = "macos")]
+mod login;
 #[cfg(target_os = "macos")]
 mod mac;
 #[cfg(target_os = "macos")]
 mod notify;
 #[cfg(target_os = "macos")]
 mod print;
+#[cfg(target_os = "macos")]
+mod secrets;
 #[cfg(target_os = "macos")]
 mod share;
 #[cfg(target_os = "macos")]
@@ -36,7 +44,13 @@ mod vibrancy;
 #[cfg(target_os = "macos")]
 pub use dialog::{choose_folder_dialog, open_file_dialog, open_files_dialog, save_file_dialog};
 #[cfg(target_os = "macos")]
+pub use dock::{set_app_badge, set_app_progress};
+#[cfg(target_os = "macos")]
 pub use fetch::{FetchDone, fetch_url};
+#[cfg(target_os = "macos")]
+pub use hotkeys::{register_hotkey, unregister_hotkey};
+#[cfg(target_os = "macos")]
+pub use login::{login_item, set_login_item};
 #[cfg(target_os = "macos")]
 pub use mac::{
     MacPlatform, MacWindow, clipboard_rtf, clipboard_text, let_pointer_through, open_url, pages_view,
@@ -44,6 +58,8 @@ pub use mac::{
 };
 #[cfg(target_os = "macos")]
 pub use print::print_pdf;
+#[cfg(target_os = "macos")]
+pub use secrets::{secret, set_secret};
 #[cfg(target_os = "macos")]
 pub use share::share;
 #[cfg(target_os = "macos")]

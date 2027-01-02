@@ -5719,3 +5719,74 @@ mod web {
         }
     }
 }
+
+mod system_services {
+    use super::*;
+    use veka_ui::{AppIcon, AppProgress, press_global_shortcut};
+
+    unsafe extern "C" fn count(_: *mut VekaContext, user: *mut c_void) {
+        // SAFETY: test.
+        unsafe { *user.cast::<u32>() += 1 };
+    }
+
+    #[test]
+    fn the_services_of_the_system_from_c() {
+        let (k, m) = (
+            veka_foundation::Key::Character('k'),
+            veka_foundation::Modifiers::ALT,
+        );
+        let mut n = 0u32;
+        let user = (&raw mut n).cast::<c_void>();
+        // SAFETY: test.
+        unsafe {
+            let id = veka_global_shortcut_register(c"k".as_ptr(), VEKA_MODIFIER_OPTION, Some(count), user);
+            assert_ne!(id, 0);
+            assert!(press_global_shortcut(k, m));
+            veka_global_shortcut_unregister(id);
+            veka_global_shortcut_unregister(id);
+            veka_global_shortcut_unregister(0);
+            assert!(!press_global_shortcut(k, m));
+            // A plain letter would be taken away from every app.
+            assert_eq!(
+                veka_global_shortcut_register(c"k".as_ptr(), 0, Some(count), user),
+                0
+            );
+            let e = veka_on_global_shortcut(
+                veka_text(c"a".as_ptr()),
+                c"k".as_ptr(),
+                VEKA_MODIFIER_OPTION,
+                Some(count),
+                user,
+            );
+            let mut s = Surface::new(Box::from_raw(e).element);
+            s.resize(Size::new(100.0, 100.0), 1.0);
+            s.frame();
+            assert!(press_global_shortcut(k, m));
+            drop(s);
+            assert!(!press_global_shortcut(k, m));
+            assert_eq!(n, 2);
+
+            assert_eq!(veka_launch_at_login(), VEKA_LOGIN_DISABLED);
+            assert_eq!(veka_set_launch_at_login(true), 0);
+            assert_eq!(veka_launch_at_login(), VEKA_LOGIN_ENABLED);
+
+            veka_app_icon_set_badge(c"12".as_ptr());
+            veka_app_icon_set_progress(VEKA_APP_PROGRESS_PAUSED, 0.5);
+            assert_eq!(AppIcon::badge(), "12");
+            assert_eq!(AppIcon::progress(), Some(AppProgress::Paused(0.5)));
+            veka_app_icon_set_badge(std::ptr::null());
+            veka_app_icon_set_progress(VEKA_APP_PROGRESS_NONE, 0.0);
+            assert_eq!((AppIcon::badge().as_str(), AppIcon::progress()), ("", None));
+
+            let mut value = std::ptr::null();
+            assert_eq!(veka_secret_get(c"token".as_ptr(), &mut value), 0);
+            assert!(value.is_null());
+            assert_eq!(veka_secret_set(c"token".as_ptr(), c"abc".as_ptr()), 0);
+            assert_eq!(veka_secret_get(c"token".as_ptr(), &mut value), 0);
+            assert_eq!(std::ffi::CStr::from_ptr(value), c"abc");
+            assert_eq!(veka_secret_set(c"token".as_ptr(), std::ptr::null()), 0);
+            assert_eq!(veka_secret_get(c"token".as_ptr(), &mut value), 0);
+            assert!(value.is_null());
+        }
+    }
+}

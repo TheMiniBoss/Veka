@@ -201,6 +201,13 @@ const EFFECT_FNS: &[&str] = &[
     "openURL",
     "postNotification",
     "requestNotificationAuthorization",
+    "secret",
+    "saveSecret",
+    "removeSecret",
+    "launchAtLogin",
+    "setLaunchAtLogin",
+    "setAppBadge",
+    "setAppProgress",
     "setClipboard",
     "setClipboardText",
     "clipboardText",
@@ -4134,6 +4141,11 @@ impl Cx {
                         | "setTipFrequency"
                         | "postNotification"
                         | "requestNotificationAuthorization"
+                        | "saveSecret"
+                        | "removeSecret"
+                        | "setLaunchAtLogin"
+                        | "setAppBadge"
+                        | "setAppProgress"
                 ) =>
             {
                 self.eval(e)?;
@@ -4738,6 +4750,13 @@ const BUILTINS: &[&str] = &[
     "setTipFrequency",
     "postNotification",
     "requestNotificationAuthorization",
+    "secret",
+    "saveSecret",
+    "removeSecret",
+    "launchAtLogin",
+    "setLaunchAtLogin",
+    "setAppBadge",
+    "setAppProgress",
     "withUndo",
     "clipboardText",
     "setClipboardText",
@@ -5770,6 +5789,72 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
         // `requestNotificationAuthorization()`: asks the user once whether the app may post notifications.
         "requestNotificationAuthorization" => {
             veka_ui::Notifications::request_authorization(|_| {});
+            Val::Unit
+        }
+        // Passwords and tokens, encrypted by the system: `saveSecret("token", value)`, `secret("token")` (`""`
+        // when there is none), `removeSecret("token")`.
+        "secret" => Val::from(
+            veka_ui::SecureStorage::get(&text_arg(0)?)
+                .map_err(|e| e.to_string())?
+                .unwrap_or_default()
+                .as_str(),
+        ),
+        "saveSecret" => {
+            veka_ui::SecureStorage::set(&text_arg(0)?, &text_arg(1)?).map_err(|e| e.to_string())?;
+            Val::Unit
+        }
+        "removeSecret" => {
+            veka_ui::SecureStorage::remove(&text_arg(0)?).map_err(|e| e.to_string())?;
+            Val::Unit
+        }
+        // `launchAtLogin()`, `setLaunchAtLogin(true)`: open the app when the user logs in.
+        "launchAtLogin" => Val::Bool(veka_ui::LaunchAtLogin::is_enabled()),
+        "setLaunchAtLogin" => match args {
+            [(None, Val::Bool(on))] => {
+                veka_ui::LaunchAtLogin::set_enabled(*on).map_err(|e| e.to_string())?;
+                Val::Unit
+            }
+            _ => return Err("`setLaunchAtLogin(true)`: `true` or `false` is expected".into()),
+        },
+        // `setAppBadge(3)`: a number or a short text on the icon of the app; 0 or "" removes it.
+        "setAppBadge" => match args {
+            [(None, v @ (Val::Int(_) | Val::Float(_) | Val::Str(_)))] => {
+                veka_ui::AppIcon::set_badge(v);
+                Val::Unit
+            }
+            _ => return Err("`setAppBadge(3)`: a number or a text is expected".into()),
+        },
+        // `setAppProgress(0.4)`, `setAppProgress(0.4, state: .error)`, `setAppProgress(.indeterminate)`,
+        // `setAppProgress(.none)`: the progress on the icon of the app.
+        "setAppProgress" => {
+            use veka_ui::AppProgress as P;
+            let usage = || {
+                "`setAppProgress(0.4)`: from 0 to 1, `.indeterminate` or `.none`, with `state: .paused` or `.error`"
+                    .to_string()
+            };
+            let state = match args.get(1) {
+                None => "",
+                Some((Some(l), Val::Sym(s))) if l == "state" => s.name.as_str(),
+                Some(_) => return Err(usage()),
+            };
+            let progress = match args.first() {
+                Some((None, Val::Sym(s))) if state.is_empty() => match s.name.as_str() {
+                    "indeterminate" => Some(P::Indeterminate),
+                    "none" => None,
+                    _ => return Err(usage()),
+                },
+                Some((None, v)) => {
+                    let v = v.as_f64().ok_or_else(usage)? as f32;
+                    Some(match state {
+                        "" | "normal" => P::Value(v),
+                        "paused" => P::Paused(v),
+                        "error" => P::Error(v),
+                        _ => return Err(usage()),
+                    })
+                }
+                _ => return Err(usage()),
+            };
+            veka_ui::AppIcon::set_progress(progress);
             Val::Unit
         }
         // `setClipboard(text: "Lampe", kind: "krampus/actor", data: "{…}")`.

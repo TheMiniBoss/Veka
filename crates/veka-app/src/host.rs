@@ -201,6 +201,7 @@ impl Host {
         veka_ui::set_clipboard(std::rc::Rc::new(crate::SystemClipboard));
         // A host that opens links itself plugs in its own function after this (`veka_set_open_url`).
         crate::install_open_url();
+        crate::system::install(false);
         let mut surface = Surface::new(root);
         let mut env = surface.environment().clone();
         env.background = veka_ui::Color::Clear.into();

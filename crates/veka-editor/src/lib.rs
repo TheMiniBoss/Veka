@@ -146,7 +146,12 @@ pub fn run(files: Vec<PathBuf>) -> Result<(), veka::app::AppError> {
     load_strings();
     // Help > Veka Documentation opens the window that `veka-docs` declares.
     let documentation = veka_docs::Documentation::new();
-    let app = documentation.install(App::new().hot_reload(false).launch_files(files));
+    let app = documentation.install(
+        App::new()
+            .hot_reload(false)
+            .system_services(false)
+            .launch_files(files),
+    );
     let refresher = app.refresher();
     let (step, plugins, shown) = (launch.clone(), library.clone(), app.refresher());
     let app = app.while_launching(move || {

@@ -83,3 +83,60 @@ fn an_action_calls_a_system_function_and_goes_on() {
     assert_eq!(*host.0.borrow(), ["showDocumentation"]);
     assert!(s.texts().iter().any(|t| t == "yes"), "{:?}", s.texts());
 }
+
+#[test]
+fn the_services_of_the_system_answer() {
+    use veka_ui::{AppIcon, AppProgress, LaunchAtLogin, SecureStorage};
+    let mut s = surface(
+        "view Vue {
+    @State var shown = \"\"
+    @State var keys = \"k\"
+    VStack {
+        Button(\"Save\") {
+            saveSecret(\"token\", \"abc\")
+            shown = secret(\"token\") + secret(\"other\")
+        }
+        Button(\"Forget\") { removeSecret(\"token\") }
+        Button(\"Login\") { setLaunchAtLogin(!launchAtLogin()) }
+        Button(\"Icon\") {
+            setAppBadge(3)
+            setAppProgress(0.4, state: .error)
+        }
+        Button(\"Clear\") {
+            setAppBadge(0)
+            setAppProgress(.none)
+        }
+        Button(\"Change\") { keys = \"j\" }
+        Text(\"> \\(shown)\")
+    }
+    .onGlobalShortcut(keys, modifiers: [.command, .shift]) { shown = \"pressed\" }
+}",
+    );
+    let text = |s: &Surface, t: &str| s.texts().iter().any(|x| x == t);
+    click_text(&mut s, "Save");
+    assert!(text(&s, "> abc"), "{:?}", s.texts());
+    click_text(&mut s, "Forget");
+    assert_eq!(SecureStorage::get("token"), Ok(None));
+    click_text(&mut s, "Login");
+    assert!(LaunchAtLogin::is_enabled());
+    click_text(&mut s, "Icon");
+    assert_eq!(
+        (AppIcon::badge().as_str(), AppIcon::progress()),
+        ("3", Some(AppProgress::Error(0.4)))
+    );
+    click_text(&mut s, "Clear");
+    assert_eq!((AppIcon::badge().as_str(), AppIcon::progress()), ("", None));
+    let m = Modifiers::COMMAND | Modifiers::SHIFT;
+    click_text(&mut s, "Change");
+    assert!(!veka_ui::press_global_shortcut(
+        veka_foundation::Key::Character('k'),
+        m
+    ));
+    assert!(veka_ui::press_global_shortcut(
+        veka_foundation::Key::Character('j'),
+        m
+    ));
+    s.frame();
+    assert!(text(&s, "> pressed"), "{:?}", s.texts());
+    assert_eq!(Program::take_runtime_error(), None);
+}

@@ -703,3 +703,12 @@ veka_video_look
 veka_video_add_subtitles
 veka_video_show_subtitles
 veka_video_on_ended
+veka_on_global_shortcut
+veka_global_shortcut_register
+veka_global_shortcut_unregister
+veka_launch_at_login
+veka_set_launch_at_login
+veka_app_icon_set_badge
+veka_app_icon_set_progress
+veka_secret_get
+veka_secret_set

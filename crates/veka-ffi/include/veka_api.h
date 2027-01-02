@@ -724,6 +724,15 @@ typedef struct VekaApi {
     void (*video_add_subtitles)(struct VekaVideo *video, const char *name, const char *text);
     void (*video_show_subtitles)(struct VekaVideo *video, int32_t index);
     void (*video_on_ended)(struct VekaVideo *video, void (*f)(void *user), void *user);
+    struct VekaElement *(*on_global_shortcut)(struct VekaElement *element, const char *key, uint32_t modifiers, VekaActionFn callback, void *user);
+    uint32_t (*global_shortcut_register)(const char *key, uint32_t modifiers, VekaActionFn callback, void *user);
+    void (*global_shortcut_unregister)(uint32_t shortcut);
+    int32_t (*launch_at_login)(void);
+    int32_t (*set_launch_at_login)(bool on);
+    void (*app_icon_set_badge)(const char *label);
+    void (*app_icon_set_progress)(uint32_t state, float value);
+    int32_t (*secret_get)(const char *key, const char **value);
+    int32_t (*secret_set)(const char *key, const char *value);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

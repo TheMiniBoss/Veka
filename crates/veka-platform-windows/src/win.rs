@@ -1071,6 +1071,16 @@ pub(crate) fn any_hwnd() -> Option<HWND> {
     BY_HWND.with(|m| m.borrow().keys().next().map(|&h| HWND(h as *mut c_void)))
 }
 
+/// The windows of this thread.
+pub(crate) fn hwnds() -> Vec<HWND> {
+    BY_HWND.with(|m| m.borrow().keys().map(|&h| HWND(h as *mut c_void)).collect())
+}
+
+/// The accent color of Windows.
+pub(crate) fn accent() -> Option<Color> {
+    APPEARANCE.with(|a| a.get()).accent
+}
+
 pub(crate) fn push(event: PlatformEvent) {
     QUEUE.with(|q| q.borrow_mut().push_back(event));
 }
@@ -1356,6 +1366,9 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
         };
         let window = data.id;
         let scale = data.scale.get();
+        if msg == crate::taskbar::button_created() {
+            crate::taskbar::window_ready(hwnd);
+        }
 
         match msg {
             WM_ERASEBKGND => return LRESULT(1),

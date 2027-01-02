@@ -47,6 +47,7 @@ mod monospace;
 mod output;
 mod popups;
 mod status;
+mod system;
 mod system_fonts;
 #[cfg(any(windows, target_os = "macos"))]
 mod video;
@@ -117,6 +118,7 @@ pub struct App {
     vibrance: veka_ui::Vibrance,
     /// The rules Veka Design Check skips (`App::design_allow`); `None`: the check is off.
     design: Option<Vec<String>>,
+    system_services: bool,
     /// The id of the app (`App::app_id`), which names the folder of its settings.
     app_id: Option<String>,
     locale: Option<String>,
@@ -188,6 +190,7 @@ impl Default for App {
             control_tuning: veka_ui::ControlTuning::default(),
             vibrance: veka_ui::Vibrance::Balanced,
             design: design_check_default(),
+            system_services: true,
             app_id: None,
             locale: None,
             extra: None,
@@ -880,6 +883,13 @@ impl App {
         self
     }
 
+    /// Off, the global shortcuts, opening at login, the badge and progress of the icon and the secrets stay in
+    /// memory: for an app that shows the views of others, such as an editor and its preview.
+    pub fn system_services(mut self, on: bool) -> Self {
+        self.system_services = on;
+        self
+    }
+
     /// Reads the `.vk` files again when they change. By default: yes in debug, no in release.
     pub fn hot_reload(mut self, on: bool) -> Self {
         self.hot_reload = on;
@@ -977,6 +987,9 @@ impl App {
         match app_id {
             Some(id) if veka_ui::app_id().as_deref() != Some(&id) => veka_ui::set_app_id(&id),
             _ => {}
+        }
+        if self.system_services {
+            system::install(true);
         }
         #[cfg(debug_assertions)]
         let drivable = self.drivable;
@@ -2779,6 +2792,11 @@ impl Host {
                     return;
                 }
                 // Its actions may open windows or change what they show.
+                self.requests(ctx);
+                self.redraw_dirty(ctx);
+            }
+            PlatformEvent::GlobalShortcut { id } => {
+                veka_ui::deliver_global_shortcut(id);
                 self.requests(ctx);
                 self.redraw_dirty(ctx);
             }

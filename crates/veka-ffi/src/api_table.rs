@@ -5,7 +5,7 @@
 #[repr(C)]
 pub struct VekaApiTable {
     pub size: usize,
-    pub functions: [*const (); 704usize],
+    pub functions: [*const (); 713usize],
 }
 unsafe impl Sync for VekaApiTable {}
 #[doc = r" The table given to plugins."]
@@ -716,5 +716,14 @@ pub static VEKA_API: VekaApiTable = VekaApiTable {
         crate::video::veka_video_add_subtitles as *const (),
         crate::video::veka_video_show_subtitles as *const (),
         crate::video::veka_video_on_ended as *const (),
+        crate::keyboard::veka_on_global_shortcut as *const (),
+        crate::system::veka_global_shortcut_register as *const (),
+        crate::system::veka_global_shortcut_unregister as *const (),
+        crate::system::veka_launch_at_login as *const (),
+        crate::system::veka_set_launch_at_login as *const (),
+        crate::system::veka_app_icon_set_badge as *const (),
+        crate::system::veka_app_icon_set_progress as *const (),
+        crate::system::veka_secret_get as *const (),
+        crate::system::veka_secret_set as *const (),
     ],
 };

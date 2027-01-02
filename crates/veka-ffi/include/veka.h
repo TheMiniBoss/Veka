@@ -107,6 +107,30 @@
 // Scrolls horizontally.
 #define VEKA_SCROLL_HORIZONTAL 2
 
+// No progress on the icon of the app.
+#define VEKA_APP_PROGRESS_NONE 0
+
+// A value from 0 to 1.
+#define VEKA_APP_PROGRESS_VALUE 1
+
+// Work of an unknown length.
+#define VEKA_APP_PROGRESS_INDETERMINATE 2
+
+// Paused at a value.
+#define VEKA_APP_PROGRESS_PAUSED 3
+
+// Stopped by an error at a value.
+#define VEKA_APP_PROGRESS_ERROR 4
+
+// The app does not open at login.
+#define VEKA_LOGIN_DISABLED 0
+
+// The app opens at login.
+#define VEKA_LOGIN_ENABLED 1
+
+// The app asked for it, and the user turned it off in the settings of the system.
+#define VEKA_LOGIN_NEEDS_APPROVAL 2
+
 // What becomes of the views inside one made an element (`veka_accessibility_element`).
 typedef enum VekaAccessibilityChildren {
   // They are not read: the element says only its own label.
@@ -4142,6 +4166,14 @@ struct VekaElement *veka_keyboard_shortcut(struct VekaElement *element,
                                            const char *key,
                                            uint32_t modifiers);
 
+// Calls `callback` when `key` is pressed with `modifiers` (`VEKA_MODIFIER_*`), even while another app has the
+// keyboard, as long as this view is in an open window.
+struct VekaElement *veka_on_global_shortcut(struct VekaElement *element,
+                                            const char *key,
+                                            uint32_t modifiers,
+                                            VekaActionFn callback,
+                                            void *user);
+
 // `view` in front of `element`, at its size and aligned in it (a badge: `VEKA_ALIGNMENT2D_TOP_TRAILING`).
 // Both are consumed.
 struct VekaElement *veka_overlay(struct VekaElement *element,
@@ -5040,6 +5072,42 @@ void veka_notifications_request_authorization(VekaAuthorizationFn then, void *us
 // `f` is called when the user clicks a notification of the app or one of its buttons (NULL: no more).
 void veka_notifications_on_response(VekaNotificationResponseFn f,
                                     void *user);
+
+// Takes `key` with `modifiers` (`VEKA_MODIFIER_*`) in every app: `callback` is called even while another app
+// has the keyboard. Returns its number for `veka_global_shortcut_unregister`, or 0 on error (another app has
+// this shortcut: see `veka_last_error`). For a shortcut that lives with a view: `veka_on_global_shortcut`.
+uint32_t veka_global_shortcut_register(const char *key,
+                                       uint32_t modifiers,
+                                       VekaActionFn callback,
+                                       void *user);
+
+// Gives back a shortcut of `veka_global_shortcut_register` (0: nothing to do).
+void veka_global_shortcut_unregister(uint32_t shortcut);
+
+// Whether the app opens when the user logs in: `VEKA_LOGIN_*`.
+int32_t veka_launch_at_login(void);
+
+// Opens the app when the user logs in, or no longer. Only do it when the user asks. Returns 0, or -1 on error
+// (an app not packaged on macOS, or turned off by the user in the settings of the system).
+int32_t veka_set_launch_at_login(bool on);
+
+// A number or a short text on the icon of the app, in the Dock or the taskbar. `"0"`, `""` or NULL removes it.
+void veka_app_icon_set_badge(const char *label);
+
+// The progress on the icon of the app, in the Dock or the taskbar: `state` is a `VEKA_APP_PROGRESS_*`, and
+// `value` goes from 0 to 1.
+void veka_app_icon_set_progress(uint32_t state,
+                                float value);
+
+// Reads the secret `key` of the app (a password, a token), decrypted by the system: `value` receives it, or
+// NULL when there is none. It is valid until the next call of `veka_secret_get`. Returns 0, or -1 on error.
+int32_t veka_secret_get(const char *key,
+                        const char **value);
+
+// Keeps `value` under `key`, encrypted by the system for this user: the Keychain on macOS, DPAPI on Windows.
+// NULL removes it. Returns 0, or -1 on error.
+int32_t veka_secret_set(const char *key,
+                        const char *value);
 
 // A text read as Markdown: `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, `[link](url)`.
 struct VekaElement *veka_text_markdown(const char *markdown);

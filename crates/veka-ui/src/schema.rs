@@ -5436,6 +5436,30 @@ fn builtin_entries() -> Vec<Entry> {
             },
         },
         Entry {
+            name: "onGlobalShortcut",
+            kind: Modifier,
+            children: One,
+            doc: "action when the keys are pressed, even while another app has the keyboard, as long as the view is in an open window",
+            params: const {
+                &[
+                    p("key", ValueType::Any, true, "a key (`\"\"`: none)"),
+                    p(
+                        "modifiers",
+                        ValueType::Any,
+                        false,
+                        "`.command` (by default), `.shift`, `.option`, `.control`, `[]`",
+                    ),
+                    p("action", ValueType::Action, true, "action"),
+                ]
+            },
+            build: |p, c| {
+                one(c).wrap(crate::system::GlobalShortcutPrim {
+                    shortcut: p.key("key").map(|k| (k, modifiers(p.get("modifiers")))),
+                    action: p.action("action").expect("checked by the schema"),
+                })
+            },
+        },
+        Entry {
             name: "windowDragArea",
             kind: Modifier,
             children: One,

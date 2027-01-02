@@ -12,9 +12,10 @@ pub use accesskit;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 pub use veka_foundation::menu;
 pub use veka_foundation::{
-    Color, ColorScheme, DropOffer, DropOperation, DropOperations, Instant, Key, Modifiers, Notification,
-    NotificationAction, NotificationResponse, Point, Rect, RegionKind, Screen, ScrollPhase, Size, Vector,
-    WindowAction, WindowControl, WindowInfo, WindowLevel, WindowRegion,
+    AppProgress, Color, ColorScheme, DropOffer, DropOperation, DropOperations, Instant, Key, LoginItemStatus,
+    Modifiers, Notification, NotificationAction, NotificationResponse, Point, Rect, RegionKind, Screen,
+    ScrollPhase, Size, SystemError, Vector, WindowAction, WindowControl, WindowInfo, WindowLevel,
+    WindowRegion,
 };
 
 /// The appearance chosen in the system's settings.
@@ -530,6 +531,10 @@ pub enum PlatformEvent {
     },
     /// A line of the menu of the [`StatusItem`] was chosen: its `id`.
     StatusItemCommand {
+        id: u32,
+    },
+    /// A shortcut taken in every app was pressed: its `id`.
+    GlobalShortcut {
         id: u32,
     },
     /// The answer to [`PlatformContext::request_notification_authorization`].

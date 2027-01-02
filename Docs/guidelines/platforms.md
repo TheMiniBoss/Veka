@@ -36,3 +36,14 @@ Place a dock or a bar from `screens()`, with `set_window_frame_on`, and place it
 ### VG-PLATFORM-06 (must) Give a small window its real size, and let its menus leave it.
 
 A dock, a bar or a palette is as large as what it always shows. Never enlarge it, or keep an empty transparent margin around it, to make room for a menu: `Menu`, `Picker`, `.context_menu` and `.popover` open out of the window when they do not fit in it, and stay in it when they do. Keep the hints of `.help` short there, because they stay in the window. Inside a game engine or another host, everything stays in the view, so leave the room.
+
+### VG-PLATFORM-07 (must) Ask before acting out of the app's windows.
+
+- A global shortcut takes its keys away from every other app. Give it at least two modifiers, or a function key, let people change it or turn it off in Settings, and when it is taken, say so beside the field. Never take one that the system or most apps use, such as Command+Space or Ctrl+C.
+- Opening at login is off until the person turns on a setting named “Open at login”. Show what `LaunchAtLogin::status()` says, and when it needs approval, point to the settings of the system.
+- A badge counts what waits for the person, such as unread messages. Remove it as soon as they have seen it, and never use it to draw attention to the app.
+- The progress on the icon repeats one that a window shows, for work long enough to switch to another app. Remove it when the work ends. Keep the error color until the person has come back to the app.
+
+### VG-PLATFORM-08 (must) Keep passwords and tokens in the secure storage.
+
+Put them in `SecureStorage`, never in `AppStorage`, a document or a log. Remove them when the person signs out. When the system refuses, say that the password was not saved, and let the person go on without it.

@@ -294,14 +294,8 @@ pub unsafe extern "C" fn veka_on_key_press(
     unsafe { modify(element, "onKeyPress", params) }
 }
 
-/// Triggers the button of the subtree from anywhere in the window: `"escape"` and 0 to cancel, `"s"` and
-/// `VEKA_MODIFIER_COMMAND` for ⌘S / Ctrl+S…
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn veka_keyboard_shortcut(
-    element: *mut VekaElement,
-    key: *const c_char,
-    modifiers: u32,
-) -> *mut VekaElement {
+/// The modifiers as the schema reads them.
+fn modifier_names(modifiers: u32) -> Value {
     let mut names = Vec::new();
     for (bit, name) in [
         (VEKA_MODIFIER_COMMAND, "command"),
@@ -313,7 +307,36 @@ pub unsafe extern "C" fn veka_keyboard_shortcut(
             names.push(name);
         }
     }
-    let params = key_params(key).map(|p| p.with("modifiers", Value::String(Rc::from(names.join(" ")))));
+    Value::String(Rc::from(names.join(" ")))
+}
+
+/// Triggers the button of the subtree from anywhere in the window: `"escape"` and 0 to cancel, `"s"` and
+/// `VEKA_MODIFIER_COMMAND` for ⌘S / Ctrl+S…
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_keyboard_shortcut(
+    element: *mut VekaElement,
+    key: *const c_char,
+    modifiers: u32,
+) -> *mut VekaElement {
+    let params = key_params(key).map(|p| p.with("modifiers", modifier_names(modifiers)));
     // SAFETY: contract of the API.
     unsafe { modify(element, "keyboardShortcut", params) }
+}
+
+/// Calls `callback` when `key` is pressed with `modifiers` (`VEKA_MODIFIER_*`), even while another app has the
+/// keyboard, as long as this view is in an open window.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_on_global_shortcut(
+    element: *mut VekaElement,
+    key: *const c_char,
+    modifiers: u32,
+    callback: VekaActionFn,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    let params = key_params(key).and_then(|p| {
+        Ok(p.with("modifiers", modifier_names(modifiers))
+            .with("action", Value::Action(action(callback, user)?)))
+    });
+    // SAFETY: contract of the API.
+    unsafe { modify(element, "onGlobalShortcut", params) }
 }

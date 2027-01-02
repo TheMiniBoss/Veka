@@ -64,6 +64,20 @@ fn make_icon(icon: &StatusIcon) -> Option<HICON> {
         return None;
     }
     let shade: u8 = if dark_taskbar() { 255 } else { 0 };
+    let mut bgra = Vec::with_capacity(icon.rgba.len());
+    for px in icon.rgba.chunks_exact(4) {
+        let a = px[3];
+        let c = (shade as u16 * a as u16 / 255) as u8;
+        bgra.extend([c, c, c, a]);
+    }
+    icon_of(w, h, &bgra)
+}
+
+/// An icon of `w × h` pixels, in BGRA with premultiplied alpha, rows from the top.
+pub(crate) fn icon_of(w: i32, h: i32, bgra: &[u8]) -> Option<HICON> {
+    if w <= 0 || h <= 0 || bgra.len() < (w * h * 4) as usize {
+        return None;
+    }
     let info = BITMAPINFO {
         bmiHeader: BITMAPINFOHEADER {
             biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
@@ -88,12 +102,7 @@ fn make_icon(icon: &StatusIcon) -> Option<HICON> {
             return None;
         }
         let pixels = std::slice::from_raw_parts_mut(bits as *mut u8, (w * h * 4) as usize);
-        for (out, px) in pixels.chunks_exact_mut(4).zip(icon.rgba.chunks_exact(4)) {
-            let a = px[3];
-            // Premultiplied BGRA.
-            let c = (shade as u16 * a as u16 / 255) as u8;
-            out.copy_from_slice(&[c, c, c, a]);
-        }
+        pixels.copy_from_slice(&bgra[..pixels.len()]);
         let stride = ((w + 15) / 16 * 2) as usize;
         let zeros = vec![0u8; stride * h as usize];
         let mask = CreateBitmap(w, h, 1, 1, Some(zeros.as_ptr() as *const c_void));

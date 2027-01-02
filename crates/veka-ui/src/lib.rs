@@ -54,6 +54,7 @@ mod spell;
 mod state;
 mod storage;
 mod surface;
+mod system;
 mod timeline;
 mod tree;
 mod undo;
@@ -133,6 +134,10 @@ pub use storage::{read_current as storage_read_current, writer_current as storag
 pub use surface::{
     DRIFT_STEP, ExternalDrag, FLOW_STEP, InputEvent, Outside, PointerButton, Surface, WebPlace,
 };
+pub use system::{
+    AppIcon, AppProgress, GlobalShortcut, GlobalShortcutPrim, LaunchAtLogin, LoginItemStatus, SecureStorage,
+    SystemError, SystemServices, deliver_global_shortcut, press_global_shortcut, set_system_services,
+};
 pub use timeline::TimelineState;
 pub use undo::{UndoManager, UndoManagerKey, break_typing_coalescing};
 pub use veka_anima as anima;
@@ -171,15 +176,16 @@ pub mod prelude {
         set_window_frame_on, show_window,
     };
     pub use crate::{
-        Alignment, AngularGradient, AppStorage, Axis, BackdropQuality, BlendMode, Color, ColorScheme,
-        ColorSpace, ControlKind, ControlLook, ControlTuning, CornerRadii, Date, DateStyle, DateTime,
-        Document, DurationToken, Element, EllipticalGradient, Environment, FillRule, Flex, Font, Formatted,
-        Gradient, Hierarchy, ImageData, Ink, Insets, Key, LayoutDirection, LineCap, LineJoin, LinearGradient,
-        Locale, LocalizedStringKey, MeshGradient, Notification, Notifications, Paint, Path, Point,
-        RadialGradient, Radius, Rect, SceneStorage, Screen, Shader, Shape, ShareItem, Shared, Size, Spacing,
-        State, Stop, StrokeStyle, Surface, Theme, Thickness, Time, Token, UndoManager, UnitPoint,
-        UserDefaults, Verbatim, View, Weekday, Weight, WindowAction, WindowControl, WindowInfo, WindowLevel,
-        component, component_with,
+        Alignment, AngularGradient, AppIcon, AppProgress, AppStorage, Axis, BackdropQuality, BlendMode,
+        Color, ColorScheme, ColorSpace, ControlKind, ControlLook, ControlTuning, CornerRadii, Date,
+        DateStyle, DateTime, Document, DurationToken, Element, EllipticalGradient, Environment, FillRule,
+        Flex, Font, Formatted, GlobalShortcut, Gradient, Hierarchy, ImageData, Ink, Insets, Key,
+        LaunchAtLogin, LayoutDirection, LineCap, LineJoin, LinearGradient, Locale, LocalizedStringKey,
+        MeshGradient, Notification, Notifications, Paint, Path, Point, RadialGradient, Radius, Rect,
+        SceneStorage, Screen, SecureStorage, Shader, Shape, ShareItem, Shared, Size, Spacing, State, Stop,
+        StrokeStyle, Surface, Theme, Thickness, Time, Token, UndoManager, UnitPoint, UserDefaults, Verbatim,
+        View, Weekday, Weight, WindowAction, WindowControl, WindowInfo, WindowLevel, component,
+        component_with,
     };
     pub use crate::{Animation, Curve, Edge, Keyframe, Timeline, TimelineState, Transition, with_animation};
     pub use crate::{
