@@ -142,7 +142,7 @@ impl Host {
     }
 
     /// The window `id`, or the one it is a small window of.
-    fn family(&self, id: WindowId) -> WindowId {
+    pub(crate) fn family(&self, id: WindowId) -> WindowId {
         self.popups.get(&id).map_or(id, |p| p.parent)
     }
 
@@ -388,6 +388,36 @@ mod tests {
             assert_eq!(app.windows().len(), 1);
             assert!(!app.watches_presses());
         });
+    }
+
+    #[test]
+    fn a_window_shows_the_cursor_its_views_ask_for() {
+        if cfg!(target_os = "linux") && veka_render_wgpu::Gpu::headless().is_err() {
+            return;
+        }
+        use veka_foundation::Cursor;
+        let view = || {
+            use veka_ui::prelude::*;
+            HStack![
+                spacing: 0;
+                Rectangle().frame(100, 100).cursor(Cursor::Text),
+                Rectangle().frame(100, 100)
+            ]
+        };
+        let desc = WindowDesc::new("Cursors").size(Size::new(200.0, 100.0));
+        App::new()
+            .window_with(desc, view)
+            .run_on(Script(Box::new(|app| {
+                let window = app.windows()[0].0;
+                let mut at = |x| {
+                    let position = Point::new(x, 50.0);
+                    app.event(PlatformEvent::PointerMoved { window, position });
+                    app.cursor(window)
+                };
+                assert_eq!(at(50.0), Cursor::Text);
+                assert_eq!(at(150.0), Cursor::Arrow);
+            })))
+            .unwrap();
     }
 
     #[test]

@@ -2358,6 +2358,16 @@ impl Host {
         self.sync_status_item(ctx, false);
         self.sync_captures(ctx);
         self.sync_web(ctx, drawn);
+        self.sync_cursor(ctx);
+    }
+
+    /// The window the pointer is in shows the cursor its views ask for.
+    fn sync_cursor(&self, ctx: &dyn PlatformContext) {
+        let Some(over) = self.pointer_in else { return };
+        // A menu out of its window belongs to the surface of that window.
+        if let Some(w) = self.windows.get(&self.family(over)) {
+            ctx.window(over).set_cursor(w.surface.cursor());
+        }
     }
 
     /// Captures the screen behind the windows that ask for it and show, and gives them its picture.

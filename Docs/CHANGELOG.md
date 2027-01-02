@@ -2,6 +2,19 @@
 
 Newest first.
 
+## 0.133.1: The mouse cursor follows the views
+### Added
+- `.cursor(.crosshair)` in `.vk`, as `.cursor` in Rust: the cursor over a view.
+- `cargo xtask drive windows` says the cursor of each window.
+### Changed
+- The windows of Veka show the cursor of what is under the pointer: the I-beam over a field, the hand over a link, the
+  arrows over a divider or the edge of a column. On Windows and macOS, it always stayed an arrow.
+- While the button is held, the view that was pressed keeps its cursor, even when the pointer leaves it.
+- Veka Guidelines: VG-PLATFORM-07, let the cursor say what the pointer can do.
+### Known issues
+- macOS has no cursor with four arrows: `ResizeAll` shows the open hand. Before macOS 15, the diagonals show a crosshair.
+- On macOS, it has not been tried on a real Mac yet.
+
 ## 0.133.0: Videos, flat and VR
 ### Added
 - `VideoPlayer` plays a file or an address with its controls: play, time, volume, speed, subtitles, loop and full screen.
