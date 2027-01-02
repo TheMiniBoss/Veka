@@ -86,6 +86,15 @@ jobs:
           # them (the Mac runner is also someone's computer).
           VEKA_LIBRARY: ${{ runner.temp }}/veka-library
         run: cargo test --workspace
+      - name: OpenGL (the library of the veka/opengl plugin)
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libegl1 libegl-mesa0 libgl1-mesa-dri
+          cargo test -p veka-render-wgpu -p veka-app --features veka-render-wgpu/opengl,veka-app/opengl --test opengl --test host_gpu opengl -- --nocapture 2>&1 | tee opengl.log
+          # Without a driver these tests stop without failing: a crash in OpenGL once went unseen.
+          ! grep "OpenGL.*skipped\|EGL.*skipped" opengl.log
       - name: Mesure du temps par image (.vk, affichée sans seuil)
         if: matrix.os == 'ubuntu-latest'
         run: |
@@ -138,14 +147,14 @@ jobs:
         run: |
           set -e
           ex=target/debug/examples
-          for e in compteur fenetre_perso fenetre_transparente colora anima verre fusion clavier formulaire contacts controles; do
+          for e in compteur fenetre_perso fenetre_transparente colora anima backdrop fusion clavier formulaire contacts controles; do
             echo "::group::$e"; "$ex/$e.exe"; echo "::endgroup::"
           done
-          "$ex/verre.exe" mica
+          "$ex/backdrop.exe" mica
       - name: .vk examples (one frame then close)
         run: |
           set -e
-          for v in compteur colora anima verre fusion clavier formulaire contacts controles fenetres panneaux menus feuilles images; do
+          for v in compteur colora anima backdrop fusion clavier formulaire contacts controles fenetres panneaux menus feuilles images; do
             echo "::group::$v"; target/debug/examples/vk.exe "$v"; echo "::endgroup::"
           done
           target/debug/veka-run.exe crates/veka/examples/vk/contacts.vk --size 420x640
@@ -156,7 +165,7 @@ jobs:
       - name: C examples (one frame then close)
         run: |
           set -e
-          for c in compteur fenetre_perso colora anima boutique verre fusion formulaire contacts controles; do
+          for c in compteur fenetre_perso colora anima boutique fusion formulaire contacts controles; do
             echo "::group::$c"; "build/c/Debug/$c.exe"; echo "::endgroup::"
           done
       - name: VekaEditor.exe (one frame then close, a .veka as argument)

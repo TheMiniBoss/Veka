@@ -41,7 +41,7 @@ pub struct VekaShader {
 
 /// # Safety
 /// `shader` is NULL or a `VekaShader` whose pointers are valid during the call.
-unsafe fn shader_of(shader: *const VekaShader, what: &str) -> Result<Shader, String> {
+pub(crate) unsafe fn shader_of(shader: *const VekaShader, what: &str) -> Result<Shader, String> {
     // SAFETY: contract of the API.
     let s = unsafe { shader.as_ref() }.ok_or_else(|| format!("{what}: NULL shader"))?;
     // SAFETY: contract of the API.

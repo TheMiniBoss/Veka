@@ -1,16 +1,17 @@
-//! Effects that read the backdrop (step 6): backdrop blur and frosted glass.
+//! Effects that read the backdrop: its blur, and the shaders of the app over it.
 
 use veka_colora::{Paint, Token};
 use veka_foundation::{Color, Rect};
 use veka_graphics::{
-    BackdropEffect, BlendMode, BlurEffect, DrawCommand, GlassEffect, GlassShape, MAX_GLASS_SHAPES, Shape,
+    BackdropEffect, BackdropShaderEffect, BlendMode, BlurEffect, DrawCommand, MAX_SURFACE_SHAPES, Shader,
+    ShaderArg, Shape, SurfaceShape,
 };
 
 use crate::element::Element;
 use crate::env::{BackdropQuality, Environment};
 use crate::primitive::{PaintCx, Primitive};
 
-/// Blur of what is drawn behind the view, cut out to `shape`, tinted (`.backdrop_blur`, `.frosted_glass`).
+/// Blur of what is drawn behind the view, cut out to `shape`, tinted (`.backdrop_blur`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct BackdropBlur {
     /// Radius of the blur, in points (as CSS `blur()`).
@@ -40,18 +41,6 @@ impl Default for BackdropBlur {
 }
 
 impl BackdropBlur {
-    /// Frosted glass: strong blur, more tint, a little grain.
-    pub fn frosted() -> Self {
-        Self {
-            radius: 30.0,
-            shape: Shape::RoundedRectangle(veka_graphics::CornerRadii::all(16.0)),
-            tint_amount: 0.35,
-            saturation: 1.6,
-            noise: 0.035,
-            ..Self::default()
-        }
-    }
-
     pub fn radius(self, radius: f32) -> Self {
         Self { radius, ..self }
     }
@@ -152,73 +141,81 @@ impl Element {
         self.backdrop(BackdropBlur::default().radius(radius))
     }
 
-    /// Frosted glass: strong blur, tint of the window background and a little grain, rounded corners.
-    pub fn frosted_glass(self) -> Element {
-        self.backdrop(BackdropBlur::frosted())
-    }
-
     /// Backdrop blur with all its settings.
     pub fn backdrop(self, blur: BackdropBlur) -> Element {
         self.wrap(blur)
     }
 }
 
-// ---------------------------------------------------------------- Verre liquide
+// ---------------------------------------------------------------- Shaders over the backdrop
 
-/// The material of a liquid glass (as Liquid Glass 27). Start from [`Glass::regular`] or [`Glass::clear`].
+/// A surface that a WGSL function of the app draws from what is behind the view (`.backdrop_effect`): glass,
+/// water, heat. Lengths are in points.
+///
+/// The function is `fn effect(position: vec2f, …) -> vec4f`, the arguments of the [`Shader`] following. It
+/// returns the pixel, premultiplied, in linear light; nothing is cut out for it. `position` starts at the top
+/// left corner of the view. It may call:
+///
+/// - `behind(position, blur) -> vec4f`: what is drawn behind, blurred by `blur` points;
+/// - `shape_distance(position) -> f32`: how far the edge of the shape is, negative inside;
+/// - `pointer() -> vec3f`: the pointer, and whether it is there (`z`), when `interactive`;
+/// - `tint() -> vec4f`: the tint and its share (`a`); `view_size()`; `pixel()`, the side of a pixel;
+/// - `reduced() -> bool`: the quality is [`BackdropQuality::Low`].
+///
+/// Without transparency ("Reduce transparency", [`BackdropQuality::Off`]) the shape is filled with the tint,
+/// opaque.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Glass {
-    /// From 0 (tinted: the background shows little) to 1 (clear), as the slider of the OS.
-    pub clarity: f32,
-    /// Chosen tint (otherwise that of the window background, discreet).
-    pub tint: Option<Paint>,
-    /// The highlight follows the pointer.
+pub struct BackdropShader {
+    pub shader: Shader,
+    /// The strongest blur the function asks of `behind`.
+    pub blur: f32,
+    /// How far from a pixel the function reads what is behind.
+    pub reach: f32,
+    /// How far around the shape it draws (a shadow).
+    pub margin: f32,
+    pub shape: Shape,
+    pub tint: Paint,
+    /// Share of the tint, from 0 to 1.
+    pub tint_amount: f32,
+    /// Drawn again when the pointer moves.
     pub interactive: bool,
-    /// Shape (otherwise a capsule).
-    pub shape: Option<Shape>,
-    /// Displacement of the background at the edge, in points.
-    pub refraction: f32,
-    /// Width of the curved edge, in points.
-    pub bezel: f32,
-    /// Separation of the colors, from 0 to 1.
-    pub aberration: f32,
-    /// Highlight of the edge, from 0 to 1.
-    pub highlight: f32,
-    /// Drop shadow, from 0 to 1.
-    pub shadow: f32,
 }
 
-impl Glass {
-    /// The "Default" setting of 27: slightly tinted, readable over any background.
-    pub fn regular() -> Self {
+impl BackdropShader {
+    /// `shader` in a rectangle, reading what is behind it up to 32 points away, without blur.
+    pub fn new(shader: Shader) -> Self {
         Self {
-            clarity: 0.4,
-            tint: None,
+            shader,
+            blur: 0.0,
+            reach: 32.0,
+            margin: 0.0,
+            shape: Shape::Rectangle,
+            tint: Token::WindowBackground.into(),
+            tint_amount: 0.15,
             interactive: false,
-            shape: None,
-            refraction: 22.0,
-            bezel: 18.0,
-            aberration: 0.3,
-            highlight: 0.8,
-            shadow: 0.2,
         }
     }
 
-    /// Clearer: the background shows distinctly, only the edge bends it.
-    pub fn clear() -> Self {
-        Self {
-            clarity: 0.9,
-            ..Self::regular()
-        }
+    pub fn blur(self, blur: f32) -> Self {
+        Self { blur, ..self }
     }
 
-    pub fn clarity(self, clarity: f32) -> Self {
-        Self { clarity, ..self }
+    pub fn reach(self, reach: f32) -> Self {
+        Self { reach, ..self }
     }
 
-    pub fn tint(self, tint: impl Into<Paint>) -> Self {
+    pub fn margin(self, margin: f32) -> Self {
+        Self { margin, ..self }
+    }
+
+    pub fn shape(self, shape: Shape) -> Self {
+        Self { shape, ..self }
+    }
+
+    pub fn tint(self, tint: impl Into<Paint>, amount: f32) -> Self {
         Self {
-            tint: Some(tint.into()),
+            tint: tint.into(),
+            tint_amount: amount,
             ..self
         }
     }
@@ -227,57 +224,68 @@ impl Glass {
         Self { interactive, ..self }
     }
 
-    pub fn shape(self, shape: Shape) -> Self {
-        Self {
-            shape: Some(shape),
-            ..self
-        }
-    }
-
-    pub fn refraction(self, refraction: f32) -> Self {
-        Self { refraction, ..self }
-    }
-
-    pub fn shadow(self, shadow: f32) -> Self {
-        Self { shadow, ..self }
-    }
-
-    /// The settings of the renderer, colors resolved in `env`.
-    fn effect(&self, env: &Environment) -> GlassEffect {
-        let c = self.clarity.clamp(0.0, 1.0);
-        let lerp = |a: f32, b: f32| a + (b - a) * c;
-        let (tint, tint_amount) = match &self.tint {
-            Some(p) => (env.resolve(p).average(), lerp(0.55, 0.22)),
-            None => (
-                env.resolve(&Paint::from(Token::WindowBackground)).average(),
-                lerp(0.5, 0.04),
-            ),
-        };
-        GlassEffect {
-            blur: lerp(9.0, 1.5),
-            refraction: self.refraction,
-            bezel: self.bezel,
-            aberration: self.aberration,
-            highlight: self.highlight,
-            rim_dark: lerp(0.25, 0.4),
-            inner_light: lerp(0.35, 0.6),
-            tint,
-            tint_amount,
-            saturation: lerp(1.15, 1.35),
-            shadow: self.shadow,
-            shadow_radius: 14.0,
+    fn effect(&self, env: &Environment) -> BackdropShaderEffect {
+        BackdropShaderEffect {
+            shader: self.shader.clone(),
+            blur: self.blur.max(0.0),
+            reach: self.reach.max(0.0),
+            margin: self.margin.max(0.0),
+            tint: env.resolve(&self.tint).average(),
+            tint_amount: self.tint_amount.clamp(0.0, 1.0),
             interactive: self.interactive,
             low_quality: env.backdrop_quality == BackdropQuality::Low,
-            ..GlassEffect::default()
+            smoothness: 0.0,
+            shapes: Vec::new(),
         }
     }
 
-    /// Fallback without transparency: a plain and opaque tint.
+    /// Without transparency: the tint on the background of the window.
     fn fallback(&self, env: &Environment) -> Color {
         let base = env.resolve(&Paint::from(Token::WindowBackground)).average();
-        match &self.tint {
-            Some(p) => mix(base, env.resolve(p).average(), 0.35),
-            None => base,
+        mix(
+            base,
+            env.resolve(&self.tint).average(),
+            self.tint_amount.clamp(0.0, 1.0),
+        )
+    }
+
+    fn animatable(&self, env: &Environment) -> veka_anima::AnimatableData {
+        let mut d = veka_anima::AnimatableData::new();
+        d.push(self.blur)
+            .push(self.reach)
+            .push(self.margin)
+            .push(self.tint_amount);
+        for a in &self.shader.args {
+            match *a {
+                ShaderArg::Float(v) => d.push(v),
+                ShaderArg::Float2(x, y) => d.push(x).push(y),
+                ShaderArg::Color(c) => d.push(c.r).push(c.g).push(c.b).push(c.a),
+            };
+        }
+        super::anima::push_shape(&mut d, &self.shape);
+        super::anima::push_paint(&mut d, &env.resolve_unadjusted(&self.tint));
+        d
+    }
+
+    fn animated(&self, env: &Environment, r: &mut veka_anima::AnimatableReader<'_>) -> Self {
+        let (blur, reach, margin, tint_amount) = (r.f32(), r.f32(), r.f32(), r.f32());
+        let mut shader = self.shader.clone();
+        for a in &mut shader.args {
+            *a = match *a {
+                ShaderArg::Float(_) => ShaderArg::Float(r.f32()),
+                ShaderArg::Float2(..) => ShaderArg::Float2(r.f32(), r.f32()),
+                ShaderArg::Color(_) => ShaderArg::Color(Color::rgba(r.f32(), r.f32(), r.f32(), r.f32())),
+            };
+        }
+        Self {
+            shader,
+            blur,
+            reach,
+            margin,
+            tint_amount,
+            shape: super::anima::read_shape(self.shape, r),
+            tint: super::anima::read_paint(&env.resolve_unadjusted(&self.tint), r),
+            interactive: self.interactive,
         }
     }
 }
@@ -286,81 +294,64 @@ fn no_transparency(env: &Environment) -> bool {
     env.reduce_transparency || env.backdrop_quality == BackdropQuality::Off
 }
 
-/// A liquid glass behind the view (`.glass()`). In a `glass_group`, it gives its shape to the group.
+/// A [`BackdropShader`] behind the view (`.backdrop_effect`). In a group, it gives its shape to the group.
 #[derive(Clone, Debug, PartialEq)]
-pub struct GlassPrim {
-    pub glass: Glass,
+pub struct BackdropShaderPrim {
+    pub effect: BackdropShader,
 }
 
-impl Primitive for GlassPrim {
+impl Primitive for BackdropShaderPrim {
     fn name(&self) -> &'static str {
-        "glass"
+        "backdropEffect"
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let env: &Environment = cx.env();
-        let shape = self.glass.shape.unwrap_or(Shape::Capsule);
-        if env.in_glass_group {
-            // The group takes the shape (glass or plain tint).
-            cx.list().backdrop(shape, rect, BackdropEffect::GlassMember);
+        let shape = self.effect.shape;
+        if env.in_surface_group {
+            cx.list().backdrop(shape, rect, BackdropEffect::Member);
         } else if no_transparency(env) {
-            let fill = self.glass.fallback(env);
+            let fill = self.effect.fallback(env);
             cx.list().fill(shape, rect, fill);
         } else {
-            let effect = self.glass.effect(env);
+            let effect = self.effect.effect(env);
             cx.list()
-                .backdrop(shape, rect, BackdropEffect::Glass(Box::new(effect)));
+                .backdrop(shape, rect, BackdropEffect::Shader(Box::new(effect)));
         }
         cx.paint_children();
     }
 
-    fn animatable(&self, _env: &Environment) -> Option<veka_anima::AnimatableData> {
-        let mut d = veka_anima::AnimatableData::new();
-        let g = &self.glass;
-        d.push(g.clarity)
-            .push(g.refraction)
-            .push(g.bezel)
-            .push(g.aberration)
-            .push(g.highlight)
-            .push(g.shadow);
-        Some(d)
+    fn animatable(&self, env: &Environment) -> Option<veka_anima::AnimatableData> {
+        Some(self.effect.animatable(env))
     }
 
     fn with_animatable(
         &self,
-        _env: &Environment,
+        env: &Environment,
         data: &veka_anima::AnimatableData,
     ) -> Option<std::rc::Rc<dyn Primitive>> {
-        let mut r = data.reader();
-        let glass = Glass {
-            clarity: r.f32(),
-            refraction: r.f32(),
-            bezel: r.f32(),
-            aberration: r.f32(),
-            highlight: r.f32(),
-            shadow: r.f32(),
-            ..self.glass.clone()
-        };
-        Some(std::rc::Rc::new(GlassPrim { glass }))
+        Some(std::rc::Rc::new(BackdropShaderPrim {
+            effect: self.effect.animated(env, &mut data.reader()),
+        }))
     }
 }
 
-/// A single glass for all the `.glass()` of the subtree: their shapes merge like drops when they come within
-/// `smoothness` points (`.glass_group`).
+/// One surface for all the `.backdrop_effect()` of the subtree: their shapes merge like drops when they come
+/// within `smoothness` points (`.backdrop_effect_group`).
 #[derive(Clone, Debug, PartialEq)]
-pub struct GlassGroup {
+pub struct BackdropShaderGroup {
     pub smoothness: f32,
-    pub glass: Glass,
+    pub effect: BackdropShader,
 }
 
-impl Primitive for GlassGroup {
+impl Primitive for BackdropShaderGroup {
     fn name(&self) -> &'static str {
-        "glassGroup"
+        "backdropEffectGroup"
     }
 
     fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
-        let changed = !env.in_glass_group;
-        env.in_glass_group = true;
+        let changed = !env.in_surface_group;
+        env.in_surface_group = true;
         changed
     }
 
@@ -368,73 +359,57 @@ impl Primitive for GlassGroup {
         let start = cx.list().commands.len();
         cx.paint_children();
         let env: &Environment = cx.env();
-        if no_transparency(env) {
-            // The shapes were filled with a plain tint by the group, in their place.
-            let fill = self.glass.fallback(env);
-            let shapes = collect_members(cx.list(), start);
-            let list = cx.list();
-            for (i, s) in shapes.into_iter().enumerate() {
-                list.commands.insert(
-                    start + i,
-                    veka_graphics::DrawCommand::FillShape {
-                        shape: s.shape,
-                        rect: s.rect,
-                        paint: fill.into(),
-                    },
-                );
-            }
+        let plain = no_transparency(env).then(|| self.effect.fallback(env));
+        let mut effect = self.effect.effect(env);
+        let mut shapes = collect_members(cx.list(), start);
+        let commands = &mut cx.list().commands;
+        if let Some(fill) = plain {
+            let fills = shapes.into_iter().map(|s| DrawCommand::FillShape {
+                shape: s.shape,
+                rect: s.rect,
+                paint: fill.into(),
+            });
+            commands.splice(start..start, fills);
             return;
         }
-        let mut effect = self.glass.effect(env);
-        let shapes = collect_members(cx.list(), start);
-        if shapes.is_empty() {
+        shapes.truncate(MAX_SURFACE_SHAPES);
+        let Some(bounds) = shapes.iter().map(|s| s.rect).reduce(|a, b| a.union(&b)) else {
             return;
-        }
-        let n = shapes.len().min(MAX_GLASS_SHAPES);
-        let mut bounds = shapes[0].rect;
-        for (i, s) in shapes.iter().take(n).enumerate() {
-            effect.shapes[i] = *s;
-            bounds = bounds.union(&s.rect);
-        }
-        effect.count = n as u8;
+        };
+        effect.shapes = shapes;
         effect.smoothness = self.smoothness.max(0.0);
-        cx.list().commands.insert(
+        commands.insert(
             start,
-            veka_graphics::DrawCommand::Backdrop {
+            DrawCommand::Backdrop {
                 shape: Shape::Rectangle,
                 rect: bounds,
-                effect: BackdropEffect::Glass(Box::new(effect)),
+                effect: BackdropEffect::Shader(Box::new(effect)),
             },
         );
     }
 
-    fn animatable(&self, _env: &Environment) -> Option<veka_anima::AnimatableData> {
-        let mut d = veka_anima::AnimatableData::new();
-        d.push(self.smoothness).push(self.glass.clarity);
+    fn animatable(&self, env: &Environment) -> Option<veka_anima::AnimatableData> {
+        let mut d = self.effect.animatable(env);
+        d.push(self.smoothness);
         Some(d)
     }
 
     fn with_animatable(
         &self,
-        _env: &Environment,
+        env: &Environment,
         data: &veka_anima::AnimatableData,
     ) -> Option<std::rc::Rc<dyn Primitive>> {
         let mut r = data.reader();
-        let smoothness = r.f32();
-        let clarity = r.f32();
-        Some(std::rc::Rc::new(GlassGroup {
-            smoothness,
-            glass: Glass {
-                clarity,
-                ..self.glass.clone()
-            },
+        Some(std::rc::Rc::new(BackdropShaderGroup {
+            effect: self.effect.animated(env, &mut r),
+            smoothness: r.f32(),
         }))
     }
 }
 
-/// Removes the shapes of the glasses of the group (from `start`) and returns them in the space of the group
+/// Removes the shapes of the members of the group (from `start`) and returns them in the space of the group
 /// (the `offset` and `scale_effect` of the children applied).
-pub(crate) fn collect_members(list: &mut veka_graphics::DrawList, start: usize) -> Vec<GlassShape> {
+pub(crate) fn collect_members(list: &mut veka_graphics::DrawList, start: usize) -> Vec<SurfaceShape> {
     use veka_foundation::{Point, Transform2D};
     use veka_graphics::DrawCommand;
     let mut out = Vec::new();
@@ -454,13 +429,13 @@ pub(crate) fn collect_members(list: &mut veka_graphics::DrawList, start: usize) 
             DrawCommand::Backdrop {
                 shape,
                 rect,
-                effect: BackdropEffect::GlassMember,
+                effect: BackdropEffect::Member,
             } => {
                 let t = *stack.last().expect("pile");
                 let a = t.apply(rect.origin);
                 let b = t.apply(Point::new(rect.max_x(), rect.max_y()));
                 let r = Rect::new(a.x.min(b.x), a.y.min(b.y), (b.x - a.x).abs(), (b.y - a.y).abs());
-                out.push(GlassShape {
+                out.push(SurfaceShape {
                     shape: *shape,
                     rect: r,
                 });
@@ -475,24 +450,14 @@ pub(crate) fn collect_members(list: &mut veka_graphics::DrawList, start: usize) 
 }
 
 impl Element {
-    /// Liquid glass (`regular` material, capsule).
-    pub fn glass(self) -> Element {
-        self.glass_with(Glass::regular())
+    /// Draws a surface behind the view with a WGSL function that reads what is there ([`BackdropShader`]).
+    pub fn backdrop_effect(self, effect: BackdropShader) -> Element {
+        self.wrap(BackdropShaderPrim { effect })
     }
 
-    /// Liquid glass with its material.
-    pub fn glass_with(self, glass: Glass) -> Element {
-        self.wrap(GlassPrim { glass })
-    }
-
-    /// Merges the `.glass()` of the subtree into a single glass (`regular` material).
-    pub fn glass_group(self, smoothness: f32) -> Element {
-        self.glass_group_with(smoothness, Glass::regular())
-    }
-
-    /// As [`glass_group`](Self::glass_group), with the material of the group.
-    pub fn glass_group_with(self, smoothness: f32, glass: Glass) -> Element {
-        self.wrap(GlassGroup { smoothness, glass })
+    /// Merges the `.backdrop_effect()` of the subtree into one surface, drawn by `effect`.
+    pub fn backdrop_effect_group(self, smoothness: f32, effect: BackdropShader) -> Element {
+        self.wrap(BackdropShaderGroup { smoothness, effect })
     }
 }
 

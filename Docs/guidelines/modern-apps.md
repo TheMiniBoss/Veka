@@ -15,7 +15,7 @@ The kind of app decides the structure, the colors and what dominates: a game's l
 
 Abstract Waves is what makes an app a Veka app, whatever its style. It is the default: don't ask, use it. The controls already have it. Lay panels, tiles, cards and navigation on `.material(.panel(cornerRadius: 24))`, still and neutral, and give the hero and the one main action the colored waves, `.material(.abstractWaves(chroma: .always))`. Keep text above the waves, never behind them: in a `.background { … }`, or before them in a `ZStack`.
 
-Only the person who asks for the app can choose something else: flat, or `.glass`. Then say it once in the project, in `veka.toml`: `[design]` and `allow = ["VG-MODERN-09"]`.
+Only the person who asks for the app can choose something else: flat, or the glass of the `veka/glass` plugin. Then say it once in the project, in `veka.toml`: `[design]` and `allow = ["VG-MODERN-09"]`.
 
 ### VG-MODERN-01 (should) Decide what dominates before placing anything.
 

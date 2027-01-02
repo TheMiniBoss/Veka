@@ -132,7 +132,7 @@ pub use drag::{
     DropOperationPrim, DropProposal, FILE_KIND, HELP_DELAY, HelpContent, HelpPrim, Payload, TEXT_KIND,
     cancel_drag, drop_operation, help_rect,
 };
-pub use effects::{BackdropBlur, CompositingGroup, Glass, GlassGroup, GlassPrim};
+pub use effects::{BackdropBlur, BackdropShader, BackdropShaderGroup, BackdropShaderPrim, CompositingGroup};
 pub use form::{
     Form, FormPrim, FormSection, FormSectionPrim, FormSectionWith, FormState, LabeledContent,
     LabeledContentPrim, LabeledContentWith, form_rows_from_children,

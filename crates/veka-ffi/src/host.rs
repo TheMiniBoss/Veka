@@ -810,7 +810,8 @@ pub type VekaGlGetProc =
     Option<unsafe extern "C" fn(name: *const c_char, user: *mut c_void) -> *const c_void>;
 
 /// Veka in the host's OpenGL context (OpenGL 3.3 or OpenGL ES 3.0), which is current on this thread now
-/// and at each Veka call, and outlives the `VekaGpu`. Windows and Linux; on macOS use Metal, or the pixel
+/// and at each Veka call, and outlives the `VekaGpu`. Windows and Linux, in the library of the `veka/opengl`
+/// plugin only (`plugins/opengl`); on macOS use Metal, or the pixel
 /// fallback (`veka_host_render_rgba`). Veka changes the OpenGL state: the host restores its own after
 /// each call (SFML: `resetGLStates()`). Textures are OpenGL texture names (`GL_TEXTURE_2D`); rows go from
 /// the top of the picture. NULL on error.
@@ -821,7 +822,10 @@ pub unsafe extern "C" fn veka_gpu_from_opengl(
 ) -> *mut VekaGpu {
     guard(std::ptr::null_mut(), || {
         let get = get_proc_address.ok_or("NULL get_proc_address")?;
-        #[cfg(any(windows, target_os = "linux", target_os = "android", target_os = "freebsd"))]
+        #[cfg(all(
+            feature = "opengl",
+            any(windows, target_os = "linux", target_os = "android", target_os = "freebsd")
+        ))]
         {
             let load = |name: &str| {
                 let Ok(name) = std::ffi::CString::new(name) else {
@@ -834,10 +838,13 @@ pub unsafe extern "C" fn veka_gpu_from_opengl(
             let gpu = unsafe { Gpu::from_opengl(load) }.map_err(|e| e.to_string())?;
             Ok(Box::into_raw(Box::new(VekaGpu { gpu })))
         }
-        #[cfg(not(any(windows, target_os = "linux", target_os = "android", target_os = "freebsd")))]
+        #[cfg(not(all(
+            feature = "opengl",
+            any(windows, target_os = "linux", target_os = "android", target_os = "freebsd")
+        )))]
         {
             let _ = (get, user);
-            Err("veka_gpu_from_opengl: OpenGL is not available to Veka on this platform (use Metal or the pixel fallback)".into())
+            Err("veka_gpu_from_opengl: link the library of the veka/opengl plugin (Windows, Linux); on macOS use Metal or the pixel fallback".into())
         }
     })
 }

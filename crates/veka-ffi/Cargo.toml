@@ -13,6 +13,10 @@ description = "Interface C de Veka : veka.dll / libveka.dylib et include/veka.h.
 name = "veka"
 crate-type = ["cdylib", "staticlib", "rlib"]
 
+[features]
+# See `veka-render-wgpu`.
+opengl = ["veka-app/opengl"]
+
 [dependencies]
 veka-project.workspace = true
 veka-foundation.workspace = true

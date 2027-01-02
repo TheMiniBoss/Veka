@@ -96,7 +96,7 @@ screen, start from one of its complete screens, and look at the result in light 
 | | |
 |---|---|
 | Design rules | [`Docs/guidelines`](Docs/guidelines/README.md), [`Docs/DESIGN_CHECK.md`](Docs/DESIGN_CHECK.md) |
-| Materials (Abstract Waves, glass, blurred) | [`Docs/VEKA_MATERIALS.md`](Docs/VEKA_MATERIALS.md) |
+| Materials (Abstract Waves, panel, blur) | [`Docs/VEKA_MATERIALS.md`](Docs/VEKA_MATERIALS.md) |
 | Plugins, add-ons and the Library | [`Docs/PLUGINS.md`](Docs/PLUGINS.md), [`Docs/ADDONS.md`](Docs/ADDONS.md), [`Docs/VEKA_LIBRARY.md`](Docs/VEKA_LIBRARY.md) |
 | Veka inside a game or an engine | [`Docs/HOST_MODE.md`](Docs/HOST_MODE.md) |
 | Web pages | [`Docs/VEKA_WEB.md`](Docs/VEKA_WEB.md) |

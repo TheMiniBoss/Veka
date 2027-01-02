@@ -1,10 +1,13 @@
-//! Effects that read the backdrop: blur and frosted glass.
+//! Effects that read the backdrop: its blur, and the shaders of the app over it.
 
 use veka_ui::schema::{Params, Value};
+use veka_ui::views::BackdropShader;
+use veka_ui::{CornerRadii, Shape};
 
 use crate::app::VekaApp;
 use crate::colora::{VekaPaint, take_paint};
-use crate::{VekaElement, build_boxed, guard, take};
+use crate::shader::{VekaShader, shader_of};
+use crate::{VekaElement, boxed, build_boxed, guard, take};
 
 /// Shape cut out by an effect.
 #[repr(C)]
@@ -18,7 +21,7 @@ pub enum VekaBackdropShape {
     Ellipse,
 }
 
-/// Settings of a backdrop blur. Start from `veka_backdrop_default` or `veka_frosted_glass_default`.
+/// Settings of a backdrop blur. Start from `veka_backdrop_default`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct VekaBackdrop {
@@ -44,19 +47,6 @@ pub extern "C" fn veka_backdrop_default() -> VekaBackdrop {
         tint_amount: 0.15,
         saturation: 1.4,
         noise: 0.0,
-    }
-}
-
-/// Frosted glass: radius 30, corners of 16, tint at 35%, saturation 1.6, a little grain.
-#[unsafe(no_mangle)]
-pub extern "C" fn veka_frosted_glass_default() -> VekaBackdrop {
-    VekaBackdrop {
-        radius: 30.0,
-        shape: VekaBackdropShape::RoundedRectangle,
-        corner_radius: 16.0,
-        tint_amount: 0.35,
-        saturation: 1.6,
-        noise: 0.035,
     }
 }
 
@@ -120,132 +110,121 @@ pub unsafe extern "C" fn veka_backdrop_blur(element: *mut VekaElement, radius: f
     unsafe { veka_backdrop(element, &b, std::ptr::null_mut()) }
 }
 
-/// Frosted glass with its default settings.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn veka_frosted_glass(element: *mut VekaElement) -> *mut VekaElement {
-    let b = veka_frosted_glass_default();
-    // SAFETY: contract of the API.
-    unsafe { veka_backdrop(element, &b, std::ptr::null_mut()) }
-}
-
-/// Settings of a liquid glass (as Liquid Glass 27). Start from `veka_glass_regular` or `veka_glass_clear`.
+/// A surface that a WGSL function of the app draws from what is behind an element: glass, water. Start from
+/// `veka_backdrop_shader_default`. Lengths are in points.
+///
+/// The function is `fn effect(position: vec2f, ...) -> vec4f`, followed by the arguments of `shader`: the pixel,
+/// premultiplied, in linear light. It may call `behind(position, blur) -> vec4f`,
+/// `shape_distance(position) -> f32` (negative inside), `pointer() -> vec3f` (z: 1 when it is there),
+/// `tint() -> vec4f` (a: its share), `view_size()`, `pixel()` and `reduced()`.
 #[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct VekaGlass {
-    /// From 0 (tinted) to 1 (clear).
-    pub clarity: f32,
-    /// Not zero: the highlight follows the pointer.
+pub struct VekaBackdropShader {
+    pub shader: VekaShader,
+    /// The strongest blur the function asks of `behind`.
+    pub blur: f32,
+    /// How far from a pixel the function reads what is behind.
+    pub reach: f32,
+    /// How far around the shape the function draws (a shadow).
+    pub margin: f32,
+    /// Share of the tint, from 0 to 1.
+    pub tint_amount: f32,
+    /// Not zero: drawn again when the pointer moves.
     pub interactive: i32,
     pub shape: VekaBackdropShape,
     pub corner_radius: f32,
-    /// Displacement of the background at the edge, in points.
-    pub refraction: f32,
-    /// Width of the curved edge, in points.
-    pub bezel: f32,
-    /// Separation of colors at the edge, from 0 to 1.
-    pub aberration: f32,
-    /// Highlight of the edge, from 0 to 1.
-    pub highlight: f32,
-    /// Drop shadow, from 0 to 1.
-    pub shadow: f32,
 }
 
-/// The "Default" setting: clarity 0.4, capsule, refraction 22, edge 18.
+/// A backdrop shader without its source: no blur, a reach of 32, a rectangle, 15% of tint.
 #[unsafe(no_mangle)]
-pub extern "C" fn veka_glass_regular() -> VekaGlass {
-    let g = veka_ui::views::Glass::regular();
-    VekaGlass {
-        clarity: g.clarity,
+pub extern "C" fn veka_backdrop_shader_default() -> VekaBackdropShader {
+    VekaBackdropShader {
+        shader: VekaShader {
+            source: std::ptr::null(),
+            function: std::ptr::null(),
+            args: std::ptr::null(),
+            arg_count: 0,
+        },
+        blur: 0.0,
+        reach: 32.0,
+        margin: 0.0,
+        tint_amount: 0.15,
         interactive: 0,
-        shape: VekaBackdropShape::Capsule,
+        shape: VekaBackdropShape::Rectangle,
         corner_radius: 0.0,
-        refraction: g.refraction,
-        bezel: g.bezel,
-        aberration: g.aberration,
-        highlight: g.highlight,
-        shadow: g.shadow,
     }
 }
 
-/// The "Clear" setting: as `veka_glass_regular`, clarity 0.9.
-#[unsafe(no_mangle)]
-pub extern "C" fn veka_glass_clear() -> VekaGlass {
-    VekaGlass {
-        clarity: veka_ui::views::Glass::clear().clarity,
-        ..veka_glass_regular()
-    }
-}
-
-fn glass_params(g: &VekaGlass) -> Params {
-    Params::new()
-        .with("clarity", num(g.clarity))
-        .with("interactive", Value::Bool(g.interactive != 0))
-        .with("shape", Value::Enum(shape_name(g.shape).into()))
-        .with("cornerRadius", num(g.corner_radius))
-        .with("refraction", num(g.refraction))
-        .with("bezel", num(g.bezel))
-        .with("aberration", num(g.aberration))
-        .with("highlight", num(g.highlight))
-        .with("shadow", num(g.shadow))
-}
-
-/// Builds `name` (glass or group) around `element` (consumed), with `tint` (consumed, NULL: tint of the
-/// window background).
-fn glass_like(
-    name: &str,
-    element: *mut VekaElement,
-    glass: *const VekaGlass,
+/// # Safety
+/// `effect` is NULL or valid as `VekaBackdropShader`; `tint` is NULL or a paint of this API, consumed.
+unsafe fn backdrop_shader(
+    effect: *const VekaBackdropShader,
     tint: *mut VekaPaint,
-    extra: Option<(&str, f32)>,
+    what: &str,
+) -> Result<BackdropShader, String> {
+    // SAFETY: contract of the API. The paint is taken back before any error.
+    let tint = (!tint.is_null()).then(|| unsafe { take_paint(tint) });
+    // SAFETY: contract of the API.
+    let e = unsafe { effect.as_ref() }.ok_or_else(|| format!("{what}: NULL effect"))?;
+    // SAFETY: contract of the API.
+    let mut out = BackdropShader::new(unsafe { shader_of(&e.shader, what) }?)
+        .blur(e.blur)
+        .reach(e.reach)
+        .margin(e.margin)
+        .interactive(e.interactive != 0)
+        .shape(match e.shape {
+            VekaBackdropShape::Rectangle => Shape::Rectangle,
+            VekaBackdropShape::RoundedRectangle => Shape::RoundedRectangle(CornerRadii::all(e.corner_radius)),
+            VekaBackdropShape::Capsule => Shape::Capsule,
+            VekaBackdropShape::Circle => Shape::Circle,
+            VekaBackdropShape::Ellipse => Shape::Ellipse,
+        });
+    out.tint_amount = e.tint_amount;
+    if let Some(t) = tint {
+        out.tint = t?;
+    }
+    Ok(out)
+}
+
+/// Draws a surface behind `element` (consumed) with a WGSL function that reads what is there. `tint` (consumed)
+/// may be NULL: the window background. In a `veka_backdrop_effect_group`, the element only gives its shape to
+/// the group. Without transparency, the shape is filled with the tint.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_backdrop_effect(
+    element: *mut VekaElement,
+    effect: *const VekaBackdropShader,
+    tint: *mut VekaPaint,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
         // SAFETY: contract of the API. Element and paint taken back before any error.
-        let child = unsafe { take(element) };
-        let tint = (!tint.is_null()).then(|| unsafe { take_paint(tint) });
-        let child = child?;
-        let mut params = if glass.is_null() {
-            Params::new()
-        } else {
-            // SAFETY: contract of the API.
-            glass_params(unsafe { &*glass })
+        let (child, effect) = unsafe {
+            (
+                take(element),
+                backdrop_shader(effect, tint, "veka_backdrop_effect"),
+            )
         };
-        if let Some(t) = tint {
-            params = params.with("tint", Value::Paint(t?));
-        }
-        if let Some((k, v)) = extra {
-            params = params.with(k, num(v));
-        }
-        build_boxed(name, params, vec![child])
+        Ok(boxed(child?.backdrop_effect(effect?)))
     })
 }
 
-/// Puts a liquid glass under `element` (consumed). `glass` NULL: `veka_glass_regular`. `tint` (consumed) may
-/// be NULL. In a `veka_glass_group`, the element only gives its shape to the group.
+/// A single surface for all the `veka_backdrop_effect` of `element` (consumed): their shapes merge like drops
+/// within `smoothness` points. `effect` and `tint` (consumed, may be NULL) draw it.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn veka_glass(
-    element: *mut VekaElement,
-    glass: *const VekaGlass,
-    tint: *mut VekaPaint,
-) -> *mut VekaElement {
-    glass_like("glass", element, glass, tint, None)
-}
-
-/// A single glass for all the `veka_glass` of `element` (consumed): their shapes merge like drops within
-/// `smoothness` points. `glass` (NULL: by default) and `tint` set this glass.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn veka_glass_group(
+pub unsafe extern "C" fn veka_backdrop_effect_group(
     element: *mut VekaElement,
     smoothness: f32,
-    glass: *const VekaGlass,
+    effect: *const VekaBackdropShader,
     tint: *mut VekaPaint,
 ) -> *mut VekaElement {
-    glass_like(
-        "glassGroup",
-        element,
-        glass,
-        tint,
-        Some(("smoothness", smoothness)),
-    )
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API. Element and paint taken back before any error.
+        let (child, effect) = unsafe {
+            (
+                take(element),
+                backdrop_shader(effect, tint, "veka_backdrop_effect_group"),
+            )
+        };
+        Ok(boxed(child?.backdrop_effect_group(smoothness, effect?)))
+    })
 }
 
 /// Quality of the backdrop effects.

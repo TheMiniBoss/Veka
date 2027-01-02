@@ -150,7 +150,10 @@ impl Gpu {
                     usage,
                 )
             },
-            #[cfg(any(windows, target_os = "linux", target_os = "android", target_os = "freebsd"))]
+            #[cfg(all(
+                feature = "opengl",
+                any(windows, target_os = "linux", target_os = "android", target_os = "freebsd")
+            ))]
             wgpu::Backend::Gl => unsafe {
                 self.texture_from_opengl(handle as u32, width, height, format, usage)
             },
@@ -161,7 +164,10 @@ impl Gpu {
     }
 }
 
-#[cfg(not(any(windows, target_os = "linux", target_os = "android", target_os = "freebsd")))]
+#[cfg(not(all(
+    feature = "opengl",
+    any(windows, target_os = "linux", target_os = "android", target_os = "freebsd")
+)))]
 impl Gpu {
     /// OpenGL host only (not on this platform): runs `f`.
     pub fn opengl_scope<R>(&self, f: impl FnOnce() -> R) -> R {
@@ -559,7 +565,10 @@ mod metal {
     }
 }
 
-#[cfg(any(windows, target_os = "linux", target_os = "android", target_os = "freebsd"))]
+#[cfg(all(
+    feature = "opengl",
+    any(windows, target_os = "linux", target_os = "android", target_os = "freebsd")
+))]
 mod opengl {
     use super::*;
     use glow::HasContext;

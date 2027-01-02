@@ -5,6 +5,8 @@
 
 use veka_foundation::{Color, Rect};
 use veka_graphics::{BackdropEffect, BlurEffect, DrawList, Shape};
+mod glass;
+
 use veka_render_wgpu::{FrameInfo, Gpu, render_to_rgba_with_stats};
 
 fn gpu() -> Option<Gpu> {
@@ -51,6 +53,11 @@ fn flou(radius: f32) -> BackdropEffect {
         saturation: 1.0,
         ..BlurEffect::default()
     })
+}
+
+/// The glass of the `veka/glass` plugin.
+fn verre(shapes: Vec<veka_graphics::SurfaceShape>) -> BackdropEffect {
+    glass::drawn(glass::Glass::CLEAR, shapes)
 }
 
 fn px(img: &[u8], x: u32, y: u32) -> [u8; 4] {
@@ -178,25 +185,16 @@ fn le_verre_refracte_au_bord() {
     l.backdrop(
         Shape::Capsule,
         Rect::new(16.0, 24.0, 100.0, 48.0),
-        BackdropEffect::Glass(Box::default()),
+        verre(Vec::new()),
     );
-    let mut g = veka_graphics::GlassEffect {
-        smoothness: 16.0,
-        ..Default::default()
-    };
-    g.shapes[0] = veka_graphics::GlassShape {
+    let goutte = |x| veka_graphics::SurfaceShape {
         shape: Shape::Circle,
-        rect: Rect::new(140.0, 30.0, 44.0, 44.0),
+        rect: Rect::new(x, 30.0, 44.0, 44.0),
     };
-    g.shapes[1] = veka_graphics::GlassShape {
-        shape: Shape::Circle,
-        rect: Rect::new(192.0, 30.0, 44.0, 44.0),
-    };
-    g.count = 2;
     l.backdrop(
         Shape::Rectangle,
         Rect::new(140.0, 30.0, 96.0, 44.0),
-        BackdropEffect::Glass(Box::new(g)),
+        verre(vec![goutte(140.0), goutte(192.0)]),
     );
     let (img, stats) = render_to_rgba_with_stats(&gpu, &l, frame());
     dump("verre", &img);
@@ -218,7 +216,7 @@ fn le_verre_sur_un_fond_transparent_reste_clair() {
     l.backdrop(
         Shape::Capsule,
         Rect::new(16.0, 24.0, 200.0, 56.0),
-        BackdropEffect::Glass(Box::default()),
+        verre(Vec::new()),
     );
     let img = render_to_rgba_with_stats(&gpu, &l, frame()).0;
     dump("verre-transparent", &img);

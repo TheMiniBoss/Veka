@@ -1,11 +1,11 @@
 ---
 title: Matériaux
-summary: Quand et comment utiliser Abstract Waves et le verre, avec les réglages qui comptent.
+summary: Quand et comment utiliser Abstract Waves et le flou, avec les réglages qui comptent.
 order: 40
 group: design-principles
 guidelines: material
 ---
-Un **matériau** est placé derrière une vue et transforme ce qui est dessiné derrière elle. La liste des matériaux de Veka est fermée : le verre (Liquid Glass) et **Abstract Waves**, ce dernier étant le matériau signature de Veka.
+Un **matériau** est placé derrière une vue et transforme ce qui est dessiné derrière elle. Le matériau de Veka est **Abstract Waves**. À côté, `.backdropBlur` floute simplement ce qui est derrière une vue, et le plugin `veka/glass`, livré avec Veka, apporte le verre liquide et le verre dépoli.
 
 <div class="material-example">
   <figure>

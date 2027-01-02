@@ -1,14 +1,14 @@
 //! Veka Material System: graphic materials placed behind a view (`.material`, `.material_group`).
 //!
 //! A material reads what is drawn behind the view and transforms it with its own shader. The list of
-//! materials is closed ([`Material`]); each one shares capture, shapes, fusion and groups with the glass.
+//! materials is closed ([`Material`]); each one shares capture, shapes, fusion and groups with the backdrop shaders.
 
 use std::cell::Cell;
 use veka_colora::{Paint, Token};
 use veka_foundation::{Color, ColorScheme, Insets, Point, Rect, Transform2D};
 
 use veka_graphics::{
-    AbstractWavesMaterial, BackdropEffect, ChromaFocus, DrawCommand, MAX_GLASS_SHAPES, MaterialEffect,
+    AbstractWavesMaterial, BackdropEffect, ChromaFocus, DrawCommand, MAX_SURFACE_SHAPES, MaterialEffect,
     MaterialKind, Shape, WavesTuning,
 };
 
@@ -706,7 +706,7 @@ pub(crate) fn no_transparency(env: &Environment) -> bool {
     env.reduce_transparency || env.backdrop_quality == BackdropQuality::Off
 }
 
-/// A material behind the view (`.material`). In a group (`material_group`, `glass_group`), it gives its
+/// A material behind the view (`.material`). In a group (`material_group`, `backdrop_effect_group`), it gives its
 /// shape to the group.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MaterialPrim {
@@ -818,7 +818,7 @@ impl Primitive for MaterialPrim {
 
     fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         let mut changed = false;
-        if env.in_glass_group {
+        if env.in_surface_group {
             env.material_depth = env.material_depth.saturating_add(1);
             changed = true;
         }
@@ -858,11 +858,11 @@ impl Primitive for MaterialPrim {
             (rect, None)
         };
         let env: &Environment = cx.env();
-        if env.in_glass_group && env.material_depth <= 1 {
+        if env.in_surface_group && env.material_depth <= 1 {
             // The group takes the shape.
             let info = material_motion::member_info(cx);
             let command = cx.list().commands.len();
-            cx.list().backdrop(shape, surface, BackdropEffect::GlassMember);
+            cx.list().backdrop(shape, surface, BackdropEffect::Member);
             Self::paint_content(cx, stretched);
             if let Some(info) = info {
                 material_motion::register(command, cx.list().commands.len(), info);
@@ -910,7 +910,7 @@ impl Primitive for MaterialPrim {
     }
 }
 
-/// One material for every `.material()` (and `.glass()`) of the subtree: their shapes fuse like drops
+/// One material for every `.material()` (and `.backdrop_effect()`) of the subtree: their shapes fuse like drops
 /// when they come closer than `smoothness` points, with one continuous matter (`.material_group`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct MaterialGroup {
@@ -924,8 +924,8 @@ impl Primitive for MaterialGroup {
     }
 
     fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
-        let changed = !env.in_glass_group || env.material_depth != 0;
-        env.in_glass_group = true;
+        let changed = !env.in_surface_group || env.material_depth != 0;
+        env.in_surface_group = true;
         env.material_depth = 0;
         changed
     }
@@ -992,7 +992,7 @@ impl Primitive for MaterialGroup {
         };
         let alone = effect.clone();
         if !shapes.is_empty() {
-            let n = shapes.len().min(MAX_GLASS_SHAPES);
+            let n = shapes.len().min(MAX_SURFACE_SHAPES);
             let mut bounds = shapes[0].rect;
             for (i, s) in shapes.iter().take(n).enumerate() {
                 effect.shapes[i] = *s;
@@ -1065,7 +1065,7 @@ pub(crate) fn paint_matter(cx: &mut PaintCx<'_>, shape: Shape, rect: Rect, waves
 /// color, at `opacity`.
 pub(crate) fn push_fused(
     cx: &mut PaintCx<'_>,
-    shapes: &[veka_graphics::GlassShape],
+    shapes: &[veka_graphics::SurfaceShape],
     smoothness: f32,
     waves: &AbstractWaves,
     opacity: f32,
@@ -1082,7 +1082,7 @@ pub(crate) fn push_fused(
     }
     let mut effect = material.effect(&env, None);
     let mut bounds = first.rect;
-    let n = shapes.len().min(MAX_GLASS_SHAPES);
+    let n = shapes.len().min(MAX_SURFACE_SHAPES);
     for (i, s) in shapes.iter().take(n).enumerate() {
         effect.shapes[i] = *s;
         bounds = bounds.union(&s.rect);
@@ -1158,7 +1158,7 @@ impl Element {
         })
     }
 
-    /// Fuses the `.material()` and `.glass()` of the subtree into one surface of `material`.
+    /// Fuses the `.material()` and `.backdrop_effect()` of the subtree into one surface of `material`.
     pub fn material_group(self, smoothness: f32, material: impl Into<Material>) -> Element {
         self.wrap(MaterialGroup {
             smoothness,

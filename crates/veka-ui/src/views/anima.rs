@@ -555,7 +555,7 @@ impl Element {
         self.wrap(super::EnvModifier::IgnoreReduceMotion)
     }
 
-    /// Quality of the backdrop effects (blur, glass, materials) of this subtree.
+    /// Quality of the backdrop effects (blur, materials, shaders) of this subtree.
     pub fn backdrop_quality(self, quality: crate::env::BackdropQuality) -> Element {
         self.wrap(super::EnvModifier::BackdropQuality(quality))
     }

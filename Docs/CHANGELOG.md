@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.130.1: Menus leave a window too small for them
+## 0.132.1: Menus leave a window too small for them
 ### Changed
 - A menu, a context menu, a submenu or a popover that does not fit in its window opens out of it, on the screen: the
   menu of a dock is no longer cut. One that fits stays in its window, as before.
@@ -11,6 +11,32 @@ Le plus récent en premier.
 ### Known issues
 - The hints of `.help`, and the menus of an interface shown by a game engine, stay in their window.
 - On macOS, it has not been tried on a real Mac yet.
+
+## 0.132.0: OpenGL and SFML become a plugin
+### Added
+- The `veka/opengl` plugin: Veka inside an OpenGL window (Windows, Linux), with the SFML 3 adapter. Each Release has it for
+  Windows, as `VekaOpenGL-…-opengl.zip`.
+### Changed
+- A program that uses SFML links the plugin's library instead of `veka`, and finds `veka_sfml.hpp` in `plugins/opengl/include`.
+  Its code stays the same.
+- Veka in an OpenGL window works again: since 0.71.1, opening it stopped the program.
+### Removed
+- OpenGL in the library of Veka, which is 0.8 MB smaller: `veka_gpu_from_opengl` returns NULL there and names the plugin.
+
+## 0.131.0: Glass becomes a plugin
+### Added
+- The `veka/glass` plugin, which ships with Veka: `glass.Glass`, `glass.GlassGroup` and `glass.FrostedGlass`, drawn as before.
+- `.backdropEffect(source("lens.wgsl"), …)` and `.backdropEffectGroup`: a shader of the app draws a surface from what is behind
+  a view, blurred or not. In Rust `.backdrop_effect(BackdropShader::new(…))`, in C `veka_backdrop_effect`. The plugin is made
+  with it, and the site's Shaders guide explains it.
+- The example `backdrop`: a blur and a magnifier.
+### Changed
+- VG-MODERN-09 also looks at the views of the `veka/glass` plugin.
+### Removed
+- `.glass`, `.glassGroup` and `.frostedGlass` in `.vk`, `Glass`, `.glass()`, `.glass_with()`, `.glass_group()`, `.frosted_glass()` and
+  `BackdropBlur::frosted()` in Rust, `veka_glass`, `veka_glass_group` and `veka_frosted_glass` in C: activate `veka/glass`.
+  `.backdropBlur` stays in Veka.
+- The example `verre`, now the plugin's `example.vk`.
 
 ## 0.130.0: One look and fewer old features
 ### Added

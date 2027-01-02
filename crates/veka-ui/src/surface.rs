@@ -1160,7 +1160,7 @@ impl Surface {
         &self.list
     }
 
-    /// Le pointeur a bougé : une image de plus seulement s'il y a un verre qui suit la lumière.
+    /// Le pointeur a bougé : une image de plus seulement s'il y a un effet qui le suit.
     fn set_pointer(&mut self, p: Option<Point>) {
         if self.pointer == p {
             return;
@@ -1170,9 +1170,9 @@ impl Surface {
             matches!(
                 c,
                 veka_graphics::DrawCommand::Backdrop {
-                    effect: veka_graphics::BackdropEffect::Glass(g),
+                    effect: veka_graphics::BackdropEffect::Shader(e),
                     ..
-                } if g.interactive
+                } if e.interactive
             )
         });
         if interactive {

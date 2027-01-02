@@ -515,13 +515,6 @@ fn flou_d_arriere_plan_en_c() {
         s.frame().to_string()
     };
     unsafe {
-        let c = veka_frosted_glass(veka_text(c"Verre".as_ptr()));
-        assert!(!c.is_null());
-        assert_eq!(
-            dessin(Box::from_raw(c).element),
-            dessin(Text("Verre").frosted_glass())
-        );
-
         let mut b = veka_backdrop_default();
         b.radius = 12.0;
         b.shape = VekaBackdropShape::Capsule;
@@ -539,39 +532,49 @@ fn flou_d_arriere_plan_en_c() {
 }
 
 #[test]
-fn verre_liquide_en_c() {
+fn backdrop_shaders_in_c() {
     use veka_ui::prelude::*;
-    let dessin = |e: Element| {
+    use veka_ui::views::BackdropShader;
+    let drawn = |e: Element| {
         let mut s = Surface::new(e);
         s.resize(Size::new(300.0, 100.0), 1.0);
         s.frame().to_string()
     };
+    const SOURCE: &CStr = c"fn effect(p: vec2f, zoom: f32) -> vec4f { return behind(p / zoom, 4.0); }";
+    let args = [VekaShaderArg {
+        kind: VekaShaderArgKind::Float,
+        value: [2.0, 0.0, 0.0, 0.0],
+    }];
     unsafe {
-        let c = veka_glass(veka_text(c"A".as_ptr()), std::ptr::null(), std::ptr::null_mut());
+        let mut e = veka_backdrop_shader_default();
+        e.shader.source = SOURCE.as_ptr();
+        e.shader.args = args.as_ptr();
+        e.shader.arg_count = args.len();
+        e.blur = 4.0;
+        e.interactive = 1;
+        e.shape = VekaBackdropShape::Circle;
+        let c = veka_backdrop_effect(veka_text(c"A".as_ptr()), &e, std::ptr::null_mut());
+        let rs = BackdropShader::new(Shader::new(SOURCE.to_str().unwrap()).float(2.0))
+            .blur(4.0)
+            .interactive(true)
+            .shape(Shape::Circle);
         assert_eq!(
-            dessin(Box::from_raw(c).element),
-            dessin(Text("A").glass_with(Glass::regular().shape(Shape::Capsule)))
+            drawn(Box::from_raw(c).element),
+            drawn(Text("A").backdrop_effect(rs))
         );
 
-        let mut g = veka_glass_clear();
-        g.interactive = 1;
-        g.shape = VekaBackdropShape::Circle;
-        let c = veka_glass(veka_text(c"B".as_ptr()), &g, std::ptr::null_mut());
-        assert_eq!(
-            dessin(Box::from_raw(c).element),
-            dessin(Text("B").glass_with(Glass::clear().interactive(true).shape(Shape::Circle)))
-        );
-
-        // Un groupe : un seul verre pour deux membres.
-        let a = veka_glass(veka_text(c"A".as_ptr()), std::ptr::null(), std::ptr::null_mut());
-        let b = veka_glass(veka_text(c"B".as_ptr()), std::ptr::null(), std::ptr::null_mut());
-        let row = veka_hstack(4.0, [a, b].as_ptr(), 2);
-        let grp = veka_glass_group(row, 12.0, std::ptr::null(), std::ptr::null_mut());
-        assert!(!grp.is_null());
-        let d = dessin(Box::from_raw(grp).element);
+        // A group: a single surface for two members.
+        let member = |t: &CStr| veka_backdrop_effect(veka_text(t.as_ptr()), &e, std::ptr::null_mut());
+        let row = veka_hstack(4.0, [member(c"A"), member(c"B")].as_ptr(), 2);
+        let group = veka_backdrop_effect_group(row, 12.0, &e, std::ptr::null_mut());
+        assert!(!group.is_null());
+        let d = drawn(Box::from_raw(group).element);
         assert_eq!(d.matches("backdrop").count(), 1, "{d}");
 
-        assert!(veka_glass(std::ptr::null_mut(), std::ptr::null(), std::ptr::null_mut()).is_null());
+        // Errors, the element and the tint taken back.
+        assert!(veka_backdrop_effect(std::ptr::null_mut(), &e, std::ptr::null_mut()).is_null());
+        let tint = veka_solid(veka_hex(0xFF0000));
+        assert!(veka_backdrop_effect(veka_text(c"A".as_ptr()), std::ptr::null(), tint).is_null());
     }
 }
 

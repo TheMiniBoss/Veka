@@ -1,8 +1,54 @@
-//! Glass: frosted glass, liquid glass (as 27), drops that merge and water, over a colored background that
-//! moves. `cargo run --example verre`; `-- mica`, `-- mica-alt` or `-- acrylic`: without the colored
-//! background, over the material of the system (Windows 11, macOS).
+//! The glass of the `veka/glass` plugin without the plugin: its settings (`look.rs`) and its shader given to
+//! `.backdrop_effect`, and a scene that uses them over a colored background.
+#![allow(dead_code)]
 
+#[path = "../../../../plugins/glass/src/look.rs"]
+pub mod look;
+
+pub use look::Glass;
 use veka::prelude::*;
+use veka::ui::views::BackdropShader;
+
+/// The effect the plugin gives to `.backdrop_effect`, in a capsule.
+pub fn effect(glass: Glass) -> BackdropShader {
+    let o = glass.optics(false);
+    let shader = o
+        .args
+        .iter()
+        .fold(Shader::new(look::SOURCE), |s, [x, y]| s.float2(*x, *y));
+    BackdropShader::new(shader)
+        .blur(o.blur)
+        .reach(o.reach)
+        .margin(o.margin)
+        .tint(Token::WindowBackground, o.tint_amount)
+        .shape(Shape::Capsule)
+}
+
+/// The same, as the renderer receives it, over white; `shapes` merge within 16 points.
+pub fn drawn(glass: Glass, shapes: Vec<veka_graphics::SurfaceShape>) -> veka_graphics::BackdropEffect {
+    let e = effect(glass);
+    veka_graphics::BackdropEffect::Shader(Box::new(veka_graphics::BackdropShaderEffect {
+        shader: e.shader,
+        blur: e.blur,
+        reach: e.reach,
+        margin: e.margin,
+        tint: Color::White,
+        tint_amount: e.tint_amount,
+        interactive: false,
+        low_quality: false,
+        smoothness: 16.0,
+        shapes,
+    }))
+}
+
+fn frosted(radius: f32) -> BackdropBlur {
+    BackdropBlur::default()
+        .radius(radius)
+        .shape(Shape::RoundedRectangle(CornerRadii::all(16.0)))
+        .tint(Token::WindowBackground, 0.35)
+        .saturation(1.6)
+        .noise(0.035)
+}
 
 /// A bright background: gradient and dots that turn slowly.
 pub fn fond() -> impl View {
@@ -73,7 +119,7 @@ pub fn panneau() -> impl View {
     ]
     .padding(20)
     .frame(300, 150)
-    .backdrop(BackdropBlur::frosted().radius(if f { 30.0 } else { 8.0 }))
+    .backdrop(frosted(if f { 30.0 } else { 8.0 }))
 }
 
 /// A tab bar in liquid glass: three buttons that merge when they come close.
@@ -83,7 +129,7 @@ pub fn barre() -> impl View {
     let onglet = |nom: &'static str| {
         Text(nom)
             .padding_hv(18.0, 10.0)
-            .glass_with(Glass::regular().interactive(true))
+            .backdrop_effect(effect(Glass::REGULAR).interactive(true))
     };
     VStack![spacing: 12;
         HStack![spacing: if sr { 2.0 } else { 18.0 };
@@ -91,7 +137,7 @@ pub fn barre() -> impl View {
             onglet("Recherche"),
             onglet("Réglages"),
         ]
-        .glass_group_with(14.0, Glass::regular().interactive(true)),
+        .backdrop_effect_group(14.0, effect(Glass::REGULAR).interactive(true)),
         Button(if sr { "Écarter" } else { "Rapprocher" }, move || {
             with_animation(Animation::spring(0.5, 0.7), || serre.toggle())
         }),
@@ -113,11 +159,13 @@ pub fn carte() -> impl View {
     ]
     .padding(22)
     .frame(240, 150)
-    .glass_with(
-        Glass::regular()
-            .clarity(niveaux[c])
-            .shape(Shape::RoundedRectangle(CornerRadii::all(28.0)))
-            .interactive(true),
+    .backdrop_effect(
+        effect(Glass {
+            clarity: niveaux[c],
+            ..Glass::REGULAR
+        })
+        .shape(Shape::RoundedRectangle(CornerRadii::all(28.0)))
+        .interactive(true),
     )
 }
 
@@ -126,7 +174,7 @@ pub fn goutte() -> impl View {
     Text("Eau")
         .font(Font::Headline)
         .frame(110, 110)
-        .glass_with(Glass::clear().shape(Shape::Circle))
+        .backdrop_effect(effect(Glass::CLEAR).shape(Shape::Circle))
 }
 
 fn verres() -> Element {
@@ -143,25 +191,4 @@ fn verres() -> Element {
 
 pub fn vue() -> impl View {
     ZStack![component(fond), verres()]
-}
-
-fn main() {
-    let materiau = match std::env::args().nth(1).as_deref() {
-        Some("mica") => SystemBackdrop::Mica,
-        Some("mica-alt") => SystemBackdrop::MicaAlt,
-        Some("acrylic") => SystemBackdrop::Acrylic,
-        _ => SystemBackdrop::None,
-    };
-    let fenetre = Window::new("Verre")
-        .size(Size::new(900.0, 560.0))
-        .backdrop(materiau);
-    let app = if materiau == SystemBackdrop::None {
-        App::new().window_with(fenetre, vue)
-    } else {
-        App::new().window_with(fenetre, verres)
-    };
-    if let Err(e) = app.run() {
-        eprintln!("Veka : {e}");
-        std::process::exit(1);
-    }
 }

@@ -1,0 +1,56 @@
+// What is behind a view: blurred by `.backdropBlur`, and read by a shader of the app with `.backdropEffect`.
+// `cargo run --example vk -- backdrop` (the same drawing as `backdrop.rs`, tested).
+
+view Backdrop {
+    ZStack {
+        Scene
+        HStack(spacing: 48) {
+            Blurred
+            Lens
+        }
+    }
+}
+
+view Scene {
+    ZStack {
+        Rectangle()
+            .fill(LinearGradient([.Indigo, .Teal], from: .topLeading, to: .bottomTrailing))
+        HStack(spacing: 14) {
+            ForEach(0..<40) { i in
+                Capsule()
+                    .fill(i % 2 == 0 ? .white : .black)
+                    .frame(6, 260)
+            }
+        }
+        .rotationEffect(-20)
+    }
+}
+
+view Blurred {
+    @State var strong = true
+
+    VStack(spacing: 10) {
+        Text("Backdrop blur")
+            .font(.title2)
+        Button(strong ? "Blur less" : "Blur more") {
+            withAnimation(.smooth) {
+                strong.toggle()
+            }
+        }
+    }
+    .frame(260, 150)
+    .backdropBlur(radius: strong ? 30 : 8, cornerRadius: 24, tintAmount: 0.35)
+}
+
+view Lens {
+    @State var near = false
+
+    Text("")
+        .frame(150, 150)
+        .backdropEffect(source("lens.wgsl"), args: [near ? 3 : 1.6], reach: 75, shape: .circle)
+        .onTapGesture {
+            withAnimation(.smooth) {
+                near.toggle()
+            }
+        }
+}

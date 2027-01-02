@@ -358,6 +358,16 @@ typedef enum VekaBackdropShape {
   VEKA_BACKDROP_SHAPE_ELLIPSE,
 } VekaBackdropShape;
 
+// The type of a shader argument.
+typedef enum VekaShaderArgKind {
+  // `f32`: `value[0]`.
+  VEKA_SHADER_ARG_KIND_FLOAT = 0,
+  // `vec2f`: `value[0]` and `value[1]`.
+  VEKA_SHADER_ARG_KIND_FLOAT2 = 1,
+  // `vec4f`: the color `value` (sRGB red, green, blue, alpha), received premultiplied, in linear light.
+  VEKA_SHADER_ARG_KIND_COLOR = 2,
+} VekaShaderArgKind;
+
 // Quality of the backdrop effects.
 typedef enum VekaBackdropQuality {
   // No effect: a plain tint instead.
@@ -939,16 +949,6 @@ typedef enum VekaScrollTargetBehavior {
   VEKA_SCROLL_TARGET_BEHAVIOR_VIEW_ALIGNED = 1,
 } VekaScrollTargetBehavior;
 
-// The type of a shader argument.
-typedef enum VekaShaderArgKind {
-  // `f32`: `value[0]`.
-  VEKA_SHADER_ARG_KIND_FLOAT = 0,
-  // `vec2f`: `value[0]` and `value[1]`.
-  VEKA_SHADER_ARG_KIND_FLOAT2 = 1,
-  // `vec4f`: the color `value` (sRGB red, green, blue, alpha), received premultiplied, in linear light.
-  VEKA_SHADER_ARG_KIND_COLOR = 2,
-} VekaShaderArgKind;
-
 // How the numbers of a subtree are combined into one.
 typedef enum VekaPreferenceReduce {
   VEKA_PREFERENCE_REDUCE_SUM,
@@ -1435,7 +1435,7 @@ typedef struct VekaNumberFormat {
 // `editing` is `true` when a text field begins editing (takes the focus), `false` when it ends.
 typedef void (*VekaEditingFn)(struct VekaContext *cx, bool editing, void *user);
 
-// Settings of a backdrop blur. Start from `veka_backdrop_default` or `veka_frosted_glass_default`.
+// Settings of a backdrop blur. Start from `veka_backdrop_default`.
 typedef struct VekaBackdrop {
   // Radius of the blur, in points.
   float radius;
@@ -1449,25 +1449,45 @@ typedef struct VekaBackdrop {
   float noise;
 } VekaBackdrop;
 
-// Settings of a liquid glass (as Liquid Glass 27). Start from `veka_glass_regular` or `veka_glass_clear`.
-typedef struct VekaGlass {
-  // From 0 (tinted) to 1 (clear).
-  float clarity;
-  // Not zero: the highlight follows the pointer.
+// One argument of a shader function.
+typedef struct VekaShaderArg {
+  enum VekaShaderArgKind kind;
+  float value[4];
+} VekaShaderArg;
+
+// A WGSL function and its arguments. Everything is copied.
+typedef struct VekaShader {
+  // The WGSL source (UTF-8).
+  const char *source;
+  // The function called; NULL: `effect`.
+  const char *function;
+  // The arguments after the fixed parameters, at most 8; may be NULL when `arg_count` is 0.
+  const struct VekaShaderArg *args;
+  size_t arg_count;
+} VekaShader;
+
+// A surface that a WGSL function of the app draws from what is behind an element: glass, water. Start from
+// `veka_backdrop_shader_default`. Lengths are in points.
+//
+// The function is `fn effect(position: vec2f, ...) -> vec4f`, followed by the arguments of `shader`: the pixel,
+// premultiplied, in linear light. It may call `behind(position, blur) -> vec4f`,
+// `shape_distance(position) -> f32` (negative inside), `pointer() -> vec3f` (z: 1 when it is there),
+// `tint() -> vec4f` (a: its share), `view_size()`, `pixel()` and `reduced()`.
+typedef struct VekaBackdropShader {
+  struct VekaShader shader;
+  // The strongest blur the function asks of `behind`.
+  float blur;
+  // How far from a pixel the function reads what is behind.
+  float reach;
+  // How far around the shape the function draws (a shadow).
+  float margin;
+  // Share of the tint, from 0 to 1.
+  float tint_amount;
+  // Not zero: drawn again when the pointer moves.
   int32_t interactive;
   enum VekaBackdropShape shape;
   float corner_radius;
-  // Displacement of the background at the edge, in points.
-  float refraction;
-  // Width of the curved edge, in points.
-  float bezel;
-  // Separation of colors at the edge, from 0 to 1.
-  float aberration;
-  // Highlight of the edge, from 0 to 1.
-  float highlight;
-  // Drop shadow, from 0 to 1.
-  float shadow;
-} VekaGlass;
+} VekaBackdropShader;
 
 // An action: the function and its pointer `user`.
 typedef struct VekaAction {
@@ -1922,23 +1942,6 @@ typedef struct VekaViewFrame {
 typedef void (*VekaVisualEffectFn)(const struct VekaViewFrame *frame,
                                    struct VekaVisualEffect *effect,
                                    void *user);
-
-// One argument of a shader function.
-typedef struct VekaShaderArg {
-  enum VekaShaderArgKind kind;
-  float value[4];
-} VekaShaderArg;
-
-// A WGSL function and its arguments. Everything is copied.
-typedef struct VekaShader {
-  // The WGSL source (UTF-8).
-  const char *source;
-  // The function called; NULL: `effect`.
-  const char *function;
-  // The arguments after the fixed parameters, at most 8; may be NULL when `arg_count` is 0.
-  const struct VekaShaderArg *args;
-  size_t arg_count;
-} VekaShader;
 
 // The number of a preference, once it is known and each time it changes.
 typedef void (*VekaPreferenceFn)(struct VekaContext *cx, double value, void *user);
@@ -3212,9 +3215,6 @@ struct VekaElement *veka_interactive_dismiss_disabled(struct VekaElement *elemen
 // Backdrop blur: radius 20, rectangle, tint of the window background at 15%, saturation 1.4.
 struct VekaBackdrop veka_backdrop_default(void);
 
-// Frosted glass: radius 30, corners of 16, tint at 35%, saturation 1.6, a little grain.
-struct VekaBackdrop veka_frosted_glass_default(void);
-
 // Blurs what is drawn behind `element` (consumed). `tint` (consumed) may be NULL: tint of the window
 // background.
 struct VekaElement *veka_backdrop(struct VekaElement *element,
@@ -3224,27 +3224,22 @@ struct VekaElement *veka_backdrop(struct VekaElement *element,
 // Backdrop blur of radius `radius` (rectangle, default settings).
 struct VekaElement *veka_backdrop_blur(struct VekaElement *element, float radius);
 
-// Frosted glass with its default settings.
-struct VekaElement *veka_frosted_glass(struct VekaElement *element);
+// A backdrop shader without its source: no blur, a reach of 32, a rectangle, 15% of tint.
+struct VekaBackdropShader veka_backdrop_shader_default(void);
 
-// The "Default" setting: clarity 0.4, capsule, refraction 22, edge 18.
-struct VekaGlass veka_glass_regular(void);
+// Draws a surface behind `element` (consumed) with a WGSL function that reads what is there. `tint` (consumed)
+// may be NULL: the window background. In a `veka_backdrop_effect_group`, the element only gives its shape to
+// the group. Without transparency, the shape is filled with the tint.
+struct VekaElement *veka_backdrop_effect(struct VekaElement *element,
+                                         const struct VekaBackdropShader *effect,
+                                         struct VekaPaint *tint);
 
-// The "Clear" setting: as `veka_glass_regular`, clarity 0.9.
-struct VekaGlass veka_glass_clear(void);
-
-// Puts a liquid glass under `element` (consumed). `glass` NULL: `veka_glass_regular`. `tint` (consumed) may
-// be NULL. In a `veka_glass_group`, the element only gives its shape to the group.
-struct VekaElement *veka_glass(struct VekaElement *element,
-                               const struct VekaGlass *glass,
-                               struct VekaPaint *tint);
-
-// A single glass for all the `veka_glass` of `element` (consumed): their shapes merge like drops within
-// `smoothness` points. `glass` (NULL: by default) and `tint` set this glass.
-struct VekaElement *veka_glass_group(struct VekaElement *element,
-                                     float smoothness,
-                                     const struct VekaGlass *glass,
-                                     struct VekaPaint *tint);
+// A single surface for all the `veka_backdrop_effect` of `element` (consumed): their shapes merge like drops
+// within `smoothness` points. `effect` and `tint` (consumed, may be NULL) draw it.
+struct VekaElement *veka_backdrop_effect_group(struct VekaElement *element,
+                                               float smoothness,
+                                               const struct VekaBackdropShader *effect,
+                                               struct VekaPaint *tint);
 
 // Sets the quality of the backdrop effects of all windows (by default: `HIGH`).
 int32_t veka_app_set_backdrop_quality(struct VekaApp *app, enum VekaBackdropQuality quality);
@@ -3914,7 +3909,8 @@ struct VekaGpu *veka_gpu_from_d3d12(void *device);
 int32_t veka_host_refresh(struct VekaHost *host);
 
 // Veka in the host's OpenGL context (OpenGL 3.3 or OpenGL ES 3.0), which is current on this thread now
-// and at each Veka call, and outlives the `VekaGpu`. Windows and Linux; on macOS use Metal, or the pixel
+// and at each Veka call, and outlives the `VekaGpu`. Windows and Linux, in the library of the `veka/opengl`
+// plugin only (`plugins/opengl`); on macOS use Metal, or the pixel
 // fallback (`veka_host_render_rgba`). Veka changes the OpenGL state: the host restores its own after
 // each call (SFML: `resetGLStates()`). Textures are OpenGL texture names (`GL_TEXTURE_2D`); rows go from
 // the top of the picture. NULL on error.
@@ -4290,7 +4286,7 @@ struct VekaElement *veka_abstract_waves(struct VekaElement *element,
                                         const struct VekaAbstractWaves *waves,
                                         struct VekaPaint *spectrum);
 
-// One surface of Abstract Waves for every `veka_abstract_waves` (and `veka_glass`) of `element`
+// One surface of Abstract Waves for every `veka_abstract_waves` (and `veka_backdrop_effect`) of `element`
 // (consumed): their shapes fuse like drops closer than `smoothness` points, with one continuous matter.
 // A material inside a member (a slider over a panel) stays a surface of its own, drawn over the group.
 struct VekaElement *veka_abstract_waves_group(struct VekaElement *element,
@@ -4340,7 +4336,7 @@ int32_t veka_material_set_elastic(struct VekaMaterial *material, bool elastic);
 // `veka_material(view, veka_material_new(VEKA_MATERIAL_STYLE_REGULAR))`.
 struct VekaElement *veka_material(struct VekaElement *element, struct VekaMaterial *material);
 
-// One surface of `material` for every material and glass of `element` (both consumed): their shapes fuse
+// One surface of `material` for every material and `veka_backdrop_effect` of `element` (both consumed): their shapes fuse
 // like drops closer than `smoothness` points.
 struct VekaElement *veka_material_group(struct VekaElement *element,
                                         float smoothness,

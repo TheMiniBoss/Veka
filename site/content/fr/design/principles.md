@@ -13,7 +13,7 @@ Chaque écran a une chose principale à faire. Donnez-lui la place, la taille et
 
 ## 2. Le contenu avant le décor
 
-Les matériaux de Veka, comme le verre ou [Abstract Waves](@/design/materials.md), sont faits pour ce qui doit être touché ou lu : une barre d'outils, un panneau, un contrôle. Ils ne servent pas à remplir un fond. Un seul matériau expressif par zone suffit.
+Les matériaux, comme [Abstract Waves](@/design/materials.md) ou un flou, sont faits pour ce qui doit être touché ou lu : une barre d'outils, un panneau, un contrôle. Ils ne servent pas à remplir un fond. Un seul matériau expressif par zone suffit.
 
 ## 3. À sa place sur chaque système
 
