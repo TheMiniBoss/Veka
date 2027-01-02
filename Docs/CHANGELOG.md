@@ -2,6 +2,14 @@
 
 Newest first.
 
+## Signed installers, ready for the certificates
+### Added
+- `cargo xtask package` signs the Windows programs, the setup and its uninstaller, and signs and notarizes the macOS apps,
+  once the certificates are there (`Docs/SIGNING.md`). Without them, a Release is the same as before.
+### Known issues
+- Veka has no certificate yet: Windows and macOS still warn at the first launch.
+- The signature and the notarization on macOS have not been tried with a real certificate.
+
 ## 0.132.3: Smoother merging views
 ### Changed
 - In a `.materialGroup`, a view with a `.materialID` grows out of the near end of a wide neighbour, such as a bar, and not
