@@ -367,8 +367,9 @@ fn fusion_meme_dessin_que_rust() {
     same(&vk, &rs);
     let d = rs.draw_list().to_string();
     // 21 cases : un groupe pour la case, et son mode sur chacun des deux cercles (`normal` : un seul
-    // groupe), un groupe pour l'opacité, et le calque du contenu au-dessus du fond de la fenêtre.
-    assert_eq!(d.matches("group ").count(), 21 + 20 * 2 + 1 + 1 + 1, "{d}");
+    // groupe), et un groupe pour l'opacité. Every blend stays in the group of its cell: the content needs no
+    // layer over the background of the window.
+    assert_eq!(d.matches("group ").count(), 21 + 20 * 2 + 1 + 1, "{d}");
     assert!(d.contains("group multiply"), "{d}");
     assert!(d.contains("group plusLighter"), "{d}");
 }

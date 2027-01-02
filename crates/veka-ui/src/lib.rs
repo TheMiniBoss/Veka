@@ -59,6 +59,7 @@ mod tree;
 mod undo;
 pub mod views;
 mod waves_field;
+pub mod web;
 pub mod window;
 
 pub use clipboard::{
@@ -124,7 +125,7 @@ pub use storage::{
 };
 #[doc(hidden)]
 pub use storage::{read_current as storage_read_current, writer_current as storage_writer_current};
-pub use surface::{DRIFT_STEP, ExternalDrag, FLOW_STEP, InputEvent, PointerButton, Surface};
+pub use surface::{DRIFT_STEP, ExternalDrag, FLOW_STEP, InputEvent, PointerButton, Surface, WebPlace};
 pub use timeline::TimelineState;
 pub use undo::{UndoManager, UndoManagerKey, break_typing_coalescing};
 pub use veka_anima as anima;
@@ -151,6 +152,7 @@ pub use veka_text::{TextStyle, Weight};
 pub mod prelude {
     pub use crate::primitive::Proposal;
     pub use crate::views::*;
+    pub use crate::web::{WebExtension, WebPage, WebProfile};
     pub use crate::window::{
         TitleBar, TitleBarStyle, TitleBarWith, WindowActionExt, WindowButton, WindowButtonWith,
         WindowControls, WindowControlsOf, WindowControlsWith, capture_behind_window, dismiss_window,

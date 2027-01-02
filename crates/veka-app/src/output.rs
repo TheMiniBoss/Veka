@@ -32,6 +32,34 @@ impl Output {
         Ok(Self::Screen(Box::new(renderer)))
     }
 
+    /// Draws in a visual of the system from now on, over others. The old surface stays if this fails.
+    ///
+    /// # Safety
+    ///
+    /// `visual` is a valid `IDCompositionVisual`.
+    #[cfg(windows)]
+    pub unsafe fn move_to_visual(&mut self, visual: *mut std::ffi::c_void) -> Result<(), RenderError> {
+        match self {
+            Self::Screen(r) => {
+                // SAFETY: guaranteed by the caller.
+                **r = unsafe { WindowRenderer::on_visual(visual, r.frame()) }?;
+                Ok(())
+            }
+            #[cfg(debug_assertions)]
+            Self::Memory(..) => Ok(()),
+        }
+    }
+
+    /// What is not drawn lets the views of the system under the window's own show.
+    #[cfg(target_os = "macos")]
+    pub fn see_through(&mut self) -> Result<(), RenderError> {
+        match self {
+            Self::Screen(r) => r.see_through(),
+            #[cfg(debug_assertions)]
+            Self::Memory(..) => Ok(()),
+        }
+    }
+
     pub fn resize(&mut self, frame: FrameInfo) {
         match self {
             Self::Screen(r) => r.resize(frame),

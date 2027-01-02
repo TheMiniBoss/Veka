@@ -53,25 +53,26 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::WindowsAndMessaging::{
     CREATESTRUCTW, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow,
     DispatchMessageW, GWL_EXSTYLE, GWL_STYLE, GetClientRect, GetMessageW, GetWindowLongW, GetWindowPlacement,
-    GetWindowRect, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCAPTION, HTCLIENT, HTLEFT, HTMAXBUTTON,
+    GetWindowRect, HCURSOR, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCAPTION, HTCLIENT, HTLEFT, HTMAXBUTTON,
     HTNOWHERE, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, HWND_BOTTOM, HWND_TOP, IDC_ARROW, IsIconic,
     IsWindowVisible, IsZoomed, LoadCursorW, LoadIconW, MA_NOACTIVATE, MINMAXINFO, MSG, NCCALCSIZE_PARAMS,
     PostMessageW, PostQuitMessage, PostThreadMessageW, RegisterClassExW, SIZE_MAXIMIZED, SIZE_MINIMIZED,
     SM_CXFRAME, SM_CXPADDEDBORDER, SM_CYFRAME, SPI_GETCLIENTAREAANIMATION, SPI_GETHIGHCONTRAST,
     SPI_GETWHEELSCROLLCHARS, SPI_GETWHEELSCROLLLINES, SW_HIDE, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOW,
     SW_SHOWNA, SW_SHOWNOACTIVATE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-    SYSTEM_PARAMETERS_INFO_ACTION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetForegroundWindow, SetWindowLongW,
-    SetWindowPlacement, SetWindowPos, SetWindowTextW, ShowWindow, SystemParametersInfoW, TranslateMessage,
-    WA_INACTIVE, WINDOW_EX_STYLE, WINDOW_STYLE, WINDOWPLACEMENT, WINDOWPOS, WM_ACTIVATE, WM_APP,
-    WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED,
+    SYSTEM_PARAMETERS_INFO_ACTION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetCursor, SetForegroundWindow,
+    SetWindowLongW, SetWindowPlacement, SetWindowPos, SetWindowTextW, ShowWindow, SystemParametersInfoW,
+    TranslateMessage, WA_INACTIVE, WINDOW_EX_STYLE, WINDOW_STYLE, WINDOWPLACEMENT, WINDOWPOS, WM_ACTIVATE,
+    WM_APP, WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED,
     WM_DWMCOLORIZATIONCOLORCHANGED, WM_ERASEBKGND, WM_GETMINMAXINFO, WM_GETOBJECT, WM_IME_COMPOSITION,
     WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS,
     WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEHWHEEL,
     WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCHITTEST, WM_NCLBUTTONDBLCLK,
     WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WM_PAINT, WM_RBUTTONDOWN,
-    WM_RBUTTONUP, WM_SETFOCUS, WM_SETTINGCHANGE, WM_SIZE, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_WINDOWPOSCHANGING,
-    WNDCLASSEXW, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW,
-    WS_EX_TOPMOST, WS_MAXIMIZEBOX, WS_OVERLAPPEDWINDOW, WS_THICKFRAME, WS_VISIBLE,
+    WM_RBUTTONUP, WM_SETCURSOR, WM_SETFOCUS, WM_SETTINGCHANGE, WM_SIZE, WM_SYSKEYDOWN, WM_SYSKEYUP,
+    WM_WINDOWPOSCHANGING, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSEXW, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_MAXIMIZEBOX, WS_OVERLAPPEDWINDOW,
+    WS_THICKFRAME, WS_VISIBLE,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -131,6 +132,8 @@ struct WinData {
     corners: DWM_WINDOW_CORNER_PREFERENCE,
     /// Screen readers: the window's UI Automation provider (AccessKit).
     access: RefCell<Option<accesskit_windows::Adapter>>,
+    /// The cursor asked by [`set_cursor`], over the content. `None`: the arrow.
+    cursor: Cell<Option<isize>>,
 }
 
 /// What [`set_fullscreen`] gives back to the window when it leaves the full screen.
@@ -595,6 +598,7 @@ impl PlatformContext for Ctx {
             before_fullscreen: Cell::new(None),
             corners: rounding(desc.chrome),
             access: RefCell::new(None),
+            cursor: Cell::new(None),
         });
         let (w, h) = outer_size(desc.size, style, ex_style, dpi, custom);
         // The window's top-left corner that puts the content at `desc.position`.
@@ -1218,7 +1222,7 @@ fn point(lparam: LPARAM, scale: f32) -> Point {
     Point::new(x / scale, y / scale)
 }
 
-fn button_of(msg: u32) -> Option<(MouseButton, bool)> {
+fn button_of(msg: u32, wparam: WPARAM) -> Option<(MouseButton, bool)> {
     Some(match msg {
         WM_LBUTTONDOWN => (MouseButton::Primary, true),
         WM_LBUTTONUP => (MouseButton::Primary, false),
@@ -1226,6 +1230,11 @@ fn button_of(msg: u32) -> Option<(MouseButton, bool)> {
         WM_RBUTTONUP => (MouseButton::Secondary, false),
         WM_MBUTTONDOWN => (MouseButton::Middle, true),
         WM_MBUTTONUP => (MouseButton::Middle, false),
+        // The side buttons: 1 is Back, 2 is Forward.
+        WM_XBUTTONDOWN | WM_XBUTTONUP => {
+            let n = (wparam.0 >> 16) & 0xffff;
+            (MouseButton::Other(n as _), msg == WM_XBUTTONDOWN)
+        }
         _ => return None,
     })
 }
@@ -1250,8 +1259,41 @@ fn modifiers() -> Modifiers {
     m
 }
 
+/// The cursor over the content of the window `hwnd` (an `HCURSOR`), as a web page asks; `None`: the arrow.
+pub fn set_cursor(hwnd: isize, cursor: Option<isize>) {
+    let Some(data) = BY_HWND.with(|m| m.borrow().get(&hwnd).cloned()) else {
+        return;
+    };
+    if data.cursor.replace(cursor) != cursor {
+        show_cursor(cursor);
+    }
+}
+
+fn show_cursor(cursor: Option<isize>) {
+    // SAFETY: a cursor of the system, or one the page keeps while it asks for it.
+    unsafe {
+        let cursor = match cursor {
+            Some(c) => Some(HCURSOR(c as *mut c_void)),
+            None => LoadCursorW(None, IDC_ARROW).ok(),
+        };
+        SetCursor(cursor);
+    }
+}
+
+/// The turn of the wheel (120 per notch, to the right and up) behind the `delta` of a
+/// [`PlatformEvent::Scroll`].
+pub fn wheel_units(delta: Vector) -> (i32, i32) {
+    let units = |points: f32, per_notch: f32| (points / (per_notch * LINE) * WHEEL_DELTA).round() as i32;
+    (units(delta.x, wheel_chars()), units(-delta.y, wheel_lines()))
+}
+
+/// The modifiers held now.
+pub fn held_modifiers() -> Modifiers {
+    modifiers()
+}
+
 /// La touche logique d'une touche virtuelle, selon la disposition du clavier.
-fn key_of(vk: VIRTUAL_KEY) -> Option<Key> {
+pub fn key_of(vk: VIRTUAL_KEY) -> Option<Key> {
     Some(match vk {
         VK_RETURN => Key::Enter,
         VK_TAB => Key::Tab,
@@ -1302,6 +1344,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
 
         match msg {
             WM_ERASEBKGND => return LRESULT(1),
+            WM_SETCURSOR if (lparam.0 & 0xffff) as u32 == HTCLIENT && data.cursor.get().is_some() => {
+                show_cursor(data.cursor.get());
+                return LRESULT(1);
+            }
             WM_GETOBJECT => {
                 let result = data.access.borrow_mut().as_mut().and_then(|a| {
                     a.handle_wm_getobject(
@@ -1621,7 +1667,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 push(PlatformEvent::WindowClosed { window });
             }
             _ => {
-                let Some((button, pressed)) = button_of(msg) else {
+                let Some((button, pressed)) = button_of(msg, wparam) else {
                     return DefWindowProcW(hwnd, msg, wparam, lparam);
                 };
                 // On garde la souris pendant un appui, pour recevoir le relâchement hors de la fenêtre.

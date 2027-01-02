@@ -1090,6 +1090,7 @@ pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
             Val::Float(f) => Value::Float(*f),
             Val::Str(s) => Value::String(s.clone()),
             Val::Color(c) => Value::Color(*c),
+            Val::Binding(b) => Value::Binding(b.clone()),
             other => Value::String(Rc::from(other.to_string())),
         },
     })

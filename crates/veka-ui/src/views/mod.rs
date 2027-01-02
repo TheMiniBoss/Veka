@@ -71,6 +71,7 @@ mod text_field;
 mod tip;
 mod unavailable;
 mod waves_controls;
+mod web;
 pub(crate) mod zoom;
 pub(crate) use waves_controls::tooltip as waves_tooltip;
 pub(crate) use waves_controls::{
@@ -258,6 +259,8 @@ pub use text_field::{
 };
 pub use tip::{Tip, TipAction, TipFrequency, TipInvalidationReason, TipStatus, TipView, Tips};
 pub use unavailable::{ContentUnavailableView, INSPECTOR_WIDTH};
+pub use web::{DEFAULT_SEARCH, WebBrowser, WebBrowserAt, WebBrowserView, WebView, WebViewAt, WebViewPrim};
+pub(crate) use web::{backing as web_backing, holes as web_holes};
 pub use zoom::TransitionSourcePrim;
 
 use veka_graphics::{CornerRadii, Shape};

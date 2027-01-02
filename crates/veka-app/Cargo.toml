@@ -27,22 +27,29 @@ swash.workspace = true
 png.workspace = true
 raw-window-handle.workspace = true
 wgpu.workspace = true
+# The extensions of web pages (src/web): `.zip`, `.crx`.
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [target.'cfg(windows)'.dependencies]
 veka-platform-windows.workspace = true
 # The system's fonts (DirectWrite), for the characters Veka's font lacks.
 parley = { workspace = true, features = ["system"] }
-# The capture of the screen (src/capture).
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Security", "Win32_UI_WindowsAndMessaging"] }
+# The web pages (src/web): WebView2.
+webview2-com = "0.39"
+# The capture of the screen (src/capture), the composition of web pages (src/web).
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_DirectComposition", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Security", "Win32_System_Com", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 veka-platform-macos.workspace = true
 # The capture of the screen (src/capture).
 objc2.workspace = true
 block2.workspace = true
-objc2-foundation.workspace = true
+objc2-foundation = { workspace = true, features = ["NSDate", "NSDictionary", "NSJSONSerialization", "NSKeyValueObserving", "NSSet", "NSURLRequest", "NSUUID"] }
 objc2-io-surface.workspace = true
 objc2-metal = { version = "0.3.2", default-features = false, features = ["std", "objc2-io-surface", "MTLAllocation", "MTLBlitCommandEncoder", "MTLCommandBuffer", "MTLCommandEncoder", "MTLCommandQueue", "MTLDevice", "MTLPixelFormat", "MTLResource", "MTLTexture"] }
+# The web pages (src/web): WebKit.
+objc2-app-kit = { workspace = true, features = ["NSAlert"] }
+objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std", "bitflags", "block2", "objc2-app-kit", "objc2-core-foundation", "WKFrameInfo", "WKNavigation", "WKNavigationAction", "WKNavigationDelegate", "WKOpenPanelParameters", "WKPreferences", "WKUIDelegate", "WKWebExtension", "WKWebExtensionContext", "WKWebExtensionController", "WKWebExtensionControllerConfiguration", "WKWebExtensionMatchPattern", "WKWebExtensionPermission", "WKWebView", "WKWebViewConfiguration", "WKWebsiteDataStore", "WKWindowFeatures"] }
 # The system's fonts (Core Text), for the characters Veka's font lacks.
 parley = { workspace = true, features = ["system"] }
 

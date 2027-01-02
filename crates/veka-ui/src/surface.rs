@@ -117,17 +117,32 @@ impl Primitive for Root {
         let start = cx.list().commands.len();
         cx.paint_children();
         let list = cx.list();
-        let blends = list.commands[start..].iter().any(|c| {
-            matches!(c, DrawCommand::PushGroup { blend, .. } if *blend != veka_graphics::BlendMode::Normal)
-        });
+        // The hole of a web page erases the background too; a blend in a group stays in it.
+        let holes = crate::views::web_holes(&list.commands[start..]);
+        let (mut depth, mut blending) = (0, 0);
+        for c in &list.commands[start..] {
+            match c {
+                DrawCommand::PushGroup { blend, .. } => {
+                    blending += usize::from(depth == 0 && *blend != veka_graphics::BlendMode::Normal);
+                    depth += 1;
+                }
+                DrawCommand::PushShader { .. } => depth += 1,
+                DrawCommand::PopGroup => depth -= 1,
+                _ => {}
+            }
+        }
+        let blends = blending
+            > holes
+                .iter()
+                .filter(|c| matches!(c, DrawCommand::PopGroup))
+                .count();
         if blends {
-            list.commands.insert(
-                start,
-                DrawCommand::PushGroup {
-                    blend: veka_graphics::BlendMode::Normal,
-                    opacity: 1.0,
-                },
-            );
+            let mut under = holes;
+            under.push(DrawCommand::PushGroup {
+                blend: veka_graphics::BlendMode::Normal,
+                opacity: 1.0,
+            });
+            list.commands.splice(start..start, under);
             list.push(DrawCommand::PopGroup);
         }
     }
@@ -247,6 +262,115 @@ const CONTAINERS: &[&str] = &[
     "LazyHGrid",
     "NavigationStack",
 ];
+
+/// Who takes the pointer: a view of Veka, or what shows through a zone of the host or a web page.
+#[derive(PartialEq)]
+enum Hit {
+    Taken,
+    Pass(NodeId),
+    None,
+}
+
+fn walk(tree: &Tree, id: NodeId, p: Point) -> Hit {
+    let node = &tree.nodes[id];
+    if node.prim.clips_hits() && !node.rect.contains(p) {
+        return Hit::None;
+    }
+    if node.prim.hits_before_children(node.state.as_ref(), node.rect, p) {
+        return Hit::Taken;
+    }
+    if node.prim.hit_children() {
+        for c in tree.live_children_top_first(id) {
+            match walk(tree, c, p) {
+                Hit::None => {}
+                other => return other,
+            }
+        }
+    }
+    if node.prim.passes_pointer_to_host() && node.rect.contains(p) {
+        return Hit::Pass(id);
+    }
+    if node.prim.hit_shape().is_some_and(|s| s.contains(&node.rect, p))
+        || (node.prim.covers_pointer() && node.rect.contains(p))
+    {
+        return Hit::Taken;
+    }
+    Hit::None
+}
+/// A web page that shows in a window ([`Surface::web_pages`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct WebPlace {
+    pub page: crate::web::WebPage,
+    /// Where, in points of the window.
+    pub rect: Rect,
+}
+
+impl Surface {
+    /// The web pages the window shows, the front one last.
+    pub fn web_pages(&self) -> Vec<WebPlace> {
+        let mut out: Vec<WebPlace> = Vec::new();
+        for id in self.live_nodes(self.root) {
+            let any = self.tree.nodes[id].prim.as_ref() as &dyn std::any::Any;
+            let Some(w) = any.downcast_ref::<crate::views::WebViewPrim>() else {
+                continue;
+            };
+            let rect = self.tree.window_rect(id);
+            let shown = rect.width() >= 1.0 && rect.height() >= 1.0 && !self.in_closed_layer(id);
+            if shown && !out.iter().any(|o| o.page == w.page) {
+                out.push(WebPlace {
+                    page: w.page.clone(),
+                    rect,
+                });
+            }
+        }
+        out
+    }
+
+    /// The web page that takes the pointer at `p`: none when a view of Veka is over it, or while a menu or a
+    /// sheet without a page there is open.
+    pub fn web_page_at(&self, p: Point) -> Option<crate::web::WebPage> {
+        if !self.laid_out {
+            return None;
+        }
+        let page = |hit| match hit {
+            Hit::Pass(id) => {
+                let any = self.tree.nodes[id].prim.as_ref() as &dyn std::any::Any;
+                any.downcast_ref::<crate::views::WebViewPrim>()
+                    .filter(|w| w.ready)
+                    .map(|w| w.page.clone())
+            }
+            _ => None,
+        };
+        let overlays = self.open_overlays();
+        for &o in overlays.iter().rev() {
+            match walk(&self.tree, o, p) {
+                Hit::None => {}
+                hit => return page(hit),
+            }
+        }
+        if overlays.is_empty() {
+            page(walk(&self.tree, self.root, p))
+        } else {
+            None
+        }
+    }
+
+    /// A web page took the keyboard: no view of Veka has it.
+    pub fn leave_focus(&mut self) {
+        self.set_focus(None);
+    }
+
+    /// The keys of the `.keyboard_shortcut` that answer now.
+    pub fn shortcuts(&self) -> Vec<(veka_foundation::Key, veka_foundation::Modifiers)> {
+        self.live_nodes(self.root)
+            .into_iter()
+            .filter(|&n| {
+                !self.tree.nodes[n].env.disabled && !self.in_closed_presentation(n) && !self.behind_modal(n)
+            })
+            .filter_map(|n| self.tree.nodes[n].prim.keyboard_shortcut())
+            .collect()
+    }
+}
 
 impl Surface {
     /// Avec les polices par défaut.
@@ -727,6 +851,14 @@ impl Surface {
             if let (None, Some((image, frame))) = (&self.list.behind, &self.screen_behind) {
                 self.list.behind = Some(crate::window::behind(image, *frame, self.list.origin));
             }
+            // The page is not in the picture: a menu over it is solid, as over a plain window.
+            if self.list.behind.is_none() && !crate::views::web_holes(&self.list.commands).is_empty() {
+                let color = self.env.color(&veka_colora::Token::WindowBackground.into());
+                self.list.behind = Some(veka_graphics::Behind {
+                    image: crate::views::web_backing(color),
+                    rect: Rect::from_origin_size(Point::ZERO, self.size),
+                });
+            }
             crate::drift::drop_hidden(&mut self.list, self.size);
             self.needs_paint = false;
         }
@@ -826,38 +958,6 @@ impl Surface {
     pub fn pointer_taken_shown(&mut self, p: Point) -> bool {
         if !self.laid_out {
             self.frame();
-        }
-        #[derive(PartialEq)]
-        enum Hit {
-            Taken,
-            Pass,
-            None,
-        }
-        fn walk(tree: &Tree, id: NodeId, p: Point) -> Hit {
-            let node = &tree.nodes[id];
-            if node.prim.clips_hits() && !node.rect.contains(p) {
-                return Hit::None;
-            }
-            if node.prim.hits_before_children(node.state.as_ref(), node.rect, p) {
-                return Hit::Taken;
-            }
-            if node.prim.hit_children() {
-                for c in tree.live_children_top_first(id) {
-                    match walk(tree, c, p) {
-                        Hit::None => {}
-                        other => return other,
-                    }
-                }
-            }
-            if node.prim.passes_pointer_to_host() && node.rect.contains(p) {
-                return Hit::Pass;
-            }
-            if node.prim.hit_shape().is_some_and(|s| s.contains(&node.rect, p))
-                || (node.prim.covers_pointer() && node.rect.contains(p))
-            {
-                return Hit::Taken;
-            }
-            Hit::None
         }
         let overlays = self.open_overlays();
         for &o in overlays.iter().rev() {
