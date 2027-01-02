@@ -7,7 +7,7 @@ Le plus récent en premier.
 - Errors of a `.vk`, of a project, of the C API, of `veka` on the command line, of the MCP server and of completion are in
   English, as the rest of Veka: about 800 of them were still in French. An error reads `12:3: unknown view ...`, without a space
   before the colon.
-- `KeyboardShortcutRecorder` says "No shortcut" and "Type the shortcut…", and the menu that macOS gets when an app declares
+- `ShortcutRecorder` says "No shortcut" and "Type the shortcut…", and the menu that macOS gets when an app declares
   none is in English. Both are in French on a French system.
 - The README is in English and up to date.
 ### Removed
