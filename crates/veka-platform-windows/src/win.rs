@@ -15,8 +15,8 @@ use raw_window_handle::{
     WindowHandle,
 };
 use veka_platform::{
-    Appearance, Chrome, Color, ColorScheme, DragData, DropOperation, DropOperations, Ime, Instant, Key,
-    Modifiers, MouseButton, Platform, PlatformApp, PlatformContext, PlatformError, PlatformEvent,
+    Appearance, Chrome, Color, ColorScheme, Cursor, DragData, DropOperation, DropOperations, Ime, Instant,
+    Key, Modifiers, MouseButton, Platform, PlatformApp, PlatformContext, PlatformError, PlatformEvent,
     PlatformWindow, Point, Rect, RegionKind, Result, Screen, ScrollPhase, Size, SystemBackdrop, Vector,
     WindowAction, WindowControl, WindowDesc, WindowId, WindowInfo, WindowLevel, WindowRegion,
 };
@@ -54,7 +54,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CREATESTRUCTW, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow,
     DispatchMessageW, GWL_EXSTYLE, GWL_STYLE, GetClientRect, GetMessageW, GetWindowLongW, GetWindowPlacement,
     GetWindowRect, HCURSOR, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCAPTION, HTCLIENT, HTLEFT, HTMAXBUTTON,
-    HTNOWHERE, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, HWND_BOTTOM, HWND_TOP, IDC_ARROW, IsIconic,
+    HTNOWHERE, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, HWND_BOTTOM, HWND_TOP, IDC_ARROW, IDC_CROSS, IDC_HAND,
+    IDC_IBEAM, IDC_NO, IDC_SIZEALL, IDC_SIZENESW, IDC_SIZENS, IDC_SIZENWSE, IDC_SIZEWE, IsIconic,
     IsWindowVisible, IsZoomed, LoadCursorW, LoadIconW, MA_NOACTIVATE, MINMAXINFO, MSG, NCCALCSIZE_PARAMS,
     PostMessageW, PostQuitMessage, PostThreadMessageW, RegisterClassExW, SIZE_MAXIMIZED, SIZE_MINIMIZED,
     SM_CXFRAME, SM_CXPADDEDBORDER, SM_CYFRAME, SPI_GETCLIENTAREAANIMATION, SPI_GETHIGHCONTRAST,
@@ -132,8 +133,10 @@ struct WinData {
     corners: DWM_WINDOW_CORNER_PREFERENCE,
     /// Screen readers: the window's UI Automation provider (AccessKit).
     access: RefCell<Option<accesskit_windows::Adapter>>,
-    /// The cursor asked by [`set_cursor`], over the content. `None`: the arrow.
-    cursor: Cell<Option<isize>>,
+    /// The cursor of the web page under the pointer ([`set_page_cursor`]), shown before the views' one.
+    page_cursor: Cell<Option<isize>>,
+    /// The cursor the views ask for, over the content.
+    cursor: Cell<Cursor>,
 }
 
 /// What [`set_fullscreen`] gives back to the window when it leaves the full screen.
@@ -255,6 +258,13 @@ impl PlatformWindow for Win32Window {
         unsafe { crate::text::set_ime_area(self.hwnd(), area, self.data.scale.get()) };
     }
 
+    fn set_cursor(&self, cursor: Cursor) {
+        // Out of the content, the cursor belongs to the system or to another window.
+        if self.data.tracking.get() && self.data.cursor.replace(cursor) != cursor {
+            show_cursor(&self.data);
+        }
+    }
+
     fn start_drag(&self, items: Vec<DragData>, operations: DropOperations) -> bool {
         crate::drag::request(self.hwnd(), items, operations);
         true
@@ -293,6 +303,19 @@ impl PlatformWindow for Win32Window {
                 let _ = ShowWindow(self.hwnd(), SW_HIDE);
             }
         }
+    }
+
+    fn normal_frame(&self) -> Option<Rect> {
+        let hwnd = self.hwnd();
+        // SAFETY: a valid HWND (see `window_handle`).
+        let (zoomed, iconic) = unsafe { (IsZoomed(hwnd).as_bool(), IsIconic(hwnd).as_bool()) };
+        if zoomed || iconic || self.data.before_fullscreen.get().is_some() {
+            return None;
+        }
+        Some(Rect {
+            origin: self.position()?,
+            size: self.size(),
+        })
     }
 
     fn screen(&self) -> Option<String> {
@@ -610,7 +633,8 @@ impl PlatformContext for Ctx {
             before_fullscreen: Cell::new(None),
             corners: rounding(desc.chrome),
             access: RefCell::new(None),
-            cursor: Cell::new(None),
+            page_cursor: Cell::new(None),
+            cursor: Cell::new(Cursor::Arrow),
         });
         let (w, h) = outer_size(desc.size, style, ex_style, dpi, custom);
         // The window's top-left corner that puts the content at `desc.position`.
@@ -677,7 +701,10 @@ impl PlatformContext for Ctx {
                 let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
                 let _ = SetWindowPos(hwnd, Some(HWND_BOTTOM), 0, 0, 0, 0, flags);
             }
-            if desc.visible {
+            if desc.visible && desc.maximized {
+                let _ = ShowWindow(hwnd, SW_MAXIMIZE);
+                let _ = GetClientRect(hwnd, &mut rect);
+            } else if desc.visible {
                 show(hwnd, desc.activates);
             }
             // The swap chain covers it with the first frame.
@@ -1274,24 +1301,42 @@ fn modifiers() -> Modifiers {
     m
 }
 
-/// The cursor over the content of the window `hwnd` (an `HCURSOR`), as a web page asks; `None`: the arrow.
-pub fn set_cursor(hwnd: isize, cursor: Option<isize>) {
+/// The cursor of the web page under the pointer in the window `hwnd` (an `HCURSOR`); `None`: the pointer is
+/// over the views, which ask for theirs.
+pub fn set_page_cursor(hwnd: isize, cursor: Option<isize>) {
     let Some(data) = BY_HWND.with(|m| m.borrow().get(&hwnd).cloned()) else {
         return;
     };
-    if data.cursor.replace(cursor) != cursor {
-        show_cursor(cursor);
+    if data.page_cursor.replace(cursor) != cursor {
+        show_cursor(&data);
     }
 }
 
-fn show_cursor(cursor: Option<isize>) {
+/// Shows the cursor of the content of this window, where the pointer is.
+fn show_cursor(data: &WinData) {
     // SAFETY: a cursor of the system, or one the page keeps while it asks for it.
     unsafe {
-        let cursor = match cursor {
+        let cursor = match data.page_cursor.get() {
             Some(c) => Some(HCURSOR(c as *mut c_void)),
-            None => LoadCursorW(None, IDC_ARROW).ok(),
+            None => LoadCursorW(None, system_cursor(data.cursor.get())).ok(),
         };
         SetCursor(cursor);
+    }
+}
+
+fn system_cursor(cursor: Cursor) -> PCWSTR {
+    match cursor {
+        Cursor::Arrow => IDC_ARROW,
+        Cursor::Text => IDC_IBEAM,
+        // Windows has no hand that grabs: its apps show the one that points.
+        Cursor::PointingHand | Cursor::OpenHand | Cursor::ClosedHand => IDC_HAND,
+        Cursor::ResizeHorizontal => IDC_SIZEWE,
+        Cursor::ResizeVertical => IDC_SIZENS,
+        Cursor::NotAllowed => IDC_NO,
+        Cursor::ResizeAll => IDC_SIZEALL,
+        Cursor::ResizeNwse => IDC_SIZENWSE,
+        Cursor::ResizeNesw => IDC_SIZENESW,
+        Cursor::Crosshair => IDC_CROSS,
     }
 }
 
@@ -1359,8 +1404,8 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
 
         match msg {
             WM_ERASEBKGND => return LRESULT(1),
-            WM_SETCURSOR if (lparam.0 & 0xffff) as u32 == HTCLIENT && data.cursor.get().is_some() => {
-                show_cursor(data.cursor.get());
+            WM_SETCURSOR if (lparam.0 & 0xffff) as u32 == HTCLIENT => {
+                show_cursor(&data);
                 return LRESULT(1);
             }
             WM_GETOBJECT => {
@@ -1573,6 +1618,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             }
             WM_MOUSELEAVE => {
                 data.tracking.set(false);
+                data.cursor.set(Cursor::Arrow);
                 push(PlatformEvent::PointerLeft { window });
             }
             WM_CAPTURECHANGED => data.buttons.set(0),

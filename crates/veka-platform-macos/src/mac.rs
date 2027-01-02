@@ -12,19 +12,21 @@ use std::rc::Rc;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, ProtocolObject, Sel};
 use objc2::{
-    AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel,
+    AnyThread, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send,
+    sel,
 };
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplication,
     NSApplicationActivationPolicy, NSApplicationDelegate, NSApplicationDidChangeScreenParametersNotification,
-    NSApplicationTerminateReply, NSBackingStoreType, NSColor, NSColorSpace, NSDragOperation,
-    NSDraggingContext, NSDraggingDestination, NSDraggingInfo, NSDraggingItem, NSDraggingSession,
-    NSDraggingSource, NSEvent, NSEventMask, NSEventModifierFlags, NSEventPhase, NSEventType,
-    NSFloatingWindowLevel, NSMenu, NSMenuItem, NSNormalWindowLevel, NSPanel, NSPasteboard,
-    NSPasteboardTypeFileURL, NSPasteboardTypeRTF, NSPasteboardTypeString, NSPasteboardWriting, NSResponder,
-    NSRunningApplication, NSScreen, NSSystemColorsDidChangeNotification, NSTextInputClient, NSTrackingArea,
-    NSTrackingAreaOptions, NSView, NSWindow, NSWindowButton, NSWindowCollectionBehavior, NSWindowDelegate,
-    NSWindowStyleMask, NSWindowTabbingMode, NSWindowTitleVisibility, NSWorkspace,
+    NSApplicationTerminateReply, NSBackingStoreType, NSColor, NSColorSpace, NSCursor,
+    NSCursorFrameResizeDirections, NSCursorFrameResizePosition, NSDragOperation, NSDraggingContext,
+    NSDraggingDestination, NSDraggingInfo, NSDraggingItem, NSDraggingSession, NSDraggingSource, NSEvent,
+    NSEventMask, NSEventModifierFlags, NSEventPhase, NSEventType, NSFloatingWindowLevel, NSMenu, NSMenuItem,
+    NSNormalWindowLevel, NSPanel, NSPasteboard, NSPasteboardTypeFileURL, NSPasteboardTypeRTF,
+    NSPasteboardTypeString, NSPasteboardWriting, NSResponder, NSRunningApplication, NSScreen,
+    NSSystemColorsDidChangeNotification, NSTextInputClient, NSTrackingArea, NSTrackingAreaOptions, NSView,
+    NSWindow, NSWindowButton, NSWindowCollectionBehavior, NSWindowDelegate, NSWindowStyleMask,
+    NSWindowTabbingMode, NSWindowTitleVisibility, NSWorkspace,
     NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
 };
 use objc2_foundation::{
@@ -37,10 +39,10 @@ use raw_window_handle::{
     WindowHandle,
 };
 use veka_platform::{
-    Appearance, Chrome, Color, ColorScheme, DragData, DropOffer, DropOperation, DropOperations, Ime, Instant,
-    Key, Modifiers, MouseButton, Platform, PlatformApp, PlatformContext, PlatformError, PlatformEvent,
-    PlatformWindow, Point, Rect, RegionKind, Result, Screen, ScrollPhase, Size, Vector, WindowAction,
-    WindowDesc, WindowId, WindowInfo, WindowLevel, WindowRegion,
+    Appearance, Chrome, Color, ColorScheme, Cursor, DragData, DropOffer, DropOperation, DropOperations, Ime,
+    Instant, Key, Modifiers, MouseButton, Platform, PlatformApp, PlatformContext, PlatformError,
+    PlatformEvent, PlatformWindow, Point, Rect, RegionKind, Result, Screen, ScrollPhase, Size, Vector,
+    WindowAction, WindowDesc, WindowId, WindowInfo, WindowLevel, WindowRegion,
 };
 
 /// A line of the wheel, in points.
@@ -83,6 +85,8 @@ struct WinData {
     activates: bool,
     /// The pointer is over a web page under the view: the presses go to it ([`let_pointer_through`]).
     passes: Cell<bool>,
+    /// The cursor the views ask for.
+    cursor: Cell<Cursor>,
     /// The keys the app answers while a web page has the keyboard.
     page_shortcuts: RefCell<Vec<(Key, Modifiers)>>,
 }
@@ -249,6 +253,16 @@ define_class!(
             self.magnify(event);
         }
 
+        // AppKit shows it again by itself when the pointer comes back from an edge or from another window.
+        #[unsafe(method(resetCursorRects))]
+        fn reset_cursor_rects(&self) {
+            let data = &self.ivars().data;
+            // A web page sets its own.
+            if !data.passes.get() {
+                self.addCursorRect_cursor(self.bounds(), &system_cursor(data.cursor.get()));
+            }
+        }
+
         #[unsafe(method(mouseMoved:))]
         fn mouse_moved(&self, event: &NSEvent) {
             self.hold_still_over(self.position(event));
@@ -275,6 +289,7 @@ define_class!(
             if let Some(window) = self.window() {
                 window.setMovable(true);
             }
+            self.show_cursor(Cursor::Arrow);
             push(PlatformEvent::PointerLeft { window: self.id() });
             pump();
         }
@@ -943,6 +958,23 @@ impl VekaView {
         }
     }
 
+    /// The cursor of the views, where the pointer is. Only when it changes: near an edge that resizes the
+    /// window, AppKit shows its own over the arrow.
+    fn show_cursor(&self, cursor: Cursor) {
+        let data = &self.ivars().data;
+        if data.cursor.replace(cursor) != cursor && !data.passes.get() {
+            self.refresh_cursor();
+        }
+    }
+
+    fn refresh_cursor(&self) {
+        if let Some(window) = self.window() {
+            window.invalidateCursorRectsForView(self);
+        }
+        // At once: AppKit does not look at the rectangles while a button is held, nor for a dock.
+        system_cursor(self.ivars().data.cursor.get()).set();
+    }
+
     /// What the last region drawn over `p` is for.
     fn region_at(&self, p: Point) -> Option<RegionKind> {
         let regions = self.ivars().data.regions.borrow();
@@ -1232,6 +1264,35 @@ fn appkit_rect(mtm: MainThreadMarker, frame: Rect) -> NSRect {
         NSPoint::new(frame.x() as f64, bottom),
         NSSize::new(frame.width() as f64, frame.height() as f64),
     )
+}
+
+// `frameResizeCursorFromPosition:…` replaces the deprecated ones, from macOS 15 only.
+#[allow(deprecated)]
+fn system_cursor(cursor: Cursor) -> Retained<NSCursor> {
+    match cursor {
+        Cursor::Arrow => NSCursor::arrowCursor(),
+        Cursor::Text => NSCursor::IBeamCursor(),
+        Cursor::PointingHand => NSCursor::pointingHandCursor(),
+        Cursor::ResizeHorizontal => NSCursor::resizeLeftRightCursor(),
+        Cursor::ResizeVertical => NSCursor::resizeUpDownCursor(),
+        // macOS has no four arrows: what moves freely is held by the hand.
+        Cursor::OpenHand | Cursor::ResizeAll => NSCursor::openHandCursor(),
+        Cursor::ClosedHand => NSCursor::closedHandCursor(),
+        Cursor::NotAllowed => NSCursor::operationNotAllowedCursor(),
+        Cursor::ResizeNwse => corner_cursor(NSCursorFrameResizePosition::BottomRight),
+        Cursor::ResizeNesw => corner_cursor(NSCursorFrameResizePosition::BottomLeft),
+        Cursor::Crosshair => NSCursor::crosshairCursor(),
+    }
+}
+
+/// The diagonal arrows, public since macOS 15; a crosshair before.
+fn corner_cursor(position: NSCursorFrameResizePosition) -> Retained<NSCursor> {
+    let known = sel!(frameResizeCursorFromPosition:inDirections:);
+    if NSCursor::class().metaclass().responds_to(known) {
+        NSCursor::frameResizeCursorFromPosition_inDirections(position, NSCursorFrameResizeDirections::All)
+    } else {
+        NSCursor::crosshairCursor()
+    }
 }
 
 fn window_info(window: &NSWindow) -> WindowInfo {
@@ -1771,6 +1832,10 @@ impl PlatformWindow for MacWindow {
         }
     }
 
+    fn set_cursor(&self, cursor: Cursor) {
+        self.view.show_cursor(cursor);
+    }
+
     fn set_hit_area(&self, area: Option<&[Rect]>) {
         if !self.data.transparent {
             return;
@@ -2043,6 +2108,7 @@ impl PlatformContext for Ctx {
             activates: desc.activates,
             access: Default::default(),
             passes: Cell::new(false),
+            cursor: Cell::new(Cursor::Arrow),
             page_shortcuts: RefCell::new(Vec::new()),
         });
         let view = VekaView::new(mtm, data.clone(), rect);
@@ -2065,6 +2131,9 @@ impl PlatformContext for Ctx {
                 window.setFrameOrigin(window.frameRectForContentRect(content).origin);
             }
             None => window.center(),
+        }
+        if desc.maximized && !window.isZoomed() {
+            window.zoom(None);
         }
         // The view receives the keys.
         window.makeFirstResponder(Some(&view));
@@ -2494,7 +2563,15 @@ pub unsafe fn pages_view(view: *mut c_void) -> Option<Retained<NSView>> {
 pub unsafe fn let_pointer_through(view: *mut c_void, through: bool) {
     // SAFETY: guaranteed by the caller.
     if let Some(veka) = unsafe { veka_view(view) } {
-        veka.ivars().data.passes.set(through);
+        if veka.ivars().data.passes.replace(through) == through {
+            return;
+        }
+        if !through {
+            // The page left its own cursor.
+            veka.refresh_cursor();
+        } else if let Some(window) = veka.window() {
+            window.invalidateCursorRectsForView(&veka);
+        }
     }
 }
 

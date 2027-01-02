@@ -5131,4 +5131,8 @@ pub struct VekaApi {
         f: Option<unsafe extern "C" fn(user: *mut c_void)>,
         user: *mut c_void,
     ),
+    #[doc = " Whether the windows open with the size and the place they were left with: yes by default for the ordinary"]
+    #[doc = " windows, and not for those of `veka_app_add_shell_window` with a position, another level or no keyboard. `false`:"]
+    #[doc = " none of them does. Returns 0, or -1 on error."]
+    pub app_restore_windows: unsafe extern "C" fn(app: *mut VekaApp, restore: bool) -> i32,
 }

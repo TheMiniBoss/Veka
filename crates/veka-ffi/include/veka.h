@@ -2569,6 +2569,12 @@ int32_t veka_app_on_screens_change(struct VekaApp *app,
                                    VekaScreensFn f,
                                    void *user);
 
+// Whether the windows open with the size and the place they were left with: yes by default for the ordinary
+// windows, and not for those of `veka_app_add_shell_window` with a position, another level or no keyboard. `false`:
+// none of them does. Returns 0, or -1 on error.
+int32_t veka_app_restore_windows(struct VekaApp *app,
+                                 bool restore);
+
 // As `veka_set_window_frame`, onto the screen whose id is `screen` (`VekaScreen.id`): the frame is in the
 // coordinates of that screen's rectangle. Returns 0, or -1 if there is no such screen.
 int32_t veka_set_window_frame_on(const char *id,

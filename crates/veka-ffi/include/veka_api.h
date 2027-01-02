@@ -724,6 +724,7 @@ typedef struct VekaApi {
     void (*video_add_subtitles)(struct VekaVideo *video, const char *name, const char *text);
     void (*video_show_subtitles)(struct VekaVideo *video, int32_t index);
     void (*video_on_ended)(struct VekaVideo *video, void (*f)(void *user), void *user);
+    int32_t (*app_restore_windows)(struct VekaApp *app, bool restore);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

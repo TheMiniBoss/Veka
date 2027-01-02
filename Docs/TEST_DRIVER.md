@@ -28,6 +28,7 @@ script stops there.
 - **Language.** English, whatever the language of the computer, so that names stay the same:
   `start hub --locale fr-FR` for another one.
 - **Sizes.** `resize` answers the size the window got: the screen may limit it.
+- **Places.** As its settings, an app finds its windows where the last run left them: `resize` first when a size matters.
 - **Data.** The app gets settings, projects and a library of its own, in `target/drive/<session>/home`, kept
   from one start to the next. `--real-data` uses those of the person: only when the test is about them.
 - **Panels.** Open, Save and Choose a folder never show: `panel FILE` gives the next answer, before the click.

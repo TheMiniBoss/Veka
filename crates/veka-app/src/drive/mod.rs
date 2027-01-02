@@ -323,7 +323,7 @@ impl Driver {
                     let (w, pw) = (&host.windows[id], ctx.window(*id));
                     let (size, info) = (pw.size(), pw.info());
                     format!(
-                        "{} “{}” {}×{} at scale {}{}{}{}{}",
+                        "{} “{}” {}×{} at scale {}{}{}{}{}{}",
                         id.0,
                         w.title,
                         size.width,
@@ -334,6 +334,10 @@ impl Driver {
                         if info.active { ", active" } else { "" },
                         if w.floating.is_some() { ", floating" } else { "" },
                         if pw.is_visible() { "" } else { ", hidden" },
+                        match w.surface.cursor() {
+                            veka_foundation::Cursor::Arrow => String::new(),
+                            c => format!(", cursor {c:?}"),
+                        },
                     )
                 });
                 lines.collect::<Vec<_>>().join("\n")

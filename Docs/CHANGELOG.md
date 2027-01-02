@@ -2,6 +2,32 @@
 
 Newest first.
 
+## 0.134.0: Windows open where they were left
+### Added
+- The ordinary windows of an app find their size, their place and their maximized state again at the next launch. Nothing to
+  write, in Rust, `.vk` and C. They stay within reach when the screens change.
+- `Window::restores_frame` (`restoresFrame:` in `.vk`) decides for one window, `App::restore_windows`
+  (`veka_app_restore_windows` in C) for all of them, and `Window::maximized` opens one maximized.
+- Veka Guidelines: VG-PLATFORM-08, open a window where it was left.
+### Changed
+- Veka Hub, Veka Editor and the apps it exports find their windows again. A file opened with `veka file.vk` keeps the size
+  asked for.
+### Known issues
+- On macOS, it has not been tried on a real Mac yet.
+
+## 0.133.1: The mouse cursor follows the views
+### Added
+- `.cursor(.crosshair)` in `.vk`, as `.cursor` in Rust: the cursor over a view.
+- `cargo xtask drive windows` says the cursor of each window.
+### Changed
+- The windows of Veka show the cursor of what is under the pointer: the I-beam over a field, the hand over a link, the
+  arrows over a divider or the edge of a column. On Windows and macOS, it always stayed an arrow.
+- While the button is held, the view that was pressed keeps its cursor, even when the pointer leaves it.
+- Veka Guidelines: VG-PLATFORM-07, let the cursor say what the pointer can do.
+### Known issues
+- macOS has no cursor with four arrows: `ResizeAll` shows the open hand. Before macOS 15, the diagonals show a crosshair.
+- On macOS, it has not been tried on a real Mac yet.
+
 ## 0.133.0: Videos, flat and VR
 ### Added
 - `VideoPlayer` plays a file or an address with its controls: play, time, volume, speed, subtitles, loop and full screen.

@@ -125,3 +125,9 @@ VekaElement *vue_reglages(void) {
 - `Link("Aide", "https://…")` ouvre l'adresse dans le navigateur du système. `.on_open_url(|url| …)` autour du lien décide à sa place. En C, un hôte qui ouvre les adresses lui-même donne sa fonction avec `veka_set_open_url`.
 - Dans un `.vk`, `openURL("https://…")` ouvre une adresse comme une étape d'une action (la fermeture d'un `Button`, `.onTapGesture`…) : `Link` est le lien visible, `openURL` l'étape. Seules les adresses `http`, `https` et `mailto` s'ouvrent.
 - `.label_style(LabelStyle::IconOnly)` ne montre que l'icône des `Label` d'un sous-arbre (`TitleOnly` que le titre), comme dans une barre d'outils. `LabelWith(titre, icone)` prend deux vues quelconques.
+
+## Le curseur de la souris
+
+- Les champs, les liens, les séparateurs d'un `HSplitView` et les bords des colonnes d'un tableau montrent leur propre curseur. Ailleurs, c'est la flèche.
+- `.cursor(Cursor::Crosshair)` (`.cursor(.crosshair)` en `.vk`) en donne un autre à une vue, sauf si une vue à l'intérieur demande le sien. Tant que le bouton est tenu, la vue pressée garde son curseur.
+- `.cursor_at(|p| …)` le choisit pour chaque point d'une vue, comme les poignées dessinées dans un `Canvas`. En C, `veka_cursor_at`.

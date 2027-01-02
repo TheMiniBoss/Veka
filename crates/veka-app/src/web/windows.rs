@@ -1068,7 +1068,7 @@ impl Engine {
             unsafe { v.composition.Cursor(&mut cursor) }.ok()?;
             Some(cursor.0 as isize)
         });
-        platform::set_cursor(layer.hwnd.0 as isize, cursor);
+        platform::set_page_cursor(layer.hwnd.0 as isize, cursor);
     }
 
     /// The pointer is given to the pages one event at a time.

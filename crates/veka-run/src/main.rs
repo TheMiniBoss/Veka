@@ -72,7 +72,10 @@ fn run(options: &Options) {
         std::process::exit(2);
     };
     let title = options.title.clone().unwrap_or_else(|| view.clone());
-    let window = Window::new(title).size(Size::new(options.size.0, options.size.1));
+    // Every file run has the same settings, those of `veka`: the size asked for wins.
+    let window = Window::new(title)
+        .size(Size::new(options.size.0, options.size.1))
+        .restores_frame(false);
     if let Err(e) = App::new().window_vk_with(window, &options.path, &view).run() {
         eprintln!("Veka: {e}");
         std::process::exit(1);

@@ -703,3 +703,4 @@ veka_video_look
 veka_video_add_subtitles
 veka_video_show_subtitles
 veka_video_on_ended
+veka_app_restore_windows

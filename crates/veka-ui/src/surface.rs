@@ -197,6 +197,8 @@ pub struct Surface {
     clock: bool,
     /// The pointer, if it is in the window (the light of the `interactive` glasses).
     pointer: Option<Point>,
+    /// The cursor when the button went down, kept until it goes up.
+    press_cursor: Option<PressCursor>,
     /// See [`Surface::outside`].
     outside: Vec<Outside>,
     /// See [`Surface::set_behind_window`].
@@ -246,6 +248,14 @@ impl std::fmt::Debug for Surface {
             .field("size", &self.size)
             .finish()
     }
+}
+
+/// The cursor of a press in progress: a handle keeps its arrows while the pointer that drags it runs ahead.
+struct PressCursor {
+    at: Point,
+    cursor: veka_foundation::Cursor,
+    /// The view that asked for it, and where it was pressed from its own corner.
+    of: Option<(NodeId, veka_foundation::Vector)>,
 }
 
 /// The views that hold others: a drop on an empty one goes inside it.
@@ -423,6 +433,7 @@ impl Surface {
             change_keys: Default::default(),
             clock: false,
             pointer: None,
+            press_cursor: None,
             captured: None,
             waves: Default::default(),
             deferred_actions: Vec::new(),
@@ -1021,31 +1032,69 @@ impl Surface {
     }
 
     /// The cursor the views under the pointer ask for (the arrow by default).
+    /// While a button is held, the view pressed keeps the cursor, as asked for the place that was pressed.
     pub fn cursor(&self) -> veka_foundation::Cursor {
         let Some(p) = self.pointer else {
             return veka_foundation::Cursor::Arrow;
         };
+        let Some(press) = &self.press_cursor else {
+            return self.cursor_over(p).map_or_else(Default::default, |(_, c)| c);
+        };
+        let Some((id, from)) = press.of else {
+            return self.cursor_over(press.at).map_or(press.cursor, |(_, c)| c);
+        };
+        let asked = self.tree.nodes.get(id).and_then(|node| {
+            let p = node.rect.origin + from;
+            node.prim.cursor_at(node.state.as_ref(), node.rect, p)
+        });
+        asked.unwrap_or(press.cursor)
+    }
+
+    /// Whether a view holds the press in progress.
+    fn is_pressed(&self) -> bool {
+        self.captured.is_some() || !self.gestures.followers.is_empty()
+    }
+
+    /// Keeps the cursor of a press that a view took (`down`: where the event pressed), until it ends.
+    fn hold_cursor(&mut self, down: Option<Point>) {
+        if !self.is_pressed() {
+            self.press_cursor = None;
+        } else if let (Some(position), None) = (down, &self.press_cursor) {
+            let over = self.cursor_over(position);
+            self.press_cursor = Some(PressCursor {
+                at: position,
+                cursor: over.map_or_else(Default::default, |(_, c)| c),
+                of: over.and_then(|(id, _)| {
+                    let origin = self.tree.nodes.get(id)?.rect.origin;
+                    Some((id, self.tree.local_point(id, position) - origin))
+                }),
+            });
+        }
+    }
+
+    /// The cursor asked for at `p`, and the view that asks for it.
+    fn cursor_over(&self, p: Point) -> Option<(NodeId, veka_foundation::Cursor)> {
         let hit = self.hit_test(p);
         // `.cursor_at` takes no pointer: it is found under the view hit (a gesture around a canvas), or
         // under the root when no view takes the pointer there.
         let below = hit.or_else(|| self.open_overlays().is_empty().then_some(self.root));
         if let Some(c) = below.and_then(|b| self.cursor_below(b, self.tree.local_point(b, p))) {
-            return c;
+            return Some(c);
         }
         let mut at = hit;
         while let Some(id) = at {
             let node = &self.tree.nodes[id];
             let p = self.tree.local_point(id, p);
             if let Some(c) = node.prim.cursor_at(node.state.as_ref(), node.rect, p) {
-                return c;
+                return Some((id, c));
             }
             at = node.parent;
         }
-        veka_foundation::Cursor::Arrow
+        None
     }
 
     /// The cursor a `.cursor_at` inside `id` (or `id` itself) asks for at `p`, the deepest one first.
-    fn cursor_below(&self, id: NodeId, p: Point) -> Option<veka_foundation::Cursor> {
+    fn cursor_below(&self, id: NodeId, p: Point) -> Option<(NodeId, veka_foundation::Cursor)> {
         if !self.tree.reaches(id, p) {
             return None;
         }
@@ -1064,6 +1113,7 @@ impl Surface {
         let any = node.prim.as_ref() as &dyn std::any::Any;
         any.downcast_ref::<crate::views::CursorAtPrim>()
             .and_then(|c| crate::primitive::Primitive::cursor_at(c, node.state.as_ref(), node.rect, p))
+            .map(|c| (id, c))
     }
 
     /// The `.on_appear` callbacks of the new views and the `.on_change` ones of the values that changed.
@@ -1188,7 +1238,12 @@ impl Surface {
         let undo = crate::undo::for_surface(self.id);
         let moved = matches!(event, InputEvent::PointerMoved { .. });
         undo.begin_group("");
+        let down = match event {
+            InputEvent::PointerDown { position, .. } => Some(position),
+            _ => None,
+        };
         let frame = self.handle_event(event);
+        self.hold_cursor(down);
         self.run_standard_commands();
         undo.end_group();
         if !moved {
@@ -1257,7 +1312,7 @@ impl Surface {
                 {
                     self.context_press = None;
                 }
-                if self.captured.is_some() || !self.gestures.followers.is_empty() {
+                if self.is_pressed() {
                     self.follow(position, false, &mut actions);
                     if self.drag.is_some() {
                         self.drag_moved(position, &mut actions);
