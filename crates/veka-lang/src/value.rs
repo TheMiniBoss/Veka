@@ -13,6 +13,43 @@ use veka_foundation::Color;
 use veka_ui::TimelineState;
 use veka_ui::schema::{Value, ValueType};
 
+/// The entries of a dictionary.
+pub type Dict = indexmap::IndexMap<DictKey, Val>;
+
+/// A key of a dictionary.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum DictKey {
+    Bool(bool),
+    Int(i64),
+    Str(Rc<str>),
+}
+
+impl DictKey {
+    /// The key a value makes: a text, an integer or a boolean.
+    pub fn of(v: &Val) -> Option<DictKey> {
+        Some(match v {
+            Val::Bool(b) => DictKey::Bool(*b),
+            Val::Int(i) => DictKey::Int(*i),
+            Val::Str(s) => DictKey::Str(s.clone()),
+            _ => return None,
+        })
+    }
+
+    pub fn to_val(&self) -> Val {
+        match self {
+            DictKey::Bool(b) => Val::Bool(*b),
+            DictKey::Int(i) => Val::Int(*i),
+            DictKey::Str(s) => Val::Str(s.clone()),
+        }
+    }
+}
+
+impl fmt::Display for DictKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.to_val().fmt(f)
+    }
+}
+
 /// A `.vk` value: what expressions compute, and the data of the host (`model`).
 ///
 /// ```
@@ -23,6 +60,7 @@ use veka_ui::schema::{Value, ValueType};
 /// ```
 #[derive(Clone, Debug, Default)]
 pub enum Val {
+    /// `nil`, and what an action gives.
     #[default]
     Unit,
     Bool(bool),
@@ -39,6 +77,8 @@ pub enum Val {
     Theme(Arc<Theme>),
     /// `{ name: value, … }`, in the order it is written.
     Record(Rc<Vec<(Rc<str>, Val)>>),
+    /// `["Paris": 18, "Oslo": -2]`, in the order its keys were added.
+    Dict(Rc<Dict>),
     /// A `@Timeline` (or a `@Clock`) of the view.
     Timeline(TimelineState),
     /// `$name`: a `@State` read and written by a view (`.focused($focus)`, `TextField(text: $name)`).
@@ -64,13 +104,23 @@ pub struct Obj(Rc<ObjInner>);
 struct ObjInner {
     class: Rc<str>,
     fields: std::cell::RefCell<Vec<(Rc<str>, Val)>>,
+    /// The fields that can be `nil`.
+    optional: Vec<bool>,
     registrar: veka_ui::ObservationRegistrar,
 }
 
 impl Obj {
+    /// A field whose value is `nil` takes any value later.
     pub fn new(class: &str, fields: Vec<(Rc<str>, Val)>) -> Obj {
+        let optional = fields.iter().map(|(_, v)| matches!(v, Val::Unit)).collect();
+        Self::with_optional(class, fields, optional)
+    }
+
+    /// As [`new`](Self::new); `optional` says, for each field, whether it can be `nil`.
+    pub(crate) fn with_optional(class: &str, fields: Vec<(Rc<str>, Val)>, optional: Vec<bool>) -> Obj {
         Obj(Rc::new(ObjInner {
             class: Rc::from(class),
+            optional,
             fields: std::cell::RefCell::new(fields),
             registrar: veka_ui::ObservationRegistrar::new(),
         }))
@@ -97,12 +147,8 @@ impl Obj {
                 return Err(format!("`{}` has no field `{name}`", self.0.class));
             };
             let old = &fields[i].1;
-            // A `Float` stays a `Float` when it is given an integer.
-            let v = match (old, v) {
-                (Val::Float(_), Val::Int(n)) => Val::Float(n as f64),
-                (_, v) => v,
-            };
-            if std::mem::discriminant(old) != std::mem::discriminant(&v) {
+            let v = old.keep_float(v);
+            if !old.takes(&v, self.0.optional[i]) {
                 return Err(format!(
                     "`{}.{name}` is a {}, it cannot take a {}",
                     self.0.class,
@@ -123,6 +169,10 @@ impl Obj {
     /// Its fields, without noting the view being evaluated as a reader.
     pub fn fields_untracked(&self) -> Vec<(Rc<str>, Val)> {
         self.0.fields.borrow().clone()
+    }
+
+    pub(crate) fn has(&self, name: &str) -> bool {
+        self.0.fields.borrow().iter().any(|(k, _)| **k == *name)
     }
 
     /// The names of its fields.
@@ -159,9 +209,57 @@ impl Val {
         }
     }
 
-    /// How many elements an array or a range has.
+    /// `v` in place of `self`: a `Float` stays a `Float` when it is given an integer.
+    pub(crate) fn keep_float(&self, v: Val) -> Val {
+        match (self, v) {
+            (Val::Float(_), Val::Int(i)) => Val::Float(i as f64),
+            (_, v) => v,
+        }
+    }
+
+    /// An empty value of the same type, without copying what a list or a dictionary holds.
+    pub(crate) fn kind(&self) -> Val {
+        match self {
+            Val::Array(_) => Val::Array(Rc::default()),
+            Val::Dict(_) => Val::Dict(Rc::default()),
+            v => v.clone(),
+        }
+    }
+
+    /// Whether a variable of this value takes `v`: the same type, or `nil` before or after if it is
+    /// `optional`.
+    pub(crate) fn takes(&self, v: &Val, optional: bool) -> bool {
+        std::mem::discriminant(self) == std::mem::discriminant(v)
+            || (optional && (matches!(self, Val::Unit) || matches!(v, Val::Unit)))
+    }
+
+    /// The same value for the host and the plugins, which have no dictionaries: each one is a record.
+    pub(crate) fn without_dicts(&self) -> Val {
+        fn any(v: &Val) -> bool {
+            match v {
+                Val::Dict(_) => true,
+                Val::Array(a) => a.iter().any(any),
+                Val::Record(r) => r.iter().any(|(_, v)| any(v)),
+                _ => false,
+            }
+        }
+        if !any(self) {
+            return self.clone();
+        }
+        match self {
+            Val::Dict(d) => Val::record(d.iter().map(|(k, v)| (k.to_string(), v.without_dicts()))),
+            Val::Array(a) => Val::Array(Rc::new(a.iter().map(Val::without_dicts).collect())),
+            Val::Record(r) => Val::Record(Rc::new(
+                r.iter().map(|(k, v)| (k.clone(), v.without_dicts())).collect(),
+            )),
+            v => v.clone(),
+        }
+    }
+
+    /// How many elements an array, a range or a dictionary has.
     pub fn count(&self) -> Option<usize> {
         match self {
+            Val::Dict(d) => Some(d.len()),
             Val::Array(a) => Some(a.len()),
             Val::Range(lo, hi) => Some(hi.saturating_sub(*lo).max(0) as usize),
             _ => None,
@@ -279,6 +377,13 @@ impl Val {
                             .zip(&**b)
                             .all(|((ka, a), (kb, b))| ka == kb && a.shows_same(b)))
             }
+            (Dict(a), Dict(b)) => {
+                Rc::ptr_eq(a, b)
+                    || (a.len() == b.len()
+                        && a.iter()
+                            .zip(&**b)
+                            .all(|((ka, a), (kb, b))| ka == kb && a.shows_same(b)))
+            }
             (Sym(a), Sym(b)) => {
                 Rc::ptr_eq(a, b)
                     || (a.name == b.name
@@ -320,6 +425,7 @@ impl PartialEq for Val {
             (Range(a, b), Range(c, d)) => a == c && b == d,
             (Theme(a), Theme(b)) => Arc::ptr_eq(a, b),
             (Record(a), Record(b)) => a == b,
+            (Dict(a), Dict(b)) => a == b,
             (Timeline(a), Timeline(b)) => a.to_bits() == b.to_bits(),
             (Binding(a), Binding(b)) => Rc::ptr_eq(&a.get, &b.get),
             (Path(a), Path(b)) => a == b,
@@ -375,6 +481,17 @@ impl fmt::Display for Val {
                 }
                 f.write_str(" }")
             }
+            Val::Dict(d) if d.is_empty() => f.write_str("[:]"),
+            Val::Dict(d) => {
+                f.write_str("[")?;
+                for (i, (k, v)) in d.iter().enumerate() {
+                    if i > 0 {
+                        f.write_str(", ")?;
+                    }
+                    write!(f, "{k}: {v}")?;
+                }
+                f.write_str("]")
+            }
             Val::Timeline(_) => f.write_str("<timeline>"),
             Val::Binding(_) => f.write_str("<binding>"),
         }
@@ -385,7 +502,8 @@ impl Val {
     /// The name of the type, for messages and `@State var x: Type`.
     pub fn type_name(&self) -> &'static str {
         match self {
-            Val::Unit => "Void",
+            Val::Unit => "nil",
+            Val::Dict(_) => "Dictionary",
             Val::Bool(_) => "Bool",
             Val::Int(_) => "Int",
             Val::Float(_) => "Float",
@@ -427,6 +545,12 @@ impl Val {
         match self {
             Val::Array(a) => Some(a.to_vec()),
             Val::Range(lo, hi) => Some((*lo..*hi).map(Val::Int).collect()),
+            // As in Swift: `pair.key`, `pair.value`.
+            Val::Dict(d) => Some(
+                d.iter()
+                    .map(|(k, v)| Val::record([("key", k.to_val()), ("value", v.clone())]))
+                    .collect(),
+            ),
             _ => None,
         }
     }
@@ -1199,6 +1323,18 @@ pub(crate) fn to_storage(v: &Val) -> Option<veka_ui::StorageValue> {
                 .map(|(k, v)| Some((k.to_string(), to_storage(v)?)))
                 .collect::<Option<_>>()?,
         ),
+        Val::Unit => J::Null,
+        Val::Dict(d) if d.keys().all(|k| matches!(k, DictKey::Str(_))) => J::Object(
+            d.iter()
+                .map(|(k, v)| Some((k.to_string(), to_storage(v)?)))
+                .collect::<Option<_>>()?,
+        ),
+        // The keys of a JSON object are texts: the others are kept as pairs.
+        Val::Dict(d) => J::Array(
+            d.iter()
+                .map(|(k, v)| Some(J::Array(vec![to_storage(&k.to_val())?, to_storage(v)?])))
+                .collect::<Option<_>>()?,
+        ),
         _ => return None,
     })
 }
@@ -1221,8 +1357,8 @@ pub(crate) fn from_storage(j: &veka_ui::StorageValue, like: &Val) -> Option<Val>
         Val::Array(a) => {
             let items = j.as_array()?;
             match a.first() {
-                // The type of an empty array's items is not known: texts, numbers, booleans as they are.
-                None => Val::Array(Rc::new(items.iter().map(plain).collect::<Option<_>>()?)),
+                // The type of an empty array's items is not known: they are kept as they are.
+                None => Val::Array(Rc::new(items.iter().map(from_json).collect())),
                 Some(first) => Val::Array(Rc::new(
                     items
                         .iter()
@@ -1244,19 +1380,45 @@ pub(crate) fn from_storage(j: &veka_ui::StorageValue, like: &Val) -> Option<Val>
                     .collect::<Option<_>>()?,
             ))
         }
+        Val::Unit => from_json(j),
+        Val::Dict(d) => {
+            let like = d.values().next();
+            let value = |j| match like {
+                Some(v) => from_storage(j, v),
+                None => Some(from_json(j)),
+            };
+            let pairs: Option<Dict> = match j {
+                veka_ui::StorageValue::Object(o) => o
+                    .iter()
+                    .map(|(k, v)| Some((DictKey::Str(Rc::from(k.as_str())), value(v)?)))
+                    .collect(),
+                veka_ui::StorageValue::Array(a) => a
+                    .iter()
+                    .map(|p| match p.as_array()?.as_slice() {
+                        [k, v] => Some((DictKey::of(&from_json(k))?, value(v)?)),
+                        _ => None,
+                    })
+                    .collect(),
+                _ => None,
+            };
+            Val::Dict(Rc::new(pairs?))
+        }
         _ => return None,
     })
 }
 
-/// A JSON value without a model: booleans, whole numbers, numbers and texts.
-fn plain(j: &veka_ui::StorageValue) -> Option<Val> {
-    Some(if let Some(b) = j.as_bool() {
-        Val::Bool(b)
-    } else if let Some(i) = j.as_i64() {
-        Val::Int(i)
-    } else if let Some(f) = j.as_f64() {
-        Val::Float(f)
-    } else {
-        Val::Str(Rc::from(j.as_str()?))
-    })
+/// A JSON value as it is: an object is a record, `null` is `nil`.
+pub(crate) fn from_json(j: &veka_ui::StorageValue) -> Val {
+    use veka_ui::StorageValue as J;
+    match j {
+        J::Null => Val::Unit,
+        J::Bool(b) => Val::Bool(*b),
+        J::Number(n) => match n.as_i64() {
+            Some(i) => Val::Int(i),
+            None => Val::Float(n.as_f64().unwrap_or(f64::NAN)),
+        },
+        J::String(s) => Val::Str(Rc::from(s.as_str())),
+        J::Array(a) => Val::Array(Rc::new(a.iter().map(from_json).collect())),
+        J::Object(o) => Val::record(o.iter().map(|(k, v)| (k.as_str(), from_json(v)))),
+    }
 }

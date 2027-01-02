@@ -145,6 +145,28 @@ const BODY_SNIPPETS: &[(&str, &str, &str)] = &[
     ),
 ];
 
+/// The snippets of an action or a function.
+const ACTION_SNIPPETS: &[(&str, &str, &str)] = &[
+    (
+        "for",
+        "for ${1:item} in ${2:items} {\n    $0\n}",
+        "does something for each item",
+    ),
+    (
+        "while",
+        "while ${1:condition} {\n    $0\n}",
+        "does something as long as a condition holds",
+    ),
+    ("var", "var ${1:name} = ${2:0}$0", "a local value that can change"),
+];
+
+/// The snippets of an action, a function or a body.
+const SWITCH: (&str, &str, &str) = (
+    "switch",
+    "switch ${1:value} {\ncase ${2:1}:\n    $0\ndefault:\n    \n}",
+    "one choice among several values",
+);
+
 /// The snippets written at the top level of a file.
 const TOP_SNIPPETS: &[(&str, &str, &str)] = &[
     ("view", "view ${1:Name} {\n    $0\n}", "a view"),
@@ -343,7 +365,12 @@ fn scan(before: &str) -> Scan {
                         i += 1;
                     }
                     if let Some(f) = stack.last_mut() {
-                        f.last_word = chars[start..=i].iter().collect();
+                        let word: String = chars[start..=i].iter().collect();
+                        // `let total = …`, `for item in …`: a name from here on.
+                        if matches!(f.last_word.as_str(), "let" | "var" | "for") {
+                            f.params.push(word.clone());
+                        }
+                        f.last_word = word;
                     }
                 }
                 _ => {}
@@ -355,6 +382,20 @@ fn scan(before: &str) -> Scan {
         stack,
         in_string: in_str,
     }
+}
+
+/// Whether the caret is in an action or a function: `Button("Add") { … }`, `.onAppear { … }`, `func add() { … }`.
+fn acts(scan: &Scan, names: &Names) -> bool {
+    scan.stack.iter().any(|f| {
+        f.block_of.as_ref().is_some_and(|(_, n)| {
+            n == "Button"
+                || n.strip_prefix("on")
+                    .is_some_and(|r| r.starts_with(char::is_uppercase))
+                || n == "withAnimation"
+                || n == "withUndo"
+                || names.funcs.contains(n)
+        })
+    })
 }
 
 /// The parameters written at the start of a closure: `item in`, `a, b in`.
@@ -400,9 +441,24 @@ fn state_fields(module: &Module, line: u32, name: &str, each: bool) -> Vec<Strin
     let Some(v) = module.views().filter(|v| v.span.line <= line).last() else {
         return Vec::new();
     };
+    let class = |ty: &str| {
+        let c = module.class(ty)?;
+        let fields = c.fields.iter().map(|f| f.name.clone());
+        Some(fields.chain(c.funcs.iter().map(|f| f.name.clone())).collect())
+    };
+    if let Some(e) = v.environments.iter().find(|e| e.name == name) {
+        return class(&e.ty).unwrap_or_default();
+    }
     let Some(st) = v.states.iter().find(|s| s.name == name) else {
         return Vec::new();
     };
+    // `@State var cart = Cart()`: the fields and the functions of the class.
+    if let ExprKind::Call { callee, .. } = &st.init.kind
+        && let ExprKind::Ident(ty) = &callee.kind
+        && let Some(names) = class(ty)
+    {
+        return names;
+    }
     let record = match (&st.init.kind, each) {
         (ExprKind::Record(f), false) => Some(f),
         (ExprKind::Array(items), true) => match items.first().map(|e| &e.kind) {
@@ -457,6 +513,8 @@ fn type_label(ty: &TypeName) -> String {
     match ty {
         TypeName::Named(n) => n.clone(),
         TypeName::Array(t) => format!("[{}]", type_label(t)),
+        TypeName::Dict(k, v) => format!("[{}: {}]", type_label(k), type_label(v)),
+        TypeName::Optional(t) => format!("{}?", type_label(t)),
     }
 }
 
@@ -551,7 +609,19 @@ fn names(source: &str, line: u32, loader: &dyn Fn(&str) -> Result<String, String
         vars.extend(v.slots.iter().cloned());
     }
     vars.extend(module.themes().map(|t| t.name.clone()));
-    let funcs = module.funcs().map(|f| f.name.clone()).collect();
+    let mut funcs: Vec<String> = module.funcs().map(|f| f.name.clone()).collect();
+    // The functions of the view or of the class the line is in.
+    let own = module.items.iter().rev().find_map(|i| match i {
+        Item::View(v) if v.span.line <= line => Some((&v.funcs, None)),
+        Item::Class(c) if c.span.line <= line => Some((&c.funcs, Some(&c.fields))),
+        _ => None,
+    });
+    if let Some((own, fields)) = own {
+        funcs.extend(own.iter().map(|f| f.name.clone()));
+        if let Some(fields) = fields {
+            vars = fields.iter().map(|f| f.name.clone()).collect();
+        }
+    }
     Names {
         views,
         uses,
@@ -1080,6 +1150,13 @@ pub fn complete_in(
                     for k in ["if", "let", "ForEach"] {
                         list.items.push(item(k, CompletionKind::Keyword, k, "", ""));
                     }
+                    if acts(&sc, &nm) {
+                        for k in ["return", "break", "continue"] {
+                            list.items.push(item(k, CompletionKind::Keyword, k, "", ""));
+                        }
+                        list.items.extend(snippets(ACTION_SNIPPETS));
+                    }
+                    list.items.extend(snippets(&[SWITCH]));
                     list.items.extend(variables(&nm));
                     list.items.extend(snippets(BODY_SNIPPETS));
                 } else {
@@ -1367,6 +1444,27 @@ mod context_tests {
         // The item itself is a name of the closure.
         let src = "view A {\n    @State var people = [\"Ada\"]\n    ForEach(people) { person in\n        Text(pe|)\n    }\n}\n";
         assert!(labels(src).contains(&"person".to_string()), "{:?}", labels(src));
+    }
+
+    #[test]
+    fn loops_come_in_actions_only() {
+        let src = "view A {\n    @State var n = 0\n    Button(\"\") {\n        wh|\n    }\n}\n";
+        assert_eq!(labels(src)[0], "while");
+        let src = "view A {\n    func add() {\n        fo|\n    }\n}\n";
+        assert!(labels(src).contains(&"for".to_string()), "{:?}", labels(src));
+        let src = "view A {\n    VStack {\n        wh|\n    }\n}\n";
+        assert!(!labels(src).contains(&"while".to_string()));
+        // The name of a loop, and the function of the view.
+        let src = "view A {\n    func add() { }\n    Button(\"\") {\n        for person in [1] {\n            pers|\n        }\n    }\n}\n";
+        assert!(labels(src).contains(&"person".to_string()), "{:?}", labels(src));
+        let src = "view A {\n    func addAll() { }\n    Button(\"\") {\n        addA|\n    }\n}\n";
+        assert!(labels(src).contains(&"addAll".to_string()), "{:?}", labels(src));
+    }
+
+    #[test]
+    fn fields_and_functions_of_a_class() {
+        let src = "@Observable class Cart {\n    var items = []\n    func add() { }\n}\nview A {\n    @State var cart = Cart()\n    Text(cart.|)\n}\n";
+        assert_eq!(labels(src), ["add", "items"]);
     }
 
     #[test]

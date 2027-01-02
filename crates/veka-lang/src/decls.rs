@@ -1222,7 +1222,14 @@ fn stmts(body: &[Stmt], out: &mut Vec<(String, Span)>) {
                     stmts(e, out);
                 }
             }
-            Stmt::Let { .. } | Stmt::Emit { .. } | Stmt::Assign { .. } => {}
+            Stmt::Switch { cases, default, .. } => {
+                for c in cases {
+                    stmts(&c.body, out);
+                }
+                stmts(default.as_deref().unwrap_or(&[]), out);
+            }
+            // They only go in actions and functions.
+            _ => {}
         }
     }
 }

@@ -21,6 +21,8 @@ pub(crate) fn parse_tokens((tokens, mut errors): (Vec<Token>, Vec<Diagnostic>)) 
         t: tokens,
         i: 0,
         errors: Vec::new(),
+        in_loop: false,
+        in_switch: false,
     };
     let module = p.module();
     errors.append(&mut p.errors);
@@ -41,6 +43,8 @@ fn parse_expr_at(source: &str, at: Span) -> R<Expr> {
         t: tokens,
         i: 0,
         errors: Vec::new(),
+        in_loop: false,
+        in_switch: false,
     };
     p.skip_newlines();
     let e = p.expr(false)?;
@@ -55,6 +59,9 @@ struct Parser {
     t: Vec<Token>,
     i: usize,
     errors: Vec<Diagnostic>,
+    /// What is read is in a loop, in a `switch` (of the same function): `break` and `continue` go there.
+    in_loop: bool,
+    in_switch: bool,
 }
 
 fn describe(t: &Tok) -> String {
@@ -189,7 +196,16 @@ impl Parser {
             } else if self.is_ident("theme") {
                 self.theme().map(Item::Theme)
             } else if self.is_ident("func") {
-                self.func().map(Item::Func)
+                self.func().and_then(|f| {
+                    // It changes nothing outside: without a value, it does nothing.
+                    if matches!(f.body.last(), None | Some(Stmt::Let { .. } | Stmt::Var { .. })) {
+                        return Err(Diagnostic::error(
+                            f.span,
+                            format!("`func {}`: the last line must be a value", f.name),
+                        ));
+                    }
+                    Ok(Item::Func(f))
+                })
             } else if self.is_ident("timeline") {
                 self.timeline().map(Item::Timeline)
             } else if self.is_ident("import") {
@@ -286,13 +302,7 @@ impl Parser {
         } else {
             None
         };
-        let body = self.block()?;
-        if !matches!(body.last(), Some(Stmt::Expr(_))) {
-            return Err(Diagnostic::error(
-                span,
-                format!("`func {name}`: the last line must be a value"),
-            ));
-        }
+        let body = self.fresh_block()?;
         Ok(FuncDecl {
             name,
             params,
@@ -409,6 +419,7 @@ impl Parser {
         let name = self.ident("the name of the class")?;
         self.expect("{")?;
         let mut fields = Vec::new();
+        let mut funcs = Vec::new();
         loop {
             self.skip_newlines();
             if self.eat("}") {
@@ -420,9 +431,13 @@ impl Parser {
                     format!("`class {name}`: the closing `}}` is missing"),
                 ));
             }
+            if self.is_ident("func") {
+                funcs.push(self.func()?);
+                continue;
+            }
             let at = self.span();
             if !self.is_ident("var") {
-                return Err(self.unexpected("`var field = value`"));
+                return Err(self.unexpected("`var field = value` or `func name() { … }`"));
             }
             self.bump();
             let field = self.ident("the name of the field")?;
@@ -441,7 +456,12 @@ impl Parser {
                 storage: None,
             });
         }
-        Ok(ClassDecl { name, fields, span })
+        Ok(ClassDecl {
+            name,
+            fields,
+            funcs,
+            span,
+        })
     }
 
     fn view(&mut self) -> R<ViewDecl> {
@@ -456,6 +476,7 @@ impl Parser {
         let mut events = Vec::new();
         let mut timelines = Vec::new();
         let mut clocks = Vec::new();
+        let mut funcs = Vec::new();
         let mut body = Vec::new();
         loop {
             self.skip_newlines();
@@ -510,6 +531,9 @@ impl Parser {
                         "unknown `@{a}` (`@State`, `@AppStorage`, `@SceneStorage`, `@Param`, `@Slot`, `@Event`, `@Timeline`, `@Clock`, `@Environment`)"
                     ),
                 )),
+                Tok::Ident(n) if n == "func" && matches!(self.peek_at(1), Tok::Ident(_)) => {
+                    self.func().map(|f| funcs.push(f))
+                }
                 _ => self.stmt().map(|s| body.push(s)),
             };
             if let Err(e) = r {
@@ -526,6 +550,7 @@ impl Parser {
             environments,
             timelines,
             clocks,
+            funcs,
             body,
             span,
         })
@@ -641,12 +666,22 @@ impl Parser {
     }
 
     fn type_name(&mut self) -> R<TypeName> {
-        if self.eat("[") {
-            let inner = self.type_name()?;
+        let mut ty = if self.eat("[") {
+            let inner = Box::new(self.type_name()?);
+            let ty = if self.eat(":") {
+                TypeName::Dict(inner, Box::new(self.type_name()?))
+            } else {
+                TypeName::Array(inner)
+            };
             self.expect("]")?;
-            return Ok(TypeName::Array(Box::new(inner)));
+            ty
+        } else {
+            TypeName::Named(self.ident("a type")?)
+        };
+        while self.eat("?") {
+            ty = TypeName::Optional(Box::new(ty));
         }
-        Ok(TypeName::Named(self.ident("a type")?))
+        Ok(ty)
     }
 
     fn theme(&mut self) -> R<ThemeDecl> {
@@ -779,6 +814,61 @@ impl Parser {
                 span,
             });
         }
+        if self.keyword("var") {
+            self.bump();
+            let name = self.ident("a name")?;
+            let ty = if self.eat(":") {
+                Some(self.type_name()?)
+            } else {
+                None
+            };
+            self.expect("=")?;
+            let value = self.expr(false)?;
+            return Ok(Stmt::Var {
+                name: name.into(),
+                ty,
+                value,
+                span,
+            });
+        }
+        if self.keyword("for") {
+            return self.for_stmt();
+        }
+        if self.keyword("while") {
+            self.bump();
+            let cond = self.expr(true)?;
+            let body = self.loop_block()?;
+            return Ok(Stmt::While { cond, body, span });
+        }
+        if self.keyword("switch") {
+            return self.switch_stmt();
+        }
+        if self.keyword("break") {
+            self.bump();
+            if !self.in_loop && !self.in_switch {
+                return Err(Diagnostic::error(
+                    span,
+                    "`break` only goes in a loop or a `switch`",
+                ));
+            }
+            return Ok(Stmt::Break { span });
+        }
+        if self.keyword("continue") {
+            self.bump();
+            if !self.in_loop {
+                return Err(Diagnostic::error(span, "`continue` only goes in a loop"));
+            }
+            return Ok(Stmt::Continue { span });
+        }
+        if self.keyword("return") {
+            self.bump();
+            let value = if self.at_stmt_end() {
+                None
+            } else {
+                Some(self.expr(false)?)
+            };
+            return Ok(Stmt::Return { value, span });
+        }
         let e = self.expr(false)?;
         let op = match self.peek() {
             Tok::Punct("=") => Some(AssignOp::Set),
@@ -801,13 +891,144 @@ impl Parser {
             }
             None => Stmt::Expr(e),
         };
-        if !matches!(
-            self.peek(),
-            Tok::Newline | Tok::Eof | Tok::Punct("}") | Tok::Punct(";")
-        ) {
+        if !self.at_stmt_end() {
             return Err(self.unexpected("an end of line"));
         }
         Ok(stmt)
+    }
+
+    fn at_stmt_end(&self) -> bool {
+        matches!(
+            self.peek(),
+            Tok::Newline | Tok::Eof | Tok::Punct("}") | Tok::Punct(";")
+        )
+    }
+
+    /// The word `name` at the start of a statement, unless a variable has that name (`switch = true`,
+    /// `switch.toggle()`).
+    fn keyword(&self, name: &str) -> bool {
+        self.is_ident(name)
+            && !matches!(self.peek_at(1), Tok::Punct("=" | "+=" | "-=" | "*=" | "/="))
+            && !(matches!(self.peek_at(1), Tok::Punct("."))
+                && matches!(self.peek_at(2), Tok::Ident(_))
+                && matches!(self.peek_at(3), Tok::Punct("(" | "." | "=")))
+    }
+
+    /// A block that loops around do not reach: the body of a function or of a closure.
+    fn fresh_block(&mut self) -> R<Vec<Stmt>> {
+        self.expect("{")?;
+        self.fresh_rest()
+    }
+
+    fn fresh_rest(&mut self) -> R<Vec<Stmt>> {
+        let around = (self.in_loop, self.in_switch);
+        (self.in_loop, self.in_switch) = (false, false);
+        let body = self.block_rest();
+        (self.in_loop, self.in_switch) = around;
+        body
+    }
+
+    fn loop_block(&mut self) -> R<Vec<Stmt>> {
+        let around = std::mem::replace(&mut self.in_loop, true);
+        let body = self.block();
+        self.in_loop = around;
+        body
+    }
+
+    fn for_stmt(&mut self) -> R<Stmt> {
+        let span = self.span();
+        self.bump();
+        let mut names: Vec<std::rc::Rc<str>> = Vec::new();
+        if self.eat("(") {
+            names.push(self.ident("a name")?.into());
+            self.expect(",")?;
+            names.push(self.ident("a name")?.into());
+            self.expect(")")?;
+        } else {
+            names.push(self.ident("a name")?.into());
+        }
+        if !self.is_ident("in") {
+            return Err(self.unexpected("`in` (`for x in list { … }`)"));
+        }
+        self.bump();
+        let seq = self.expr(true)?;
+        let body = self.loop_block()?;
+        Ok(Stmt::For {
+            names,
+            seq,
+            body,
+            span,
+        })
+    }
+
+    fn switch_stmt(&mut self) -> R<Stmt> {
+        let span = self.span();
+        self.bump();
+        let value = self.expr(true)?;
+        self.expect("{")?;
+        let mut cases = Vec::new();
+        let mut default = None;
+        loop {
+            self.skip_newlines();
+            if self.eat("}") {
+                break;
+            }
+            if self.is_ident("case") {
+                if default.is_some() {
+                    return Err(Diagnostic::error(
+                        self.span(),
+                        "`default` comes after every `case`",
+                    ));
+                }
+                self.bump();
+                let mut patterns = Vec::new();
+                loop {
+                    self.skip_newlines();
+                    patterns.push(self.binary(0, true)?);
+                    if !self.eat(",") {
+                        break;
+                    }
+                }
+                self.expect(":")?;
+                let body = self.case_body()?;
+                cases.push(Case { patterns, body });
+            } else if self.is_ident("default") && default.is_none() {
+                self.bump();
+                self.expect(":")?;
+                default = Some(self.case_body()?);
+            } else {
+                return Err(self.unexpected("`case value:`, `default:` or `}`"));
+            }
+        }
+        Ok(Stmt::Switch {
+            value,
+            cases,
+            default,
+            span,
+        })
+    }
+
+    /// The statements of a `case`, up to the next one or the end of the `switch`.
+    fn case_body(&mut self) -> R<Vec<Stmt>> {
+        let around = std::mem::replace(&mut self.in_switch, true);
+        let mut body = Vec::new();
+        loop {
+            self.skip_newlines();
+            let next = self.is_ident("case")
+                || (self.is_ident("default") && matches!(self.peek_at(1), Tok::Punct(":")));
+            if next || self.is("}") || self.at_eof() {
+                break;
+            }
+            match self.stmt() {
+                Ok(s) => body.push(s),
+                Err(e) => {
+                    self.errors.push(e);
+                    self.sync();
+                }
+            }
+        }
+        self.in_switch = around;
+        Ok(body)
     }
 
     fn if_stmt(&mut self) -> R<Stmt> {
@@ -874,6 +1095,7 @@ impl Parser {
             Tok::Punct(">=") => BinaryOp::Ge,
             Tok::Punct("&&") => BinaryOp::And,
             Tok::Punct("||") => BinaryOp::Or,
+            Tok::Punct("??") => BinaryOp::Coalesce,
             _ => return None,
         };
         Some((op, op.precedence()))
@@ -882,7 +1104,7 @@ impl Parser {
     fn binary(&mut self, min: u8, nt: bool) -> R<Expr> {
         let mut lhs = self.range(nt)?;
         while let Some((op, prec)) = self.binary_op() {
-            if prec < min || prec == 4 {
+            if prec < min {
                 break;
             }
             self.bump();
@@ -1121,7 +1343,7 @@ impl Parser {
                 _ => break,
             }
         }
-        let body = self.block_rest()?;
+        let body = self.fresh_rest()?;
         Ok(Closure {
             params: params.into(),
             body: Rc::new(body),
@@ -1171,6 +1393,7 @@ impl Parser {
                 match n.as_str() {
                     "true" => ExprKind::Bool(true),
                     "false" => ExprKind::Bool(false),
+                    "nil" => ExprKind::Nil,
                     _ => {
                         let e = Expr {
                             cache: Cache::default(),
@@ -1227,18 +1450,39 @@ impl Parser {
             }
             Tok::Punct("[") => {
                 self.bump();
+                if self.eat(":") {
+                    self.expect("]")?;
+                    return Ok(Expr {
+                        kind: ExprKind::Dict(Vec::new()),
+                        span,
+                        cache: Cache::default(),
+                    });
+                }
                 let mut items = Vec::new();
+                let mut pairs = Vec::new();
                 loop {
                     if self.eat("]") {
                         break;
                     }
-                    items.push(self.expr(false)?);
+                    let item = self.expr(false)?;
+                    // `["Paris": 18]`: a dictionary, known from its first key.
+                    if items.is_empty() && self.eat(":") {
+                        pairs.push((item, self.expr(false)?));
+                    } else if pairs.is_empty() {
+                        items.push(item);
+                    } else {
+                        return Err(self.unexpected("`:` and the value of this key"));
+                    }
                     if !self.eat(",") {
                         self.expect("]")?;
                         break;
                     }
                 }
-                ExprKind::Array(items)
+                if pairs.is_empty() {
+                    ExprKind::Array(items)
+                } else {
+                    ExprKind::Dict(pairs)
+                }
             }
             _ => return Err(self.unexpected("an expression")),
         };

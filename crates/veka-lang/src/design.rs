@@ -90,6 +90,24 @@ struct Screen {
     named: bool,
 }
 
+impl Screen {
+    /// Another way this screen can be: it has what either has.
+    fn or(&mut self, other: Screen) {
+        self.prominent |= other.prominent;
+        self.always |= other.always;
+        self.accent = self.accent.take().or(other.accent);
+        self.spectrum = self.spectrum.take().or(other.spectrum);
+        self.celebrations.extend(other.celebrations);
+        self.destructive = self.destructive.or(other.destructive);
+        self.cancel |= other.cancel;
+        self.closes |= other.closes;
+        self.toolbar = self.toolbar.max(other.toolbar);
+        if other.fonts.len() > self.fonts.len() {
+            self.fonts = other.fonts;
+        }
+    }
+}
+
 fn symbol(e: &Expr) -> Option<&str> {
     if let E::Symbol(name) = &e.kind {
         Some(name)
@@ -139,6 +157,10 @@ fn closes(body: &[Stmt], binding: &str) -> bool {
         Stmt::If { then, els, .. } => {
             closes(then, binding) || els.as_ref().is_some_and(|b| closes(b, binding))
         }
+        Stmt::Switch { cases, default, .. } => {
+            cases.iter().any(|c| closes(&c.body, binding))
+                || default.as_ref().is_some_and(|b| closes(b, binding))
+        }
         _ => false,
     })
 }
@@ -182,6 +204,9 @@ fn shows_text(body: &[Stmt]) -> bool {
     body.iter().any(|s| match s {
         Stmt::Expr(e) => view(e),
         Stmt::If { then, els, .. } => shows_text(then) || els.as_deref().is_some_and(shows_text),
+        Stmt::Switch { cases, default, .. } => {
+            cases.iter().any(|c| shows_text(&c.body)) || default.as_deref().is_some_and(shows_text)
+        }
         _ => false,
     })
 }
@@ -235,6 +260,15 @@ fn places(body: &[Stmt], deep: bool, wanted: &dyn Fn(&str, &Expr) -> bool) -> Ve
                 let a = places(then, deep, wanted);
                 let b = els.as_ref().map_or_else(Vec::new, |b| places(b, deep, wanted));
                 out.extend(if b.len() > a.len() { b } else { a });
+            }
+            Stmt::Switch { cases, default, .. } => {
+                let bodies = cases.iter().map(|c| &c.body).chain(default);
+                out.extend(
+                    bodies
+                        .map(|b| places(b, deep, wanted))
+                        .max_by_key(Vec::len)
+                        .unwrap_or_default(),
+                );
             }
             _ => {}
         }
@@ -313,17 +347,14 @@ impl Pass<'_> {
                     if let Some(els) = els {
                         self.block(els, &mut other);
                     }
-                    screen.prominent |= other.prominent;
-                    screen.always |= other.always;
-                    screen.accent = screen.accent.take().or(other.accent);
-                    screen.spectrum = screen.spectrum.take().or(other.spectrum);
-                    screen.celebrations.extend(other.celebrations);
-                    screen.destructive = screen.destructive.or(other.destructive);
-                    screen.cancel |= other.cancel;
-                    screen.closes |= other.closes;
-                    screen.toolbar = screen.toolbar.max(other.toolbar);
-                    if other.fonts.len() > screen.fonts.len() {
-                        screen.fonts = other.fonts;
+                    screen.or(other);
+                }
+                Stmt::Switch { cases, default, .. } => {
+                    let before = screen.clone();
+                    for body in cases.iter().map(|c| &c.body).chain(default) {
+                        let mut other = before.clone();
+                        self.block(body, &mut other);
+                        screen.or(other);
                     }
                 }
                 _ => {}
