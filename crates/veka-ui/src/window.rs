@@ -201,6 +201,7 @@ pub(crate) fn behind(image: &veka_graphics::Image, frame: Rect, origin: Point) -
             frame.width(),
             frame.height(),
         ),
+        around: None,
     }
 }
 

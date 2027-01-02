@@ -18,6 +18,8 @@ use crate::Host;
 mod extensions;
 use extensions::{Record, Store};
 
+#[cfg(windows)]
+mod picture;
 #[cfg(target_os = "macos")]
 #[path = "macos.rs"]
 mod system;
