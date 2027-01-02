@@ -1,0 +1,46 @@
+warning[VG-SPACING-01]: padding of 60 is not on the spacing scale: use `Spacing::Xxl` (32, `.xxl`) (window “Live”)
+  Veka Design Check, debug builds only: see Docs/guidelines; skip a rule with App::design_allow(["VG-SPACING-01"]), or all with VEKA_DESIGN_CHECK=0
+ok   first page
+info WebPageInfo { url: "https://example.com/", title: "Example Domain", is_loading: false, can_go_back: false, can_go_forward: false, error: None, is_ready: true, picture: Some(Image#2(900×595)) }
+hwnd 196986
+cookie before Ok("\"\"")
+shot 1-example Ok(ExitStatus(ExitStatus(0)))
+extensions []
+ok   installed
+extensions [WebExtension { id: "uBlock+Origin+Lite", name: "uBlock Origin Lite", version: "2027.101.1756", enabled: true, settings_url: Some("chrome-extension://dodnjgibjhcjoapiciadkcknpmaijjni/dashboard.html"), error: None }] None
+https://static.criteo.net/js/ld/ld.js Ok("\"BLOCKED\"")
+https://code.jquery.com/jquery-3.7.1.min.js Ok("\"loaded\"")
+bad script Err("ReferenceError: nothing is not defined\n    at <anonymous>:1:1")
+info WebPageInfo { url: "about:blank", title: "t", is_loading: false, can_go_back: true, can_go_forward: false, error: None, is_ready: true, picture: Some(Image#2(900×595)) }
+size Ok("[900,595,1]") at Ok("\"{\\\"x\\\":20,\\\"y\\\":100,\\\"width\\\":200,\\\"height\\\":60,\\\"top\\\":100,\\\"right\\\":220,\\\"bottom\\\":160,\\\"left\\\":20}\"")
+bar 45
+after click Ok("{\"c\":1,\"d\":0,\"m\":2,\"x\":[120,130]}")
+after double Ok("{\"c\":3,\"d\":1,\"m\":2,\"x\":[120,130]}")
+after right Ok("{\"c\":3,\"d\":1,\"m\":3,\"r\":1,\"x\":[120,130]}")
+cursor HCURSOR(0x0) hand Ok(HCURSOR(0x1001f)) arrow Ok(HCURSOR(0x10003))
+typed Ok("\"ab\"") focus Ok("true")
+scrolled Ok("200")
+shot 2-html Ok(ExitStatus(ExitStatus(0)))
+veka clicks 2 page Ok("3") -> Ok("3")
+shot 3-popover Ok(ExitStatus(ExitStatus(0)))
+picture Some(Image#2(900×595))
+shot 3b-dark Ok(ExitStatus(ExitStatus(0)))
+shot 3c-stripes Ok(ExitStatus(ExitStatus(0)))
+shot 3d-dots Ok(ExitStatus(ExitStatus(0)))
+shot 3e-move1 Ok(ExitStatus(ExitStatus(0)))
+shot 3e-move2 Ok(ExitStatus(ExitStatus(0)))
+page focus after bar Ok("false")
+input still Ok("\"ab\"")
+shot 4-bar Ok(ExitStatus(ExitStatus(0)))
+url https://duckduckgo.com/?q=about&ia=web
+back WebPageInfo { url: "about:blank", title: "t", is_loading: false, can_go_back: true, can_go_forward: true, error: None, is_ready: true, picture: Some(Image#2(900×595)) }
+ok   error shown
+WebPageInfo { url: "https://no-such-site.invalid/", title: "no-such-site.invalid", is_loading: false, can_go_back: true, can_go_forward: false, error: Some("This site was not found."), is_ready: true, picture: None }
+shot 5-error Ok(ExitStatus(ExitStatus(0)))
+ok   back from the error
+shot 6-again Ok(ExitStatus(ExitStatus(0)))
+mark Ok("1")
+mark after ctrl+R Ok("\"undefined\"")
+resized Ok("[684,416]")
+shot 7-resized Ok(ExitStatus(ExitStatus(0)))
+script Ok(())
