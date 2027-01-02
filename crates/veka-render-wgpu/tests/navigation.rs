@@ -20,7 +20,7 @@ fn blue(p: [u8; 4]) -> bool {
 }
 
 #[test]
-fn une_page_glisse_depuis_la_droite() {
+fn a_page_slides_in_from_the_right() {
     let gpu = match Gpu::headless() {
         Ok(gpu) => gpu,
         Err(e) => {

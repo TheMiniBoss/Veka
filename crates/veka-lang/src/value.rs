@@ -17,9 +17,9 @@ use veka_ui::schema::{Value, ValueType};
 ///
 /// ```
 /// use veka_lang::Val;
-/// let article = Val::record([("nom", Val::from("Épée")), ("prix", Val::from(12))]);
-/// let model = Val::record([("articles", Val::from(vec![article]))]);
-/// assert_eq!(model.get("articles").and_then(|a| a.index(0)).and_then(|a| a.get("prix")), Some(Val::Int(12)));
+/// let item = Val::record([("name", Val::from("Sword")), ("price", Val::from(12))]);
+/// let model = Val::record([("items", Val::from(vec![item]))]);
+/// assert_eq!(model.get("items").and_then(|a| a.index(0)).and_then(|a| a.get("price")), Some(Val::Int(12)));
 /// ```
 #[derive(Clone, Debug, Default)]
 pub enum Val {

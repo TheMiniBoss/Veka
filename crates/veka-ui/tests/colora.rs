@@ -19,7 +19,7 @@ fn fills(view: Element, scheme: ColorScheme) -> Vec<Paint> {
 }
 
 #[test]
-fn clair_et_sombre() {
+fn light_and_dark() {
     let vue = || Rectangle().frame(10, 10).into_element();
     let clair = fills(vue(), ColorScheme::Light);
     // Background of the window, then the shape (foreground color).
@@ -35,7 +35,7 @@ fn clair_et_sombre() {
 }
 
 #[test]
-fn theme_et_jetons_de_controle() {
+fn theme_and_control_tokens() {
     let theme = Theme::new("Marque").color_all(Token::Tint, Color::Red);
     let p = fills(
         Rectangle().fill(Token::ButtonAccent).theme(theme),
@@ -46,7 +46,7 @@ fn theme_et_jetons_de_controle() {
 }
 
 #[test]
-fn hierarchie() {
+fn hierarchy() {
     let p = fills(
         Rectangle().fill(Token::Foreground.secondary()),
         ColorScheme::Light,
@@ -58,7 +58,7 @@ fn hierarchie() {
 }
 
 #[test]
-fn reglage_de_saturation() {
+fn a_saturation_adjustment() {
     let p = fills(Rectangle().fill(Color::Red).saturation(0.0), ColorScheme::Light);
     let c = p[1].solid().expect("uni");
     assert!((c.r - c.g).abs() < 1e-3 && (c.g - c.b).abs() < 1e-3, "{c:?}");
@@ -67,7 +67,7 @@ fn reglage_de_saturation() {
 }
 
 #[test]
-fn degrade_resolu() {
+fn a_resolved_gradient() {
     let vue = Rectangle().fill(LinearGradient::new([
         Ink::from(Token::Accent),
         Color::White.into(),
@@ -83,7 +83,7 @@ fn degrade_resolu() {
 }
 
 #[test]
-fn texte_au_premier_plan() {
+fn text_in_the_foreground() {
     let p = fills(Text("a").foreground(Token::Red), ColorScheme::Light);
     assert_eq!(p.last(), Some(&Paint::Solid(Color::hex(0xFF3B30))));
 }

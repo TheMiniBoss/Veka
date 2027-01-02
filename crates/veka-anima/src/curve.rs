@@ -75,7 +75,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bornes_et_symetrie() {
+    fn bounds_and_symmetry() {
         for c in [
             Curve::Linear,
             Curve::EaseIn,
@@ -96,7 +96,7 @@ mod tests {
     }
 
     #[test]
-    fn bezier_comme_css() {
+    fn bezier_as_in_css() {
         // cubic-bezier(0.25, 0.1, 0.25, 1) (CSS "ease") at 50% ≈ 0.8024.
         assert!((cubic_bezier(0.25, 0.1, 0.25, 1.0, 0.5) - 0.8024).abs() < 1e-3);
         // Diagonal = linear.

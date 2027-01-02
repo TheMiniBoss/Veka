@@ -7,7 +7,7 @@ fn args(a: &[&str]) -> Vec<String> {
 }
 
 #[test]
-fn les_options() {
+fn the_options() {
     let o = parse_args(args(&[
         "hub.vk", "--size", "1000x700", "--view", "Hub", "--title", "Le hub",
     ]))
@@ -33,7 +33,7 @@ fn les_options() {
 }
 
 #[test]
-fn la_vue_ouverte() {
+fn the_view_opened() {
     let src = "view Carte {\n    Text(\"c\")\n}\nview Hub {\n    Carte\n}\n";
     assert_eq!(main_view(src, None).as_deref(), Some("Hub"));
     assert_eq!(main_view(src, Some("Carte")).as_deref(), Some("Carte"));
@@ -43,7 +43,7 @@ fn la_vue_ouverte() {
 }
 
 #[test]
-fn les_sous_commandes() {
+fn the_subcommands() {
     use veka_run::{Command, parse_command};
     let run = |a: &[&str]| parse_command(args(a));
     assert!(
@@ -68,7 +68,7 @@ fn les_sous_commandes() {
 }
 
 #[test]
-fn les_options_du_mcp() {
+fn the_options_of_mcp() {
     let c = veka_mcp::parse_args(args(&["--root", "/projet"]))
         .unwrap()
         .unwrap();

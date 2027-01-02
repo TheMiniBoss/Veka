@@ -7,7 +7,7 @@ use veka_ui::prelude::*;
 use veka_ui::window::TitleBarStyle;
 use veka_ui::{InputEvent, PointerButton, RegionKind, WindowRegion};
 
-fn clic(s: &mut Surface, p: Point) {
+fn click(s: &mut Surface, p: Point) {
     s.handle(InputEvent::PointerDown {
         position: p,
         button: PointerButton::Primary,
@@ -18,7 +18,7 @@ fn clic(s: &mut Surface, p: Point) {
     });
 }
 
-fn fenetre() -> impl View {
+fn test_window() -> impl View {
     VStack![spacing: 0;
         TitleBarWith("Veka", TitleBarStyle::Windows),
         Text("Contenu").padding(24),
@@ -34,8 +34,8 @@ fn surface(view: fn() -> Element) -> Surface {
 }
 
 #[test]
-fn barre_windows_regions() {
-    let mut s = surface(|| fenetre().into_element());
+fn windows_bar_regions() {
+    let mut s = surface(|| test_window().into_element());
     let regions = s.take_regions_if_changed().expect("premières régions");
     let kinds: Vec<RegionKind> = regions.iter().map(|r| r.kind).collect();
     assert_eq!(
@@ -63,8 +63,8 @@ fn barre_windows_regions() {
 }
 
 #[test]
-fn boutons_de_fenetre_et_actions() {
-    let mut s = surface(|| fenetre().into_element());
+fn window_buttons_and_actions() {
+    let mut s = surface(|| test_window().into_element());
     let regions: Vec<WindowRegion> = s.regions().to_vec();
     let centre = |c: WindowControl| {
         regions
@@ -74,8 +74,8 @@ fn boutons_de_fenetre_et_actions() {
             .rect
             .center()
     };
-    clic(&mut s, centre(WindowControl::Maximize));
-    clic(&mut s, centre(WindowControl::Close));
+    click(&mut s, centre(WindowControl::Maximize));
+    click(&mut s, centre(WindowControl::Close));
     assert_eq!(
         s.take_window_actions(),
         vec![WindowAction::ToggleMaximize, WindowAction::Close]
@@ -83,13 +83,13 @@ fn boutons_de_fenetre_et_actions() {
     assert!(s.take_window_actions().is_empty());
 
     // A click on the bar itself asks for nothing (the system moves the window).
-    clic(&mut s, Point::new(100.0, 16.0));
+    click(&mut s, Point::new(100.0, 16.0));
     assert!(s.take_window_actions().is_empty());
 }
 
 #[test]
-fn etat_de_la_fenetre() {
-    let mut s = surface(|| fenetre().into_element());
+fn state_of_the_window() {
+    let mut s = surface(|| test_window().into_element());
     let normale = s.draw_list().to_string();
     s.set_window_info(WindowInfo {
         maximized: true,
@@ -119,9 +119,9 @@ fn etat_de_la_fenetre() {
 }
 
 #[test]
-fn zone_de_deplacement_avec_bouton() {
+fn a_drag_area_with_a_button() {
     thread_local!(static CLICS: Rc<Cell<u32>> = Rc::new(Cell::new(0)));
-    fn vue() -> Element {
+    fn sample_view() -> Element {
         HStack![
             Text("Titre"),
             Spacer(),
@@ -131,11 +131,11 @@ fn zone_de_deplacement_avec_bouton() {
         .window_drag_area()
         .into_element()
     }
-    let mut s = surface(vue);
+    let mut s = surface(sample_view);
     let kinds: Vec<RegionKind> = s.regions().iter().map(|r| r.kind).collect();
     assert_eq!(kinds, vec![RegionKind::Drag, RegionKind::Client]);
     let bouton = s.regions()[1].rect.center();
-    clic(&mut s, bouton);
+    click(&mut s, bouton);
     assert_eq!(
         CLICS.with(|c| c.get()),
         1,
@@ -144,17 +144,17 @@ fn zone_de_deplacement_avec_bouton() {
 }
 
 #[test]
-fn window_control_sur_une_vue() {
+fn window_control_on_a_view() {
     thread_local!(static CLICS: Rc<Cell<u32>> = Rc::new(Cell::new(0)));
-    fn vue() -> Element {
+    fn sample_view() -> Element {
         Button("Fermer", || CLICS.with(|c| c.set(c.get() + 1)))
             .window_control(WindowControl::Close)
             .into_element()
     }
-    let mut s = surface(vue);
+    let mut s = surface(sample_view);
     assert_eq!(s.regions()[0].kind, RegionKind::Control(WindowControl::Close));
     let centre = s.regions()[0].rect.center();
-    clic(&mut s, centre);
+    click(&mut s, centre);
     assert_eq!(s.take_window_actions(), vec![WindowAction::Close]);
     assert_eq!(
         CLICS.with(|c| c.get()),
@@ -164,11 +164,11 @@ fn window_control_sur_une_vue() {
 }
 
 #[test]
-fn barre_mac() {
-    fn vue() -> Element {
+fn mac_bar() {
+    fn sample_view() -> Element {
         TitleBarWith("Veka", TitleBarStyle::Mac).into_element()
     }
-    let s = surface(vue);
+    let s = surface(sample_view);
     let kinds: Vec<RegionKind> = s.regions().iter().map(|r| r.kind).collect();
     assert_eq!(
         kinds,
@@ -185,7 +185,7 @@ fn barre_mac() {
 }
 
 #[test]
-fn schema_construit_la_barre() {
+fn the_schema_builds_the_bar() {
     use veka_ui::schema::{Params, Schema, Value};
     let schema = Schema::builtin();
     let p = Params::new()
@@ -207,9 +207,9 @@ fn schema_construit_la_barre() {
 }
 
 #[test]
-fn barre_maison_deplace_par_le_vide() {
+fn a_homemade_bar_moves_by_its_empty_part() {
     // As `fenetre_transparente`: the free space between the title and ✕ moves the window.
-    fn vue() -> Element {
+    fn sample_view() -> Element {
         VStack![spacing: 16;
             HStack![
                 Text("Veka — fenêtre transparente").font(Font::Headline),
@@ -222,7 +222,7 @@ fn barre_maison_deplace_par_le_vide() {
         .padding(24)
         .padding(16)
     }
-    let mut s = Surface::new(component(vue));
+    let mut s = Surface::new(component(sample_view));
     s.resize(Size::new(440.0, 240.0), 1.0);
     s.frame();
     let regions = s.take_regions_if_changed().expect("régions");
@@ -237,7 +237,7 @@ fn barre_maison_deplace_par_le_vide() {
     assert_eq!(kind, Some(RegionKind::Drag));
 }
 
-fn feux() -> Element {
+fn traffic_lights() -> Element {
     VStack![spacing: 0;
         HStack![spacing: 0; WindowControlsWith(TitleBarStyle::Mac), Spacer()].padding(20),
         Spacer(),
@@ -261,13 +261,13 @@ fn images(s: &mut Surface) -> String {
     s.frame().to_string()
 }
 
-fn survol(s: &mut Surface, p: Point) {
+fn hover(s: &mut Surface, p: Point) {
     s.handle(InputEvent::PointerMoved { position: p });
 }
 
 #[test]
-fn feux_regions_et_ordre() {
-    let s = surface(feux);
+fn traffic_lights_regions_and_order() {
+    let s = surface(traffic_lights);
     let kinds: Vec<RegionKind> = s.regions().iter().map(|r| r.kind).collect();
     assert_eq!(
         kinds,
@@ -286,50 +286,50 @@ fn feux_regions_et_ordre() {
 }
 
 #[test]
-fn feux_survol_de_groupe() {
-    let mut s = surface(feux);
+fn traffic_lights_hover_as_a_group() {
+    let mut s = surface(traffic_lights);
     let repos = images(&mut s);
     // On the red light: the symbols of the three lights appear.
-    survol(&mut s, Point::new(26.0, 26.0));
+    hover(&mut s, Point::new(26.0, 26.0));
     let rouge = images(&mut s);
     assert_ne!(repos, rouge);
     // On the green light: same drawing, the whole group reacts.
-    survol(&mut s, Point::new(66.0, 26.0));
+    hover(&mut s, Point::new(66.0, 26.0));
     let vert = images(&mut s);
     assert_eq!(rouge, vert, "les trois symboles restent affichés");
 }
 
 #[test]
-fn feu_vert_option_agrandit() {
-    let mut s = surface(feux);
+fn the_green_light_with_option_zooms() {
+    let mut s = surface(traffic_lights);
     let vert = Point::new(66.0, 26.0);
-    survol(&mut s, vert);
-    clic(&mut s, vert);
+    hover(&mut s, vert);
+    click(&mut s, vert);
     assert_eq!(s.take_window_actions(), vec![WindowAction::ToggleFullscreen]);
     let plein = images(&mut s);
     s.handle(InputEvent::Modifiers(Modifiers::ALT));
     assert_ne!(plein, images(&mut s), "⌥ change le symbole du feu vert");
-    clic(&mut s, vert);
+    click(&mut s, vert);
     assert_eq!(s.take_window_actions(), vec![WindowAction::ToggleMaximize]);
 }
 
 #[test]
-fn feu_vert_desactive_sans_redimension() {
-    let mut s = surface(feux);
+fn the_green_light_is_disabled_without_resizing() {
+    let mut s = surface(traffic_lights);
     s.set_window_info(WindowInfo {
         resizable: false,
         ..WindowInfo::default()
     });
     s.frame();
-    clic(&mut s, Point::new(66.0, 26.0));
+    click(&mut s, Point::new(66.0, 26.0));
     assert!(s.take_window_actions().is_empty());
-    clic(&mut s, Point::new(46.0, 26.0));
+    click(&mut s, Point::new(46.0, 26.0));
     assert_eq!(s.take_window_actions(), vec![WindowAction::Minimize]);
 }
 
 #[test]
-fn groupe_windows_et_sous_ensemble() {
-    fn vue() -> Element {
+fn windows_group_and_subset() {
+    fn sample_view() -> Element {
         VStack![spacing: 0;
             HStack![spacing: 0;
                 Spacer(),
@@ -339,7 +339,7 @@ fn groupe_windows_et_sous_ensemble() {
             Spacer(),
         ]
     }
-    let mut s = surface(vue);
+    let mut s = surface(sample_view);
     let kinds: Vec<RegionKind> = s.regions().iter().map(|r| r.kind).collect();
     assert_eq!(
         kinds,
@@ -351,46 +351,46 @@ fn groupe_windows_et_sous_ensemble() {
     );
     let fermer = s.regions()[2].rect;
     assert_eq!(fermer, Rect::new(480.0 - 46.0, 0.0, 46.0, 32.0));
-    clic(&mut s, fermer.center());
+    click(&mut s, fermer.center());
     assert_eq!(s.take_window_actions(), vec![WindowAction::Close]);
 }
 
 #[test]
-fn groupe_desactive() {
-    fn vue() -> Element {
-        feux().disabled(true)
+fn a_disabled_group() {
+    fn sample_view() -> Element {
+        traffic_lights().disabled(true)
     }
-    let mut s = surface(vue);
-    clic(&mut s, Point::new(26.0, 26.0));
+    let mut s = surface(sample_view);
+    click(&mut s, Point::new(26.0, 26.0));
     assert!(s.take_window_actions().is_empty());
 }
 
 #[test]
-fn appui_qui_glisse_sur_un_autre_bouton() {
-    fn vue() -> Element {
+fn a_press_that_slides_onto_another_button() {
+    fn sample_view() -> Element {
         VStack![spacing: 0;
             HStack![spacing: 0; Spacer(), WindowControlsWith(TitleBarStyle::Windows)].window_drag_area(),
             Spacer(),
         ]
     }
-    let mut s = surface(vue);
+    let mut s = surface(sample_view);
     let repos = images(&mut s);
     let r: Vec<Rect> = s.regions()[1..].iter().map(|r| r.rect).collect();
-    survol(&mut s, r[0].center());
+    hover(&mut s, r[0].center());
     s.handle(InputEvent::PointerDown {
         position: r[0].center(),
         button: PointerButton::Primary,
     });
     images(&mut s);
     // Held, the pointer slides to « maximize », then out of the buttons, and is released there.
-    survol(&mut s, r[1].center());
+    hover(&mut s, r[1].center());
     let sur_agrandir = images(&mut s);
     assert_eq!(
         sur_agrandir.matches("Capsule").count(),
         0,
         "no capsule while the press belongs to another button:\n{sur_agrandir}"
     );
-    survol(&mut s, Point::new(10.0, 200.0));
+    hover(&mut s, Point::new(10.0, 200.0));
     s.handle(InputEvent::PointerUp {
         position: Point::new(10.0, 200.0),
         button: PointerButton::Primary,

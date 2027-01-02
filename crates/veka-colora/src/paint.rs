@@ -712,14 +712,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn stops_reguliers() {
+    fn even_stops() {
         let g = Gradient::new([Color::Red, Color::Green, Color::Blue]);
         let l: Vec<f32> = g.stops.iter().map(|s| s.location).collect();
         assert_eq!(l, [0.0, 0.5, 1.0]);
     }
 
     #[test]
-    fn echantillon_aux_stops() {
+    fn a_sample_at_the_stops() {
         let g = Gradient::new([Color::Red, Color::Blue]);
         assert_eq!(g.sample(-1.0), Color::Red);
         assert_eq!(g.sample(2.0), Color::Blue);
@@ -728,7 +728,7 @@ mod tests {
     }
 
     #[test]
-    fn jetons_et_resolution() {
+    fn tokens_and_resolution() {
         let p: Paint = LinearGradient::new([Ink::from(Token::Accent), Color::White.into()]).into();
         assert!(!p.is_resolved());
         let r = p.map_inks(&mut |i| match i {
@@ -758,7 +758,7 @@ mod tests {
     }
 
     #[test]
-    fn maillage() {
+    fn mesh() {
         let m = MeshGradient::grid(3, 2, [Color::Red]);
         assert!(m.is_valid());
         assert_eq!(m.at(2, 1).position, UnitPoint::new(1.0, 1.0));

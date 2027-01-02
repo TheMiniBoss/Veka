@@ -285,7 +285,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn noms() {
+    fn names() {
         assert_eq!(Key::from_name("return"), Some(Key::Enter));
         assert_eq!(Key::from_name("A"), Some(Key::Character('a')));
         assert_eq!(Key::from_name("space"), Some(Key::SPACE));
@@ -296,7 +296,7 @@ mod tests {
     }
 
     #[test]
-    fn modificateurs() {
+    fn modifiers() {
         let m = Modifiers::SHIFT | Modifiers::CONTROL;
         assert!(m.contains(Modifiers::SHIFT));
         assert!(!m.contains(Modifiers::ALT));

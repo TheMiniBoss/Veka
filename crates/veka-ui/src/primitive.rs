@@ -227,7 +227,7 @@ pub trait Primitive: Any {
         true
     }
 
-    /// Ce que ce primitive représente pour la fenêtre (zone de déplacement, bouton de fenêtre).
+    /// What this primitive is for the window (drag area, window button).
     /// While a layer of this view is open (its menu), the view still takes the pointer in its own rect
     /// (a menu bar: the pointer goes from one title to the next).
     fn hit_with_open_layer(&self) -> bool {

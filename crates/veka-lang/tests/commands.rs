@@ -52,7 +52,7 @@ fn titles(items: &[MenuItem]) -> Vec<String> {
 }
 
 #[test]
-fn les_menus_d_une_app_en_vk() {
+fn the_menus_of_an_app_in_vk() {
     let mut s = surface(NOTES, "Vue");
     let bar = s.menu_bar_for(false);
     let names: Vec<&str> = bar.menus.iter().map(|m| m.title.as_str()).collect();
@@ -102,7 +102,7 @@ fn a_dot_is_a_shortcut_key() {
 
 /// The `.vk` example of the site's guide, read from the page itself.
 #[test]
-fn l_exemple_du_guide() {
+fn the_example_of_the_guide() {
     let page = include_str!("../../../site/content/fr/docs/guides/app-menus.md").replace("\r\n", "\n");
     let start = page.find("```vk tab\n").expect("a .vk example") + "```vk tab\n".len();
     let src = &page[start..start + page[start..].find("```").unwrap()];

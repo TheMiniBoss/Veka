@@ -275,7 +275,7 @@ mod tests {
     }
 
     #[test]
-    fn pistes() {
+    fn tracks() {
         let t = tl();
         assert_eq!(t.duration(), 2.0);
         assert_eq!(t.value("x", -1.0), 0.0);
@@ -286,7 +286,7 @@ mod tests {
     }
 
     #[test]
-    fn lecture_evenements_boucle_retour() {
+    fn play_events_loop_and_reverse() {
         let mut p = Playback::new(tl());
         assert!(p.advance(1.0).is_empty(), "pas en lecture");
         p.play();

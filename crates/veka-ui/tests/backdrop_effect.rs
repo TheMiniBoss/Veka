@@ -31,7 +31,7 @@ fn surfaces(s: &Surface) -> Vec<veka_graphics::BackdropShaderEffect> {
         .collect()
 }
 
-fn barre(spacing: f32) -> Element {
+fn bar(spacing: f32) -> Element {
     HStack![spacing: spacing;
         Text("A").padding(10).backdrop_effect(plain()),
         Text("B").padding(10).backdrop_effect(plain()).offset(0.0, 4.0),
@@ -41,8 +41,8 @@ fn barre(spacing: f32) -> Element {
 }
 
 #[test]
-fn un_groupe_donne_une_seule_surface() {
-    let s = surface(barre(2.0));
+fn a_group_gives_a_single_surface() {
+    let s = surface(bar(2.0));
     let v = surfaces(&s);
     assert_eq!(v.len(), 1);
     assert_eq!(v[0].shapes.len(), 3);
@@ -120,7 +120,7 @@ fn the_arguments_of_the_shader_animate() {
 }
 
 #[test]
-fn le_pointeur_n_eveille_que_les_effets_interactifs() {
+fn the_pointer_wakes_only_interactive_effects() {
     let mut s = surface(Text("A").padding(10).backdrop_effect(plain()));
     assert!(!s.handle(InputEvent::PointerMoved {
         position: Point::new(5.0, 5.0)
@@ -137,10 +137,10 @@ fn le_pointeur_n_eveille_que_les_effets_interactifs() {
 }
 
 #[test]
-fn reduire_la_transparence_donne_des_teintes_unies() {
+fn reduce_transparency_gives_plain_tints() {
     let mut s = Surface::new(
         VStack![spacing: 8;
-            barre(2.0),
+            bar(2.0),
             Text("D").backdrop_effect(plain()),
             Text("E").backdrop_blur(20.0),
         ]

@@ -1,0 +1,228 @@
+//! Backdrop blur: the blur does mix what is behind, without touching the rest, and effects share their
+//! captures.
+//!
+//! Without a GPU (not even a software one such as lavapipe or WARP), the tests stop without failing.
+
+use veka_foundation::{Color, Rect};
+use veka_graphics::{BackdropEffect, BlurEffect, DrawList, Shape};
+mod glass;
+
+use veka_render_wgpu::{FrameInfo, Gpu, render_to_rgba_with_stats};
+
+fn gpu() -> Option<Gpu> {
+    match Gpu::headless() {
+        Ok(g) => Some(g),
+        Err(e) => {
+            eprintln!("pas de GPU, test ignoré : {e:?}");
+            None
+        }
+    }
+}
+
+const W: u32 = 256;
+const H: u32 = 128;
+
+fn frame() -> FrameInfo {
+    FrameInfo {
+        width: W,
+        height: H,
+        scale: 1.0,
+    }
+}
+
+/// Black and white vertical bands of 4 pixels.
+fn bands(l: &mut DrawList) {
+    l.fill(
+        Shape::Rectangle,
+        Rect::new(0.0, 0.0, W as f32, H as f32),
+        Color::Black,
+    );
+    for i in 0..(W / 8) {
+        l.fill(
+            Shape::Rectangle,
+            Rect::new(i as f32 * 8.0, 0.0, 4.0, H as f32),
+            Color::White,
+        );
+    }
+}
+
+fn flou(radius: f32) -> BackdropEffect {
+    BackdropEffect::Blur(BlurEffect {
+        radius,
+        tint_amount: 0.0,
+        saturation: 1.0,
+        ..BlurEffect::default()
+    })
+}
+
+/// The glass of the `veka/glass` plugin.
+fn glass_view(shapes: Vec<veka_graphics::SurfaceShape>) -> BackdropEffect {
+    glass::drawn(glass::Glass::CLEAR, shapes)
+}
+
+fn px(img: &[u8], x: u32, y: u32) -> [u8; 4] {
+    let i = ((y * W + x) * 4) as usize;
+    [img[i], img[i + 1], img[i + 2], img[i + 3]]
+}
+
+#[test]
+fn the_blur_mixes_the_bands() {
+    let Some(gpu) = gpu() else { return };
+    let mut l = DrawList::new();
+    bands(&mut l);
+    l.backdrop(Shape::Rectangle, Rect::new(64.0, 32.0, 128.0, 64.0), flou(12.0));
+    let (img, stats) = render_to_rgba_with_stats(&gpu, &l, frame());
+    assert_eq!(stats.captures, 1);
+    assert_eq!(stats.effects, 1);
+    // Outside the effect: the sharp bands.
+    assert_eq!(px(&img, 1, 10), [255, 255, 255, 255]);
+    assert_eq!(px(&img, 5, 10), [0, 0, 0, 255]);
+    // Inside: an even gray (half of the light in linear ≈ 188 in sRGB), from one band to the next.
+    let mut vals = Vec::new();
+    for x in 100..116 {
+        let p = px(&img, x, 64);
+        assert_eq!(p[3], 255);
+        assert!(p[0] == p[1] && p[1] == p[2], "{p:?}");
+        vals.push(p[0] as i32);
+    }
+    let (min, max) = (vals.iter().min().unwrap(), vals.iter().max().unwrap());
+    assert!(max - min <= 6, "flou irrégulier : {vals:?}");
+    assert!((170..=205).contains(min), "{vals:?}");
+}
+
+#[test]
+fn tint_and_rounded_corners() {
+    let Some(gpu) = gpu() else { return };
+    let mut l = DrawList::new();
+    bands(&mut l);
+    l.backdrop(
+        Shape::RoundedRectangle(veka_graphics::CornerRadii::all(24.0)),
+        Rect::new(64.0, 32.0, 128.0, 64.0),
+        BackdropEffect::Blur(BlurEffect {
+            radius: 12.0,
+            tint: Color::Red,
+            tint_amount: 1.0,
+            ..BlurEffect::default()
+        }),
+    );
+    let (img, _) = render_to_rgba_with_stats(&gpu, &l, frame());
+    // Full tint in the center (the system red, #FF3B30).
+    let c = px(&img, 128, 64);
+    assert!(
+        c[0] >= 253 && c[1].abs_diff(59) <= 2 && c[2].abs_diff(48) <= 2,
+        "{c:?}"
+    );
+    // The rounded corner shows the bands.
+    let coin = px(&img, 65, 33);
+    assert!(coin == [255, 255, 255, 255] || coin == [0, 0, 0, 255], "{coin:?}");
+}
+
+#[test]
+fn neighbouring_effects_share_a_capture() {
+    let Some(gpu) = gpu() else { return };
+    let mut l = DrawList::new();
+    bands(&mut l);
+    // A row of buttons: a blur then its label (drawn in the area of the button only).
+    for i in 0..6 {
+        let r = Rect::new(8.0 + i as f32 * 40.0, 40.0, 32.0, 32.0);
+        l.backdrop(Shape::Capsule, r, flou(4.0));
+        l.fill(
+            Shape::Circle,
+            Rect::new(r.x() + 12.0, r.y() + 12.0, 8.0, 8.0),
+            Color::Blue,
+        );
+    }
+    let (_, stats) = render_to_rgba_with_stats(&gpu, &l, frame());
+    // The labels touch the area read by the next button (the blur overflows by 8 pixels), so not all are
+    // shared… unless they are spaced out:
+    assert!(stats.captures >= 1);
+    let mut l = DrawList::new();
+    bands(&mut l);
+    for i in 0..5 {
+        let r = Rect::new(4.0 + i as f32 * 50.0, 40.0, 24.0, 24.0);
+        l.backdrop(Shape::Capsule, r, flou(4.0));
+        l.fill(
+            Shape::Circle,
+            Rect::new(r.x() + 8.0, r.y() + 8.0, 8.0, 8.0),
+            Color::Blue,
+        );
+    }
+    let (_, stats) = render_to_rgba_with_stats(&gpu, &l, frame());
+    assert_eq!(stats.captures, 1, "{stats:?}");
+    assert_eq!(stats.effects, 5);
+    // A glass placed over another one must see it: new capture.
+    let mut l = DrawList::new();
+    bands(&mut l);
+    l.backdrop(Shape::Rectangle, Rect::new(10.0, 10.0, 100.0, 100.0), flou(4.0));
+    l.backdrop(Shape::Rectangle, Rect::new(60.0, 20.0, 100.0, 60.0), flou(4.0));
+    let (_, stats) = render_to_rgba_with_stats(&gpu, &l, frame());
+    assert_eq!(stats.captures, 2, "{stats:?}");
+}
+
+#[test]
+fn without_an_effect_nothing_changes() {
+    let Some(gpu) = gpu() else { return };
+    let mut l = DrawList::new();
+    bands(&mut l);
+    let (_, stats) = render_to_rgba_with_stats(&gpu, &l, frame());
+    assert_eq!(stats.captures, 0);
+    // The drawing and the copy to the target.
+    assert_eq!(stats.passes, 2);
+}
+
+fn dump(name: &str, img: &[u8]) {
+    if let Ok(dir) = std::env::var("VEKA_DUMP_DIR") {
+        std::fs::write(format!("{dir}/{name}.rgba"), img).expect("écriture");
+    }
+}
+
+#[test]
+fn the_glass_refracts_at_its_edge() {
+    let Some(gpu) = gpu() else { return };
+    let mut l = DrawList::new();
+    bands(&mut l);
+    // A glass alone, then two merged drops.
+    l.backdrop(
+        Shape::Capsule,
+        Rect::new(16.0, 24.0, 100.0, 48.0),
+        glass_view(Vec::new()),
+    );
+    let goutte = |x| veka_graphics::SurfaceShape {
+        shape: Shape::Circle,
+        rect: Rect::new(x, 30.0, 44.0, 44.0),
+    };
+    l.backdrop(
+        Shape::Rectangle,
+        Rect::new(140.0, 30.0, 96.0, 44.0),
+        glass_view(vec![goutte(140.0), goutte(192.0)]),
+    );
+    let (img, stats) = render_to_rgba_with_stats(&gpu, &l, frame());
+    dump("verre", &img);
+    assert_eq!(stats.effects, 2);
+    // In the center of the lone glass: the bands (4 px) stay visible under the slight blur, not a plain gray.
+    let row: Vec<u8> = (50..82).map(|x| px(&img, x, 48)[0]).collect();
+    let (min, max) = (row.iter().min().unwrap(), row.iter().max().unwrap());
+    assert!(max - min > 8, "{row:?}");
+    // The bridge between the two drops is glass (tinted, bright), not a sharp black band.
+    let pont = px(&img, 188, 52);
+    assert!(pont[3] == 255, "{pont:?}");
+}
+
+#[test]
+fn glass_on_a_transparent_background_stays_light() {
+    // Window placed over Mica: nothing is drawn behind the glass, it must not turn black.
+    let Some(gpu) = gpu() else { return };
+    let mut l = DrawList::new();
+    l.backdrop(
+        Shape::Capsule,
+        Rect::new(16.0, 24.0, 200.0, 56.0),
+        glass_view(Vec::new()),
+    );
+    let img = render_to_rgba_with_stats(&gpu, &l, frame()).0;
+    dump("verre-transparent", &img);
+    let centre = px(&img, 116, 52);
+    assert!(centre[3] < 128, "le corps reste transparent : {centre:?}");
+    // The highlight of the edge shows, bright.
+    let bord = (20..40).map(|y| px(&img, 116, y)).max_by_key(|p| p[3]).unwrap();
+    assert!(bord[3] > 40 && bord[0] >= bord[3] / 2, "{bord:?}");
+}

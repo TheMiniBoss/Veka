@@ -51,7 +51,7 @@ fn frosted(radius: f32) -> BackdropBlur {
 }
 
 /// A bright background: gradient and dots that turn slowly.
-pub fn fond() -> impl View {
+pub fn background() -> impl View {
     let t = TimelineState::playing(
         Timeline::new()
             .track(
@@ -123,7 +123,7 @@ pub fn panneau() -> impl View {
 }
 
 /// A tab bar in liquid glass: three buttons that merge when they come close.
-pub fn barre() -> impl View {
+pub fn bar() -> impl View {
     let serre = State::new(false);
     let sr = serre.get();
     let onglet = |nom: &'static str| {
@@ -145,7 +145,7 @@ pub fn barre() -> impl View {
 }
 
 /// A card in clear glass: the edge bends the background, the highlight follows the pointer.
-pub fn carte() -> impl View {
+pub fn card() -> impl View {
     let clarte = State::new(1usize);
     let niveaux = [0.0f32, 0.4, 0.9];
     let noms = ["Teinté", "Par défaut", "Clair"];
@@ -170,25 +170,25 @@ pub fn carte() -> impl View {
 }
 
 /// A drop of clear glass.
-pub fn goutte() -> impl View {
+pub fn drop_shape() -> impl View {
     Text("Eau")
         .font(Font::Headline)
         .frame(110, 110)
         .backdrop_effect(effect(Glass::CLEAR).shape(Shape::Circle))
 }
 
-fn verres() -> Element {
+fn glasses() -> Element {
     VStack![spacing: 28;
         HStack![spacing: 28;
             component(panneau),
-            component(carte),
-            component(goutte),
+            component(card),
+            component(drop_shape),
         ],
-        component(barre),
+        component(bar),
     ]
     .into_element()
 }
 
-pub fn vue() -> impl View {
-    ZStack![component(fond), verres()]
+pub fn view() -> impl View {
+    ZStack![component(background), glasses()]
 }

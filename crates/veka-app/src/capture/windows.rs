@@ -227,7 +227,7 @@ impl Gpu {
 
 /// Whether the frame just acquired may have changed something in `regions`: the system lists what it drew again.
 /// Most changes are elsewhere on the screen, and reading the pixels to compare them is what costs.
-unsafe fn touches(d: &IDXGIOutputDuplication, info: &DXGI_OUTDUPL_FRAME_INFO, regions: &[Region]) -> bool {
+unsafe fn keys(d: &IDXGIOutputDuplication, info: &DXGI_OUTDUPL_FRAME_INFO, regions: &[Region]) -> bool {
     let room = info.TotalMetadataBufferSize as usize;
     if room == 0 {
         return true;
@@ -329,7 +329,7 @@ unsafe fn run(screen: &str, size: (u32, u32), shared: &Shared) -> Result<()> {
                         frame.GetDesc(&mut desc);
                         if (desc.Width, desc.Height) == size {
                             gpu.context.CopyResource(&last, &frame);
-                            fresh = !captured || touches(d, &info, &regions);
+                            fresh = !captured || keys(d, &info, &regions);
                             captured = true;
                         }
                     }

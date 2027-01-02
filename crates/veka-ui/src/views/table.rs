@@ -4,16 +4,16 @@
 //! ```
 //! # use veka_ui::prelude::*;
 //! #[derive(Clone)]
-//! struct Fichier { nom: String, taille: u64 }
-//! # fn vue() -> impl View {
+//! struct FileRow { name: String, size: u64 }
+//! # fn view() -> impl View {
 //! component(|| {
-//!     let choisi = State::new(None::<Key>);
-//!     let fichiers = vec![Fichier { nom: "a.png".into(), taille: 12 }];
-//!     Table(fichiers, |f: &Fichier| Key::from(f.nom.as_str()), vec![
-//!         TableColumn("Nom", |f: &Fichier| Text(f.nom.clone())).sort_by(|a, b| a.nom.cmp(&b.nom)),
-//!         TableColumn("Taille", |f: &Fichier| Text(f.taille.to_string())).width(80),
+//!     let chosen = State::new(None::<Key>);
+//!     let files = vec![FileRow { name: "a.png".into(), size: 12 }];
+//!     Table(files, |f: &FileRow| Key::from(f.name.as_str()), vec![
+//!         TableColumn("Name", |f: &FileRow| Text(f.name.clone())).sort_by(|a, b| a.name.cmp(&b.name)),
+//!         TableColumn("Size", |f: &FileRow| Text(f.size.to_string())).width(80),
 //!     ])
-//!     .selection(choisi)
+//!     .selection(chosen)
 //! })
 //! # }
 //! ```

@@ -16,7 +16,7 @@ fn warnings(view: impl View + 'static) -> Vec<(&'static str, String)> {
 
 /// Veka's own controls never warn: their numbers are chosen on purpose.
 #[test]
-fn les_controles_de_veka_ne_signalent_rien() {
+fn the_controls_of_veka_report_nothing() {
     let view = component(|| {
         let on = State::new(true);
         let t = State::new(String::new());
@@ -55,7 +55,7 @@ fn les_controles_de_veka_ne_signalent_rien() {
 }
 
 #[test]
-fn les_nombres_de_l_app_et_ses_boutons() {
+fn the_numbers_of_the_app_and_its_buttons() {
     let w = warnings(component(|| {
         VStack![spacing: 13.0;
             Text("Title").padding(Spacing::Medium),
@@ -82,7 +82,7 @@ fn les_nombres_de_l_app_et_ses_boutons() {
 }
 
 #[test]
-fn une_feuille_destructive_sans_annuler() {
+fn a_destructive_sheet_without_cancel() {
     let w = warnings(component(|| {
         let open = State::new(true);
         Text("x").sheet(

@@ -15,15 +15,15 @@
 //! ```
 //! use veka::prelude::*;
 //!
-//! fn compteur() -> impl View {
-//!     let mut clics = State::new(0);
+//! fn counter() -> impl View {
+//!     let mut clicks = State::new(0);
 //!     VStack![spacing: 16;
 //!         Text("Bonjour Veka").font(Font::Title),
-//!         Button(format!("Clics : {clics}"), move || clics += 1),
+//!         Button(format!("Clicks: {clicks}"), move || clicks += 1),
 //!     ]
 //!     .padding(24)
 //! }
-//! # let _ = component(compteur);
+//! # let _ = component(counter);
 //! ```
 
 #[cfg(feature = "app")]

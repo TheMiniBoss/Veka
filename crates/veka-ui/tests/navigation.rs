@@ -69,7 +69,7 @@ fn key(s: &mut Surface, key: KeyEquivalent, modifiers: Modifiers) {
 }
 
 #[test]
-fn les_elements_vont_a_leur_place_dans_la_barre() {
+fn items_go_to_their_place_in_the_bar() {
     let v = Text("Page").toolbar(vec![
         Button("Middle", || {}),
         ToolbarItem(ToolbarItemPlacement::PrimaryAction, Button("Main", || {})),
@@ -90,7 +90,7 @@ fn les_elements_vont_a_leur_place_dans_la_barre() {
 }
 
 #[test]
-fn une_barre_dans_une_barre_n_en_fait_qu_une() {
+fn a_bar_in_a_bar_makes_only_one() {
     let v = VStack![
         Text("Body")
             .toolbar(vec![Button("Inner", || {})])
@@ -123,7 +123,7 @@ fn files() -> Element {
 }
 
 #[test]
-fn une_pile_de_pages_avec_ses_liens_et_le_retour() {
+fn a_stack_of_pages_with_its_links_and_back() {
     let mut s = surface(NavigationStack(files()));
     assert!(shown(&s, "Files").is_some(), "the title: {:?}", s.texts());
     click(&mut s, "Notes");
@@ -146,7 +146,7 @@ fn une_pile_de_pages_avec_ses_liens_et_le_retour() {
 }
 
 #[test]
-fn le_chemin_type_garde_par_l_app() {
+fn the_typed_path_kept_by_the_app() {
     let path: Rc<RefCell<Option<State<Vec<String>>>>> = Rc::default();
     let p = path.clone();
     let mut s = surface(component(move || {
@@ -166,7 +166,7 @@ fn le_chemin_type_garde_par_l_app() {
 }
 
 #[test]
-fn une_barre_laterale_qui_se_replie() {
+fn a_sidebar_that_folds() {
     let mut s = surface(
         NavigationSplitView(
             List![Text("Inbox"), Text("Sent")],
@@ -193,7 +193,7 @@ fn une_barre_laterale_qui_se_replie() {
 }
 
 #[test]
-fn une_recherche_dans_la_barre_et_ses_suggestions() {
+fn a_search_in_the_bar_and_its_suggestions() {
     let query: Rc<RefCell<Option<State<String>>>> = Rc::default();
     let q = query.clone();
     let mut s = surface(component(move || {

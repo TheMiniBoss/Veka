@@ -1,10 +1,10 @@
 //! The `veka` command (crate `veka-run`): read from the command line, tested without a window.
 //!
 //! ```text
-//! veka app.vk [--view Nom] [--size 800x600] [--title "Titre"]   ouvre un .vk dans une fenêtre
-//! veka run app.vk …                                              pareil
-//! veka editor [MonApp.veka]                                      Veka Editor
-//! veka mcp [--root DOSSIER]                                      le serveur MCP (entrée/sortie standard)
+//! veka app.vk [--view Name] [--size 800x600] [--title "Title"]  opens a .vk in a window
+//! veka run app.vk …                                              the same
+//! veka editor [MyApp.veka]                                       Veka Editor
+//! veka mcp [--root FOLDER]                                       the MCP server (standard input/output)
 //! veka --version | help
 //! ```
 
@@ -40,7 +40,7 @@ pub const HELP: &str = "veka: Veka on the command line
   veka --version                version
   veka help                     this help";
 
-/// Ce que demande `veka`.
+/// What `veka` was asked to do.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
     Run(Options),

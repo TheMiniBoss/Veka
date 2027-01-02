@@ -33,7 +33,7 @@ fn shown(s: &Surface, text: &str) -> bool {
 }
 
 #[test]
-fn curseur_a_saisir_et_filets_en_vk() {
+fn a_slider_to_type_in_and_rules_in_vk() {
     let (_p, mut s) = surface(
         "view Vue {
     @State var v = 5
@@ -85,7 +85,7 @@ fn curseur_a_saisir_et_filets_en_vk() {
 }
 
 #[test]
-fn menu_contextuel_au_relachement_en_vk() {
+fn a_context_menu_on_release_in_vk() {
     let (_p, mut s) = surface(
         "view Vue {
     @State var choix = \"rien\"
@@ -136,7 +136,7 @@ fn menu_contextuel_au_relachement_en_vk() {
 }
 
 #[test]
-fn bouton_de_curseur_par_etat_en_vk() {
+fn a_slider_thumb_per_state_in_vk() {
     let (_p, mut s) = surface(
         "theme Etats {
     SliderKnob.Pressed: #FF0000

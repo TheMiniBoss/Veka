@@ -24,7 +24,7 @@ fn near(a: Rect, x: f32, y: f32, w: f32, h: f32) -> bool {
 }
 
 #[test]
-fn overlay_se_pose_sur_la_vue_a_sa_taille() {
+fn overlay_sits_on_the_view_at_its_size() {
     let s = surface(
         VStack![
             Rectangle()
@@ -46,7 +46,7 @@ fn overlay_se_pose_sur_la_vue_a_sa_taille() {
 }
 
 #[test]
-fn background_view_est_dessine_derriere_et_a_la_taille() {
+fn background_view_is_drawn_behind_at_the_size() {
     let mut s = surface(
         VStack![
             Text("Hello")
@@ -75,7 +75,7 @@ fn background_view_est_dessine_derriere_et_a_la_taille() {
 }
 
 #[test]
-fn un_masque_isole_la_vue_et_garde_sa_forme() {
+fn a_mask_isolates_the_view_and_keeps_its_shape() {
     let mut s = surface(
         VStack![Rectangle().frame(100, 100).mask(Circle()), Spacer()],
         300.0,
@@ -101,7 +101,7 @@ fn un_masque_isole_la_vue_et_garde_sa_forme() {
 }
 
 #[test]
-fn fixed_size_garde_le_texte_sur_une_ligne() {
+fn fixed_size_keeps_the_text_on_one_line() {
     let long = "A sentence long enough to wrap";
     let s = surface(
         VStack![
@@ -118,7 +118,7 @@ fn fixed_size_garde_le_texte_sur_une_ligne() {
 }
 
 #[test]
-fn la_priorite_donne_la_place_d_abord() {
+fn priority_gives_the_space_first() {
     let s = surface(
         HStack![
             Text("first label that is long"),
@@ -136,7 +136,7 @@ fn la_priorite_donne_la_place_d_abord() {
 }
 
 #[test]
-fn position_place_le_centre() {
+fn position_places_the_center() {
     let s = surface(
         Rectangle().frame(20, 20).position(50.0, 30.0).frame(200, 100),
         200.0,
@@ -147,7 +147,7 @@ fn position_place_le_centre() {
 }
 
 #[test]
-fn frame_alignment_place_le_contenu() {
+fn frame_alignment_places_the_content() {
     let s = surface(
         Rectangle()
             .frame(10, 10)
@@ -161,7 +161,7 @@ fn frame_alignment_place_le_contenu() {
 }
 
 #[test]
-fn z_index_dessine_dessus_et_prend_le_clic() {
+fn z_index_draws_above_and_takes_the_click() {
     let hits = Rc::new(Cell::new((0, 0)));
     let (a, b) = (hits.clone(), hits.clone());
     let mut s = surface(

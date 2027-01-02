@@ -98,8 +98,8 @@ jobs:
       - name: Time per frame (.vk, printed without a threshold)
         if: matrix.os == 'ubuntu-latest'
         run: |
-          cargo test -p veka --test mesure -- --ignored --nocapture
-          cargo test -p veka --release --test mesure -- --ignored --nocapture
+          cargo test -p veka --test measure -- --ignored --nocapture
+          cargo test -p veka --release --test measure -- --ignored --nocapture
       - name: Example (without a window)
         if: steps.tested.outputs.skip != 'true'
         run: cargo run --example headless_counter

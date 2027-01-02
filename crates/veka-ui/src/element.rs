@@ -295,8 +295,8 @@ impl View for Element {
 ///
 /// ```
 /// # use veka_ui::prelude::*;
-/// fn ligne() -> impl View { Text("Bonjour") }
-/// let e = VStack![component(ligne), component(ligne)];
+/// fn row() -> impl View { Text("Hello") }
+/// let e = VStack![component(row), component(row)];
 /// ```
 pub fn component<F, V>(render: F) -> Element
 where

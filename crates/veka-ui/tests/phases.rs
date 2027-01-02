@@ -14,7 +14,7 @@ fn at(s: &mut Surface, seconds: f64) -> f32 {
     s.rects_of("Rectangle")[0].width()
 }
 
-fn declenchee() -> impl View {
+fn triggered() -> impl View {
     let envois = State::new(0u32);
     ENVOIS.with(|c| c.set(Some(envois)));
     Rectangle().phase_animator(
@@ -33,7 +33,7 @@ fn surface(view: Element) -> Surface {
 
 #[test]
 fn a_trigger_plays_the_phases_once() {
-    let mut s = surface(component(declenchee));
+    let mut s = surface(component(triggered));
     assert_eq!(at(&mut s, 10.0), 100.0);
     assert_eq!(at(&mut s, 11.0), 100.0, "nothing before the trigger");
     ENVOIS.with(|c| c.get()).unwrap().set(1);

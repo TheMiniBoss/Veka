@@ -50,7 +50,7 @@ view Layout {
 "#;
 
 #[test]
-fn les_modifiers_de_layout_en_vk() {
+fn the_layout_modifiers_in_vk() {
     let p = ok(SRC);
     let s = surface(p.view("Layout"), 400.0, 800.0);
     let o = s.rects_of("overlay")[0];
@@ -101,7 +101,7 @@ view Entete {
 "#;
 
 #[test]
-fn l_exemple_du_guide() {
+fn the_example_of_the_guide() {
     let p = ok(GUIDE);
     let s = surface(p.view("Entete"), 600.0, 200.0);
     assert_eq!(s.rects_of("overlay").len(), 1);

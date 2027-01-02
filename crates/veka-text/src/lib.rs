@@ -4,8 +4,7 @@
 //! placed glyphs; it is added to a [`DrawList`] without rasterizing anything: each renderer draws the glyphs
 //! in its own way.
 //!
-//! Les polices sont fournies en octets (par défaut, LT Flode Neue est embarquée) et restent les
-//! principales. The host can also give a way to read the system's fonts
+//! Fonts are given as bytes (LT Flode Neue is embedded by default) and stay the main ones. The host can also give a way to read the system's fonts
 //! ([`TextSystem::set_system_fonts`], which `veka-app` does on Windows and macOS): they only serve for the
 //! characters the others lack (Arabic, Hebrew, Chinese, Japanese, Korean, emoji, symbols), are only read at
 //! the first text that needs them, and are never picked by name. The core does not look at the system.

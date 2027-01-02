@@ -3,7 +3,7 @@
 //!
 //! ```
 //! # use veka_ui::prelude::*;
-//! # fn vue() -> Element {
+//! # fn view() -> Element {
 //! let mut offset = State::new(Vector::new(0.0, 0.0));
 //! Circle()
 //!     .frame(40, 40)

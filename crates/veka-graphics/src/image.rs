@@ -125,14 +125,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rgba_verifie_la_taille() {
+    fn rgba_checks_the_size() {
         assert!(Image::from_rgba(2, 2, vec![0; 16]).is_ok());
         assert!(Image::from_rgba(2, 2, vec![0; 15]).is_err());
         assert!(Image::from_rgba(0, 2, vec![]).is_err());
     }
 
     #[test]
-    fn png_se_decode() {
+    fn a_png_decodes() {
         // A 2×1 PNG: a red pixel, a half transparent green pixel.
         let mut out = Vec::new();
         {
@@ -148,7 +148,7 @@ mod tests {
     }
 
     #[test]
-    fn un_format_inconnu_est_refuse() {
+    fn an_unknown_format_is_refused() {
         assert!(Image::decode(b"GIF89a").unwrap_err().contains("unknown"));
     }
 }

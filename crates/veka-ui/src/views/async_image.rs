@@ -2,7 +2,7 @@
 //!
 //! ```
 //! # use veka_ui::prelude::*;
-//! # fn vue() -> impl View {
+//! # fn view() -> impl View {
 //! VStack![
 //!     // The image at its size, a wheel until it is there.
 //!     AsyncImage("https://example.com/logo.png").scale(2.0),

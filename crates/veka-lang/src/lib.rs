@@ -1,14 +1,14 @@
 //! Veka's `.vk` language: an interface described in a text file, hot reloaded.
 //!
 //! ```text
-//! view Compteur {
-//!     @State var clics = 0
+//! view Counter {
+//!     @State var clicks = 0
 //!
 //!     VStack(spacing: 16) {
 //!         Text("Bonjour Veka")
 //!             .font(.title)
-//!         Button("Clics : \(clics)") {
-//!             clics += 1
+//!         Button("Clicks: \(clicks)") {
+//!             clicks += 1
 //!         }
 //!     }
 //!     .padding(24)

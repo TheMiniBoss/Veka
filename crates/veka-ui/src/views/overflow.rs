@@ -3,7 +3,7 @@
 //!
 //! ```
 //! # use veka_ui::prelude::*;
-//! # fn vue() -> impl View {
+//! # fn view() -> impl View {
 //! OverflowStack(None, vec![
 //!     Button("Cut", || {}),
 //!     Button("Copy", || {}),

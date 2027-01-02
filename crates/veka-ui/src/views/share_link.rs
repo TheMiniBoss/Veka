@@ -2,7 +2,7 @@
 //!
 //! ```
 //! # use veka_ui::prelude::*;
-//! # fn vue() -> impl View {
+//! # fn view() -> impl View {
 //! ShareLink("https://veka.dev").subject("Veka")
 //! # }
 //! ```

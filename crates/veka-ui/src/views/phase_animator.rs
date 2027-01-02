@@ -4,12 +4,12 @@
 //!
 //! ```
 //! # use veka_ui::prelude::*;
-//! # fn vue(envois: u32) -> impl View {
+//! # fn view(sends: u32) -> impl View {
 //! // Grows then settles back each time `envois` changes.
 //! SystemImage("paperplane").phase_animator(
 //!     vec![1.0f32, 1.4, 1.0],
-//!     Some(envois),
-//!     |vue, &echelle| vue.scale_effect(echelle),
+//!     Some(sends),
+//!     |view, &scale| view.scale_effect(scale),
 //!     |_| Animation::snappy(),
 //! )
 //! # }

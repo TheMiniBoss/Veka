@@ -248,7 +248,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn le_json_de_la_barre() {
+    fn the_json_of_the_bar() {
         let bar = MenuBar {
             menus: vec![Menu {
                 title: "File \"A\"".into(),

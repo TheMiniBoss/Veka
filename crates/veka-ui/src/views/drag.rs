@@ -2,7 +2,7 @@
 //!
 //! ```
 //! # use veka_ui::prelude::*;
-//! # fn vue() -> Element {
+//! # fn view() -> Element {
 //! VStack![
 //!     Text("Sprite").draggable(Payload::new("krampus/asset", "sprites/hero.png")),
 //!     Rectangle()

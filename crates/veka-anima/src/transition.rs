@@ -175,7 +175,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn effets() {
+    fn effects() {
         let t = Transition::push(Edge::Bottom);
         let f = TransitionFrame::evaluate(&t.insertion, 0.0, (100.0, 40.0));
         assert_eq!(f.opacity, 0.0);

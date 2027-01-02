@@ -3,10 +3,10 @@
 //!
 //! ```
 //! # use veka_ui::prelude::*;
-//! # fn vue() -> impl View {
+//! # fn view() -> impl View {
 //! component(|| {
-//!     let fond = State::new(Color::rgb(0.2, 0.5, 1.0));
-//!     ColorPicker("Fond", fond)
+//!     let background = State::new(Color::rgb(0.2, 0.5, 1.0));
+//!     ColorPicker("Background", background)
 //! })
 //! # }
 //! ```

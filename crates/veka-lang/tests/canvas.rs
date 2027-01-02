@@ -13,7 +13,7 @@ fn commands(src: &str) -> Vec<DrawCommand> {
 }
 
 #[test]
-fn le_canvas_dessine_en_vk() {
+fn the_canvas_draws_in_vk() {
     let c = commands(
         "view Vue {
     @State var points = [[0, 0], [50, 80], [100, 20]]
@@ -63,7 +63,7 @@ fn le_canvas_dessine_en_vk() {
 }
 
 #[test]
-fn un_chemin_est_une_valeur() {
+fn a_path_is_a_value() {
     let c = commands(
         "view Vue {
     Canvas { ctx, size in

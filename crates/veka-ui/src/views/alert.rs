@@ -6,7 +6,7 @@
 //!
 //! ```
 //! # use veka_ui::prelude::*;
-//! # fn vue() -> impl View {
+//! # fn view() -> impl View {
 //! component(|| {
 //!     let asking = State::new(false);
 //!     Button("Delete", move || asking.set(true)).alert(

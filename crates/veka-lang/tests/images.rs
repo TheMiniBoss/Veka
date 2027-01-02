@@ -7,9 +7,9 @@ use veka_lang::{Program, System, Val};
 use veka_ui::prelude::*;
 
 /// A host that can "load" an image of 40 × 20.
-struct Fichiers;
+struct Files;
 
-impl System for Fichiers {
+impl System for Files {
     fn call(&self, name: &str, args: &[Val]) -> Option<Result<Val, String>> {
         (name == "loadImage").then(|| match args.first() {
             Some(Val::Str(p)) if &**p == "logo.png" => Ok(Val::Image(
@@ -23,7 +23,7 @@ impl System for Fichiers {
 fn images(src: &str) -> Vec<(Rect, Rect)> {
     let p = Program::new(src);
     assert!(p.errors().is_empty(), "{:?}", p.errors());
-    p.set_system(Rc::new(Fichiers));
+    p.set_system(Rc::new(Files));
     let mut s = Surface::new(p.view("Vue"));
     s.resize(Size::new(300.0, 300.0), 1.0);
     s.frame()
@@ -37,13 +37,13 @@ fn images(src: &str) -> Vec<(Rect, Rect)> {
 }
 
 #[test]
-fn image_par_chemin() {
+fn an_image_by_path() {
     let v = images("view Vue {\n    Image(\"logo.png\")\n}\n");
     assert_eq!((v[0].0.width(), v[0].0.height()), (40.0, 20.0));
 }
 
 #[test]
-fn image_redimensionnee_en_vk() {
+fn a_resized_image_in_vk() {
     let v = images(
         "view Vue {\n    Image(\"logo.png\")\n        .scaledToFit()\n        .frame(width: 100, height: 100)\n}\n",
     );
@@ -56,15 +56,15 @@ fn image_redimensionnee_en_vk() {
 }
 
 #[test]
-fn image_depuis_une_valeur() {
+fn an_image_from_a_value() {
     let v = images("view Vue {\n    @State var logo = loadImage(\"logo.png\")\n    Image(logo)\n}\n");
     assert_eq!(v.len(), 1);
 }
 
 #[test]
-fn image_introuvable_est_une_erreur() {
+fn a_missing_image_is_an_error() {
     let p = Program::new("view Vue {\n    Image(\"absent.png\")\n}\n");
-    p.set_system(Rc::new(Fichiers));
+    p.set_system(Rc::new(Files));
     let mut s = Surface::new(p.view("Vue"));
     s.resize(Size::new(300.0, 300.0), 1.0);
     s.frame();
@@ -77,13 +77,13 @@ fn image_introuvable_est_une_erreur() {
 }
 
 #[test]
-fn interpolation_en_vk() {
+fn interpolation_in_vk() {
     let filtres = |m: &str| {
         let p = Program::new(&format!(
             "view Vue {{\n    Image(\"logo.png\")\n        .resizable()\n        .interpolation(.{m})\n}}\n"
         ));
         assert!(p.errors().is_empty(), "{:?}", p.errors());
-        p.set_system(Rc::new(Fichiers));
+        p.set_system(Rc::new(Files));
         let mut s = Surface::new(p.view("Vue"));
         s.resize(Size::new(300.0, 300.0), 1.0);
         s.frame()
@@ -102,12 +102,12 @@ fn interpolation_en_vk() {
 }
 
 #[test]
-fn image_teintee_dans_un_canvas_en_vk() {
+fn a_tinted_image_in_a_canvas_in_vk() {
     let p = Program::new(
         "view Vue {\n    @State var logo = loadImage(\"logo.png\")\n    Canvas { ctx, size in\n        ctx.drawImage(logo, x: 0, y: 0, width: 40, height: 20, tint: .red)\n    }\n}\n",
     );
     assert!(p.errors().is_empty(), "{:?}", p.errors());
-    p.set_system(Rc::new(Fichiers));
+    p.set_system(Rc::new(Files));
     let mut s = Surface::new(p.view("Vue"));
     s.resize(Size::new(300.0, 300.0), 1.0);
     let tints: Vec<_> = s
@@ -130,7 +130,7 @@ fn a_picture_behind_the_window_in_vk() {
             "view Vue {{\n    Text(\"Dock\").behindWindow({args})\n}}\n"
         ));
         assert!(p.errors().is_empty(), "{:?}", p.errors());
-        p.set_system(Rc::new(Fichiers));
+        p.set_system(Rc::new(Files));
         let mut s = Surface::new(p.view("Vue"));
         s.resize(Size::new(300.0, 300.0), 1.0);
         s.frame().behind.as_ref().map(|b| b.rect)

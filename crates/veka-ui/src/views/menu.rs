@@ -3,11 +3,11 @@
 //!
 //! ```
 //! # use veka_ui::prelude::*;
-//! # fn vue() -> impl View {
-//! Menu("Fichier", vec![
+//! # fn view() -> impl View {
+//! Menu("File", vec![
 //!     Button("Ouvrir…", || {}),
 //!     Divider(),
-//!     Button("Quitter", || {}),
+//!     Button("Quit", || {}),
 //! ])
 //! # }
 //! ```

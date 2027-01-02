@@ -156,7 +156,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn courbe_a_duree() {
+    fn a_timed_curve() {
         let a = Animator::new(Animation::linear(1.0), 10.0, vec![0.0], vec![100.0], None);
         assert_eq!(a.sample(10.0).value, vec![0.0]);
         let s = a.sample(10.5);
@@ -167,7 +167,7 @@ mod tests {
     }
 
     #[test]
-    fn delai_vitesse_repetition() {
+    fn delay_speed_and_repeat() {
         let spec = Animation::linear(1.0).delay(0.5).speed(2.0);
         let a = Animator::new(spec, 0.0, vec![0.0], vec![1.0], None);
         assert_eq!(a.sample(0.4).value, vec![0.0]);
@@ -191,7 +191,7 @@ mod tests {
     }
 
     #[test]
-    fn ressort_garde_sa_vitesse() {
+    fn a_spring_keeps_its_speed() {
         let a = Animator::new(Animation::bouncy(), 0.0, vec![0.0], vec![100.0], None);
         let mid = a.sample(0.1);
         assert!(!mid.done && mid.velocity[0] > 0.0);
