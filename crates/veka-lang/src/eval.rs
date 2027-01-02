@@ -2860,7 +2860,6 @@ impl Cx {
         }))
     }
 
-    /// `Image("logo.png")` (lu par le système de l'hôte) ou `Image(image)` (une valeur de `loadImage`).
     /// A path that is not a whole one starts from the folder of the `.vk`.
     fn beside_the_file(&self, url: &mut veka_ui::schema::Value) {
         if let veka_ui::schema::Value::String(s) = url
@@ -2872,6 +2871,7 @@ impl Cx {
         }
     }
 
+    /// `Image("logo.png")` (read by the system of the host) or `Image(image)` (a value of `loadImage`).
     fn image_view(&mut self, args: &[Arg], span: Span) -> R<Element> {
         let a = args
             .first()
