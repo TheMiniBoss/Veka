@@ -55,13 +55,11 @@ fn the_controls_of_a_row_have_one_height() {
         ControlSize::Large,
         ControlSize::ExtraLarge,
     ] {
-        for style in [ControlStyle::AbstractWaves, ControlStyle::Classic] {
-            let s = surface(component(move || row().control_size(size).control_style(style)));
-            for name in ["Button", "Picker", "Stepper", "TextField"] {
-                for r in s.rects_of(name) {
-                    let h = size.height();
-                    assert!((r.height() - h).abs() < 0.01, "{size:?} {style:?} {name}: {r:?}");
-                }
+        let s = surface(component(move || row().control_size(size)));
+        for name in ["Button", "Picker", "Stepper", "TextField"] {
+            for r in s.rects_of(name) {
+                let h = size.height();
+                assert!((r.height() - h).abs() < 0.01, "{size:?} {name}: {r:?}");
             }
         }
     }
@@ -87,7 +85,7 @@ fn a_button_with_only_an_icon_is_a_circle() {
         );
         let b = s.rects_of("Button");
         for r in &b[..3] {
-            assert_eq!((r.width(), r.height()), (32.0, 32.0), "{style:?}");
+            assert_eq!((r.width(), r.height()), (32.0, 32.0));
         }
         // A bigger icon makes a bigger circle.
         assert_eq!(b[3].width(), b[3].height());

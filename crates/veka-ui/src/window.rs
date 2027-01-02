@@ -643,8 +643,6 @@ pub struct WindowControlsPrim {
     pub style: TitleBarStyle,
     /// The buttons shown, in their order on screen.
     pub controls: Vec<WindowControl>,
-    /// Instead of acting on the window, the action is given here (a preview, as in the studio).
-    pub on_action: Option<std::rc::Rc<dyn Fn(WindowAction)>>,
 }
 
 impl std::fmt::Debug for WindowControlsPrim {
@@ -739,13 +737,7 @@ impl WindowControlsPrim {
 
     fn act(&self, control: WindowControl) -> Action {
         let action = control.action();
-        match &self.on_action {
-            Some(f) => {
-                let f = f.clone();
-                Action::new(move || f(action))
-            }
-            None => Action::new(move || perform_window_action(action)),
-        }
+        Action::new(move || perform_window_action(action))
     }
 }
 
@@ -816,8 +808,8 @@ impl Primitive for WindowControlsPrim {
                     if is_zoom(c) {
                         c = zoom_control(c, self.style, alt);
                     }
-                    // In a window preview, the buttons act on nothing (unless they say what to do).
-                    if self.on_action.is_some() || !env.window_preview {
+                    // In a window preview, the buttons act on nothing.
+                    if !env.window_preview {
                         action = Some(self.act(c));
                     }
                 }
@@ -833,7 +825,7 @@ impl Primitive for WindowControlsPrim {
             }
         }
         let after = *st;
-        let waves = env.waves_controls() && !env.reduces_motion();
+        let waves = !env.reduces_motion();
         let moved = before.pressed != after.pressed || before.inside != after.inside;
         if !waves {
             snap(st);
@@ -893,7 +885,7 @@ impl Primitive for WindowControlsPrim {
         let env = cx.env().clone();
         // Without Abstract Waves (or its animations), the state is shown as it is.
         let mut shown = st;
-        if !env.waves_controls() || env.reduces_motion() {
+        if env.reduces_motion() {
             snap(&mut shown);
         }
         for (i, &control) in self.controls.iter().enumerate() {
@@ -942,43 +934,24 @@ fn paint_group_light(
     env: &Environment,
 ) {
     let lit = enabled && (env.window.active || st.inside);
-    if env.waves_controls() {
-        let color = if lit {
-            mac_color(glyph)
-        } else {
-            crate::views::waves_window_light_off(env)
-        };
-        crate::views::waves_window_light(
-            cx,
-            r,
-            color,
-            lit,
-            if lit { st.hover } else { 0.0 },
-            st.press[i],
-            enabled,
-        );
-        if enabled && st.hover > 0.0 {
-            let grow = crate::views::WINDOW_LIGHT_GROW
-                * crate::control_tuning::Tune::of(&env.control_tuning, crate::ControlKind::WindowButton).grow;
-            paint_mac_glyph(cx, grown_by(r, grow * st.press[i]), glyph, env, st.hover);
-        }
+    let color = if lit {
+        mac_color(glyph)
     } else {
-        let base = if lit {
-            mac_color(glyph)
-        } else {
-            Color::hex(0xDDDDDD)
-        };
-        let color = if st.pressed == Some(i) {
-            base.mix(Color::Black, 0.2)
-        } else {
-            base
-        };
-        cx.list().fill(Shape::Circle, r, env.adjusted(color));
-        cx.list()
-            .stroke(Shape::Circle, r, env.adjusted(Color::Black.with_alpha(0.12)), 0.5);
-        if enabled && st.inside {
-            paint_mac_glyph(cx, r, glyph, env, 1.0);
-        }
+        crate::views::waves_window_light_off(env)
+    };
+    crate::views::waves_window_light(
+        cx,
+        r,
+        color,
+        lit,
+        if lit { st.hover } else { 0.0 },
+        st.press[i],
+        enabled,
+    );
+    if enabled && st.hover > 0.0 {
+        let grow = crate::views::WINDOW_LIGHT_GROW
+            * crate::control_tuning::Tune::of(&env.control_tuning, crate::ControlKind::WindowButton).grow;
+        paint_mac_glyph(cx, grown_by(r, grow * st.press[i]), glyph, env, st.hover);
     }
 }
 
@@ -1001,32 +974,18 @@ fn paint_group_caption(
     let hovered = enabled && st.hovered == Some(i) && st.tracking.is_none_or(|t| t == i);
     let fg = env.color(&env.foreground);
     let fg = if enabled { fg } else { fg.with_alpha(fg.a * 0.35) };
-    if env.waves_controls() {
-        crate::views::waves_window_caption(cx, r, close, hovered, st.press[i]);
-        let ink = if close && hovered {
-            env.adjusted(Color::White)
-        } else {
-            fg
-        };
-        let behind = if close && hovered {
-            env.adjusted(Color::hex(0xE81123))
-        } else {
-            env.color(&env.background)
-        };
-        paint_windows_glyph(cx.list(), r, control, ink, behind, env);
+    crate::views::waves_window_caption(cx, r, close, hovered, st.press[i]);
+    let ink = if close && hovered {
+        env.adjusted(Color::White)
     } else {
-        let b = WindowButtonState {
-            hovered,
-            pressed: enabled && st.pressed == Some(i),
-            tracking: false,
-        };
-        let b = if enabled { b } else { WindowButtonState::default() };
-        if enabled {
-            paint_windows_button(cx, r, control, b, env);
-        } else {
-            paint_windows_glyph(cx.list(), r, control, fg, env.color(&env.background), env);
-        }
-    }
+        fg
+    };
+    let behind = if close && hovered {
+        env.adjusted(Color::hex(0xE81123))
+    } else {
+        env.color(&env.background)
+    };
+    paint_windows_glyph(cx.list(), r, control, ink, behind, env);
 }
 
 /// The buttons of the window, together, in the style of the system: the traffic lights of macOS (close,
@@ -1051,28 +1010,7 @@ pub fn WindowControlsWith(style: TitleBarStyle) -> Element {
 /// Like [`WindowControls`], with only some buttons (`Close`, `Minimize`, and `Fullscreen` or `Maximize`
 /// for the zoom button), placed in the order of the style.
 pub fn WindowControlsOf(style: TitleBarStyle, controls: impl IntoIterator<Item = WindowControl>) -> Element {
-    let prim = window_controls(style, controls, None);
-    let slots = prim
-        .controls
-        .iter()
-        .map(|&control| Element::new(WindowControlSlot { control }, vec![]))
-        .collect();
-    Element::new(prim, slots)
-}
-
-/// `WindowControls` whose clicks are given to `on_action` instead of the window: a preview of the buttons
-/// (the Abstract Waves Studio).
-#[doc(hidden)]
-pub fn WindowControlsPreview(style: TitleBarStyle, on_action: impl Fn(WindowAction) + 'static) -> Element {
-    let prim = window_controls(
-        style,
-        [
-            WindowControl::Close,
-            WindowControl::Minimize,
-            WindowControl::Fullscreen,
-        ],
-        Some(std::rc::Rc::new(on_action)),
-    );
+    let prim = window_controls(style, controls);
     let slots = prim
         .controls
         .iter()
@@ -1084,7 +1022,6 @@ pub fn WindowControlsPreview(style: TitleBarStyle, on_action: impl Fn(WindowActi
 fn window_controls(
     style: TitleBarStyle,
     controls: impl IntoIterator<Item = WindowControl>,
-    on_action: Option<std::rc::Rc<dyn Fn(WindowAction)>>,
 ) -> WindowControlsPrim {
     let asked: Vec<WindowControl> = controls.into_iter().collect();
     // The zoom button asked: `Fullscreen` or `Maximize` (the last one wins).
@@ -1106,7 +1043,6 @@ fn window_controls(
     WindowControlsPrim {
         style,
         controls: ordered,
-        on_action,
     }
 }
 
@@ -1384,7 +1320,7 @@ fn window_preview(
             Axis::Horizontal,
             Some(0.0),
             vec![
-                WindowControlsPreview(style, |_| {}),
+                WindowControlsWith(style),
                 Element::new(Spacer { min_length: 0.0 }, vec![]),
             ],
         )
@@ -1403,7 +1339,7 @@ fn window_preview(
                     vec![
                         Text(window.title.clone()).padding_hv(12.0, 0.0),
                         Element::new(Spacer { min_length: 0.0 }, vec![]),
-                        WindowControlsPreview(style, |_| {}),
+                        WindowControlsWith(style),
                     ],
                 ),
                 TitleBarStyle::Mac => stack(Axis::Depth, None, vec![Text(window.title.clone()), lights()]),

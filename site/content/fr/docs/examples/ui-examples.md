@@ -20,7 +20,8 @@ Sous Linux, essayez le [compteur sans fenêtre](@/docs/reference/rust-api.md) po
 | Comparer les contrôles d'un formulaire | `controles`, en Rust et en .vk |
 | Chercher et sélectionner dans une longue liste | `contacts`, en Rust et en .vk |
 | Comparer ressorts, transitions et ligne de temps | `anima`, en Rust et en .vk |
-| Observer le verre et les modes de fusion | `verre` et `fusion`, en Rust et en .vk |
+| Flouter ou déformer ce qui est derrière une vue | `backdrop`, en Rust et en .vk |
+| Observer les modes de fusion | `fusion`, en Rust et en .vk |
 | Redimensionner une image ou tracer une courbe | `images` et `canvas`, en .vk |
 | Manipuler des panneaux et des menus | `panneaux` et `menus`, en .vk |
 

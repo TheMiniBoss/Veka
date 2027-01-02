@@ -96,14 +96,13 @@ screen, start from one of its complete screens, and look at the result in light 
 | | |
 |---|---|
 | Design rules | [`Docs/guidelines`](Docs/guidelines/README.md), [`Docs/DESIGN_CHECK.md`](Docs/DESIGN_CHECK.md) |
-| Materials (Abstract Waves, glass, blurred) | [`Docs/VEKA_MATERIALS.md`](Docs/VEKA_MATERIALS.md) |
+| Materials (Abstract Waves, panel, blur) | [`Docs/VEKA_MATERIALS.md`](Docs/VEKA_MATERIALS.md) |
 | Plugins, add-ons and the Library | [`Docs/PLUGINS.md`](Docs/PLUGINS.md), [`Docs/ADDONS.md`](Docs/ADDONS.md), [`Docs/VEKA_LIBRARY.md`](Docs/VEKA_LIBRARY.md) |
 | Veka inside a game or an engine | [`Docs/HOST_MODE.md`](Docs/HOST_MODE.md) |
 | Web pages | [`Docs/VEKA_WEB.md`](Docs/VEKA_WEB.md) |
 | The editor, the hub and the tools | [`Docs/VEKA_EDITOR_REDESIGN.md`](Docs/VEKA_EDITOR_REDESIGN.md), [`Docs/VEKA_HUB.md`](Docs/VEKA_HUB.md), [`Docs/VEKA_ICON_CREATOR.md`](Docs/VEKA_ICON_CREATOR.md) |
 | Releases | [`Docs/VERSIONING.md`](Docs/VERSIONING.md), [`Docs/VEKA_UPDATES.md`](Docs/VEKA_UPDATES.md), [`Docs/VEKA_INSTALLER.md`](Docs/VEKA_INSTALLER.md) |
 | Testing an app by commands | [`Docs/TEST_DRIVER.md`](Docs/TEST_DRIVER.md) |
-| The first design of the architecture (French) | [`Docs/VEKA_ETAPE1.md`](Docs/VEKA_ETAPE1.md) |
 
 ## Crates
 

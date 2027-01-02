@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.129.0: Videos, flat and VR
+## 0.133.0: Videos, flat and VR
 ### Added
 - `VideoPlayer` plays a file or an address with its controls: play, time, volume, speed, subtitles, loop and full screen.
   They hide while it plays. `VideoView` is the picture alone, to make one's own player. In Rust, `.vk` and C
@@ -15,13 +15,58 @@ Le plus récent en premier.
 - Subtitles: the `.srt` and `.vtt` files beside the video.
 - Veka Guidelines: VG-VIDEO-01 to VG-VIDEO-03.
 ### Changed
-- The living add-ons of the Library ask for Veka 0.129.
+- The living add-ons of the Library ask for Veka 0.133.
 ### Known issues
 - The formats are those of the system. On Windows, HEVC and AV1 may need an extension from the Microsoft Store. On macOS,
   MKV and WebM do not play, and AV1 needs an M3 or later.
 - The subtitles and the audio tracks inside a file cannot be chosen yet.
 - The MKX200 and VRCA220 lenses are read as ordinary fisheyes: straight lines bend a little near the edges.
 - Protected videos and the pages of streaming sites do not play, nor do videos in Unreal and Unity.
+
+## 0.132.0: OpenGL and SFML become a plugin
+### Added
+- The `veka/opengl` plugin: Veka inside an OpenGL window (Windows, Linux), with the SFML 3 adapter. Each Release has it for
+  Windows, as `VekaOpenGL-…-opengl.zip`.
+### Changed
+- A program that uses SFML links the plugin's library instead of `veka`, and finds `veka_sfml.hpp` in `plugins/opengl/include`.
+  Its code stays the same.
+- Veka in an OpenGL window works again: since 0.71.1, opening it stopped the program.
+### Removed
+- OpenGL in the library of Veka, which is 0.8 MB smaller: `veka_gpu_from_opengl` returns NULL there and names the plugin.
+
+## 0.131.0: Glass becomes a plugin
+### Added
+- The `veka/glass` plugin, which ships with Veka: `glass.Glass`, `glass.GlassGroup` and `glass.FrostedGlass`, drawn as before.
+- `.backdropEffect(source("lens.wgsl"), …)` and `.backdropEffectGroup`: a shader of the app draws a surface from what is behind
+  a view, blurred or not. In Rust `.backdrop_effect(BackdropShader::new(…))`, in C `veka_backdrop_effect`. The plugin is made
+  with it, and the site's Shaders guide explains it.
+- The example `backdrop`: a blur and a magnifier.
+### Changed
+- VG-MODERN-09 also looks at the views of the `veka/glass` plugin.
+### Removed
+- `.glass`, `.glassGroup` and `.frostedGlass` in `.vk`, `Glass`, `.glass()`, `.glass_with()`, `.glass_group()`, `.frosted_glass()` and
+  `BackdropBlur::frosted()` in Rust, `veka_glass`, `veka_glass_group` and `veka_frosted_glass` in C: activate `veka/glass`.
+  `.backdropBlur` stays in Veka.
+- The example `verre`, now the plugin's `example.vk`.
+
+## 0.130.0: One look and fewer old features
+### Added
+- The tokens of a theme now color the controls in Abstract Waves: `ToggleBackground`, `ToggleAccent`, `SliderBackground`,
+  `SliderAccent`, `SliderKnob`, `ButtonBackground` and `PickerBackground`, with their colors per state.
+- `Chart` in `.vk` takes `min`, `max` and `grid`, and `chart_selection_marker(false)` in Rust hides the mark of the selected
+  place.
+### Changed
+- A missing value in a `LineMark` or an `AreaMark` cuts the line there.
+- In `.vk`, `xSelection` of a `Chart` now receives the value under the pointer when the axis has numbers.
+- `veka_chart` and `veka_chart_ex` of the C API draw with the same charts as Rust and `.vk`.
+### Removed
+- The classic look: `.controlStyle(.classic)` in `.vk`, `ControlStyle`, `.control_style()`, `App::control_style` and
+  `Surface::set_control_style` in Rust. The controls are always in Abstract Waves.
+- The simple curve `Chart([…])` and `Chart(values: …)`: use `Chart { LineMark(x: …, y: …) }`.
+- `.foregroundColor`: use `.foregroundStyle`, which takes the same colors.
+- `.liquidDistortion`, and `veka_liquid_distortion` in C: use `.material(.abstractWaves())`.
+- The Figma kit and its rule VG-FIGMA-01, Abstract Waves Studio, the examples `liste`, `milliers` and `atelier`, and the
+  documents of the first step and of the old editors.
 
 ## 0.128.4: Every message in English
 ### Changed

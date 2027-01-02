@@ -6,6 +6,10 @@ rust-version.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+# See `veka-render-wgpu`.
+opengl = ["veka-render-wgpu/opengl"]
+
 [dependencies]
 serde_json = "1"
 veka-project.workspace = true

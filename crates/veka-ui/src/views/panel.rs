@@ -1,7 +1,7 @@
 //! `Panel`: the panel every app shares. A title, its own controls and a Close button at the top, then its
 //! content, on still matter with the margins and corners of a `NavigationSplitView` sidebar.
 
-use veka_colora::{Paint, Token};
+use veka_colora::Token;
 use veka_foundation::{Modifiers, Rect};
 use veka_graphics::{CornerRadii, Shape};
 
@@ -54,33 +54,17 @@ impl Primitive for PanelPrim {
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let shape = Shape::RoundedRectangle(CornerRadii::all(PANEL_RADIUS));
         let env = cx.env().clone();
-        if env.waves_controls() {
-            if self.floating {
-                // Over content: a body and a shadow, so that what is under it never disturbs its text.
-                super::waves_controls::drop_body(cx, shape, rect, 1.0);
-                paint_matter(
-                    cx,
-                    shape,
-                    rect,
-                    &super::waves_controls::over_matter(&env).blur(4.0),
-                );
-            } else {
-                paint_matter(cx, shape, rect, &Material::panel_in(&env));
-            }
+        if self.floating {
+            // Over content: a body and a shadow, so that what is under it never disturbs its text.
+            super::waves_controls::drop_body(cx, shape, rect, 1.0);
+            paint_matter(
+                cx,
+                shape,
+                rect,
+                &super::waves_controls::over_matter(&env).blur(4.0),
+            );
         } else {
-            let list = cx.list();
-            list.fill(shape, rect, env.color(&Paint::from(Token::Separator)));
-            let inner = Rect::new(
-                rect.x() + 1.0,
-                rect.y() + 1.0,
-                (rect.width() - 2.0).max(0.0),
-                (rect.height() - 2.0).max(0.0),
-            );
-            list.fill(
-                Shape::RoundedRectangle(CornerRadii::all(PANEL_RADIUS - 1.0)),
-                inner,
-                env.color(&Paint::from(Token::WindowBackground)),
-            );
+            paint_matter(cx, shape, rect, &Material::panel_in(&env));
         }
         cx.paint_children();
     }
@@ -97,7 +81,7 @@ pub(super) fn is_docked(tree: &Tree, id: NodeId) -> bool {
             return !p.floating;
         }
         if prim.is::<super::navigation::SidebarPrim>() {
-            return node.env.waves_controls();
+            return true;
         }
         match node.children[..] {
             [only] => at = only,

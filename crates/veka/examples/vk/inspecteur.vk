@@ -7,7 +7,8 @@ view Inspecteur {
     @State var nom = "Lampe"
     @State var couleur = rgb(1, 0.8, 0.3)
     @State var raccourci = "ctrl+l"
-    @State var survol = -1
+    @State var survol = ""
+    let images = [16.4, 16.9, 17.1, 33.2, 16.6, 16.8, 18.0, 16.5]
     @State var attache = "Rien d'attaché"
     @State var dernier = "Aucune action"
     @State var grille = true
@@ -57,9 +58,15 @@ view Inspecteur {
             Spacer()
             ShortcutRecorder($raccourci)
         }
-        Chart(values: [16.4, 16.9, 17.1, 33.2, 16.6, 16.8, 18.0, 16.5], rule: 16.7, area: true, grid: grille ? 4 : 0, selection: $survol)
+        Chart(xAxis: false, grid: grille, xSelection: $survol) {
+            ForEach(0..<images.count) { i in
+                AreaMark(x: i, y: images[i])
+                LineMark(x: i, y: images[i])
+            }
+            RuleMark(y: 16.7, color: .Green)
+        }
             .frame(height: 90)
-        Text(survol < 0 ? "Survolez la courbe" : "Image \(survol)")
+        Text(survol == "" ? "Survolez la courbe" : "Image \(survol)")
             .font(.footnote)
         HStack(spacing: 16) {
             Text(nom)

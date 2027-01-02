@@ -831,6 +831,7 @@ mod tests {
         // Those of the repository read.
         for source in [
             include_str!("../../../plugins/dock/plugin.vk"),
+            include_str!("../../../plugins/glass/plugin.vk"),
             include_str!("../../../examples/plugin-rust/plugin.vk"),
         ] {
             assert!(!PluginManifest::parse(source).unwrap().signatures.is_empty());

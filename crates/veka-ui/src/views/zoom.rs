@@ -10,7 +10,7 @@
 use std::any::Any;
 
 use veka_foundation::{Rect, Transform2D};
-use veka_graphics::{CornerRadii, DrawCommand, GlassShape, Shape};
+use veka_graphics::{CornerRadii, DrawCommand, Shape, SurfaceShape};
 
 use super::morph::{MorphFrame, content_opacity};
 use crate::element::Element;
@@ -111,7 +111,7 @@ fn surface(cx: &PaintCx<'_>, root: NodeId) -> (Rect, f32) {
                 Shape::Rectangle => 0.0,
                 _ => node.rect.width().min(node.rect.height()) * 0.5,
             })
-        } else if is::<super::navigation::SidebarPrim>(tree, at).is_some() && node.env.waves_controls() {
+        } else if is::<super::navigation::SidebarPrim>(tree, at).is_some() {
             return super::navigation::SidebarPrim::panel(node.rect);
         } else if is::<super::PanelPrim>(tree, at).is_some() {
             Some(super::PANEL_RADIUS)
@@ -219,13 +219,13 @@ pub(crate) fn paint(cx: &mut PaintCx<'_>, zoom: &Zoom, progress: f32) {
             t * t * (3.0 - 2.0 * t)
         };
         super::waves_controls::drop_body(cx, shape, r, body * drop);
-        let mut shapes = vec![GlassShape { shape, rect: r }];
+        let mut shapes = vec![SurfaceShape { shape, rect: r }];
         // What stays of the control's drop, thinner as the panel leaves: the neck breaks on its own.
         let stays = 1.0 - (progress / 0.7).clamp(0.0, 1.0);
         if source.is_some() && stays > 0.05 {
             let c = from.center();
             let (w, h) = (from.width() * stays, from.height() * stays);
-            shapes.push(GlassShape {
+            shapes.push(SurfaceShape {
                 shape: Shape::Capsule,
                 rect: Rect::new(c.x - w * 0.5, c.y - h * 0.5, w, h),
             });

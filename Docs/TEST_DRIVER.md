@@ -6,7 +6,7 @@ Accessibility nor Screen Recording on macOS, nor anyone in front of the computer
 another app.
 
 ```sh
-cargo xtask drive start hub                 # or: editor, example verre, vk path/to/file.vk
+cargo xtask drive start hub                 # or: editor, example backdrop, vk path/to/file.vk
 cargo xtask drive tree                      # the views, with their names, states and places
 cargo xtask drive click "New project…"
 cargo xtask drive click MyApp               # the field that shows this text

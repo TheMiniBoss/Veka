@@ -1,8 +1,8 @@
 {
     id: "veka/constellation",
     name: "Constellation",
-    version: "1.0.3",
-    veka: "^0.129",
+    version: "1.0.6",
+    veka: "^0.133",
     description: "Steps shown as a constellation: each one done lights a star.",
     author: "Veka",
     license: "MIT",

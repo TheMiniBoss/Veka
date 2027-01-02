@@ -2,6 +2,8 @@
 //!
 //! Without a GPU (not even a software one) the tests stop without failing.
 
+mod glass;
+
 use veka_foundation::{Color, Rect};
 use veka_graphics::{
     AbstractWavesMaterial, BackdropEffect, Behind, BlurEffect, DrawList, Image, MaterialEffect, MaterialKind,
@@ -83,7 +85,7 @@ fn glass_and_waves_read_it_too() {
     let image = desktop();
     let waves = MaterialEffect::new(MaterialKind::AbstractWaves(AbstractWavesMaterial::default()));
     for effect in [
-        BackdropEffect::Glass(Box::default()),
+        glass::drawn(glass::Glass::CLEAR, Vec::new()),
         BackdropEffect::Material(Box::new(waves)),
     ] {
         let img = render_to_rgba_with_stats(&gpu, &window(&image, 64.0, effect), FRAME).0;

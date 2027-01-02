@@ -111,7 +111,7 @@ impl GraphicsContext<'_> {
         self.text.layout(text, style, None).size
     }
 
-    /// Draws `text` in the canvas's font and color (`.font`, `.foregroundColor`), its top left corner at
+    /// Draws `text` in the canvas's font and color (`.font`, `.foregroundStyle`), its top left corner at
     /// `at`.
     pub fn draw_text(&mut self, text: &str, at: Point) {
         let style = self.env.text_style();

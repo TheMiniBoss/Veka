@@ -210,14 +210,14 @@ fn what_only_resembles_a_dated_screen_is_not() {
 #[test]
 fn another_look_than_abstract_waves_is_asked_for() {
     let src = r#"view App {
- @State var classic = false
  VStack {
-  Text("A").glass()
+  Text("A").backdropBlur()
   Text("B").material(.panel)
   Text("C").material(.abstractWaves(chroma: .always))
  }
- .controlStyle(.classic)
 }"#;
-    assert_eq!(rules(src), ["VG-MODERN-09", "VG-MODERN-09"]);
+    assert_eq!(rules(src), ["VG-MODERN-09"]);
     assert!(check(src, &["VG-MODERN-09".into()]).is_empty());
+    let plugin = r#"view App { glass.Glass(shape: "circle") { Text("A") } }"#;
+    assert_eq!(rules(plugin), ["VG-MODERN-09"]);
 }

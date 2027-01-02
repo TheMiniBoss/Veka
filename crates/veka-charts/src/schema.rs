@@ -1,8 +1,6 @@
 //! The charts of `.vk`: `Chart { BarMark(x: "May", y: 12) … }`. The marks are children of the chart, so
 //! that `ForEach` and `if` make them like any view.
 
-use std::sync::OnceLock;
-
 use veka_ui::schema::{BuildFn, Children, Entry, EntryKind, ParamSpec, Params, Schema, Value, ValueType};
 use veka_ui::views::Bind;
 use veka_ui::{Date, Element, Primitive, View};
@@ -134,8 +132,25 @@ const SECTOR: &[ParamSpec] = &[
     ),
 ];
 
-/// The parameters `Chart` takes besides those of the simple curve.
 const CHART: &[ParamSpec] = &[
+    param(
+        "min",
+        ValueType::Number,
+        false,
+        "the value at the bottom (with `max`)",
+    ),
+    param(
+        "max",
+        ValueType::Number,
+        false,
+        "the value at the top (with `min`)",
+    ),
+    param(
+        "grid",
+        ValueType::Bool,
+        false,
+        "the grid lines of the values (yes)",
+    ),
     param("xAxis", ValueType::Bool, false, "the labels under the plot (yes)"),
     param("yAxis", ValueType::Bool, false, "the labels on the left (yes)"),
     param("legend", ValueType::Bool, false, "the names of the series (yes)"),
@@ -147,42 +162,49 @@ const CHART: &[ParamSpec] = &[
     ),
 ];
 
-static SIMPLE_CHART: OnceLock<BuildFn> = OnceLock::new();
-
 fn chart(p: &Params, children: Vec<Element>) -> Element {
     let mut marks = Vec::new();
     children.iter().for_each(|c| collect(c, &mut marks));
-    // `Chart(values: …)`: the simple curve.
-    if marks.is_empty()
-        && p.get("values").is_some()
-        && let Some(simple) = SIMPLE_CHART.get()
-    {
-        return simple(p, Vec::new());
-    }
+    // Numbers on both axes: what is selected is a number too.
+    let numbers = marks.iter().any(|m| match (&m.x, &m.y) {
+        (Some(x), Some(y)) => [x, y].iter().all(|p| matches!(p.value, Plotted::Number(_))),
+        _ => false,
+    });
     let mut chart = Chart(marks)
         .chart_x_axis(p.bool("xAxis").unwrap_or(true))
-        .chart_y_axis(p.bool("yAxis").unwrap_or(p.bool("labels").unwrap_or(true)))
+        .chart_y_axis(p.bool("yAxis").unwrap_or(true))
         .chart_legend(p.bool("legend").unwrap_or(true))
-        .chart_grid(p.number("grid") != Some(0.0));
+        .chart_grid(p.bool("grid").unwrap_or(true));
     if let (Some(low), Some(high)) = (p.number("min"), p.number("max")) {
         chart = chart.chart_y_scale(low.into(), high.into());
     }
     if let Some(b) = p.binding("xSelection") {
         let (get, set) = (b.get.clone(), b.set.clone());
         chart = chart.chart_x_selection(Bind::new(
-            move || plotted(&get()).filter(|v| *v != Plotted::Category("".into())),
+            move || match plotted(&get())? {
+                Plotted::Category(n) if n.is_empty() => None,
+                // A number kept in a state of text.
+                Plotted::Category(n) if numbers => n.parse().ok().map(Plotted::Number),
+                v => Some(v),
+            },
             move |v: Option<Plotted>| {
+                // A state keeps its type: a number goes as text in a state of text.
+                let old = (b.get)();
                 let new = match v {
                     None => Value::String("".into()),
                     Some(Plotted::Category(n)) => Value::String(n),
-                    Some(Plotted::Number(n)) => Value::Float(n),
+                    Some(Plotted::Number(n)) => match old {
+                        Value::String(_) => Value::String(n.to_string().into()),
+                        Value::Int(_) => Value::Int(n.round() as i64),
+                        _ => Value::Float(n),
+                    },
                     Some(Plotted::Date(t)) => Value::String(
                         Date::from_days_since_epoch((t / 86_400.0).floor() as i64)
                             .to_string()
                             .into(),
                     ),
                 };
-                if (b.get)().key() != new.key() {
+                if old.key() != new.key() {
                     set(new);
                 }
             },
@@ -191,29 +213,14 @@ fn chart(p: &Params, children: Vec<Element>) -> Element {
     View::into_element(chart)
 }
 
-/// Adds the marks to `schema`, and lets its `Chart` take them.
+/// Adds `Chart` and its marks to `schema`.
 pub fn extend(schema: &mut Schema) {
-    static PARAMS: OnceLock<Vec<ParamSpec>> = OnceLock::new();
-    let simple = schema.get("Chart").map(|e| (e.params, e.build));
-    let params = PARAMS.get_or_init(|| {
-        let mut all = simple.map_or(Vec::new(), |(p, _)| p.to_vec());
-        // `values` is not needed when there are marks.
-        for p in &mut all {
-            p.required = false;
-        }
-        all.extend_from_slice(CHART);
-        all
-    });
-    if let Some((_, build)) = simple {
-        // Already extended: keep the first one.
-        let _ = SIMPLE_CHART.set(build);
-    }
     schema.register(Entry {
         name: "Chart",
         kind: EntryKind::Primitive,
-        params,
+        params: CHART,
         children: Children::Many,
-        doc: "a chart of marks, as Swift Charts (`Chart { BarMark(x: \"May\", y: 12) }`), or a simple curve (`Chart(values: temps)`)",
+        doc: "a chart of marks, as Swift Charts (`Chart { BarMark(x: \"May\", y: 12) }`)",
         build: chart,
     });
     let marks: [(&'static str, &'static [ParamSpec], BuildFn, &'static str); 7] = [

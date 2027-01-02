@@ -53,104 +53,66 @@ pub struct GlyphRun {
     pub paint: Paint,
 }
 
-/// Effect that reads what is drawn already behind it (blur, glass).
+/// Effect that reads what is drawn already behind it (blur, materials, shaders).
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum BackdropEffect {
     /// No effect: used to test the cutting into segments (step 1).
     None,
-    /// Blur of the backdrop, tinted, cut out to the shape (`backdrop_blur`, `frosted_glass`).
+    /// Blur of the backdrop, tinted, cut out to the shape (`backdrop_blur`).
     Blur(BlurEffect),
-    /// Liquid glass: refraction at the edge, separated colors, highlight (`glass`, `glass_group`). Boxed: its
-    /// shapes would make every command of the list heavier.
-    Glass(Box<GlassEffect>),
-    /// Shape of a glass that belongs to a `glass_group`: the group takes it and removes the command (a
-    /// renderer never sees it).
-    GlassMember,
+    /// A shader of the app (`backdrop_effect`, `backdrop_effect_group`). Boxed: it would make every command of
+    /// the list heavier.
+    Shader(Box<BackdropShaderEffect>),
+    /// Shape of a surface that belongs to a group (`material_group`, `backdrop_effect_group`): the group takes
+    /// it and removes the command (a renderer never sees it).
+    Member,
     /// A material of the Veka Material System (Abstract Waves…).
     Material(Box<crate::MaterialEffect>),
 }
 
-/// A shape of a glass (in the space of the command).
+/// A shape of a surface (in the space of the command).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct GlassShape {
+pub struct SurfaceShape {
     pub shape: Shape,
     pub rect: Rect,
 }
 
-/// Shapes of a glass group at most.
-pub const MAX_GLASS_SHAPES: usize = 8;
+/// Shapes of a group at most.
+pub const MAX_SURFACE_SHAPES: usize = 8;
 
-/// Settings of a liquid glass. Lengths are in logical points.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct GlassEffect {
-    /// Slight blur of what is seen through it.
+/// A shader of the app that draws from what is behind the view (`.backdrop_effect`). Lengths are in logical
+/// points.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BackdropShaderEffect {
+    /// `fn effect(position: vec2f, …) -> vec4f`: the pixel, premultiplied, in linear light.
+    pub shader: crate::Shader,
+    /// The strongest blur the function asks of `behind`.
     pub blur: f32,
-    /// Displacement of the background at the very edge.
-    pub refraction: f32,
-    /// Width of the curved edge (refraction and highlight).
-    pub bezel: f32,
-    /// Separation of the colors of the refraction, from 0 to 1.
-    pub aberration: f32,
-    /// Specular highlight of the edge, from 0 to 1.
-    pub highlight: f32,
-    /// Dark ring just inside the edge (Liquid Glass 27), from 0 to 1.
-    pub rim_dark: f32,
-    /// Light of the glass itself, from top to bottom (27), from 0 to 1.
-    pub inner_light: f32,
+    /// How far from a pixel the function reads what is behind.
+    pub reach: f32,
+    /// How far around its shape the function draws (a shadow).
+    pub margin: f32,
+    /// What `tint()` gives, `tint_amount` as its alpha.
     pub tint: veka_foundation::Color,
-    /// Share of the tint, from 0 to 1.
     pub tint_amount: f32,
-    pub saturation: f32,
-    /// Opacity of the drop shadow (0: none).
-    pub shadow: f32,
-    /// Radius of the shadow.
-    pub shadow_radius: f32,
-    /// The highlight follows the pointer ([`DrawList::pointer`]); otherwise a fixed light at the top left.
+    /// Drawn again when the pointer moves ([`DrawList::pointer`]).
     pub interactive: bool,
-    /// Reduced quality: a single level of blur, without color separation.
+    /// Reduced quality: a single level of blur.
     pub low_quality: bool,
-    /// Merging of the shapes of a group (smooth minimum), in points.
+    /// Merging of the shapes of a group (smooth minimum).
     pub smoothness: f32,
-    /// The shapes of a group; `count == 0`: the shape of the command.
-    pub shapes: [GlassShape; MAX_GLASS_SHAPES],
-    pub count: u8,
+    /// The shapes of a group; empty: the shape of the command.
+    pub shapes: Vec<SurfaceShape>,
 }
 
-impl Default for GlassEffect {
-    fn default() -> Self {
-        Self {
-            blur: 3.0,
-            refraction: 24.0,
-            bezel: 20.0,
-            aberration: 0.35,
-            highlight: 0.75,
-            rim_dark: 0.35,
-            inner_light: 0.5,
-            tint: veka_foundation::Color::White,
-            tint_amount: 0.08,
-            saturation: 1.25,
-            shadow: 0.18,
-            shadow_radius: 14.0,
-            interactive: false,
-            low_quality: false,
-            smoothness: 0.0,
-            shapes: [GlassShape {
-                shape: Shape::Rectangle,
-                rect: Rect::ZERO,
-            }; MAX_GLASS_SHAPES],
-            count: 0,
-        }
-    }
-}
-
-impl GlassEffect {
-    /// The shapes of the glass: those of the group, otherwise `(shape, rect)` of the command.
-    pub fn shapes_or(&self, shape: Shape, rect: Rect) -> Vec<GlassShape> {
-        if self.count == 0 {
-            vec![GlassShape { shape, rect }]
+impl BackdropShaderEffect {
+    /// The shapes of the group, otherwise `(shape, rect)` of the command.
+    pub fn shapes_or(&self, shape: Shape, rect: Rect) -> Vec<SurfaceShape> {
+        if self.shapes.is_empty() {
+            vec![SurfaceShape { shape, rect }]
         } else {
-            self.shapes[..(self.count as usize).min(MAX_GLASS_SHAPES)].to_vec()
+            self.shapes.clone()
         }
     }
 }
@@ -166,16 +128,10 @@ pub struct BlurEffect {
     pub tint_amount: f32,
     /// 1 = unchanged; above, brighter colors.
     pub saturation: f32,
-    /// Grain (frosted glass), from 0 to 1.
+    /// Grain, from 0 to 1.
     pub noise: f32,
     /// Reduced quality: a single level of blur, without blending nor grain.
     pub low_quality: bool,
-    /// Ripple of the background (`liquid_distortion`): displacement in points (0: none).
-    pub distortion: f32,
-    /// Size of the waves, in points.
-    pub wave: f32,
-    /// Time of the ripple, in seconds.
-    pub time: f32,
 }
 
 impl Default for BlurEffect {
@@ -187,9 +143,6 @@ impl Default for BlurEffect {
             saturation: 1.4,
             noise: 0.0,
             low_quality: false,
-            distortion: 0.0,
-            wave: 120.0,
-            time: 0.0,
         }
     }
 }
@@ -198,13 +151,9 @@ impl BackdropEffect {
     /// How far the effect reads around its shape, in points (the blur overflows).
     pub fn reach(&self) -> f32 {
         match self {
-            BackdropEffect::None | BackdropEffect::GlassMember => 0.0,
-            BackdropEffect::Blur(b) => b.radius.max(0.0) * 2.0 + b.distortion.max(0.0) * 1.5,
-            BackdropEffect::Glass(g) => {
-                g.blur.max(0.0) * 2.0
-                    + g.refraction.abs() * (1.0 + g.aberration.abs())
-                    + g.shadow_radius.max(0.0) * 1.5
-            }
+            BackdropEffect::None | BackdropEffect::Member => 0.0,
+            BackdropEffect::Blur(b) => b.radius.max(0.0) * 2.0,
+            BackdropEffect::Shader(s) => s.blur.max(0.0) * 2.0 + s.reach.max(0.0),
             BackdropEffect::Material(m) => m.reach(),
         }
     }
@@ -286,7 +235,7 @@ pub enum DrawCommand {
         effect: std::sync::Arc<crate::ShaderEffect>,
         rect: Rect,
     },
-    /// Reads what is drawn already behind `rect` (Liquid Glass): cuts the list into segments.
+    /// Reads what is drawn already behind `rect`: cuts the list into segments.
     Backdrop {
         shape: Shape,
         rect: Rect,
@@ -321,11 +270,11 @@ pub struct DrawList {
     pub commands: Vec<DrawCommand>,
     pub glyphs: Vec<Glyph>,
     pub fonts: Vec<FontRef>,
-    /// Position of the pointer (points), for `interactive` glasses.
+    /// Position of the pointer (points), for `interactive` effects.
     pub pointer: Option<Point>,
     /// The wave field shared by the Abstract Waves surfaces of the list.
     pub waves: crate::WaveField,
-    /// What is behind the window: the glass and the materials bend it, and it shows nowhere else.
+    /// What is behind the window: the materials and the effects read it, and it shows nowhere else.
     pub behind: Option<Behind>,
     /// Where the window's content is on the screen, in points (set by the surface before the views draw).
     pub origin: Point,

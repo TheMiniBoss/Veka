@@ -21,7 +21,7 @@ view Validation {
         if tentative {
             if nom.trimmed() == "" {
                 Text("Saisissez votre nom complet.")
-                    .foregroundColor(.Red)
+                    .foregroundStyle(.Red)
             } else {
                 Text("Le nom est renseigné.")
             }

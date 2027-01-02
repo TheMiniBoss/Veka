@@ -339,7 +339,7 @@ pub struct VekaChartStyle {
     pub has_range: bool,
     pub min: f32,
     pub max: f32,
-    #[doc = " Grid intervals (4; 0 for none)."]
+    #[doc = " The grid lines of the values (0 for none)."]
     pub grid: u32,
     #[doc = " The grid's values on the left."]
     pub labels: bool,
@@ -652,7 +652,7 @@ pub enum VekaBackdropShape {
     Circle,
     Ellipse,
 }
-#[doc = " Settings of a backdrop blur. Start from `veka_backdrop_default` or `veka_frosted_glass_default`."]
+#[doc = " Settings of a backdrop blur. Start from `veka_backdrop_default`."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct VekaBackdrop {
@@ -667,26 +667,28 @@ pub struct VekaBackdrop {
     #[doc = " Grain, from 0 to 1."]
     pub noise: f32,
 }
-#[doc = " Settings of a liquid glass (as Liquid Glass 27). Start from `veka_glass_regular` or `veka_glass_clear`."]
+#[doc = " A surface that a WGSL function of the app draws from what is behind an element: glass, water. Start from"]
+#[doc = " `veka_backdrop_shader_default`. Lengths are in points."]
+#[doc = ""]
+#[doc = " The function is `fn effect(position: vec2f, ...) -> vec4f`, followed by the arguments of `shader`: the pixel,"]
+#[doc = " premultiplied, in linear light. It may call `behind(position, blur) -> vec4f`,"]
+#[doc = " `shape_distance(position) -> f32` (negative inside), `pointer() -> vec3f` (z: 1 when it is there),"]
+#[doc = " `tint() -> vec4f` (a: its share), `view_size()`, `pixel()` and `reduced()`."]
 #[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct VekaGlass {
-    #[doc = " From 0 (tinted) to 1 (clear)."]
-    pub clarity: f32,
-    #[doc = " Not zero: the highlight follows the pointer."]
+pub struct VekaBackdropShader {
+    pub shader: VekaShader,
+    #[doc = " The strongest blur the function asks of `behind`."]
+    pub blur: f32,
+    #[doc = " How far from a pixel the function reads what is behind."]
+    pub reach: f32,
+    #[doc = " How far around the shape the function draws (a shadow)."]
+    pub margin: f32,
+    #[doc = " Share of the tint, from 0 to 1."]
+    pub tint_amount: f32,
+    #[doc = " Not zero: drawn again when the pointer moves."]
     pub interactive: i32,
     pub shape: VekaBackdropShape,
     pub corner_radius: f32,
-    #[doc = " Displacement of the background at the edge, in points."]
-    pub refraction: f32,
-    #[doc = " Width of the curved edge, in points."]
-    pub bezel: f32,
-    #[doc = " Separation of colors at the edge, from 0 to 1."]
-    pub aberration: f32,
-    #[doc = " Highlight of the edge, from 0 to 1."]
-    pub highlight: f32,
-    #[doc = " Drop shadow, from 0 to 1."]
-    pub shadow: f32,
 }
 #[doc = " Quality of the backdrop effects."]
 #[repr(C)]
@@ -2550,7 +2552,7 @@ pub struct VekaApi {
     pub canvas_begin_layer: unsafe extern "C" fn(ctx: *mut VekaCanvasCtx, opacity: f32),
     #[doc = " Closes the layer of the last `veka_canvas_begin_layer`."]
     pub canvas_end_layer: unsafe extern "C" fn(ctx: *mut VekaCanvasCtx),
-    #[doc = " The default style: no area, no rule, automatic range, 4 grid intervals with labels, lines of 2."]
+    #[doc = " The default style: no area, no rule, automatic range, a grid with labels, lines of 2."]
     pub chart_style: unsafe extern "C" fn() -> VekaChartStyle,
     #[doc = " A line chart of `count` series (copied; at least one), drawn with `style` (NULL: the default)."]
     #[doc = ""]
@@ -2844,8 +2846,8 @@ pub struct VekaApi {
         unsafe extern "C" fn(element: *mut VekaElement, disabled: bool) -> *mut VekaElement,
     #[doc = " Backdrop blur: radius 20, rectangle, tint of the window background at 15%, saturation 1.4."]
     pub backdrop_default: unsafe extern "C" fn() -> VekaBackdrop,
-    #[doc = " Frosted glass: radius 30, corners of 16, tint at 35%, saturation 1.6, a little grain."]
-    pub frosted_glass_default: unsafe extern "C" fn() -> VekaBackdrop,
+    #[doc = " `veka_frosted_glass_default`, removed: an empty slot."]
+    pub removed_160: Option<unsafe extern "C" fn()>,
     #[doc = " Blurs what is drawn behind `element` (consumed). `tint` (consumed) may be NULL: tint of the window"]
     #[doc = " background."]
     pub backdrop: unsafe extern "C" fn(
@@ -2855,37 +2857,18 @@ pub struct VekaApi {
     ) -> *mut VekaElement,
     #[doc = " Backdrop blur of radius `radius` (rectangle, default settings)."]
     pub backdrop_blur: unsafe extern "C" fn(element: *mut VekaElement, radius: f32) -> *mut VekaElement,
-    #[doc = " Frosted glass with its default settings."]
-    pub frosted_glass: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
-    #[doc = " The \"Default\" setting: clarity 0.4, capsule, refraction 22, edge 18."]
-    pub glass_regular: unsafe extern "C" fn() -> VekaGlass,
-    #[doc = " The \"Clear\" setting: as `veka_glass_regular`, clarity 0.9."]
-    pub glass_clear: unsafe extern "C" fn() -> VekaGlass,
-    #[doc = " Puts a liquid glass under `element` (consumed). `glass` NULL: `veka_glass_regular`. `tint` (consumed) may"]
-    #[doc = " be NULL. In a `veka_glass_group`, the element only gives its shape to the group."]
-    pub glass: unsafe extern "C" fn(
-        element: *mut VekaElement,
-        glass: *const VekaGlass,
-        tint: *mut VekaPaint,
-    ) -> *mut VekaElement,
-    #[doc = " A single glass for all the `veka_glass` of `element` (consumed): their shapes merge like drops within"]
-    #[doc = " `smoothness` points. `glass` (NULL: by default) and `tint` set this glass."]
-    pub glass_group: unsafe extern "C" fn(
-        element: *mut VekaElement,
-        smoothness: f32,
-        glass: *const VekaGlass,
-        tint: *mut VekaPaint,
-    ) -> *mut VekaElement,
-    #[doc = " The background ripples in the shape of `element` (consumed): `strength` points of displacement, waves of"]
-    #[doc = " `scale` points, `speed` 1 = normal, 0 = frozen."]
-    pub liquid_distortion: unsafe extern "C" fn(
-        element: *mut VekaElement,
-        strength: f32,
-        scale: f32,
-        speed: f32,
-        shape: VekaBackdropShape,
-        corner_radius: f32,
-    ) -> *mut VekaElement,
+    #[doc = " `veka_frosted_glass`, removed: an empty slot."]
+    pub removed_163: Option<unsafe extern "C" fn()>,
+    #[doc = " `veka_glass_regular`, removed: an empty slot."]
+    pub removed_164: Option<unsafe extern "C" fn()>,
+    #[doc = " `veka_glass_clear`, removed: an empty slot."]
+    pub removed_165: Option<unsafe extern "C" fn()>,
+    #[doc = " `veka_glass`, removed: an empty slot."]
+    pub removed_166: Option<unsafe extern "C" fn()>,
+    #[doc = " `veka_glass_group`, removed: an empty slot."]
+    pub removed_167: Option<unsafe extern "C" fn()>,
+    #[doc = " `veka_liquid_distortion`, removed: an empty slot."]
+    pub removed_168: Option<unsafe extern "C" fn()>,
     #[doc = " Sets the quality of the backdrop effects of all windows (by default: `HIGH`)."]
     pub app_set_backdrop_quality:
         unsafe extern "C" fn(app: *mut VekaApp, quality: VekaBackdropQuality) -> i32,
@@ -3123,7 +3106,8 @@ pub struct VekaApi {
     #[doc = " texture made after the host, a list of the game). Returns 0, or -1 on error."]
     pub host_refresh: unsafe extern "C" fn(host: *mut VekaHost) -> i32,
     #[doc = " Veka in the host's OpenGL context (OpenGL 3.3 or OpenGL ES 3.0), which is current on this thread now"]
-    #[doc = " and at each Veka call, and outlives the `VekaGpu`. Windows and Linux; on macOS use Metal, or the pixel"]
+    #[doc = " and at each Veka call, and outlives the `VekaGpu`. Windows and Linux, in the library of the `veka/opengl`"]
+    #[doc = " plugin only (`plugins/opengl`); on macOS use Metal, or the pixel"]
     #[doc = " fallback (`veka_host_render_rgba`). Veka changes the OpenGL state: the host restores its own after"]
     #[doc = " each call (SFML: `resetGLStates()`). Textures are OpenGL texture names (`GL_TEXTURE_2D`); rows go from"]
     #[doc = " the top of the picture. NULL on error."]
@@ -3302,7 +3286,7 @@ pub struct VekaApi {
         waves: *const VekaAbstractWaves,
         spectrum: *mut VekaPaint,
     ) -> *mut VekaElement,
-    #[doc = " One surface of Abstract Waves for every `veka_abstract_waves` (and `veka_glass`) of `element`"]
+    #[doc = " One surface of Abstract Waves for every `veka_abstract_waves` (and `veka_backdrop_effect`) of `element`"]
     #[doc = " (consumed): their shapes fuse like drops closer than `smoothness` points, with one continuous matter."]
     #[doc = " A material inside a member (a slider over a panel) stays a surface of its own, drawn over the group."]
     pub abstract_waves_group: unsafe extern "C" fn(
@@ -3538,7 +3522,7 @@ pub struct VekaApi {
     #[doc = " Enum value by its name: `veka_enum(\"title\")`."]
     pub enum_: unsafe extern "C" fn(name: *const c_char) -> VekaValue,
     pub action: unsafe extern "C" fn(callback: VekaActionFn, user: *mut c_void) -> VekaValue,
-    #[doc = " A paint as a parameter value (`fill`, `foregroundColor`…). It is copied when the element is built: the C"]
+    #[doc = " A paint as a parameter value (`fill`, `foregroundStyle`…). It is copied when the element is built: the C"]
     #[doc = " side keeps it and frees it."]
     pub paint_value: unsafe extern "C" fn(paint: *const VekaPaint) -> VekaValue,
     #[doc = " A theme as a parameter value (`theme` modifier). The C side keeps it."]
@@ -5008,7 +4992,7 @@ pub struct VekaApi {
     #[doc = " `veka_material(view, veka_material_new(VEKA_MATERIAL_STYLE_REGULAR))`."]
     pub material:
         unsafe extern "C" fn(element: *mut VekaElement, material: *mut VekaMaterial) -> *mut VekaElement,
-    #[doc = " One surface of `material` for every material and glass of `element` (both consumed): their shapes fuse"]
+    #[doc = " One surface of `material` for every material and `veka_backdrop_effect` of `element` (both consumed): their shapes fuse"]
     #[doc = " like drops closer than `smoothness` points."]
     pub material_group: unsafe extern "C" fn(
         element: *mut VekaElement,
@@ -5081,6 +5065,24 @@ pub struct VekaApi {
         unsafe extern "C" fn(profile: *const c_char, each: VekaWebExtensionFn, user: *mut c_void),
     #[doc = " Forgets the cookies, the storage and the cache of a profile (NULL: the app's own). Its extensions stay."]
     pub web_clear_data: unsafe extern "C" fn(profile: *const c_char),
+    #[doc = " A backdrop shader without its source: no blur, a reach of 32, a rectangle, 15% of tint."]
+    pub backdrop_shader_default: unsafe extern "C" fn() -> VekaBackdropShader,
+    #[doc = " Draws a surface behind `element` (consumed) with a WGSL function that reads what is there. `tint` (consumed)"]
+    #[doc = " may be NULL: the window background. In a `veka_backdrop_effect_group`, the element only gives its shape to"]
+    #[doc = " the group. Without transparency, the shape is filled with the tint."]
+    pub backdrop_effect: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        effect: *const VekaBackdropShader,
+        tint: *mut VekaPaint,
+    ) -> *mut VekaElement,
+    #[doc = " A single surface for all the `veka_backdrop_effect` of `element` (consumed): their shapes merge like drops"]
+    #[doc = " within `smoothness` points. `effect` and `tint` (consumed, may be NULL) draw it."]
+    pub backdrop_effect_group: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        smoothness: f32,
+        effect: *const VekaBackdropShader,
+        tint: *mut VekaPaint,
+    ) -> *mut VekaElement,
     #[doc = " The video at `url` (UTF-8): a path, `file://`, `http://` or `https://`. It opens when a view shows it, or when"]
     #[doc = " it plays. Keep it as long as the view: made in a body, it would start again at each evaluation."]
     pub video_new: unsafe extern "C" fn(url: *const c_char) -> *mut VekaVideo,

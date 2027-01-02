@@ -49,7 +49,7 @@ records none. A path for another system (`bin/tool.exe`) may be absent.
 
 - `runtime`: loaded by Veka when a project activates it (the editor and an exported app).
 - `editor`: for the editor only (v2: panels, menus); not loaded by an app.
-- `host`: an adapter a host program links itself, like `plugins/sfml/` for SFML. Veka never loads it; the
+- `host`: an adapter a host program links itself, like `veka/opengl` (`plugins/opengl`) for OpenGL and SFML. Veka never loads it; the
   library only distributes and versions it.
 
 ## Where plugins are, and activation
@@ -306,6 +306,10 @@ view the plugin registers only when `is_editor(host)` says it runs in the editor
 
 `veka/dock` (`plugins/dock`, see its README): panels in zones, splits and tabs, rearranged by dragging their
 tabs.
+
+`veka/glass` (`plugins/glass`, see its README): liquid glass, drops of glass that merge, and frosted glass.
+
+`veka/opengl` (`plugins/opengl`, see its README) is for a host program: it downloads it from the Release.
 
 `veka/lyoka` (`plugins/lyoka`, see its README): 3D scenes, on Windows and macOS. Its code is in the
 [TheMiniBoss/Lyoka](https://github.com/TheMiniBoss/Lyoka) repository; Veka ships the published release that

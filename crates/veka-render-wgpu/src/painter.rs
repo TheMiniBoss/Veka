@@ -10,7 +10,8 @@ use veka_render::FrameInfo;
 
 use crate::atlas::{Atlas, Full, GlyphKey, Page};
 use crate::backdrop::{
-    self, Backdrop, BackdropPipelines, Capture, EffectInstance, GlassInstance, GlassShapeGpu, WavesInstance,
+    self, Backdrop, BackdropPipelines, BackdropShaderInstance, Capture, EffectInstance, ShapeGpu,
+    WavesInstance,
 };
 use crate::group::{self, GroupInstance, GroupPipelines, Groups};
 use crate::ramps::{self, Ramps, RampsFull};
@@ -115,7 +116,8 @@ enum Kind {
     /// Images: one texture per instance (see `Painter::image_ids`).
     Images,
     Effects,
-    Glass,
+    /// Shaders of the app that read what is behind (the range is one instance).
+    BackdropShader,
     /// Abstract Waves surfaces (Veka Material System).
     Waves,
     /// Clears a layer before drawing a group in it.
@@ -218,9 +220,10 @@ pub struct Painter {
     backdrop: OnUse<BackdropPipelines, Backdrop>,
     effects: Vec<EffectInstance>,
     effect_capture: Vec<usize>,
-    glasses: Vec<GlassInstance>,
-    glass_capture: Vec<usize>,
-    glass_shapes: Vec<GlassShapeGpu>,
+    backdrop_shaders: Vec<BackdropShaderInstance>,
+    /// Capture and pipeline of each of `backdrop_shaders`.
+    backdrop_shader_draws: Vec<(usize, wgpu::RenderPipeline)>,
+    surface_shapes: Vec<ShapeGpu>,
     waves: Vec<WavesInstance>,
     waves_capture: Vec<usize>,
     captures: Vec<Capture>,
@@ -241,44 +244,45 @@ impl std::fmt::Debug for Painter {
     }
 }
 
-/// A value computed on another thread, where there are threads (the web has none: computed at once).
-pub(crate) struct Later<T> {
+/// A value computed on another thread, where that is possible: the web has no threads, and the OpenGL context of a
+/// host is current on its own thread only.
+pub(crate) enum Later<T> {
     #[cfg(not(target_arch = "wasm32"))]
-    thread: std::thread::JoinHandle<T>,
-    #[cfg(target_arch = "wasm32")]
-    value: T,
+    Thread(std::thread::JoinHandle<T>),
+    Value(T),
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl<T: Send + 'static> Later<T> {
-    pub fn spawn(f: impl FnOnce() -> T + Send + 'static) -> Self {
-        Self {
-            thread: std::thread::Builder::new()
+    pub fn spawn(device: &wgpu::Device, f: impl FnOnce() -> T + Send + 'static) -> Self {
+        if device.adapter_info().backend == wgpu::Backend::Gl {
+            return Later::Value(f());
+        }
+        Later::Thread(
+            std::thread::Builder::new()
                 .name("Veka shaders".into())
                 .spawn(f)
                 .expect("thread to compile shaders"),
-        }
+        )
     }
 }
 
-/// On the web, GPU objects are not `Send` and there are no threads.
+/// On the web, GPU objects are not `Send`.
 #[cfg(target_arch = "wasm32")]
 impl<T> Later<T> {
-    pub fn spawn(f: impl FnOnce() -> T) -> Self {
-        Self { value: f() }
+    pub fn spawn(_: &wgpu::Device, f: impl FnOnce() -> T) -> Self {
+        Later::Value(f())
     }
 }
 
 impl<T> Later<T> {
     /// Waits for the value (a panic of its thread goes on here).
     pub fn get(self) -> T {
-        #[cfg(not(target_arch = "wasm32"))]
-        return self
-            .thread
-            .join()
-            .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
-        #[cfg(target_arch = "wasm32")]
-        self.value
+        match self {
+            #[cfg(not(target_arch = "wasm32"))]
+            Later::Thread(t) => t.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)),
+            Later::Value(v) => v,
+        }
     }
 }
 
@@ -368,7 +372,7 @@ pub(crate) fn pipeline(
     format: wgpu::TextureFormat,
     blend: Option<wgpu::BlendState>,
 ) -> Later<wgpu::RenderPipeline> {
-    let (device, module, layout) = (device.clone(), module.clone(), layout.clone());
+    let (on, module, layout) = (device.clone(), module.clone(), layout.clone());
     let buffers: Vec<_> = buffers
         .iter()
         .map(|b| {
@@ -376,7 +380,7 @@ pub(crate) fn pipeline(
                 .map(|b| (b.array_stride, b.step_mode, b.attributes.to_vec()))
         })
         .collect();
-    Later::spawn(move || {
+    Later::spawn(device, move || {
         let buffers: Vec<_> = buffers
             .iter()
             .map(|b| {
@@ -388,7 +392,7 @@ pub(crate) fn pipeline(
                     })
             })
             .collect();
-        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        on.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(vs),
             layout: Some(&layout),
             vertex: wgpu::VertexState {
@@ -495,9 +499,9 @@ impl Pipelines {
         });
         // The effects and layers compile meanwhile, on their own threads.
         let (d, layout) = (device.clone(), globals_layout.clone());
-        let backdrop = Later::spawn(move || BackdropPipelines::new(&d, format, &layout));
+        let backdrop = Later::spawn(device, move || BackdropPipelines::new(&d, format, &layout));
         let (d, layout) = (device.clone(), globals_layout.clone());
-        let groups = Later::spawn(move || GroupPipelines::new(&d, format, &layout));
+        let groups = Later::spawn(device, move || GroupPipelines::new(&d, format, &layout));
         let texture_layout = |label| {
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some(label),
@@ -753,9 +757,9 @@ impl Painter {
             backdrop,
             effects: Vec::new(),
             effect_capture: Vec::new(),
-            glasses: Vec::new(),
-            glass_capture: Vec::new(),
-            glass_shapes: Vec::new(),
+            backdrop_shaders: Vec::new(),
+            backdrop_shader_draws: Vec::new(),
+            surface_shapes: Vec::new(),
             waves: Vec::new(),
             waves_capture: Vec::new(),
             captures: Vec::new(),
@@ -927,12 +931,12 @@ impl Painter {
         );
         self.ensure_intermediate(device, w, h);
         // Every effect samples a capture: without one, the effects are not even asked for.
-        let (effect_buf, glass_buf, waves_buf) = if self.captures.is_empty() {
+        let (effect_buf, backdrop_shader_buf, waves_buf) = if self.captures.is_empty() {
             (None, None, None)
         } else {
             let backdrop = &mut *self.backdrop;
             backdrop.prepare(device, queue, &self.captures, w, h);
-            backdrop.upload_shapes(device, queue, &self.glass_shapes);
+            backdrop.upload_shapes(device, queue, &self.surface_shapes);
             let instances = |slot: &mut Option<wgpu::Buffer>, bytes: &[u8], label| {
                 upload(device, queue, slot, bytes, label)
             };
@@ -943,9 +947,9 @@ impl Painter {
                     "veka effets",
                 ),
                 instances(
-                    &mut backdrop.glass_buf,
-                    bytemuck::cast_slice(&self.glasses),
-                    "veka verres",
+                    &mut backdrop.shader_buf,
+                    bytemuck::cast_slice(&self.backdrop_shaders),
+                    "veka backdrop shaders",
                 ),
                 instances(
                     &mut backdrop.waves_buf,
@@ -1005,7 +1009,7 @@ impl Painter {
         let (inter_tex, inter_view, inter_bg) = self.intermediate.as_ref().expect("intermediate texture");
         let mut stats = FrameStats {
             captures: self.captures.len() as u32,
-            effects: (self.effects.len() + self.glasses.len() + self.waves.len()) as u32,
+            effects: (self.effects.len() + self.backdrop_shaders.len() + self.waves.len()) as u32,
             passes: 0,
             groups: self.group_instances.len() as u32,
         };
@@ -1170,17 +1174,22 @@ impl Painter {
                         pass.set_bind_group(1, bg, &[]);
                         pass.set_vertex_buffer(0, effect_buf.as_ref().expect("effets").slice(..));
                     }
-                    Kind::Glass => {
-                        let (Some(bg), Some(shapes)) = (
+                    Kind::BackdropShader => {
+                        let k = b.range.start as usize;
+                        let (Some(bg), Some(shapes), Some((_, pipeline))) = (
                             self.backdrop.effect_bind_group(),
                             self.backdrop.shapes_bind_group(),
+                            self.backdrop_shader_draws.get(k),
                         ) else {
                             continue;
                         };
-                        pass.set_pipeline(&self.backdrop.glass_pipeline);
+                        pass.set_pipeline(pipeline);
                         pass.set_bind_group(1, bg, &[]);
                         pass.set_bind_group(2, shapes, &[]);
-                        pass.set_vertex_buffer(0, glass_buf.as_ref().expect("verres").slice(..));
+                        pass.set_vertex_buffer(
+                            0,
+                            backdrop_shader_buf.as_ref().expect("backdrop shaders").slice(..),
+                        );
                     }
                     Kind::Waves => {
                         let (Some(bg), Some(shapes)) = (
@@ -1313,9 +1322,9 @@ impl Painter {
         self.batches.clear();
         self.effects.clear();
         self.effect_capture.clear();
-        self.glasses.clear();
-        self.glass_capture.clear();
-        self.glass_shapes.clear();
+        self.backdrop_shaders.clear();
+        self.backdrop_shader_draws.clear();
+        self.surface_shapes.clear();
         self.waves.clear();
         self.waves_capture.clear();
         self.captures.clear();
@@ -1719,17 +1728,28 @@ impl Painter {
                 DrawCommand::Backdrop { shape, rect, effect } => {
                     let (radius, low, extra_margin) = match effect {
                         BackdropEffect::Blur(b) => (b.radius, b.low_quality, 0.0),
-                        BackdropEffect::Glass(g) => (g.blur, g.low_quality, g.shadow_radius.max(0.0) * 1.6),
+                        BackdropEffect::Shader(e) => (e.blur, e.low_quality, e.margin.max(0.0)),
                         BackdropEffect::Material(m) => (m.blur(), m.low_quality, 0.0),
                         _ => continue,
                     };
-                    // The shapes (a group glass has several) and their box.
-                    let glass_shapes = match effect {
-                        BackdropEffect::Glass(g) => g.shapes_or(*shape, *rect),
+                    // One that does not compile draws nothing (its error is reported).
+                    let shader = match effect {
+                        BackdropEffect::Shader(e) => {
+                            let layout = &self.backdrop.surface_layout;
+                            match self.shaders.backdrop_pipeline(device, &e.shader, layout) {
+                                Some(p) => Some(p),
+                                None => continue,
+                            }
+                        }
+                        _ => None,
+                    };
+                    // The shapes (a group has several) and their box.
+                    let surface_shapes = match effect {
+                        BackdropEffect::Shader(e) => e.shapes_or(*shape, *rect),
                         BackdropEffect::Material(m) => m.shapes_or(*shape, *rect),
                         _ => Vec::new(),
                     };
-                    let bounds_local = glass_shapes.iter().fold(*rect, |acc, g| acc.union(&g.rect));
+                    let bounds_local = surface_shapes.iter().fold(*rect, |acc, g| acc.union(&g.rect));
                     let b = transform_bounds(&t, &bounds_local, 1.0 + extra_margin, s);
                     let clip = [
                         cut.scissor[0] as f32,
@@ -1797,19 +1817,24 @@ impl Painter {
                     };
                     let xform = [t.a * s, t.b * s, t.c * s, t.d * s];
                     let (kind, index) = match effect {
-                        BackdropEffect::Glass(g) => {
-                            let first = self.glass_shapes.len();
-                            for gs in &glass_shapes {
-                                let (r, radii, k) = geometry(&gs.shape, &gs.rect);
-                                self.glass_shapes.push(GlassShapeGpu {
-                                    rect: [r.x(), r.y(), r.width(), r.height()],
-                                    radii,
-                                    kind: [k, 0.0, 0.0, 0.0],
+                        BackdropEffect::Shader(e) => {
+                            let first = self.surface_shapes.len();
+                            push_shapes(&mut self.surface_shapes, &surface_shapes);
+                            for args in arg_values(&e.shader.args)[..e.shader.args.len()].chunks(3) {
+                                let arg = |i: usize| args.get(i).copied().unwrap_or_default();
+                                self.surface_shapes.push(ShapeGpu {
+                                    rect: arg(0),
+                                    radii: arg(1),
+                                    kind: arg(2),
                                 });
                             }
-                            let tint = lin(g.tint);
-                            let light = list.pointer.filter(|_| g.interactive);
-                            self.glasses.push(GlassInstance {
+                            let tint = lin(e.tint);
+                            let corner = bounds_local.origin;
+                            let pointer = list
+                                .pointer
+                                .filter(|_| e.interactive)
+                                .and_then(|p| Some(t.inverse()?.apply(p)));
+                            self.backdrop_shaders.push(BackdropShaderInstance {
                                 rect: [
                                     bounds_local.x(),
                                     bounds_local.y(),
@@ -1817,41 +1842,30 @@ impl Painter {
                                     bounds_local.height(),
                                 ],
                                 xform,
-                                extra: [t.tx * s, t.ty * s, first as f32, glass_shapes.len() as f32],
-                                p1: [
+                                extra: [t.tx * s, t.ty * s, first as f32, surface_shapes.len() as f32],
+                                region,
+                                settings: [
                                     lf,
-                                    g.refraction * px_per_pt,
-                                    g.bezel.max(1.0) * px_per_pt,
-                                    g.aberration.clamp(0.0, 1.0),
-                                ],
-                                p2: [
-                                    g.highlight.max(0.0),
-                                    g.smoothness.max(0.0),
-                                    g.saturation.max(0.0),
+                                    e.smoothness.max(0.0),
                                     alpha,
+                                    if e.low_quality { 1.0 } else { 0.0 },
+                                ],
+                                pointer: [
+                                    pointer.map_or(0.0, |p| p.x - corner.x),
+                                    pointer.map_or(0.0, |p| p.y - corner.y),
+                                    if pointer.is_some() { 1.0 } else { 0.0 },
+                                    e.margin.max(0.0),
                                 ],
                                 tint: [
                                     tint[0],
                                     tint[1],
                                     tint[2],
-                                    (g.tint_amount * g.tint.a).clamp(0.0, 1.0),
-                                ],
-                                region,
-                                light: [
-                                    light.map_or(0.0, |p| p.x * s),
-                                    light.map_or(0.0, |p| p.y * s),
-                                    if light.is_some() { 1.0 } else { 0.0 },
-                                    if g.low_quality { 1.0 } else { 0.0 },
-                                ],
-                                p3: [
-                                    g.rim_dark.clamp(0.0, 1.0),
-                                    g.inner_light.max(0.0),
-                                    g.shadow.clamp(0.0, 1.0),
-                                    g.shadow_radius.max(0.0) * px_per_pt,
+                                    (e.tint_amount * e.tint.a).clamp(0.0, 1.0),
                                 ],
                             });
-                            self.glass_capture.push(c);
-                            (Kind::Glass, self.glasses.len() as u32 - 1)
+                            let pipeline = shader.expect("compiled above");
+                            self.backdrop_shader_draws.push((c, pipeline));
+                            (Kind::BackdropShader, self.backdrop_shaders.len() as u32 - 1)
                         }
                         BackdropEffect::Blur(blur) => {
                             let (grect, radii, k) = geometry(shape, rect);
@@ -1874,40 +1888,27 @@ impl Painter {
                                     (blur.tint_amount * blur.tint.a).clamp(0.0, 1.0),
                                 ],
                                 region,
-                                flow: [
-                                    blur.distortion.max(0.0) * px_per_pt,
-                                    1.0 / (blur.wave.max(1.0) * px_per_pt),
-                                    blur.time,
-                                    0.0,
-                                ],
                             });
                             self.effect_capture.push(c);
                             (Kind::Effects, self.effects.len() as u32 - 1)
                         }
                         BackdropEffect::Material(m) => {
-                            let first = self.glass_shapes.len();
-                            for gs in &glass_shapes {
-                                let (r, radii, k) = geometry(&gs.shape, &gs.rect);
-                                self.glass_shapes.push(GlassShapeGpu {
-                                    rect: [r.x(), r.y(), r.width(), r.height()],
-                                    radii,
-                                    kind: [k, 0.0, 0.0, 0.0],
-                                });
-                            }
+                            let first = self.surface_shapes.len();
+                            push_shapes(&mut self.surface_shapes, &surface_shapes);
                             let veka_graphics::MaterialKind::AbstractWaves(w) = &m.kind else {
                                 continue;
                             };
                             // The finer constants follow the shapes, in three records of the same buffer.
-                            let tuning = self.glass_shapes.len();
+                            let tuning = self.surface_shapes.len();
                             let k = &w.tuning;
                             // The edge lens follows the smallest shape, in window points.
-                            let half = glass_shapes
+                            let half = surface_shapes
                                 .iter()
                                 .map(|g| 0.5 * g.rect.width().min(g.rect.height()))
                                 .fold(f32::MAX, f32::min);
                             let per_point = (t.a * t.d - t.b * t.c).abs().sqrt();
                             let (edge_reach, edge_width) = k.edge_lens(half * per_point);
-                            self.glass_shapes.push(GlassShapeGpu {
+                            self.surface_shapes.push(ShapeGpu {
                                 rect: [k.frequency, k.bend, k.fold_height, k.fiber_height],
                                 radii: [
                                     k.fiber_frequency,
@@ -1917,7 +1918,7 @@ impl Painter {
                                 ],
                                 kind: [k.pulse, k.pulse_speed, k.pulse_width.max(0.01), k.pulse_decay],
                             });
-                            self.glass_shapes.push(GlassShapeGpu {
+                            self.surface_shapes.push(ShapeGpu {
                                 rect: [
                                     k.reflection,
                                     k.reflection_offset,
@@ -1927,7 +1928,7 @@ impl Painter {
                                 radii: [k.rim, k.shadow, k.tint, k.veil],
                                 kind: [k.clarity.clamp(0.0, 1.0), k.lens, edge_reach, edge_width],
                             });
-                            self.glass_shapes.push(GlassShapeGpu {
+                            self.surface_shapes.push(ShapeGpu {
                                 rect: [
                                     k.fold_light.max(0.0),
                                     if k.edge_refraction != 0.0 { 1.0 } else { 0.0 },
@@ -1949,7 +1950,7 @@ impl Painter {
                                     bounds_local.height(),
                                 ],
                                 xform,
-                                extra: [t.tx * s, t.ty * s, first as f32, glass_shapes.len() as f32],
+                                extra: [t.tx * s, t.ty * s, first as f32, surface_shapes.len() as f32],
                                 region,
                                 m1: [
                                     w.amplitude.max(0.0),
@@ -2027,8 +2028,8 @@ impl Painter {
         for (e, &c) in self.waves.iter_mut().zip(&self.waves_capture) {
             e.region = self.captures[c].region;
         }
-        for (e, &c) in self.glasses.iter_mut().zip(&self.glass_capture) {
-            e.region = self.captures[c].region;
+        for (e, (c, _)) in self.backdrop_shaders.iter_mut().zip(&self.backdrop_shader_draws) {
+            e.region = self.captures[*c].region;
         }
         Ok(())
     }
@@ -2246,7 +2247,9 @@ fn bind_page(
 }
 
 fn push(batches: &mut Vec<Batch>, kind: Kind, index: u32, cut: Cut, capture: Option<usize>, target: usize) {
+    // Each backdrop shader has its own pipeline.
     if capture.is_none()
+        && kind != Kind::BackdropShader
         && let Some(b) = batches.last_mut()
         && b.kind == kind
         && b.target == target
@@ -2369,6 +2372,18 @@ fn transform_bounds(t: &Transform2D, r: &Rect, margin: f32, s: f32) -> [f32; 4] 
         ];
     }
     b
+}
+
+/// Adds the shapes of a surface to those of the frame.
+fn push_shapes(out: &mut Vec<ShapeGpu>, shapes: &[veka_graphics::SurfaceShape]) {
+    out.extend(shapes.iter().map(|s| {
+        let (r, radii, kind) = geometry(&s.shape, &s.rect);
+        ShapeGpu {
+            rect: [r.x(), r.y(), r.width(), r.height()],
+            radii,
+            kind: [kind, 0.0, 0.0, 0.0],
+        }
+    }));
 }
 
 /// Rectangle, radii of the corners and kind (0 box, 1 ellipse) of a shape for the shaders.

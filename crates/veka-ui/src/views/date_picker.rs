@@ -619,21 +619,8 @@ impl Primitive for DateFieldPrim {
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let st = cx.state::<DateFieldState>().clone();
         let env = cx.env().clone();
-        if env.waves_controls() {
-            let ring = st.ring.shown(&env, st.focused);
-            super::waves_controls::field(cx, rect, st.focused, ring, None);
-        } else {
-            let field = Shape::RoundedRectangle(CornerRadii::all(6.0));
-            cx.list()
-                .fill(field, rect, env.color(&Paint::from(Token::TextFieldBackground)));
-            let border = if st.focused {
-                Token::TextFieldAccent
-            } else {
-                Token::Separator
-            };
-            cx.list()
-                .stroke(field, rect, env.color(&Paint::from(border)), 1.0);
-        }
+        let ring = st.ring.shown(&env, st.focused);
+        super::waves_controls::field(cx, rect, st.focused, ring, None);
         if st.focused
             && let Some(r) = st.selected.and_then(|i| st.rects.get(i))
         {
@@ -687,7 +674,7 @@ impl Primitive for DateFieldPrim {
     }
 
     fn focus_changed(&self, cx: &mut EventCx<'_>, focused: bool) -> EventResult {
-        let motion = cx.env().waves_controls() && !cx.env().reduces_motion();
+        let motion = !cx.env().reduces_motion();
         let st = cx.state::<DateFieldState>();
         st.focused = focused;
         st.ring.start();

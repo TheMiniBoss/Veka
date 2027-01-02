@@ -84,11 +84,6 @@ pub(super) fn glide(r: &mut Rect, to: Rect, dt: f32) -> bool {
     far(r.x(), to.x()) || far(r.y(), to.y()) || far(r.width(), to.width()) || far(r.height(), to.height())
 }
 
-/// Assombrit une couleur (survol, appui).
-fn darken(c: Color, amount: f32) -> Color {
-    c.mix(Color::Black.with_alpha(c.a), amount)
-}
-
 /// Mesure le libellé (premier enfant) et place le contrôle de taille `control` à droite. Comme SwiftUI, le
 /// contrôle prend toute la largeur proposée quand il a un libellé.
 pub(super) fn labeled_size(cx: &mut LayoutCx<'_>, p: Proposal, control: Size) -> Size {
@@ -161,15 +156,10 @@ pub(super) fn labeled_place(cx: &mut LayoutCx<'_>, rect: Rect, control: Size) ->
 
 // --- Toggle ------------------------------------------------------------------------------------------
 
-/// A switch: in Abstract Waves a wide track with a capsule for a knob, as Liquid Glass's; the classic one
-/// has a round knob.
+/// A switch: a wide track with a capsule for a knob.
 fn switch_size(env: &crate::env::Environment) -> Size {
     let k = env.control_size.scale();
-    if env.waves_controls() {
-        Size::new(48.0 * k, 24.0 * k)
-    } else {
-        Size::new(38.0 * k, 22.0 * k)
-    }
+    Size::new(48.0 * k, 24.0 * k)
 }
 
 /// How wide a switch's knob is for its height, in Abstract Waves.
@@ -178,7 +168,7 @@ pub(super) const KNOB_RATIO: f32 = 1.4;
 /// How far a switch's knob travels from off to on (points).
 fn switch_travel(env: &crate::env::Environment) -> f32 {
     let s = switch_size(env);
-    let ratio = if env.waves_controls() { KNOB_RATIO } else { 1.0 };
+    let ratio = KNOB_RATIO;
     s.width - 4.0 - (s.height - 4.0) * ratio
 }
 
@@ -366,6 +356,7 @@ impl Primitive for TogglePrim {
         };
         let (hovered, pressed) = (st.hovered, st.pressed);
         let env = cx.env().clone();
+        let state = super::button::control_state(env.disabled, pressed, hovered, false);
         let switch = switch_size(&env);
         let track = Rect::new(
             rect.max_x() - switch.width,
@@ -381,50 +372,14 @@ impl Primitive for TogglePrim {
                 cx.list().fill(Shape::Capsule, d, Color::Black.with_alpha(0.55));
             }
         };
-        if env.waves_controls() {
-            let stretch = st.stretch;
-            let moving = st.animating || st.dragging;
-            let (scale, pivot) = if moving {
-                (st.jelly.scale().0, st.jelly.pivot())
-            } else {
-                (1.0, 0.0)
-            };
-            super::waves_controls::toggle(cx, track, t, stretch, scale, pivot);
-            dash(cx);
-            rtl_unmirror(cx, mirrored);
-            cx.paint_children();
-            return;
-        }
-        let off = env.color(&Paint::from(Token::ToggleBackground));
-        let off = if off.a == 0.0 {
-            env.color(&Paint::from(Token::Fill))
+        let stretch = st.stretch;
+        let moving = st.animating || st.dragging;
+        let (scale, pivot) = if moving {
+            (st.jelly.scale().0, st.jelly.pivot())
         } else {
-            off
+            (1.0, 0.0)
         };
-        let accent = env.color(&Paint::from(Token::ToggleAccent));
-        let state = super::button::control_state(env.disabled, pressed, hovered, false);
-        let themed = (
-            env.state_color(&Token::ToggleBackground, state),
-            env.state_color(&Token::ToggleAccent, state),
-        );
-        let mut fill = off.mix(accent, t);
-        if themed.0.is_some() || themed.1.is_some() {
-            fill = themed.0.unwrap_or(off).mix(themed.1.unwrap_or(accent), t);
-        } else if pressed {
-            fill = darken(fill, 0.15);
-        } else if hovered {
-            fill = darken(fill, 0.06);
-        }
-        cx.list().fill(Shape::Capsule, track, fill);
-        let d = switch.height - 4.0;
-        let x = track.x() + 2.0 + (switch.width - 4.0 - d) * t;
-        let knob = Rect::new(x, track.y() + 2.0, d, d);
-        cx.list().fill(
-            Shape::Circle,
-            knob.inset(veka_foundation::Insets::all(-0.5)),
-            Color::Black.with_alpha(0.12),
-        );
-        cx.list().fill(Shape::Circle, knob, Color::White);
+        super::waves_controls::toggle(cx, track, t, stretch, scale, pivot, state);
         dash(cx);
         rtl_unmirror(cx, mirrored);
         cx.paint_children();
@@ -512,14 +467,13 @@ impl Primitive for TogglePrim {
     fn tick(&self, cx: &mut EventCx<'_>) -> TickResult {
         let now = cx.now();
         let target = if (self.is_on.get)() { 1.0 } else { 0.0 };
-        let waves = cx.env().waves_controls();
         let reduce = cx.env().reduces_motion();
         let travel = switch_travel(cx.env());
         let st = cx.state::<ToggleState>();
         let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
         st.last = Some(now);
         // While dragged, the knob is where the pointer is.
-        let moving = if waves && !reduce {
+        let moving = if !reduce {
             // Abstract Waves: the knob is a drop that travels on a spring, stretched by its speed around
             // a pivot that leads its motion (see `jelly`).
             let style = super::jelly::JellyStyle::KNOB;
@@ -678,9 +632,6 @@ impl Primitive for SliderPrim {
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let mirrored = rtl_mirror(cx, rect);
-        let env = cx.env().clone();
-        let st = cx.state::<SliderState>();
-        let (dragging, hovered) = (st.dragging, st.hovered);
         let f = self.fraction();
         let cy = rect.y() + rect.height() * 0.5;
         let track = Rect::new(
@@ -689,75 +640,22 @@ impl Primitive for SliderPrim {
             (rect.width() - KNOB).max(0.0),
             4.0,
         );
-        let bg = env.color(&Paint::from(Token::SliderBackground));
-        let bg = if bg.a == 0.0 {
-            env.color(&Paint::from(Token::Fill))
+        let at = track.x() + track.width() * f;
+        let disabled = cx.env().disabled;
+        let st = cx.state::<SliderState>();
+        let state = super::button::control_state(disabled, st.dragging, st.hovered, false);
+        // At rest (or moved by its value), the drop sits on the value.
+        let (x, grow, scale, pivot) = if st.ticking {
+            (
+                st.jelly.pos(),
+                st.jelly.lift(),
+                st.jelly.scale(),
+                st.jelly.pivot(),
+            )
         } else {
-            bg
+            (at, 0.0, (1.0, 1.0), 0.0)
         };
-        if env.waves_controls() {
-            let at = track.x() + track.width() * f;
-            let st = cx.state::<SliderState>();
-            // At rest (or moved by its value), the drop sits on the value.
-            let (x, grow, scale, pivot) = if st.ticking {
-                (
-                    st.jelly.pos(),
-                    st.jelly.lift(),
-                    st.jelly.scale(),
-                    st.jelly.pivot(),
-                )
-            } else {
-                (at, 0.0, (1.0, 1.0), 0.0)
-            };
-            super::waves_controls::slider(cx, track, x, grow, scale, pivot);
-            rtl_unmirror(cx, mirrored);
-            return;
-        }
-        let state = super::button::control_state(env.disabled, dragging, hovered, false);
-        let bg = env.state_color(&Token::SliderBackground, state).unwrap_or(bg);
-        cx.list().fill(Shape::Capsule, track, bg);
-        let x = track.x() + track.width() * f;
-        let filled = Rect::new(track.x(), track.y(), x - track.x(), track.height());
-        cx.list().fill(
-            Shape::Capsule,
-            filled,
-            env.state_color(&Token::SliderAccent, state)
-                .unwrap_or_else(|| env.color(&Paint::from(Token::SliderAccent))),
-        );
-        let knob = Rect::new(x - KNOB * 0.5, cy - KNOB * 0.5, KNOB, KNOB);
-        let shade = if dragging {
-            0.38
-        } else if hovered {
-            0.32
-        } else {
-            0.26
-        };
-        // A soft shadow under the knob, then a ring: a white knob stays visible on a light window.
-        cx.list().fill(
-            Shape::Circle,
-            Rect::new(knob.x(), knob.y() + 1.0, KNOB, KNOB).inset(veka_foundation::Insets::all(-1.0)),
-            Color::Black.with_alpha(0.12),
-        );
-        cx.list().fill(
-            Shape::Circle,
-            knob.inset(veka_foundation::Insets::all(-1.0)),
-            Color::Black.with_alpha(shade),
-        );
-        // The theme's `SliderKnob.Hovered`, `.Pressed`, `.Disabled`; otherwise Veka's shade.
-        let k = match env.state_color(&Token::SliderKnob, state) {
-            Some(k) => k,
-            None => {
-                let mut k = env.color(&Paint::from(Token::SliderKnob));
-                if k.a == 0.0 {
-                    k = Color::White;
-                }
-                if dragging {
-                    k = darken(k, 0.06);
-                }
-                k
-            }
-        };
-        cx.list().fill(Shape::Circle, knob, k);
+        super::waves_controls::slider(cx, track, x, grow, scale, pivot, state);
         rtl_unmirror(cx, mirrored);
     }
 
@@ -794,7 +692,7 @@ impl Primitive for SliderPrim {
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
         let event = rtl_event(cx.env(), cx.rect(), event);
         let rect = cx.rect();
-        let animate = cx.env().waves_controls() && !cx.env().reduces_motion();
+        let animate = !cx.env().reduces_motion();
         let rest_x = rect.x() + KNOB * 0.5 + (rect.width() - KNOB).max(0.0) * self.fraction();
         let st = cx.state::<SliderState>();
         let was_dragging = st.dragging;
@@ -1139,69 +1037,12 @@ impl Primitive for StepperPrim {
         let st = cx.state::<StepperState>();
         let (held, hovered) = (st.held, st.hovered);
         let b = Self::buttons(&env, rect);
-        if env.waves_controls() {
-            let (drop, side) = {
-                let st = cx.state::<StepperState>();
-                (st.drop, st.side)
-            };
-            super::waves_controls::stepper(cx, b, held, hovered, &drop, side);
-            self.paint_signs(cx, &env, b);
-            rtl_unmirror(cx, mirrored);
-            cx.paint_children();
-            return;
-        }
-        let bg = env.color(&Paint::from(Token::ButtonBackground));
-        let bg = if bg.a == 0.0 {
-            env.color(&Paint::from(Token::Fill))
-        } else {
-            bg
+        let (drop, side) = {
+            let st = cx.state::<StepperState>();
+            (st.drop, st.side)
         };
-        let half = b.width() * 0.5;
-        for (dir, x) in [(-1i8, b.x()), (1, b.x() + half)] {
-            let seg = Rect::new(x, b.y(), half, b.height());
-            let r = 6.0;
-            let radii = if dir < 0 {
-                CornerRadii {
-                    top_left: r,
-                    bottom_left: r,
-                    top_right: 0.0,
-                    bottom_right: 0.0,
-                }
-            } else {
-                CornerRadii {
-                    top_left: 0.0,
-                    bottom_left: 0.0,
-                    top_right: r,
-                    bottom_right: r,
-                }
-            };
-            let fill = if held == dir {
-                darken(bg, 0.2)
-            } else if hovered == dir {
-                darken(bg, 0.08)
-            } else {
-                bg
-            };
-            cx.list().fill(Shape::RoundedRectangle(radii), seg, fill);
-            // Le signe, plus pâle au bord.
-            let mut fg = env.color(&env.foreground);
-            if self.stepped(dir).is_none() {
-                fg = fg.with_alpha(fg.a * 0.3);
-            }
-            let c = seg.center();
-            cx.list()
-                .fill(Shape::Rectangle, Rect::new(c.x - 5.0, c.y - 0.75, 10.0, 1.5), fg);
-            if dir > 0 {
-                cx.list()
-                    .fill(Shape::Rectangle, Rect::new(c.x - 0.75, c.y - 5.0, 1.5, 10.0), fg);
-            }
-        }
-        let sep = env.color(&Paint::from(Token::Separator));
-        cx.list().fill(
-            Shape::Rectangle,
-            Rect::new(b.x() + half - 0.5, b.y() + 4.0, 1.0, b.height() - 8.0),
-            sep,
-        );
+        super::waves_controls::stepper(cx, b, held, hovered, &drop, side);
+        self.paint_signs(cx, &env, b);
         rtl_unmirror(cx, mirrored);
         cx.paint_children();
     }
@@ -1250,7 +1091,7 @@ impl Primitive for StepperPrim {
     fn tick(&self, cx: &mut EventCx<'_>) -> TickResult {
         let now = cx.now();
         let rect = cx.rect();
-        let waves = cx.env().waves_controls() && !cx.env().reduces_motion();
+        let waves = !cx.env().reduces_motion();
         let b = Self::buttons(cx.env(), rect);
         let st = cx.state::<StepperState>();
         let dt = (now - st.last.unwrap_or(now - 1.0 / 60.0)).clamp(0.0, 0.1) as f32;
@@ -1512,194 +1353,130 @@ impl PickerPrim {
             (st.hovered, st.pressed)
         };
         let screen_bar = on_screen(&env, rect, bar);
-        let bg = env.color(&Paint::from(Token::PickerBackground));
-        let bg = if bg.a == 0.0 {
-            env.color(&Paint::from(Token::Fill))
-        } else {
-            bg
-        };
-        if env.waves_controls() {
-            if self.style == PickerStyle::Menu {
-                let (morph, menu_rect) = {
-                    let st = cx.state::<PickerState>();
-                    (st.morph, st.menu_rect)
-                };
-                let p = morph.progress.clamp(0.0, 1.0);
-                let ch = cx.children();
-                // Closed while it shrinks: the menu is gone (it takes no more clicks), its matter goes
-                // back into the button.
-                if !open && morph.visible() {
-                    let m = super::morph::MorphFrame::new(
-                        screen_bar,
-                        bar.height() * 0.5,
-                        morph.progress,
-                        env.reduces_motion(),
-                    );
-                    if let Some(&menu) = ch.last() {
-                        super::waves_controls::menu_ghost(cx, &m, menu, menu_rect);
-                    }
+        if self.style == PickerStyle::Menu {
+            let (morph, menu_rect) = {
+                let st = cx.state::<PickerState>();
+                (st.morph, st.menu_rect)
+            };
+            let p = morph.progress.clamp(0.0, 1.0);
+            let ch = cx.children();
+            // Closed while it shrinks: the menu is gone (it takes no more clicks), its matter goes
+            // back into the button.
+            if !open && morph.visible() {
+                let m = super::morph::MorphFrame::new(
+                    screen_bar,
+                    bar.height() * 0.5,
+                    morph.progress,
+                    env.reduces_motion(),
+                );
+                if let Some(&menu) = ch.last() {
+                    super::waves_controls::menu_ghost(cx, &m, menu, menu_rect);
                 }
-                // The button hands its matter to the menu: the menu's surface grows out of it.
-                if let Some(&menu) = ch.last()
-                    && open
-                {
-                    let time = cx.list().waves.time;
-                    super::morph::announce(
-                        menu,
-                        screen_bar,
-                        bar.height() * 0.5,
-                        morph.progress,
-                        env.reduces_motion(),
-                        time,
-                    );
-                }
-                // The label is beside the button, not in it: it stays.
-                if let Some(&label) = ch.first() {
-                    cx.paint_child(label);
-                }
-                // The button *is* the surface that grows: while the morph runs, the surface (drawn by the
-                // menu, or by the button as it shrinks back) has the button's look at its start, so the
-                // capsule is not drawn twice. Only the button's text fades, quickly, while the rows come.
-                // « Reduce motion »: the button stays and the menu fades over it.
-                let fade = env.reduces_motion();
-                let morphing = morph.visible() && !fade;
-                let shown = if fade {
-                    1.0 - p
-                } else {
-                    1.0 - (p / 0.35).clamp(0.0, 1.0)
-                };
-                // Pressed, the button reaches toward the pointer (see `jelly::PressDrop`), with its text.
-                let drop = cx.state::<PickerState>().drop;
-                let pushed = drop.transform(bar);
-                if !morphing {
-                    if shown < 1.0 {
-                        cx.list().push(veka_graphics::DrawCommand::PushLayer {
-                            opacity: shown.max(0.0),
-                        });
-                    }
-                    let mirrored = rtl_mirror(cx, rect);
-                    super::waves_controls::menu_button(
-                        cx,
-                        drop.rect(bar),
-                        open || pressed.is_some(),
-                        hovered.is_some(),
-                    );
-                    rtl_unmirror(cx, mirrored);
-                    if shown < 1.0 {
-                        cx.list().push(veka_graphics::DrawCommand::PopLayer);
-                    }
-                }
-                if shown <= 0.0 {
-                    return;
-                }
+            }
+            // The button hands its matter to the menu: the menu's surface grows out of it.
+            if let Some(&menu) = ch.last()
+                && open
+            {
+                let time = cx.list().waves.time;
+                super::morph::announce(
+                    menu,
+                    screen_bar,
+                    bar.height() * 0.5,
+                    morph.progress,
+                    env.reduces_motion(),
+                    time,
+                );
+            }
+            // The label is beside the button, not in it: it stays.
+            if let Some(&label) = ch.first() {
+                cx.paint_child(label);
+            }
+            // The button *is* the surface that grows: while the morph runs, the surface (drawn by the
+            // menu, or by the button as it shrinks back) has the button's look at its start, so the
+            // capsule is not drawn twice. Only the button's text fades, quickly, while the rows come.
+            // « Reduce motion »: the button stays and the menu fades over it.
+            let fade = env.reduces_motion();
+            let morphing = morph.visible() && !fade;
+            let shown = if fade {
+                1.0 - p
+            } else {
+                1.0 - (p / 0.35).clamp(0.0, 1.0)
+            };
+            // Pressed, the button reaches toward the pointer (see `jelly::PressDrop`), with its text.
+            let drop = cx.state::<PickerState>().drop;
+            let pushed = drop.transform(bar);
+            if !morphing {
                 if shown < 1.0 {
-                    cx.list()
-                        .push(veka_graphics::DrawCommand::PushLayer { opacity: shown });
+                    cx.list().push(veka_graphics::DrawCommand::PushLayer {
+                        opacity: shown.max(0.0),
+                    });
                 }
-                if let Some(t) = pushed {
-                    // The texts follow the button as it shows: its move, mirrored there and back.
-                    let mirrored = rtl_mirror(cx, rect);
-                    cx.list().push(veka_graphics::DrawCommand::PushTransform(t));
-                    let back = rtl_mirror(cx, rect);
-                    debug_assert_eq!(mirrored, back);
-                }
-                for (i, &c) in ch.iter().enumerate() {
-                    let choice = (1..ch.len().saturating_sub(2)).contains(&i);
-                    if i + 2 == ch.len() && !indicator {
-                        continue;
-                    } else if i + 2 == ch.len() {
-                        // A drawn chevron: the font may have no glyph for it.
-                        let at = cx.rect_of(c).center();
-                        let fg = env.color(&env.foreground);
-                        super::waves_controls::chevron(cx, at, fg.with_alpha(fg.a * 0.7));
-                    } else if choice && cur == Some(i - 1) {
-                        cx.paint_child(c);
-                    }
-                }
-                if pushed.is_some() {
-                    let mirrored = env.layout_direction == crate::LayoutDirection::RightToLeft;
-                    rtl_unmirror(cx, mirrored);
-                    cx.list().push(veka_graphics::DrawCommand::PopTransform);
-                    rtl_unmirror(cx, mirrored);
-                }
+                let mirrored = rtl_mirror(cx, rect);
+                super::waves_controls::menu_button(
+                    cx,
+                    drop.rect(bar),
+                    open || pressed.is_some(),
+                    hovered.is_some(),
+                );
+                rtl_unmirror(cx, mirrored);
                 if shown < 1.0 {
                     cx.list().push(veka_graphics::DrawCommand::PopLayer);
                 }
-                // The menu, a layer, paints itself over everything.
+            }
+            if shown <= 0.0 {
                 return;
             }
-            let (lift, scale, pivot) = {
-                let st = cx.state::<PickerState>();
-                if st.animating || st.dragging {
-                    (st.jelly.lift(), st.jelly.scale(), st.jelly.pivot())
-                } else {
-                    (0.0, (1.0, 1.0), 0.0)
-                }
-            };
-            let choices = &cx.children()[1..cx.children().len() - 2];
-            let icons = !choices.is_empty() && choices.iter().all(|&c| super::button::is_icon(cx.tree, c));
-            let mirrored = rtl_mirror(cx, rect);
-            super::waves_controls::segmented(
-                cx, bar, w, shown, cur, hovered, pressed, dragging, lift, scale, pivot, icons,
-            );
-            rtl_unmirror(cx, mirrored);
-            let ch = cx.children();
-            for &c in &ch[..ch.len().saturating_sub(2)] {
-                cx.paint_child(c);
+            if shown < 1.0 {
+                cx.list()
+                    .push(veka_graphics::DrawCommand::PushLayer { opacity: shown });
             }
-            return;
-        }
-        if self.style == PickerStyle::Menu {
-            let fill = if open || pressed.is_some() {
-                darken(bg, 0.12)
-            } else if hovered.is_some() {
-                darken(bg, 0.05)
-            } else {
-                bg
-            };
-            let mirrored = rtl_mirror(cx, rect);
-            cx.list()
-                .fill(Shape::RoundedRectangle(CornerRadii::all(6.0)), bar, fill);
-            rtl_unmirror(cx, mirrored);
-            // Le libellé, le choix courant, le chevron et le menu : les autres choix ne se dessinent pas.
-            let ch = cx.children();
+            if let Some(t) = pushed {
+                // The texts follow the button as it shows: its move, mirrored there and back.
+                let mirrored = rtl_mirror(cx, rect);
+                cx.list().push(veka_graphics::DrawCommand::PushTransform(t));
+                let back = rtl_mirror(cx, rect);
+                debug_assert_eq!(mirrored, back);
+            }
             for (i, &c) in ch.iter().enumerate() {
                 let choice = (1..ch.len().saturating_sub(2)).contains(&i);
-                let chevron = i + 2 == ch.len();
-                if (!choice || cur == Some(i - 1)) && (indicator || !chevron) {
+                if i + 2 == ch.len() && !indicator {
+                    continue;
+                } else if i + 2 == ch.len() {
+                    // A drawn chevron: the font may have no glyph for it.
+                    let at = cx.rect_of(c).center();
+                    let fg = env.color(&env.foreground);
+                    super::waves_controls::chevron(cx, at, fg.with_alpha(fg.a * 0.7));
+                } else if choice && cur == Some(i - 1) {
                     cx.paint_child(c);
                 }
             }
+            if pushed.is_some() {
+                let mirrored = env.layout_direction == crate::LayoutDirection::RightToLeft;
+                rtl_unmirror(cx, mirrored);
+                cx.list().push(veka_graphics::DrawCommand::PopTransform);
+                rtl_unmirror(cx, mirrored);
+            }
+            if shown < 1.0 {
+                cx.list().push(veka_graphics::DrawCommand::PopLayer);
+            }
+            // The menu, a layer, paints itself over everything.
             return;
         }
-        let mirrored = rtl_mirror(cx, rect);
-        cx.list()
-            .fill(Shape::RoundedRectangle(CornerRadii::all(7.0)), bar, bg);
-        for i in [hovered, pressed].into_iter().flatten() {
-            if Some(i) != cur {
-                let cell = Rect::new(bar.x() + w * i as f32, bar.y(), w, bar.height());
-                let a = if pressed == Some(i) { 0.1 } else { 0.05 };
-                cx.list().fill(
-                    Shape::RoundedRectangle(CornerRadii::all(5.0)),
-                    cell.inset(veka_foundation::Insets::all(2.0)),
-                    Color::Black.with_alpha(a),
-                );
+        let (lift, scale, pivot) = {
+            let st = cx.state::<PickerState>();
+            if st.animating || st.dragging {
+                (st.jelly.lift(), st.jelly.scale(), st.jelly.pivot())
+            } else {
+                (0.0, (1.0, 1.0), 0.0)
             }
-        }
-        if let Some(t) = shown {
-            let cell =
-                Rect::new(bar.x() + w * t, bar.y(), w, bar.height()).inset(veka_foundation::Insets::all(2.0));
-            cx.list().fill(
-                Shape::RoundedRectangle(CornerRadii::all(5.5)),
-                cell.inset(veka_foundation::Insets::all(-0.5)),
-                Color::Black.with_alpha(0.1),
-            );
-            let sel = env.color(&Paint::from(Token::Background));
-            cx.list()
-                .fill(Shape::RoundedRectangle(CornerRadii::all(5.0)), cell, sel);
-        }
+        };
+        let choices = &cx.children()[1..cx.children().len() - 2];
+        let icons = !choices.is_empty() && choices.iter().all(|&c| super::button::is_icon(cx.tree, c));
+        let mirrored = rtl_mirror(cx, rect);
+        super::waves_controls::segmented(
+            cx, bar, w, shown, cur, hovered, pressed, dragging, lift, scale, pivot, icons,
+        );
         rtl_unmirror(cx, mirrored);
-        // Sans le chevron ni le menu.
         let ch = cx.children();
         for &c in &ch[..ch.len().saturating_sub(2)] {
             cx.paint_child(c);
@@ -1837,7 +1614,6 @@ impl Primitive for PickerPrim {
         }
         let bar = labeled_place(cx, rect, control);
         let current = (self.index.get)();
-        let waves = cx.env().waves_controls();
         let open = cx.state_and_text::<PickerState, _>(|st, _, _| st.open);
         let mut menu_rect = None;
         let mut segment = 0.0;
@@ -1886,15 +1662,10 @@ impl Primitive for PickerPrim {
                     let win = cx.window_rect();
                     let s = menu_size(cx, menu, win.height());
                     let w = s.width.max(bar.width());
-                    let mut y = bar.max_y() + 4.0;
-                    if waves {
-                        // Abstract Waves: the menu grows out of its button, from where the button is.
-                        y = bar.y();
-                        if y + s.height > win.max_y() {
-                            y = (bar.max_y() - s.height).max(win.y());
-                        }
-                    } else if y + s.height > win.max_y() && bar.y() - 4.0 - s.height >= win.y() {
-                        y = bar.y() - 4.0 - s.height;
+                    // The menu grows out of its button, from where the button is.
+                    let mut y = bar.y();
+                    if y + s.height > win.max_y() {
+                        y = (bar.max_y() - s.height).max(win.y());
                     }
                     let y = menu_y(win, y, s.height);
                     // The menu starts where its button does: on its right side, right to left.
@@ -1941,7 +1712,7 @@ impl Primitive for PickerPrim {
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let st = cx.state::<PickerState>();
         let closing = self.style == PickerStyle::Menu && !st.open && st.morph.visible();
-        if closing && cx.env().waves_controls() {
+        if closing {
             // The menu goes back into the button over the views around, which are drawn after it.
             crate::tree::paint_above(cx, |cx| self.paint_now(cx, rect));
         } else {
@@ -1952,7 +1723,6 @@ impl Primitive for PickerPrim {
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
         let event = rtl_event(cx.env(), cx.rect(), event);
         let reduce = cx.env().reduce_motion && !cx.env().ignore_reduce_motion;
-        let waves = cx.env().waves_controls();
         let menu = self.style == PickerStyle::Menu;
         let mut r = EventResult {
             handled: true,
@@ -1996,7 +1766,7 @@ impl Primitive for PickerPrim {
             PointerEvent::Down { position } => {
                 st.pressed = at(st, position);
                 st.pointer = position;
-                if menu && waves && !reduce && st.pressed.is_some() {
+                if menu && !reduce && st.pressed.is_some() {
                     // Abstract Waves: the button reaches toward the pointer while it is held.
                     st.last = None;
                     r.animate = true;
@@ -2050,9 +1820,7 @@ impl Primitive for PickerPrim {
                     if hit.is_some() {
                         st.open = !st.open;
                         r.relayout = true;
-                        if waves {
-                            r.animate |= st.morph.set_open(st.open);
-                        }
+                        r.animate |= st.morph.set_open(st.open);
                     }
                 } else if let Some(i) = hit {
                     let cur = (self.index.get)();
@@ -2079,7 +1847,6 @@ impl Primitive for PickerPrim {
     }
 
     fn message(&self, cx: &mut EventCx<'_>, message: &dyn Any) -> EventResult {
-        let waves = cx.env().waves_controls();
         let st = cx.state::<PickerState>();
         let mut r = EventResult {
             handled: true,
@@ -2096,10 +1863,8 @@ impl Primitive for PickerPrim {
         } else {
             return EventResult::default();
         }
-        if waves {
-            // The menu shrinks back into its button.
-            r.animate = st.morph.set_open(false);
-        }
+        // The menu shrinks back into its button.
+        r.animate = st.morph.set_open(false);
         st.hovered = None;
         r
     }
@@ -2111,7 +1876,6 @@ impl Primitive for PickerPrim {
             (t.response, t.damping)
         };
         let chosen = (self.index.get)().unwrap_or(0);
-        let waves = cx.env().waves_controls();
         let reduce = cx.env().reduces_motion();
         let st = cx.state::<PickerState>();
         let target = st.held().unwrap_or(chosen) as f32;
@@ -2122,7 +1886,7 @@ impl Primitive for PickerPrim {
         if st.behind.abs() < 0.002 {
             st.behind = 0.0;
         }
-        let sliding = if waves && !reduce {
+        let sliding = if !reduce {
             // Abstract Waves: the selection is a drop that lifts into a lens, travels on a spring,
             // stretched by its speed, wobbles as it lands, then sinks back flat.
             let w = st.segment.max(1.0);
@@ -2147,7 +1911,7 @@ impl Primitive for PickerPrim {
         };
         st.animating = sliding;
         let morphing = st.morph.moving() && st.morph.step_with(now, response, damping);
-        let held = self.style == PickerStyle::Menu && st.pressed.is_some() && waves && !reduce;
+        let held = self.style == PickerStyle::Menu && st.pressed.is_some() && !reduce;
         let bar = st.bar;
         let pointer = st.pointer;
         let pressing = st.drop.step_at(held, pointer, bar, dt) || held;
@@ -2463,7 +2227,6 @@ impl Primitive for MenuPrim {
         if rect.width() <= 0.0 || rect.height() <= 0.0 {
             return;
         }
-        let env = cx.env().clone();
         // The lines show where the scroll has moved them.
         let scroll = cx.children().first().copied();
         let content = scroll.and_then(|s| cx.tree.live_children_iter(s).next());
@@ -2479,47 +2242,7 @@ impl Primitive for MenuPrim {
         let cut = hl
             .filter(|h| h.y() < view.y() - 0.5 || h.max_y() > view.max_y() + 0.5)
             .map(|_| view);
-        if env.waves_controls() {
-            super::waves_controls::menu(cx, rect, hl, cut);
-            return;
-        }
-        let shape = Shape::RoundedRectangle(CornerRadii::all(8.0));
-        cx.list().fill(
-            shape,
-            rect.inset(veka_foundation::Insets::all(-6.0)),
-            Color::Black.with_alpha(0.06),
-        );
-        cx.list().fill(
-            shape,
-            rect.inset(veka_foundation::Insets::all(-1.0)),
-            Color::Black.with_alpha(0.12),
-        );
-        let mut bg = env.color(&Paint::from(Token::MenuBackground));
-        if bg.a == 0.0 {
-            bg = env.color(&Paint::from(Token::Background));
-        }
-        cx.list().fill(shape, rect, bg);
-        if let Some(r) = hl {
-            let mut a = env.color(&Paint::from(Token::MenuAccent));
-            if a.a == 0.0 {
-                a = env.color(&env.accent);
-            }
-            if let Some(rect) = cut {
-                cx.list().push(veka_graphics::DrawCommand::PushClip {
-                    shape: Shape::Rectangle,
-                    rect,
-                });
-            }
-            cx.list().fill(
-                Shape::RoundedRectangle(CornerRadii::all(8.0 - MENU_PADDING)),
-                r,
-                a.with_alpha(a.a * 0.22),
-            );
-            if cut.is_some() {
-                cx.list().push(veka_graphics::DrawCommand::PopClip);
-            }
-        }
-        cx.paint_children();
+        super::waves_controls::menu(cx, rect, hl, cut);
     }
 
     fn tick(&self, cx: &mut EventCx<'_>) -> TickResult {

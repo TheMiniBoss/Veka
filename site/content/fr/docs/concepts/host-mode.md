@@ -23,6 +23,6 @@ Si votre moteur dessine déjà dans sa propre fenêtre, installez Veka en **mode
 2. Donnez à Veka la taille en points et le facteur d'échelle avec `resize` ou `veka_host_resize`. Transmettez les événements avec `event` ou `veka_host_event`. L'indicateur renvoyé vous dit si Veka a pris l'événement. Envoyez les événements qu'il laisse passer à votre application.
 3. Donnez le temps de l'image, en secondes, à `render_rgba` ou `veka_host_render_rgba`. Composez le résultat sur votre scène avec un mélange adapté à l'alpha prémultiplié. Si l'interface ne change pas, réutilisez sa dernière image.
 
-Pour travailler directement avec les textures du moteur, consultez le [contrat du mode hôte](https://github.com/TheMiniBoss/Veka/blob/main/Docs/HOST_MODE.md). Il décrit aussi l'adaptateur SFML 3. Les liaisons dédiées à [C#](@/platforms/csharp.md), [Unreal](@/platforms/unreal.md) et [Unity](@/platforms/unity.md) sont prévues.
+Pour travailler directement avec les textures du moteur, consultez le [contrat du mode hôte](https://github.com/TheMiniBoss/Veka/blob/main/Docs/HOST_MODE.md). OpenGL et SFML 3 viennent avec le [plugin `veka/opengl`](https://github.com/TheMiniBoss/Veka/tree/main/plugins/opengl). Les liaisons dédiées à [C#](@/platforms/csharp.md), [Unreal](@/platforms/unreal.md) et [Unity](@/platforms/unity.md) sont prévues.
 
 Passez au [parcours Guides](@/docs/guides/_index.md) pour construire un formulaire.

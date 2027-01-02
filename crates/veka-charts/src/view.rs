@@ -28,6 +28,7 @@ pub struct ChartView {
     grid: bool,
     legend: bool,
     selection: Option<Bind<Option<Value>>>,
+    marks_selection: bool,
 }
 
 impl std::fmt::Debug for ChartView {
@@ -38,47 +39,6 @@ impl std::fmt::Debug for ChartView {
     }
 }
 
-/// What a [`Chart`] is made of: marks, or plain numbers for a quick curve.
-pub trait ChartItem: Sized {
-    type View;
-    fn chart(items: Vec<Self>) -> Self::View;
-}
-
-impl ChartItem for Mark {
-    type View = ChartView;
-
-    fn chart(marks: Vec<Mark>) -> ChartView {
-        ChartView {
-            marks: Rc::new(marks),
-            x_domain: None,
-            y_domain: None,
-            x_axis: true,
-            y_axis: true,
-            grid: true,
-            legend: true,
-            selection: None,
-        }
-    }
-}
-
-/// `Chart([16.1, 16.9])`: the simple curve of `veka_ui`, so that one `Chart` serves both.
-impl ChartItem for f32 {
-    type View = veka_ui::views::ChartView;
-
-    fn chart(values: Vec<f32>) -> veka_ui::views::ChartView {
-        veka_ui::views::Chart(values)
-    }
-}
-
-/// The same for borrowed numbers (`Chart(&times)`).
-impl ChartItem for &f32 {
-    type View = veka_ui::views::ChartView;
-
-    fn chart(values: Vec<&f32>) -> veka_ui::views::ChartView {
-        veka_ui::views::Chart(values.into_iter().copied().collect::<Vec<_>>())
-    }
-}
-
 /// A chart of marks, as SwiftUI's `Chart`:
 ///
 /// ```
@@ -86,15 +46,19 @@ impl ChartItem for &f32 {
 /// # let sales = [("May", 12.0), ("June", 18.0)];
 /// Chart(sales.map(|(month, total)| BarMark(("Month", month), ("Sales", total))));
 /// ```
-///
-/// Given numbers (`Chart([16.1, 16.9, 33.0])`), it is the simple curve of `veka_ui`.
 #[allow(non_snake_case)]
-pub fn Chart<I>(content: I) -> <I::Item as ChartItem>::View
-where
-    I: IntoIterator,
-    I::Item: ChartItem,
-{
-    ChartItem::chart(content.into_iter().collect())
+pub fn Chart(marks: impl IntoIterator<Item = Mark>) -> ChartView {
+    ChartView {
+        marks: Rc::new(marks.into_iter().collect()),
+        x_domain: None,
+        y_domain: None,
+        x_axis: true,
+        y_axis: true,
+        grid: true,
+        legend: true,
+        selection: None,
+        marks_selection: true,
+    }
 }
 
 impl ChartView {
@@ -138,6 +102,13 @@ impl ChartView {
     /// marks that place with its values.
     pub fn chart_x_selection(mut self, selection: impl Into<Bind<Option<Value>>>) -> Self {
         self.selection = Some(selection.into());
+        self
+    }
+
+    /// Marks the selected place with its values (shown by default). Without it, `chart_x_selection` still
+    /// follows the pointer, and the app shows what it wants.
+    pub fn chart_selection_marker(mut self, visible: bool) -> Self {
+        self.marks_selection = visible;
         self
     }
 
@@ -323,33 +294,46 @@ impl ChartView {
                     None => groups.push((name, vec![p])),
                 }
             }
-            for (_, mut points) in groups {
+            for (name, mut points) in groups {
                 points.sort_by(|a, b| a.at.total_cmp(&b.at));
-                let mark = &marks[points[0].mark];
-                let paint = paint_of(mark, &plot.series);
-                let mut path = Path::new();
-                for (i, p) in points.iter().enumerate() {
-                    let at = point(p.at, p.top);
-                    if i == 0 {
-                        path.move_to(at);
+                // A mark without a value (NaN) cuts the line there.
+                let gaps: Vec<f32> = marks
+                    .iter()
+                    .filter(|m| m.kind == kind && series_name(m) == name)
+                    .filter(|m| {
+                        let other = if plot.horizontal { &m.x } else { &m.y };
+                        let other = other.as_ref().and_then(|p| p.value.number());
+                        other.is_some_and(|v| !v.is_finite())
+                    })
+                    .filter_map(|m| plot.independent.position(value_at(m, plot.horizontal)?))
+                    .collect();
+                for points in points.chunk_by(|a, b| !gaps.iter().any(|g| *g > a.at && *g < b.at)) {
+                    let mark = &marks[points[0].mark];
+                    let paint = paint_of(mark, &plot.series);
+                    let mut path = Path::new();
+                    for (i, p) in points.iter().enumerate() {
+                        let at = point(p.at, p.top);
+                        if i == 0 {
+                            path.move_to(at);
+                        } else {
+                            path.line_to(at);
+                        }
+                    }
+                    if kind == MarkKind::Area {
+                        for p in points.iter().rev() {
+                            path.line_to(point(p.at, p.base));
+                        }
+                        path.close();
+                        let paint = ctx.environment().resolve(&paint).opacity(0.35);
+                        ctx.fill(path, paint);
+                    } else if points.len() == 1 {
+                        ctx.fill(Path::circle(point(points[0].at, points[0].top), 2.0), paint);
                     } else {
-                        path.line_to(at);
+                        let stroke = StrokeStyle::new(mark.size.unwrap_or(2.0))
+                            .cap(LineCap::Round)
+                            .join(LineJoin::Round);
+                        ctx.stroke_with(path, paint, stroke);
                     }
-                }
-                if kind == MarkKind::Area {
-                    for p in points.iter().rev() {
-                        path.line_to(point(p.at, p.base));
-                    }
-                    path.close();
-                    let paint = ctx.environment().resolve(&paint).opacity(0.35);
-                    ctx.fill(path, paint);
-                } else if points.len() == 1 {
-                    ctx.fill(Path::circle(point(points[0].at, points[0].top), 2.0), paint);
-                } else {
-                    let stroke = StrokeStyle::new(mark.size.unwrap_or(2.0))
-                        .cap(LineCap::Round)
-                        .join(LineJoin::Round);
-                    ctx.stroke_with(path, paint, stroke);
                 }
             }
         }
@@ -462,7 +446,11 @@ impl ChartView {
             let name = series_name(m).or_else(|| other.label.clone());
             let text = text_of(&other.value, Some(&env));
             let text = name.map_or(text.clone(), |n| format!("{n}: {text}"));
-            lines.push((Some(paint_of(m, &plot.series)), text));
+            let line = (Some(paint_of(m, &plot.series)), text);
+            // An area under its line: the same value, written once.
+            if !lines.contains(&line) {
+                lines.push(line);
+            }
         }
         let mut text_style = style.clone();
         text_style.color = env.color(&Token::Foreground.into());
@@ -698,10 +686,10 @@ impl View for ChartView {
             let chart = self.clone();
             let own = State::new(None::<Value>);
             let selection: Bind<Option<Value>> = chart.selection.clone().unwrap_or_else(|| own.into());
-            let selected = (selection.get)();
+            let selected = (selection.get)().filter(|_| chart.marks_selection);
             let hit = Rc::new(RefCell::new(Hit::default()));
             let h = hit.clone();
-            let current = selected.clone();
+            let current = (selection.get)();
             let label = chart.description();
             let set = selection.set.clone();
             Element::new(ChartPrim::new(chart, selected, hit), Vec::new())

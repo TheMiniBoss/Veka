@@ -5,7 +5,7 @@
 #[repr(C)]
 pub struct VekaApiTable {
     pub size: usize,
-    pub functions: [*const (); 701usize],
+    pub functions: [*const (); 704usize],
 }
 unsafe impl Sync for VekaApiTable {}
 #[doc = r" The table given to plugins."]
@@ -172,15 +172,15 @@ pub static VEKA_API: VekaApiTable = VekaApiTable {
         crate::edition::veka_color_picker_inline as *const (),
         crate::edition::veka_interactive_dismiss_disabled as *const (),
         crate::effects::veka_backdrop_default as *const (),
-        crate::effects::veka_frosted_glass_default as *const (),
+        std::ptr::null(),
         crate::effects::veka_backdrop as *const (),
         crate::effects::veka_backdrop_blur as *const (),
-        crate::effects::veka_frosted_glass as *const (),
-        crate::effects::veka_glass_regular as *const (),
-        crate::effects::veka_glass_clear as *const (),
-        crate::effects::veka_glass as *const (),
-        crate::effects::veka_glass_group as *const (),
-        crate::effects::veka_liquid_distortion as *const (),
+        std::ptr::null(),
+        std::ptr::null(),
+        std::ptr::null(),
+        std::ptr::null(),
+        std::ptr::null(),
+        std::ptr::null(),
         crate::effects::veka_app_set_backdrop_quality as *const (),
         crate::effects::veka_blend_mode as *const (),
         crate::effects::veka_compositing_group as *const (),
@@ -691,6 +691,9 @@ pub static VEKA_API: VekaApiTable = VekaApiTable {
         crate::web::veka_web_extension_remove as *const (),
         crate::web::veka_web_extensions as *const (),
         crate::web::veka_web_clear_data as *const (),
+        crate::effects::veka_backdrop_shader_default as *const (),
+        crate::effects::veka_backdrop_effect as *const (),
+        crate::effects::veka_backdrop_effect_group as *const (),
         crate::video::veka_video_new as *const (),
         crate::video::veka_video_free as *const (),
         crate::video::veka_video_player as *const (),

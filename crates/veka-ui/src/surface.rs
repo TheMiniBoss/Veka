@@ -585,17 +585,6 @@ impl Surface {
         }
     }
 
-    /// How the controls of the window are drawn (Abstract Waves by default, or classic).
-    pub fn set_control_style(&mut self, style: crate::env::ControlStyle) {
-        if self.env.control_style != style {
-            self.env = Rc::new(Environment {
-                control_style: style,
-                ..(*self.env).clone()
-            });
-            self.needs_layout = true;
-        }
-    }
-
     /// How the controls of the window are adapted (see [`crate::ControlTuning`]).
     pub fn set_control_tuning(&mut self, tuning: crate::ControlTuning) {
         if *self.env.control_tuning != tuning {
@@ -1156,7 +1145,7 @@ impl Surface {
         &self.list
     }
 
-    /// Le pointeur a bougé : une image de plus seulement s'il y a un verre qui suit la lumière.
+    /// Le pointeur a bougé : une image de plus seulement s'il y a un effet qui le suit.
     fn set_pointer(&mut self, p: Option<Point>) {
         if self.pointer == p {
             return;
@@ -1166,9 +1155,9 @@ impl Surface {
             matches!(
                 c,
                 veka_graphics::DrawCommand::Backdrop {
-                    effect: veka_graphics::BackdropEffect::Glass(g),
+                    effect: veka_graphics::BackdropEffect::Shader(e),
                     ..
-                } if g.interactive
+                } if e.interactive
             )
         });
         if interactive {

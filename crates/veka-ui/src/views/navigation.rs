@@ -1195,13 +1195,7 @@ impl SidebarPrim {
         (rect.inset(Insets::new(m, m, m, m)), PANEL_RADIUS)
     }
 
-    fn inset(env: &Environment) -> f32 {
-        if env.waves_controls() {
-            PANEL_MARGIN + PANEL_PADDING
-        } else {
-            0.0
-        }
-    }
+    const INSET: f32 = PANEL_MARGIN + PANEL_PADDING;
 }
 
 impl Primitive for SidebarPrim {
@@ -1210,9 +1204,6 @@ impl Primitive for SidebarPrim {
     }
 
     fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
-        if !env.waves_controls() {
-            return false;
-        }
         if env.list_style == crate::views::ListStyle::Plain {
             env.list_style = crate::views::ListStyle::Sidebar;
         }
@@ -1221,25 +1212,21 @@ impl Primitive for SidebarPrim {
     }
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
-        let inset = Self::inset(cx.env());
+        let inset = Self::INSET;
         let inner = rect.inset(Insets::new(inset, inset, inset, inset));
         for c in cx.children() {
-            if inset > 0.0 {
-                cx.measure(c, Proposal::exact(inner.size));
-            }
+            cx.measure(c, Proposal::exact(inner.size));
             cx.place(c, inner);
         }
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
-        if cx.env().waves_controls() {
-            crate::views::material::paint_matter(
-                cx,
-                Shape::RoundedRectangle(CornerRadii::all(PANEL_RADIUS)),
-                Self::panel(rect).0,
-                &Material::panel_in(&cx.env().clone()),
-            );
-        }
+        crate::views::material::paint_matter(
+            cx,
+            Shape::RoundedRectangle(CornerRadii::all(PANEL_RADIUS)),
+            Self::panel(rect).0,
+            &Material::panel_in(&cx.env().clone()),
+        );
         cx.paint_children();
     }
 }

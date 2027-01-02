@@ -555,14 +555,9 @@ impl Element {
         self.wrap(super::EnvModifier::IgnoreReduceMotion)
     }
 
-    /// Quality of the backdrop effects (blur, glass, materials) of this subtree.
+    /// Quality of the backdrop effects (blur, materials, shaders) of this subtree.
     pub fn backdrop_quality(self, quality: crate::env::BackdropQuality) -> Element {
         self.wrap(super::EnvModifier::BackdropQuality(quality))
-    }
-
-    /// How the controls of this subtree are drawn: Abstract Waves (the default) or the classic look.
-    pub fn control_style(self, style: crate::env::ControlStyle) -> Element {
-        self.wrap(super::EnvModifier::ControlStyle(style))
     }
 
     /// How the controls of this subtree are adapted in Abstract Waves: their clarity, relief, roundness

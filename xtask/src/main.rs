@@ -1,7 +1,7 @@
 //! Maintenance tasks of the repository: `cargo xtask <task>`.
 //!
 //! - `check-core`: checks that the core of Veka depends on no system API and that it compiles for WebAssembly
-//!   (rule no. 1 of `Docs/VEKA_ETAPE1.md` §3).
+//!   (the first rule of the architecture).
 //! - `header`: generates `crates/veka-ffi/include/veka.h` and `crates/veka-plugin/include/veka_plugin.h` with
 //!   cbindgen, then the `VekaApi` table of plugins (`api.rs`).
 //! - `header --check`: fails if a header is out of date (CI).
@@ -9,7 +9,6 @@
 //! - `drive start hub|editor|… | click <view> | shot <file> | …` : tests a Veka app by commands, without
 //!   controlling the screen (`Docs/TEST_DRIVER.md`).
 //! - `site [--out DIR] [--web-controls] [--serve [PORT]]` : builds the website (`site/`) into `target/site`.
-//! - `figma-kit` : rewrites `figma/kit.json` and the material's pictures from what Veka draws.
 //! - `symbols <dir>` : rebuilds the built-in symbols from the `@tabler/icons` npm package.
 //! - `registry` : checks every package of `registry/` (the Library), downloading the published ones, and the
 //!   releases Veka ships (`plugins/*/release.json`).
@@ -68,7 +67,6 @@ fn main() -> ExitCode {
         Some("bundle") => bundle::bundle(&std::env::args().skip(2).collect::<Vec<_>>()),
         Some("package") => package::package(&std::env::args().skip(2).collect::<Vec<_>>()),
         Some("registry") => registry::registry(),
-        Some("figma-kit") => figma_kit(),
         Some("site") => site::site(&std::env::args().skip(2).collect::<Vec<_>>()),
         Some("symbols") => symbols::symbols(&std::env::args().skip(2).collect::<Vec<_>>()),
         Some("drive") => drive::drive(&std::env::args().skip(2).collect::<Vec<_>>()),
@@ -81,7 +79,7 @@ fn main() -> ExitCode {
             eprintln!(
                 "usage : cargo xtask check-core | header [--check] | bundle | package [--universal] \
                  | bump minor|patch|major | version | site [--web-controls] [--serve] | symbols <dir> | registry \
-                 | figma-kit | drive help"
+                 | drive help"
             );
             ExitCode::FAILURE
         }
@@ -98,22 +96,6 @@ fn root() -> PathBuf {
         .parent()
         .expect("root of the repository")
         .to_path_buf()
-}
-
-/// The exporter is a test of the renderer (it needs a GPU, or a software one): run it in write mode.
-fn figma_kit() -> ExitCode {
-    let status = cargo()
-        .args(["test", "-p", "veka-render-wgpu", "--test", "figma_kit"])
-        .env("VEKA_FIGMA_KIT", "write")
-        .current_dir(root())
-        .status()
-        .expect("cargo test");
-    if status.success() {
-        println!("✓ figma/kit.json and figma/waves/ rewritten");
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::FAILURE
-    }
 }
 
 fn check_core() -> ExitCode {

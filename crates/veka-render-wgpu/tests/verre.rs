@@ -1,4 +1,4 @@
-//! The `verre` example rendered offscreen: the frosted panel does blur the background, and the "Reduce
+//! Glass rendered offscreen: the frosted panel does blur the background, and the "Reduce
 //! transparency" fallback gives a plain tint.
 //!
 //! `VEKA_DUMP=path` writes the raw images (`path.rgba` and `path-repli.rgba`, 1800 × 1120).
@@ -6,9 +6,7 @@
 use veka::prelude::*;
 use veka_render_wgpu::{FrameInfo, Gpu, render_to_rgba_with_stats};
 
-#[path = "../../veka/examples/verre.rs"]
-#[allow(dead_code)]
-mod verre;
+mod glass;
 
 #[test]
 fn verre_hors_ecran() {
@@ -25,9 +23,7 @@ fn verre_hors_ecran() {
         height: 1120,
         scale,
     };
-    // The classic controls: only the glass of the example reads the background.
-    let mut surface = Surface::new(component(verre::vue));
-    surface.set_control_style(veka::ui::ControlStyle::Classic);
+    let mut surface = Surface::new(component(glass::vue));
     surface.resize(Size::new(900.0, 560.0), scale);
     let list = surface.frame().clone();
     let (img, stats) = render_to_rgba_with_stats(&gpu, &list, frame);
@@ -38,10 +34,11 @@ fn verre_hors_ecran() {
         std::fs::write(format!("{path}.rgba"), &img).expect("écriture");
         std::fs::write(format!("{path}-repli.rgba"), &repli).expect("écriture");
     }
-    // Frosted, card, drop (glass and water), bar (a single glass for its three tabs).
-    assert_eq!(stats.effects, 5, "{stats:?}");
+    // Frosted, card, drop (glass and water), bar (a single glass for its three tabs), and the matter of the
+    // three buttons.
+    assert_eq!(stats.effects, 7, "{stats:?}");
     // Each effect reads around itself an area where text was just drawn: no sharing here.
-    assert!(stats.captures <= 5, "{stats:?}");
+    assert!(stats.captures <= 7, "{stats:?}");
     assert_eq!(stats_repli.captures, 0);
     // In the center of the panel (under the text, left side, outside the letters): blurred, so close to the
     // average of its neighbors 20 pixels away.

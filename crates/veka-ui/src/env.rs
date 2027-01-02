@@ -263,9 +263,6 @@ pub struct Environment {
     pub differentiate_without_color: bool,
     /// Quality of the backdrop effects (set on the app).
     pub backdrop_quality: BackdropQuality,
-    /// `.control_style`: how the controls of the subtree are drawn (Abstract Waves by default, or the
-    /// classic look).
-    pub control_style: ControlStyle,
     /// `.button_style`: the style of the buttons of the subtree.
     pub button_style: crate::views::ButtonStyle,
     /// `.control_size`: the height, margins and text of the controls of the subtree.
@@ -283,8 +280,8 @@ pub struct Environment {
     pub toolbar_depth: u8,
     /// `.control_tuning`: how the controls of the subtree are adapted (Abstract Waves).
     pub control_tuning: crate::control_tuning::SharedTuning,
-    /// In a `glass_group`: glasses give their shape to the group.
-    pub in_glass_group: bool,
+    /// In a `material_group` or a `backdrop_effect_group`: the surfaces give their shape to the group.
+    pub in_surface_group: bool,
     /// Materials between this node and its group (`material_group`): 1, the member that gives its shape
     /// to the group; more, a material drawn over that member (a slider over a panel), on its own.
     pub material_depth: u8,
@@ -391,7 +388,7 @@ pub struct Environment {
     pub form_label_column: bool,
 }
 
-/// Quality of the effects that read the backdrop (blur, glass).
+/// Quality of the effects that read the backdrop (blur, materials, shaders).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum BackdropQuality {
     /// No effect: a plain tint instead.
@@ -413,38 +410,6 @@ impl BackdropQuality {
             "high" => BackdropQuality::High,
             _ => return None,
         })
-    }
-}
-
-/// How the controls (buttons, toggles, sliders, steppers, pickers…) are drawn.
-///
-/// Abstract Waves is Veka's look, the default: the controls are made of its matter. `Classic` keeps the
-/// look Veka had before, unchanged, for an app or a part of it (`.control_style(ControlStyle::Classic)`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum ControlStyle {
-    /// Controls made of Abstract Waves matter.
-    #[default]
-    AbstractWaves,
-    /// The classic look: flat fills in the accent and control colors.
-    Classic,
-}
-
-impl ControlStyle {
-    pub const NAMES: [&'static str; 2] = ["abstractWaves", "classic"];
-
-    pub fn from_name(name: &str) -> Option<ControlStyle> {
-        Some(match name {
-            "abstractWaves" => ControlStyle::AbstractWaves,
-            "classic" => ControlStyle::Classic,
-            _ => return None,
-        })
-    }
-
-    pub fn name(self) -> &'static str {
-        match self {
-            ControlStyle::AbstractWaves => "abstractWaves",
-            ControlStyle::Classic => "classic",
-        }
     }
 }
 
@@ -475,7 +440,6 @@ impl Default for Environment {
             layout_direction: crate::Locale::current().layout_direction(),
             differentiate_without_color: false,
             backdrop_quality: BackdropQuality::High,
-            control_style: ControlStyle::AbstractWaves,
             button_style: crate::views::ButtonStyle::Automatic,
             control_size: crate::views::ControlSize::Regular,
             in_control_group: false,
@@ -484,7 +448,7 @@ impl Default for Environment {
             destructive: false,
             toolbar_depth: 0,
             control_tuning: Default::default(),
-            in_glass_group: false,
+            in_surface_group: false,
             material_depth: 0,
             on_submit: None,
             on_cancel: None,
@@ -543,11 +507,6 @@ impl Default for Environment {
 }
 
 impl Environment {
-    /// The controls are drawn with Abstract Waves.
-    pub fn waves_controls(&self) -> bool {
-        self.control_style == ControlStyle::AbstractWaves
-    }
-
     /// True if motion must be avoided here: layout and moves without animation, transitions reduced to their
     /// fade.
     pub fn reduces_motion(&self) -> bool {

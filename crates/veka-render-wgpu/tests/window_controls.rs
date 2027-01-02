@@ -1,5 +1,5 @@
 //! The buttons of a window together (`WindowControls`): the traffic lights of macOS and the buttons of
-//! Windows, in Abstract Waves and in the classic look, at rest, under the pointer and pressed.
+//! Windows at rest, under the pointer and pressed.
 //!
 //! `VEKA_DUMP_DIR=dir` writes the pictures (`dir/window-controls-*.rgba`, 360 × 150 points at 2×).
 //!
@@ -31,10 +31,9 @@ fn at(t: f64) -> veka_foundation::Instant {
 }
 
 /// The surface after `events`, once the animations ended.
-fn picture(style: ControlStyle, scheme: ColorScheme, events: &[InputEvent]) -> Surface {
+fn picture(scheme: ColorScheme, events: &[InputEvent]) -> Surface {
     let mut s = Surface::new(component(bar));
     s.set_system_appearance(scheme, None);
-    s.set_control_style(style);
     s.resize(Size::new(W, H), SCALE);
     s.frame_at(at(1.0));
     for e in events {
@@ -89,21 +88,16 @@ fn window_controls_pictures() {
         scale: SCALE,
     };
     let mut pictures = Vec::new();
-    for (style, sname) in [
-        (ControlStyle::AbstractWaves, "waves"),
-        (ControlStyle::Classic, "classic"),
-    ] {
-        for (scheme, cname) in [(ColorScheme::Light, "light"), (ColorScheme::Dark, "dark")] {
-            for (name, events) in &cases {
-                let mut s = picture(style, scheme, events);
-                let img = render_to_rgba(&gpu, s.frame(), frame);
-                assert_eq!(img.len(), (frame.width * frame.height * 4) as usize);
-                pictures.push((format!("{sname}-{cname}-{name}"), img));
-            }
+    for (scheme, cname) in [(ColorScheme::Light, "light"), (ColorScheme::Dark, "dark")] {
+        for (name, events) in &cases {
+            let mut s = picture(scheme, events);
+            let img = render_to_rgba(&gpu, s.frame(), frame);
+            assert_eq!(img.len(), (frame.width * frame.height * 4) as usize);
+            pictures.push((format!("waves-{cname}-{name}"), img));
         }
     }
     // Inactive window: gray lights.
-    let mut s = picture(ControlStyle::AbstractWaves, ColorScheme::Light, &[]);
+    let mut s = picture(ColorScheme::Light, &[]);
     s.set_window_info(WindowInfo {
         active: false,
         ..WindowInfo::default()

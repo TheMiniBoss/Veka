@@ -51,8 +51,6 @@ pub mod prelude {
     pub use veka_app::{
         ActivationPolicy, App, Chrome, ImageRenderer, PaperSize, PrintOptions, SystemBackdrop, Window,
     };
-    // Named here, this `Chart` comes before the one of `veka_ui::prelude`: it takes marks, or numbers for
-    // the simple curve.
     pub use veka_charts::{
         AreaMark, BarMark, Chart, LineMark, Mark, PointMark, RectangleMark, RuleMarkX, RuleMarkY, SectorMark,
     };

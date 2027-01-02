@@ -1,5 +1,5 @@
-//! The `.vk` examples: `cargo run --example vk -- compteur` (or `colora`, `anima`, `canvas`, `feux`, `verre`,
-//! `fusion`, `clavier`, `atelier`, `fenetres`, `editeur_courbes`…).
+//! The `.vk` examples: `cargo run --example vk -- compteur` (or `colora`, `anima`, `canvas`, `feux`, `backdrop`,
+//! `fusion`, `clavier`, `fenetres`, `editeur_courbes`…).
 //!
 //! Change the file `examples/vk/<name>.vk` while the window is open: it updates when the file is saved,
 //! without losing its states. An error shows in a red banner.
@@ -13,15 +13,12 @@ fn main() {
         "colora" => ("Colora", Size::new(680.0, 520.0)),
         "anima" => ("Anima", Size::new(860.0, 720.0)),
         "feux" => ("Feux", Size::new(640.0, 200.0)),
-        "verre" => ("Verre", Size::new(900.0, 560.0)),
+        "backdrop" => ("Backdrop", Size::new(720.0, 420.0)),
         "fusion" => ("Fusion", Size::new(980.0, 600.0)),
         "clavier" => ("Clavier", Size::new(560.0, 360.0)),
         "formulaire" => ("Formulaire", Size::new(420.0, 520.0)),
-        "liste" => ("Liste", Size::new(520.0, 640.0)),
-        "milliers" => ("Milliers", Size::new(480.0, 640.0)),
         "contacts" => ("Contacts", Size::new(420.0, 640.0)),
         "controles" => ("Controles", Size::new(520.0, 520.0)),
-        "atelier" => ("Atelier", Size::new(980.0, 640.0)),
         "fenetres" => ("Fenetres", Size::new(460.0, 260.0)),
         "panneaux" => ("Panneaux", Size::new(980.0, 600.0)),
         "feuilles" => ("Feuilles", Size::new(640.0, 420.0)),
@@ -38,7 +35,7 @@ fn main() {
         "effets_symboles" => ("EffetsSymboles", Size::new(560.0, 460.0)),
         _ => {
             eprintln!(
-                "Veka : exemple inconnu `{nom}` (compteur, colora, anima, feux, verre, fusion, clavier, formulaire, liste, milliers, contacts, controles, atelier, fenetres, panneaux, menus, overflow, feuilles, images, abstract_waves, abstract_waves_custom, canvas, editeur_courbes, inspecteur, symboles, effets_symboles)"
+                "Veka : exemple inconnu `{nom}` (compteur, colora, anima, feux, backdrop, fusion, clavier, formulaire, contacts, controles, fenetres, panneaux, menus, overflow, feuilles, images, abstract_waves, abstract_waves_custom, canvas, editeur_courbes, inspecteur, symboles, effets_symboles)"
             );
             std::process::exit(2);
         }

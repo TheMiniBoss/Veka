@@ -113,7 +113,7 @@ view EditeurCourbes {
             }
             .help("Drag a handle to move it; wheel or pinch to zoom")
             Text(message)
-                .foregroundColor(.Gray)
+                .foregroundStyle(.Gray)
         }
     }
     .padding(16)

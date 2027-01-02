@@ -1,4 +1,4 @@
-//! The controls drawn in Abstract Waves, Veka's default look (`ControlStyle::AbstractWaves`).
+//! The controls drawn in Abstract Waves, Veka's look.
 //!
 //! A button is a capsule of matter. The other controls follow the design guidelines (no more than a
 //! few surfaces of matter visible at once, no permanent loop): at rest they are flat, with the colors of
@@ -9,10 +9,8 @@
 //! - The matter of controls is calm: the field does not flow at rest, small reliefs (`intensity` 0.4
 //!   to 0.8). A press dents it and sends a pulse through it.
 //! - With « Reduce transparency » every surface is a flat tone.
-//!
-//! The classic look stays in the controls themselves, unchanged.
 
-use veka_colora::{Paint, Token};
+use veka_colora::{ControlState, Paint, Token};
 use veka_foundation::{Color, Insets, Rect};
 use veka_graphics::Shape;
 
@@ -149,6 +147,20 @@ fn track_fill(env: &Environment) -> Color {
     }
 }
 
+/// What the theme gives `token` in this state, or in every state; `None` if it leaves Veka's look.
+fn themed(env: &Environment, token: Token, state: ControlState) -> Option<Color> {
+    env.state_color(&token, state)
+        .or_else(|| env.theme_sets(&token).then(|| env.color(&Paint::from(token))))
+}
+
+/// What is on or filled in a control: the theme's color for `token`, or the spectrum.
+fn accent_fill(env: &Environment, token: Token, state: ControlState, alpha: f32) -> Paint {
+    match themed(env, token, state) {
+        Some(c) => Paint::Solid(c.with_alpha(c.a * alpha)),
+        None => spectrum_fill(env, alpha),
+    }
+}
+
 /// The spectrum of the controls as a left-to-right gradient: what is on or filled.
 pub(crate) fn spectrum_fill(env: &Environment, alpha: f32) -> Paint {
     let [a, b, c] = control_matter(env).resolve_spectrum(env);
@@ -156,9 +168,16 @@ pub(crate) fn spectrum_fill(env: &Environment, alpha: f32) -> Paint {
     env.resolve(&Paint::from(g))
 }
 
-/// A knob that turns into matter: `rest` (white, or the background under a label) at rest, matter as
-/// `matter` goes from 0 to 1 (a cross-fade), with a soft shadow under it.
-fn knob(cx: &mut PaintCx<'_>, rect: Rect, rest_color: Color, matter: f32, waves: &AbstractWaves, t: &Tune) {
+/// A knob that turns into matter: `rest_color` (white, or the background under a label) at rest, matter
+/// (over `held`, else a neutral base) as `matter` goes from 0 to 1 (a cross-fade), with a soft shadow under it.
+fn knob(
+    cx: &mut PaintCx<'_>,
+    rect: Rect,
+    (rest_color, held): (Color, Option<Color>),
+    matter: f32,
+    waves: &AbstractWaves,
+    t: &Tune,
+) {
     let shape = capsule(t, rect);
     let rest = 1.0 - matter.clamp(0.0, 1.0);
     // A soft shadow, then a thin ring: a white knob stays visible on a light window.
@@ -179,8 +198,9 @@ fn knob(cx: &mut PaintCx<'_>, rect: Rect, rest_color: Color, matter: f32, waves:
             .fill(shape, rect, rest_color.with_alpha(rest_color.a * rest));
     }
     if matter > 0.0 {
-        // A light neutral base under the matter, so it reads as a knob on any window.
-        let base = based(track_fill(&cx.env().clone()), t);
+        // A light neutral base under the matter, so it reads as a knob on any window. A theme's color
+        // stays there while the knob is held.
+        let base = based(held.unwrap_or_else(|| track_fill(&cx.env().clone())), t);
         cx.list()
             .fill(shape, rect, base.with_alpha(base.a * matter.clamp(0.0, 1.0)));
         let w = AbstractWaves {
@@ -252,7 +272,10 @@ pub(crate) fn button(
             let deep = |c: Color| based(c.mix(Color::Black, 0.12), &t);
             env.resolve(&Paint::from(veka_colora::LinearGradient::new([deep(a), deep(b)])))
         }
-        _ => Paint::Solid(based(track_fill(&env), &t)),
+        _ => {
+            let own = self::themed(&env, Token::ButtonBackground, ControlState::Normal);
+            Paint::Solid(based(own.unwrap_or_else(|| track_fill(&env)), &t))
+        }
     };
     let shape = capsule(&t, r);
     cx.list().fill(shape, r, base);
@@ -268,11 +291,9 @@ pub(crate) fn light_fill(env: &Environment) -> bool {
     if env.accent == Paint::from(Token::ButtonAccent) {
         return false;
     }
-    let fill = if env.waves_controls() {
+    let fill = {
         let [a, b, _] = control_matter(env).resolve_spectrum(env);
         a.mix(b, 0.5).mix(Color::Black, 0.12)
-    } else {
-        env.color(&env.accent)
     };
     let [r, g, b, _] = Color { a: 1.0, ..fill }.to_linear_premultiplied();
     0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4
@@ -295,13 +316,22 @@ fn edge(cx: &mut PaintCx<'_>, shape: Shape, r: Rect, hover: f32) {
 /// is pressed: the knob turns into matter and stretches.
 /// `scale` and `pivot`: its stretch along the track from its speed, and where it turns around (see
 /// [`super::jelly`]).
-pub(crate) fn toggle(cx: &mut PaintCx<'_>, track: Rect, t: f32, stretch: f32, scale: f32, pivot: f32) {
+pub(crate) fn toggle(
+    cx: &mut PaintCx<'_>,
+    track: Rect,
+    t: f32,
+    stretch: f32,
+    scale: f32,
+    pivot: f32,
+    state: ControlState,
+) {
     let env = cx.env().clone();
     let tu = tune(&env, ControlKind::Toggle);
     let shape = capsule(&tu, track);
-    cx.list().fill(shape, track, based(track_fill(&env), &tu));
+    let off = themed(&env, Token::ToggleBackground, state).unwrap_or_else(|| track_fill(&env));
+    cx.list().fill(shape, track, based(off, &tu));
     if t > 0.0 {
-        let on = spectrum_fill(&env, t.clamp(0.0, 1.0));
+        let on = accent_fill(&env, Token::ToggleAccent, state, t.clamp(0.0, 1.0));
         cx.list().fill(shape, track, on);
     }
     // Off, on a light window or a card of matter, its track alone is barely seen: an edge says where it is.
@@ -324,23 +354,34 @@ pub(crate) fn toggle(cx: &mut PaintCx<'_>, track: Rect, t: f32, stretch: f32, sc
     let (c, kw) = super::jelly::deform(k.center().x, k.width(), s, pivot);
     let kh = k.height() / s.sqrt();
     let k = Rect::new(c - kw * 0.5, k.center().y - kh * 0.5, kw, kh);
-    knob(cx, k, Color::White, stretch, &knob_matter(&env), &tu);
+    knob(cx, k, (Color::White, None), stretch, &knob_matter(&env), &tu);
 }
 
 /// A slider in Abstract Waves: `track` the full track, `x` the knob's center, `grow` 0 to 1 while it is
 /// dragged: the knob turns into a magnifying lens of matter and swells; `scale` its stretch along the
 /// track and across it, from its speed (see [`super::jelly`]).
-pub(crate) fn slider(cx: &mut PaintCx<'_>, track: Rect, x: f32, grow: f32, scale: (f32, f32), pivot: f32) {
+pub(crate) fn slider(
+    cx: &mut PaintCx<'_>,
+    track: Rect,
+    x: f32,
+    grow: f32,
+    scale: (f32, f32),
+    pivot: f32,
+    state: ControlState,
+) {
     let env = cx.env().clone();
     let tu = tune(&env, ControlKind::Slider);
     let cy = track.center().y;
     let rail = Rect::new(track.x(), cy - 2.5, track.width(), 5.0);
-    cx.list()
-        .fill(capsule(&tu, rail), rail, based(track_fill(&env), &tu));
+    let empty = themed(&env, Token::SliderBackground, state).unwrap_or_else(|| track_fill(&env));
+    cx.list().fill(capsule(&tu, rail), rail, based(empty, &tu));
     let filled = Rect::new(rail.x(), rail.y(), (x - rail.x()).max(0.0), rail.height());
     if filled.width() > 0.5 {
-        cx.list()
-            .fill(capsule(&tu, filled), filled, spectrum_fill(&env, 1.0));
+        cx.list().fill(
+            capsule(&tu, filled),
+            filled,
+            accent_fill(&env, Token::SliderAccent, state, 1.0),
+        );
     }
     let g = grow * tu.grow;
     let (sx, sy) = (1.0 + (scale.0 - 1.0) * tu.grow, 1.0 + (scale.1 - 1.0) * tu.grow);
@@ -348,10 +389,11 @@ pub(crate) fn slider(cx: &mut PaintCx<'_>, track: Rect, x: f32, grow: f32, scale
     // The stretch turns around the pivot: the knob trails behind its motion and wobbles on that side.
     let (cx_, kw) = super::jelly::deform(x, w0, sx, pivot);
     let k = Rect::new(cx_ - kw * 0.5, cy - kh * 0.5, kw, kh);
+    let own = themed(&env, Token::SliderKnob, state);
     knob(
         cx,
         k,
-        Color::White,
+        (own.unwrap_or(Color::White), own),
         grow.clamp(0.0, 1.0),
         &knob_matter(&env).magnification(0.1),
         &tu,
@@ -370,8 +412,9 @@ pub(crate) fn stepper(
 ) {
     let env = cx.env().clone();
     let tu = tune(&env, ControlKind::Stepper);
-    let fill = based(track_fill(&env), &tu);
-    cx.list().fill(capsule(&tu, b), b, fill);
+    let fill =
+        themed(&env, Token::ButtonBackground, ControlState::Normal).unwrap_or_else(|| track_fill(&env));
+    cx.list().fill(capsule(&tu, b), b, based(fill, &tu));
     let half = b.width() * 0.5;
     for dir in [-1i8, 1] {
         // Let go, the half still wobbles back as matter.
@@ -454,7 +497,9 @@ pub(crate) fn segmented(
     let tu = tune(&env, ControlKind::SegmentedPicker);
     // The bar, as a button: neutral waves that bend what is behind.
     let shape = capsule(&tu, bar);
-    cx.list().fill(shape, bar, based(track_fill(&env), &tu));
+    let fill =
+        themed(&env, Token::PickerBackground, ControlState::Normal).unwrap_or_else(|| track_fill(&env));
+    cx.list().fill(shape, bar, based(fill, &tu));
     let ground = control_matter(&env).chroma(rest_chroma(&env));
     paint_matter(
         cx,
@@ -502,7 +547,7 @@ pub(crate) fn segmented(
     knob(
         cx,
         lens,
-        rest,
+        (rest, None),
         matter,
         &knob_matter(&env).magnification(0.06),
         &tu,
@@ -530,7 +575,9 @@ pub(crate) fn menu_button(cx: &mut PaintCx<'_>, bar: Rect, active: bool, hovered
         0.0
     };
     let shape = capsule(&tu, bar);
-    cx.list().fill(shape, bar, based(track_fill(&env), &tu));
+    let fill =
+        themed(&env, Token::PickerBackground, ControlState::Normal).unwrap_or_else(|| track_fill(&env));
+    cx.list().fill(shape, bar, based(fill, &tu));
     paint_matter(cx, shape, bar, &tuned(w, &tu));
     edge(cx, shape, bar, if hovered { 1.0 } else { 0.0 });
 }
@@ -812,64 +859,6 @@ pub(crate) fn tooltip(list: &mut veka_graphics::DrawList, env: &Environment, rec
 
 // --- Set 3: fields, tabs, scroll bars, sheets -----------------------------------------------------------
 
-/// Two looks of one view: `children[0]` in Abstract Waves, `children[1]` in the classic look. Only the
-/// look of the environment's [`crate::ControlStyle`] is laid out and painted; the other is hidden (no
-/// size, no clicks). For views made of other views (a `TabView`, a `ColorPicker`'s swatches).
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct ByControlStyle;
-
-impl ByControlStyle {
-    fn shown(cx_env: &Environment) -> usize {
-        if cx_env.waves_controls() { 0 } else { 1 }
-    }
-}
-
-impl crate::primitive::Primitive for ByControlStyle {
-    fn name(&self) -> &'static str {
-        "ByControlStyle"
-    }
-
-    fn size_that_fits(
-        &self,
-        cx: &mut crate::primitive::LayoutCx<'_>,
-        p: crate::primitive::Proposal,
-    ) -> veka_foundation::Size {
-        let i = Self::shown(cx.env());
-        match cx.children().get(i) {
-            Some(&c) => cx.measure(c, p),
-            None => veka_foundation::Size::ZERO,
-        }
-    }
-
-    fn place(&self, cx: &mut crate::primitive::LayoutCx<'_>, rect: Rect) {
-        let i = Self::shown(cx.env());
-        for (n, c) in cx.children().into_iter().enumerate() {
-            if n == i {
-                cx.measure(c, crate::primitive::Proposal::exact(rect.size));
-                cx.place(c, rect);
-            } else {
-                // Far out of the window: what overflows a zero size takes no clicks.
-                super::controls::hide(cx, c, veka_foundation::Point::new(-1.0e6, -1.0e6));
-            }
-        }
-    }
-
-    fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
-        let i = Self::shown(cx.env());
-        if let Some(&c) = cx.children().get(i) {
-            cx.paint_child(c);
-        }
-    }
-}
-
-/// A view with a look for each [`crate::ControlStyle`]: `waves` in Abstract Waves, `classic` otherwise.
-pub(crate) fn by_control_style(
-    waves: crate::element::Element,
-    classic: crate::element::Element,
-) -> crate::element::Element {
-    crate::element::Element::new(ByControlStyle, vec![waves, classic])
-}
-
 /// A matter that shows what is behind as it is, but dark enough (light enough in light mode) for text on it to read:
 /// flat, without waves, edge or light. Over a window of the theme it changes nothing.
 fn text_limit() -> AbstractWaves {
@@ -985,7 +974,7 @@ fn focus_ring_at(cx: &mut PaintCx<'_>, rect: Rect, radius: f32, shown: f32) {
 }
 
 /// A scroll bar's thumb in Abstract Waves: a thin flat capsule; while it is dragged it turns into
-/// matter, a little wider. `color`: the classic color (theme or faded text); `alpha`: the bar's fade.
+/// matter, a little wider. `color`: its color (theme or faded text); `alpha`: the bar's fade.
 pub(crate) fn scroll_thumb(cx: &mut PaintCx<'_>, thumb: Rect, color: Color, grabbed: bool, alpha: f32) {
     use veka_graphics::DrawCommand;
     if alpha < 1.0 {
@@ -996,7 +985,14 @@ pub(crate) fn scroll_thumb(cx: &mut PaintCx<'_>, thumb: Rect, color: Color, grab
         let env = cx.env().clone();
         let tu = tune(&env, ControlKind::ScrollBar);
         let r = grown(thumb, 1.5 * tu.grow);
-        knob(cx, r, color, 1.0, &knob_matter(&env).magnification(0.03), &tu);
+        knob(
+            cx,
+            r,
+            (color, None),
+            1.0,
+            &knob_matter(&env).magnification(0.03),
+            &tu,
+        );
         cx.list()
             .fill(capsule(&tu, r), r, spectrum_fill(&env, (0.55 * tu.base).min(1.0)));
     } else {
