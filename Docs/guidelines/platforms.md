@@ -32,3 +32,7 @@ Give a hidden window a way back that stays on screen, such as a status item, a s
 ### VG-PLATFORM-05 (must) Keep a window of the edge at its edge when the screens change.
 
 Place a dock or a bar from `screens()`, with `set_window_frame_on`, and place it again in `on_screens_change`. Never keep a size or a position in the code: people plug in a projector, change the scale or move the taskbar. Put it against the `frame` of the screen when it replaces the system's bar, and inside the `work_area` otherwise. When its screen is gone, bring it to the main one.
+
+### VG-PLATFORM-06 (must) Give a small window its real size, and let its menus leave it.
+
+A dock, a bar or a palette is as large as what it always shows. Never enlarge it, or keep an empty transparent margin around it, to make room for a menu: `Menu`, `Picker`, `.context_menu` and `.popover` open out of the window when they do not fit in it, and stay in it when they do. Keep the hints of `.help` short there, because they stay in the window. Inside a game engine or another host, everything stays in the view, so leave the room.

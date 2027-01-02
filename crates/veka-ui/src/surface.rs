@@ -25,7 +25,11 @@ mod drag;
 
 #[path = "surface_access.rs"]
 mod access;
+
+#[path = "surface_outside.rs"]
+mod outside;
 pub use drag::ExternalDrag;
+pub use outside::Outside;
 
 /// Bouton de souris.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -193,6 +197,8 @@ pub struct Surface {
     clock: bool,
     /// Le pointeur, s'il est dans la fenêtre (lumière des verres `interactive`).
     pointer: Option<Point>,
+    /// See [`Surface::outside`].
+    outside: Vec<Outside>,
     /// See [`Surface::set_behind_window`].
     screen_behind: Option<(veka_graphics::Image, Rect)>,
     /// The materials' shared wave field: clock, press and pulse.
@@ -405,6 +411,7 @@ impl Surface {
             painted_at: f64::NEG_INFINITY,
             drawn_at: f64::NEG_INFINITY,
             hovered: None,
+            outside: Vec::new(),
             screen_behind: None,
             regions: Vec::new(),
             regions_changed: false,
@@ -717,7 +724,8 @@ impl Surface {
     }
 
     fn has_materials(&self) -> bool {
-        self.list.commands.iter().any(|c| {
+        let apart = self.outside.iter().flat_map(|o| &o.draw_list().commands);
+        self.list.commands.iter().chain(apart).any(|c| {
             matches!(
                 c,
                 veka_graphics::DrawCommand::Backdrop {
@@ -842,7 +850,11 @@ impl Surface {
             tree::paint(&self.tree, &mut self.list, self.root);
             tree::drain_above(&self.tree, &mut self.list);
             // Les couches ouvertes (menus), par-dessus tout.
-            for o in self.open_overlays() {
+            let (apart, here): (Vec<_>, Vec<_>) = self
+                .open_overlays()
+                .into_iter()
+                .partition(|&o| self.is_outside(o));
+            for o in here {
                 tree::paint_overlay(&self.tree, &mut self.list, o);
                 tree::drain_above(&self.tree, &mut self.list);
             }
@@ -851,6 +863,8 @@ impl Surface {
             if let (None, Some((image, frame))) = (&self.list.behind, &self.screen_behind) {
                 self.list.behind = Some(crate::window::behind(image, *frame, self.list.origin));
             }
+            let behind = self.list.behind.clone();
+            self.paint_outside(apart, behind.as_ref());
             // The materials over a page bend its picture. Without one, they are solid, as over a plain window.
             if self.list.behind.is_none() && !crate::views::web_holes(&self.list.commands).is_empty() {
                 let color = self.env.color(&veka_colora::Token::WindowBackground.into());
@@ -876,6 +890,7 @@ impl Surface {
             self.needs_paint = false;
         }
         self.list.pointer = self.pointer;
+        self.follow_outside();
         for a in self.finished_animations() {
             a.call();
         }

@@ -117,7 +117,8 @@ impl PresentPrim {
     fn paint_morph(&self, cx: &mut PaintCx<'_>) {
         let st = cx.state::<PresentState>();
         let (morph, anchor, layer, presented) = (st.morph, st.anchor, st.layer, st.presented);
-        let fade = cx.env().reduces_motion();
+        let out = cx.leaves(layer);
+        let fade = out || cx.env().reduces_motion();
         if self.kind == Presentation::Sheet {
             // The sheet's panel, where its layer put it last (it stays there while the sheet closes).
             let Some(&l) = cx.children().get(1) else {
@@ -153,7 +154,7 @@ impl PresentPrim {
                 let time = cx.list().waves.time;
                 super::morph::announce(l, anchor, radius, morph.progress, fade, time);
             }
-        } else if let Some(&l) = cx.children().get(1) {
+        } else if let Some(&l) = cx.children().get(1).filter(|_| !out) {
             let m = super::morph::MorphFrame::new(anchor, radius, morph.progress, fade);
             super::waves_controls::popover_ghost(cx, &m, l, layer);
         }
@@ -216,12 +217,14 @@ impl Primitive for PresentPrim {
                 0.0
             }
         };
-        let inner = win.inset(veka_foundation::Insets::new(
-            room(win.height()),
-            room(win.width()),
-            room(win.height()),
-            room(win.width()),
-        ));
+        let inside = |win: Rect| {
+            win.inset(veka_foundation::Insets::new(
+                room(win.height()),
+                room(win.width()),
+                room(win.height()),
+                room(win.width()),
+            ))
+        };
         match self.kind {
             Presentation::Sheet => {
                 cx.measure(layer, Proposal::exact(win.size));
@@ -230,6 +233,14 @@ impl Primitive for PresentPrim {
             }
             Presentation::Popover => {
                 let s = cx.measure(layer, Proposal::new(None, None));
+                // Too large for the window with its margins: on the screen, if the host can.
+                let edges = Size::new(
+                    s.width + win.width() - inside(win).width(),
+                    s.height + win.height() - inside(win).height(),
+                );
+                let area = cx.overlay_room(edges, rect);
+                let out = area != win;
+                let inner = inside(area);
                 // Below the anchor; above when it does not fit below and there is more room above; then
                 // moved (over the anchor if need be) so that it stays in the window, cut only if taller.
                 let s = Size::new(s.width, s.height.min(inner.height()));
@@ -244,7 +255,7 @@ impl Primitive for PresentPrim {
                 };
                 // Abstract Waves: the view turns into its popover, which takes its place (over it, from its
                 // top), so the view does not seem to vanish.
-                let y = if !self.beside && !cx.env().reduces_motion() {
+                let y = if !out && !self.beside && !cx.env().reduces_motion() {
                     rect.y()
                 } else {
                     y
@@ -281,7 +292,8 @@ impl Primitive for PresentPrim {
             }
             _ => true,
         };
-        let gone = if !self.beside && from_view && morph.visible() && !cx.env().reduces_motion() {
+        let out = cx.leaves(layer);
+        let gone = if !self.beside && !out && from_view && morph.visible() && !cx.env().reduces_motion() {
             (morph.progress / 0.18).clamp(0.0, 1.0)
         } else {
             0.0
