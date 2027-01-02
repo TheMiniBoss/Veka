@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 publish.workspace = true
-description = "Le projet .veka : manifeste en .vk, création, ouverture et vérification de la structure."
+description = "The .veka project: manifest in .vk, creating, opening and checking its structure."
 
 [dependencies]
 toml = { version = "0.9", default-features = false, features = ["parse", "std", "serde"] }

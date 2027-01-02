@@ -1,5 +1,5 @@
-//! L'interpréteur : une vue `.vk` est une vue composée de Veka dont le corps parcourt l'arbre du
-//! fichier. Les vues sont construites par le schéma, les actions deviennent des `Action`.
+//! The interpreter: a `.vk` view is a composed view of Veka whose body walks the tree of the file. The schema
+//! builds the views, and the actions become `Action`s.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -17,20 +17,20 @@ use crate::{Diagnostic, Span};
 
 pub(crate) type Vars = HashMap<String, Val, BuildHasherDefault<FxHasher>>;
 
-/// Des arguments évalués : sur la pile jusqu'à 4.
+/// Evaluated arguments: on the stack up to 4.
 type ArgVals = smallvec::SmallVec<[(Option<String>, Val); 4]>;
 
 type R<T> = Result<T, Diagnostic>;
 
-/// Les derniers résultats d'une fonction pure, à un site d'appel : par arguments exacts. Petit et borné :
-/// au-delà, on repart d'une table vide.
+/// The last results of a pure function, at a call site: by exact arguments. Small and bounded: past that, it
+/// starts again from an empty table.
 #[derive(Default)]
 pub(crate) struct Memo {
     map: HashMap<[ArgKey; MEMO_ARGS], Val, BuildHasherDefault<FxHasher>>,
 }
 
 const MEMO_MAX: usize = 4096;
-/// Au-delà de 4 arguments, pas de mémoire (la clé reste sur la pile).
+/// Past 4 arguments, nothing is remembered (the key stays on the stack).
 const MEMO_ARGS: usize = 4;
 
 impl Memo {
@@ -46,7 +46,7 @@ impl Memo {
     }
 }
 
-/// Un argument comparable bit à bit (les flottants par leurs bits : `0.1 + 0.2` n'est pas `0.3`).
+/// An argument compared bit by bit (floats by their bits: `0.1 + 0.2` is not `0.3`).
 #[derive(Clone, PartialEq, Eq, Hash)]
 enum ArgKey {
     Unit,
@@ -69,17 +69,17 @@ impl ArgKey {
     }
 }
 
-/// Ce qu'un nom appelé désigne (gardé par site d'appel).
+/// What a called name stands for (kept per call site).
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Callee {
-    /// Une fonction du fichier ; `pure` : elle peut être mémorisée.
+    /// A function of the file; `pure`: it can be remembered.
     Func { pure: bool },
-    /// Une fonction de base (ou une erreur, signalée à chaque appel).
+    /// A base function (or an error, reported at each call).
     Other,
 }
 
-/// Une expression constante : littéraux, symboles, et ce qui ne combine qu'eux (opérations, fonctions
-/// pures du fichier, fonctions de base). Aucun nom n'y est lu : une variable peut tout masquer.
+/// A constant expression: literals, symbols, and what combines only them (operations, pure functions of the
+/// file, base functions). No name is read in it: a variable can hide anything.
 fn is_const(module: &Module, e: &Expr) -> bool {
     let k = |e: &Expr| is_const(module, e);
     if is_translated(e) {
@@ -116,8 +116,8 @@ fn is_const(module: &Module, e: &Expr) -> bool {
                     ExprKind::Member { recv, .. } => k(recv),
                     ExprKind::Ident(n) => match module.func(n) {
                         Some(f) => func_is_pure(module, f, 0),
-                        // Le système (fichiers, dialogues, `launchFiles()`) change hors du fichier. Une
-                        // classe donne un nouvel objet à chaque appel.
+                        // The system (files, dialogs, `launchFiles()`) changes outside the file. A class
+                        // gives a new object at each call.
                         None => {
                             module.timeline(n).is_none()
                                 && module.class(n).is_none()
@@ -190,7 +190,7 @@ pub(crate) const DATA_MODIFIERS: &[&str] = &[
     "backgroundPreferenceValue",
 ];
 
-/// Une fonction système ou `source(…)` : leur résultat dépend du disque ou de l'hôte, jamais constant.
+/// A system function or `source(…)`: their result depends on the disk or the host, never constant.
 fn is_system(n: &str) -> bool {
     n == "source" || n == "screens" || SYSTEM_FNS.contains(&n) || EFFECT_FNS.contains(&n)
 }
@@ -234,8 +234,8 @@ fn is_translated(e: &Expr) -> bool {
     }
 }
 
-/// Une fonction est pure si ni elle ni celles qu'elle appelle ne lisent `model` (les données de
-/// l'hôte, qui changent). Le reste de ce qu'elle voit (paramètres, `let`, thèmes, `pi`) est fixe.
+/// A function is pure if neither it nor those it calls read `model` (the host's data, which change). The rest
+/// of what it sees (parameters, `let`, themes, `pi`) is fixed.
 fn func_is_pure(module: &Module, f: &FuncDecl, depth: u32) -> bool {
     fn expr(module: &Module, e: &Expr, depth: u32) -> bool {
         let all = |es: &mut dyn Iterator<Item = &Expr>| {
@@ -253,7 +253,7 @@ fn func_is_pure(module: &Module, f: &FuncDecl, depth: u32) -> bool {
             ExprKind::Ident(n) => {
                 n != "model" && !EFFECT_FNS.contains(&n.as_str()) && !crate::is_plugin_prefix(n)
             }
-            // Une fonction ne reçoit pas d'état de vue.
+            // A function receives no view state.
             ExprKind::Binding(_) => false,
             ExprKind::Bool(_)
             | ExprKind::Int(_)
@@ -293,7 +293,7 @@ fn func_is_pure(module: &Module, f: &FuncDecl, depth: u32) -> bool {
             }
         }
     }
-    // Une récursion profonde : on ne mémorise pas (la vraie erreur viendra à l'exécution).
+    // A deep recursion: it is not remembered (the real error comes when it runs).
     if depth > 16 {
         return false;
     }
@@ -303,7 +303,7 @@ fn func_is_pure(module: &Module, f: &FuncDecl, depth: u32) -> bool {
     })
 }
 
-/// Un hachage rapide (celui de rustc) : les clés sont petites et ne viennent pas de l'extérieur.
+/// A fast hash (rustc's): the keys are small and do not come from outside.
 #[derive(Default)]
 pub(crate) struct FxHasher(u64);
 
@@ -340,14 +340,14 @@ impl FxHasher {
     }
 }
 
-/// Ce que l'évaluation partage : le fichier, le schéma, les thèmes construits.
+/// What the evaluation shares: the file, the schema, the built themes.
 pub(crate) struct Shared {
     pub module: Rc<Module>,
     pub schema: Rc<Schema>,
     pub themes: HashMap<String, Arc<Theme>>,
-    /// Lit les `import` et les `source(…)`.
+    /// Reads the `import`s and the `source(…)`s.
     pub loader: Option<Rc<crate::program::Loader>>,
-    /// Les textes déjà lus par `source(…)` (relus au rechargement suivant).
+    /// The texts already read by `source(…)` (read again at the next reload).
     pub sources: RefCell<HashMap<String, Result<Rc<str>, String>>>,
     /// The views written in the file itself (not imported), whose views carry the place of their
     /// declaration when `marks` is on (a preview where declarations are picked).
@@ -356,7 +356,7 @@ pub(crate) struct Shared {
 }
 
 impl Shared {
-    /// `source("x.vk")` : le texte d'un fichier, lu par le chargeur des imports.
+    /// `source("x.vk")`: the text of a file, read by the loader of the imports.
     pub(crate) fn source(&self, path: &str) -> Result<Rc<str>, String> {
         if let Some(r) = self.sources.borrow().get(path) {
             return r.clone();
@@ -370,18 +370,18 @@ impl Shared {
     }
 }
 
-/// Un rappel d'événement (`.on(acheter) { prix in … }`).
+/// An event callback (`.on(buy) { price in … }`).
 pub(crate) type Handler = Rc<dyn Fn(Val)>;
 
 /// The callbacks given to a view (`.on(event) { … }`), by event. Shared with the contexts of the view: they
 /// change without evaluating it again.
 pub(crate) type Handlers = Rc<RefCell<HashMap<String, Handler>>>;
 
-/// Ce que l'hôte partage avec toutes les vues : ses données et son rappel d'événements.
+/// What the host shares with all the views: its data and its event callback.
 #[derive(Default)]
 pub(crate) struct Host {
     pub model: RefCell<Val>,
-    /// Les fonctions système (fichiers, dialogues), données par l'hôte ; absentes dans le cœur sans OS.
+    /// The system functions (files, dialogs), given by the host; absent in the core without an OS.
     pub system: RefCell<Option<Rc<dyn crate::System>>>,
     /// The folder of the file, given to the views of plugins (`System::view_in`).
     pub source_dir: RefCell<Option<std::path::PathBuf>>,
@@ -398,14 +398,14 @@ impl Host {
     }
 }
 
-/// Le contenu d'un `@Slot`, évalué chez l'appelant.
+/// The content of a `@Slot`, evaluated where the caller is.
 #[derive(Clone)]
 pub(crate) enum SlotVal {
     Body(Box<Cx>, Rc<Vec<Stmt>>),
     Expr(Box<Cx>, Rc<Expr>),
 }
 
-/// Ce que l'appelant donne à une vue du fichier.
+/// What the caller gives to a view of the file.
 #[derive(Clone, Default)]
 pub(crate) struct Instance {
     pub params: Vars,
@@ -437,32 +437,32 @@ impl Instance {
     }
 }
 
-/// Construit une vue du fichier.
+/// Builds a view of the file.
 pub(crate) type ViewFn = Rc<dyn Fn(&str, Instance) -> Element>;
 
-/// Les rappels `.onTimelineEvent` relevés pendant une évaluation : `(timeline, événement, rappel)`.
+/// The `.onTimelineEvent` callbacks noted during an evaluation: `(timeline, event, callback)`.
 pub(crate) type TimelineHandlers = Rc<RefCell<Vec<(TimelineState, Option<String>, Handler)>>>;
 
-/// Le contexte d'évaluation d'une vue (ou d'une action).
+/// The evaluation context of a view (or of an action).
 #[derive(Clone)]
 pub(crate) struct Cx {
     pub shared: Rc<Shared>,
-    /// Les états de la vue (absents pendant le calcul de leurs valeurs initiales).
+    /// The states of the view (absent while their initial values are computed).
     pub vars: Option<State<Vars>>,
-    /// Les états déjà calculés pendant l'initialisation.
+    /// The states already computed during the initialization.
     pub pre: Rc<Vars>,
-    /// `let`, paramètres de `ForEach` et de fermetures, timelines et horloges.
+    /// `let`, parameters of `ForEach` and of closures, timelines and clocks.
     pub locals: Vec<(Rc<str>, Val)>,
-    /// Les vues du fichier, pour en construire depuis un corps.
+    /// The views of the file, to build some from a body.
     pub views: ViewFn,
     pub host: Rc<Host>,
-    /// La vue évaluée (pour `emit`).
+    /// The view being evaluated (for `emit`).
     pub view: Rc<str>,
     pub params: Rc<Vars>,
     pub slots: Rc<HashMap<String, SlotVal>>,
     pub handlers: Handlers,
     pub tl_handlers: TimelineHandlers,
-    /// Profondeur des appels de fonctions (contre la récursion sans fin).
+    /// Depth of the function calls (against endless recursion).
     pub depth: u32,
     /// `.phaseAnimator(…) { content, phase in content.… }`: the view named by the closure's first parameter.
     pub content_view: Option<(Rc<str>, Element)>,
@@ -482,14 +482,14 @@ impl Cx {
 }
 
 impl Cx {
-    /// Un contexte sans vue (thèmes, valeurs initiales).
+    /// A context without a view (themes, initial values).
     pub fn root(shared: Rc<Shared>, host: Rc<Host>, views: ViewFn) -> Self {
         Self::bare(shared, host, views, Rc::new(RefCell::new(Vec::new())))
     }
 
-    /// Comme [`root`](Self::root), avec la liste des rappels de timeline donnée.
+    /// As [`root`](Self::root), with a given list of timeline callbacks.
     fn bare(shared: Rc<Shared>, host: Rc<Host>, views: ViewFn, tl_handlers: TimelineHandlers) -> Self {
-        // Les parties vides sont partagées : un appel de fonction (souvent, à chaque image) n'alloue pas.
+        // The empty parts are shared: a function call (often, at each frame) does not allocate.
         struct Empty {
             vars: Rc<Vars>,
             name: Rc<str>,
@@ -535,7 +535,7 @@ fn err(span: Span, msg: impl Into<String>) -> Diagnostic {
     Diagnostic::error(span, msg)
 }
 
-/// La distance d'édition (pour « vouliez-vous dire »).
+/// The edit distance (for "did you mean").
 pub(crate) fn distance(a: &str, b: &str) -> usize {
     let a: Vec<char> = a.chars().collect();
     let b: Vec<char> = b.chars().collect();
@@ -563,8 +563,8 @@ pub(crate) fn suggest<'a>(name: &str, candidates: impl Iterator<Item = &'a str>)
 }
 
 impl Cx {
-    /// Comme [`lookup`](Self::lookup), en retenant dans `back` la place d'une locale : au même endroit
-    /// du fichier, elle est à la même distance du sommet de la pile (vérifié par son nom).
+    /// As [`lookup`](Self::lookup), noting in `back` the place of a local: at the same place of the file, it
+    /// is at the same distance from the top of the stack (checked by its name).
     fn lookup_at(&self, name: &str, back: &std::cell::Cell<u32>) -> Option<Val> {
         let b = back.get() as usize;
         if b > 0
@@ -587,7 +587,7 @@ impl Cx {
         self.lookup_outer(name)
     }
 
-    /// Ce qui n'est pas une locale : états, paramètres, thèmes, `model`, `pi`.
+    /// What is not a local: states, parameters, themes, `model`, `pi`.
     fn lookup_outer(&self, name: &str) -> Option<Val> {
         if let Some(v) = self.pre.get(name) {
             return Some(v.clone());
@@ -608,7 +608,7 @@ impl Cx {
         }
     }
 
-    /// `$nom` : le `@State` lu et écrit par une vue, en valeurs simples du schéma.
+    /// `$name`: the `@State` read and written by a view, as simple values of the schema.
     fn binding(&self, name: &str, span: Span) -> R<Val> {
         // `$doc.text`: a field of an `@Observable` object, read and written by the control.
         if let Some((base, field)) = name.split_once('.') {
@@ -694,7 +694,7 @@ impl Cx {
             Some(Some(v)) => Ok(v.clone()),
             Some(None) => self.eval_raw(e),
             None => {
-                // Première évaluation : une expression constante est calculée une fois pour toutes.
+                // First evaluation: a constant expression is computed once and for all.
                 let k = if is_const(&self.shared.module, e) {
                     self.eval_raw(e).ok()
                 } else {
@@ -823,7 +823,7 @@ impl Cx {
                         )),
                     }
                 };
-                // `0.0...1.0` : une plage de nombres (pour `Slider`), gardée comme ses deux bornes.
+                // `0.0...1.0`: a range of numbers (for `Slider`), kept as its two bounds.
                 if *inclusive {
                     let (a, b) = (self.eval(lo)?, self.eval(hi)?);
                     if matches!(a, Val::Float(_)) || matches!(b, Val::Float(_)) {
@@ -860,7 +860,7 @@ impl Cx {
                 }
             }
             ExprKind::Binary { op, lhs, rhs } => {
-                // `&&` et `||` n'évaluent leur droite que si besoin.
+                // `&&` and `||` evaluate their right side only if needed.
                 if matches!(op, BinaryOp::And | BinaryOp::Or) {
                     let l = self.bool(lhs)?;
                     return Ok(Val::Bool(match op {
@@ -944,7 +944,7 @@ impl Cx {
                     ExprKind::Ident(n) => {
                         let shared = self.shared.clone();
                         let module = &shared.module;
-                        // Fonction du fichier ou de base : décidé une fois par site d'appel.
+                        // A function of the file or of the base: decided once per call site.
                         let callee = *e.cache.callee.get_or_init(|| match module.func(n) {
                             Some(f) => Callee::Func {
                                 pure: func_is_pure(module, f, 0),
@@ -952,7 +952,7 @@ impl Cx {
                             None => Callee::Other,
                         });
                         if let Callee::Func { pure } = callee {
-                            // Pure : même arguments, même résultat (seulement des `let` et une valeur).
+                            // Pure: same arguments, same result (only `let`s and a value).
                             let key = Memo::key(&args).filter(|_| pure);
                             if let Some(key) = &key
                                 && let Some(v) = e.cache.memo.borrow().map.get(key)
@@ -1024,7 +1024,7 @@ impl Cx {
         })
     }
 
-    /// `tableau.filter { x in … }`, `.map`, `.first(where:)`… : la fermeture est évaluée pour chaque élément.
+    /// `array.filter { x in … }`, `.map`, `.first(where:)`…: the closure is evaluated for each element.
     fn closure_method(&self, r: Val, name: &str, c: &Closure, span: Span) -> R<Val> {
         let items = match r {
             Val::Array(a) => a,
@@ -1115,7 +1115,7 @@ impl Cx {
         })
     }
 
-    /// La valeur d'un corps de fermeture : des `let`, puis une expression.
+    /// The value of a closure's body: `let`s, then an expression.
     fn closure_value(&mut self, body: &[Stmt], span: Span) -> R<Val> {
         let mut last = None;
         for s in body {
@@ -1136,7 +1136,7 @@ impl Cx {
         last.ok_or_else(|| err(span, "the closure gives no value"))
     }
 
-    /// Une fonction du fichier : pure, elle ne voit que ses paramètres (et les autres fonctions).
+    /// A function of the file: pure, it sees only its parameters (and the other functions).
     fn call_func(&self, f: &FuncDecl, args: ArgVals, span: Span) -> R<Val> {
         if self.depth > 64 {
             return Err(err(
@@ -1155,7 +1155,7 @@ impl Cx {
                 ),
             ));
         }
-        // Une fonction ne relève pas de rappels : elle partage la liste de l'appelant (sans allouer).
+        // A function notes no callbacks: it shares the caller's list (without allocating).
         let mut cx = Cx::bare(
             self.shared.clone(),
             self.host.clone(),
@@ -1203,14 +1203,14 @@ impl Cx {
         }
     }
 
-    /// Les arguments évalués, sur la pile jusqu'à 4 (la plupart des appels).
+    /// The evaluated arguments, on the stack up to 4 (most calls).
     fn args(&self, args: &[Arg]) -> R<ArgVals> {
         let mut out = ArgVals::new();
         self.args_into(args, &mut out)?;
         Ok(out)
     }
 
-    /// Comme [`args`](Self::args), dans `out` (sans recopier la liste au retour).
+    /// As [`args`](Self::args), into `out` (without copying the list on return).
     fn args_into(&self, args: &[Arg], out: &mut ArgVals) -> R<()> {
         for a in args {
             out.push((a.label.clone(), self.eval(&a.value)?));
@@ -1220,14 +1220,14 @@ impl Cx {
 
     // --- Vues ----------------------------------------------------------------------------------
 
-    /// Un corps : les vues qu'il donne.
+    /// A body: the views it gives.
     pub fn body(&mut self, stmts: &[Stmt]) -> R<Vec<Element>> {
         let mut out = Vec::new();
         self.body_into(stmts, &mut out)?;
         Ok(out)
     }
 
-    /// Comme [`body`](Self::body), en ajoutant à `out` (un `ForEach` remplit une seule liste).
+    /// As [`body`](Self::body), adding to `out` (a `ForEach` fills a single list).
     fn body_into(&mut self, stmts: &[Stmt], out: &mut Vec<Element>) -> R<()> {
         let mark = self.locals.len();
         for (i, s) in stmts.iter().enumerate() {
@@ -1255,7 +1255,7 @@ impl Cx {
                 } else if let ExprKind::Call { callee, trailing, .. } = &e.kind
                     && matches!(&callee.kind, ExprKind::Ident(n) if n == "ScrollViewReader")
                 {
-                    // `ScrollViewReader { proxy in … }` : le contenu, avec `proxy.scrollTo(…)`.
+                    // `ScrollViewReader { proxy in … }`: the content, with `proxy.scrollTo(…)`.
                     let body = trailing.as_ref().ok_or_else(|| {
                         err(
                             e.span,
@@ -1299,7 +1299,7 @@ impl Cx {
         Ok(())
     }
 
-    /// Le contenu de `Slot(nom)` (rien si l'appelant n'en a pas donné).
+    /// The content of `Slot(name)` (nothing if the caller gave none).
     fn slot(&self, name: &str, span: Span) -> R<Vec<Element>> {
         let declared = self
             .shared
@@ -1316,8 +1316,8 @@ impl Cx {
         }
     }
 
-    /// Le corps d'une pile paresseuse : un `ForEach` n'est pas déroulé, ses lignes seront évaluées une à
-    /// une, quand elles vont se voir.
+    /// The body of a lazy stack: a `ForEach` is not unrolled, its rows are evaluated one by one, when they
+    /// are about to show.
     fn lazy_body(&mut self, stmts: &[Stmt]) -> R<Vec<Element>> {
         let mark = self.locals.len();
         let mut out = Vec::new();
@@ -1344,13 +1344,13 @@ impl Cx {
         r.map(|()| out)
     }
 
-    /// Un `ForEach` dont chaque ligne est évaluée à la demande.
+    /// A `ForEach` whose rows are evaluated on demand.
     fn lazy_for_each(&mut self, span: Span, args: &[Arg], trailing: Option<&Closure>) -> R<Element> {
         let body = trailing.ok_or_else(|| err(span, "`ForEach(…) { item in … }`: the closure is missing"))?;
         let coll = args
             .first()
             .ok_or_else(|| err(span, "`ForEach`: a collection is expected"))?;
-        // Une plage n'est pas copiée : la ligne `i` calcule sa valeur.
+        // A range is not copied: row `i` computes its value.
         let items = match self.eval(&coll.value)? {
             Val::Range(lo, hi) => Items::Range(lo, hi.max(lo)),
             v => Items::Array(Rc::new(v.items().ok_or_else(|| {
@@ -1368,7 +1368,7 @@ impl Cx {
             if let Some(p) = body.params.get(1) {
                 cx.locals.push((p.clone(), Val::Int(i as i64)));
             }
-            // Un `ForEach` dans la ligne reste paresseux (la pile met ses lignes à la suite).
+            // A `ForEach` in the row stays lazy (the stack puts its rows one after another).
             let mut e = match cx.lazy_body(&body.body) {
                 Ok(mut out) if out.len() == 1 && !several(&body.body, true) => out.pop().expect("a line"),
                 Ok(out) => veka_ui::views::stack(veka_ui::Axis::Vertical, Some(0.0), out),
@@ -1378,7 +1378,7 @@ impl Cx {
                     veka_ui::views::Text(text)
                 }
             };
-            // Un enregistrement avec un champ `id` donne son identité à la ligne (comme `Identifiable`).
+            // A record with an `id` field gives its identity to the row (as `Identifiable`).
             if !e.has_id() {
                 match items.get(i).get("id") {
                     Some(Val::Int(k)) => e = e.id(k),
@@ -1447,8 +1447,7 @@ impl Cx {
         self.element_h(e, &mut handlers)
     }
 
-    /// Comme [`element`](Self::element) ; les `.on(…)` relevés en chemin vont à la vue du fichier
-    /// qu'ils suivent.
+    /// As [`element`](Self::element); the `.on(…)`s noted on the way go to the view of the file they follow.
     fn element_h(&mut self, e: &Expr, handlers: &mut Vec<(String, Span, Handler)>) -> R<Element> {
         let span = e.span;
         match &e.kind {
@@ -1654,7 +1653,7 @@ impl Cx {
         }
     }
 
-    /// Une fermeture `{ valeur in … }` qui agit dans ce contexte.
+    /// A closure `{ value in … }` that acts in this context.
     fn handler(&self, c: &Closure) -> Handler {
         let cx = self.clone();
         let body = c.body.clone();
@@ -1670,7 +1669,7 @@ impl Cx {
         })
     }
 
-    /// `Article(titre: …, prix: …) { contenu du slot }` : ce que l'appelant donne à une vue du fichier.
+    /// `Item(title: …, price: …) { content of the slot }`: what the caller gives to a view of the file.
     fn instance(
         &mut self,
         decl: &ViewDecl,
@@ -1762,7 +1761,7 @@ impl Cx {
         span: Span,
         cache: &Cache,
     ) -> R<Element> {
-        // L'entrée du schéma, trouvée une fois pour ce site.
+        // The entry of the schema, found once for this site.
         if let Some(Some(entry)) = cache.entry.get()
             && entry.kind == EntryKind::Modifier
         {
@@ -2977,7 +2976,7 @@ impl Cx {
         span: Span,
         cache: &Cache,
     ) -> R<Element> {
-        // Une primitive du schéma déjà vue ici (le nom n'est donc pas une vue du fichier).
+        // A primitive of the schema already seen here (so the name is not a view of the file).
         if let Some(Some(entry)) = cache.entry.get()
             && entry.kind == EntryKind::Primitive
             && handlers.is_empty()
@@ -3054,12 +3053,11 @@ impl Cx {
         }
     }
 
-    /// `OutlineGroup(données, children: .enfants) { nœud in … }` : un arbre dont chaque nœud se déplie.
-    /// `selection: $choix` le montre dans une liste dont on choisit les lignes, `expanded: $ouverts` (un
-    /// tableau d'identités) garde les nœuds ouverts, et `reveal: $cible` ouvre les parents d'un nœud et
-    /// fait défiler jusqu'à lui.
-    /// Les données sont des enregistrements ; le champ `children:` (`.children` par défaut) donne les
-    /// enfants d'un nœud, et un champ `id` (ou celui de `id:`) son identité.
+    /// `OutlineGroup(data, children: .children) { node in … }`: a tree whose nodes unfold. `selection:
+    /// $choice` shows it in a list whose rows are selected, `expanded: $open` (an array of identities) keeps
+    /// the open nodes, and `reveal: $target` opens the parents of a node and scrolls to it. The data are
+    /// records; the field `children:` (`.children` by default) gives the children of a node, and a field `id`
+    /// (or that of `id:`) its identity.
     fn outline_group(&mut self, args: &[Arg], trailing: Option<&Closure>, span: Span) -> R<Element> {
         let body = trailing.ok_or_else(|| {
             err(
@@ -3172,9 +3170,9 @@ impl Cx {
         Ok(veka_ui::View::into_element(g))
     }
 
-    /// `Table(données, selection: $choix, id: .nom) { TableColumn("Nom", value: .nom) … }` : des lignes en
-    /// colonnes. Une colonne `value:` montre ce champ et trie par lui ; sa fermeture `{ ligne in … }`, si
-    /// elle en a une, donne la cellule. `.width(80)` fixe sa largeur, `.width(min:, ideal:, max:)` la borne.
+    /// `Table(data, selection: $choice, id: .name) { TableColumn("Name", value: .name) … }`: rows in columns.
+    /// A `value:` column shows this field and sorts by it; its closure `{ row in … }`, if it has one, gives
+    /// the cell. `.width(80)` sets its width, `.width(min:, ideal:, max:)` bounds it.
     fn table(&mut self, args: &[Arg], trailing: Option<&Closure>, span: Span) -> R<Element> {
         use veka_ui::views::{ListSelection, Table};
         let body = trailing.ok_or_else(|| {
@@ -3252,7 +3250,7 @@ impl Cx {
             .grid_lines(grid.0, grid.1))
     }
 
-    /// Une `TableColumn("Nom", value: .champ) { ligne in … }`, avec ses `.width(…)`.
+    /// A `TableColumn("Name", value: .field) { row in … }`, with its `.width(…)`s.
     fn table_column(&mut self, e: &Expr) -> R<veka_ui::views::TableColumn<Val>> {
         let hint = "`TableColumn(\"Title\", value: .field) { row in … }` is expected";
         match &e.kind {
@@ -3365,7 +3363,7 @@ impl Cx {
         }
     }
 
-    /// Construit une entrée du schéma : arguments, fermeture (action ou enfants).
+    /// Builds an entry of the schema: arguments, closure (action or children).
     fn build(
         &mut self,
         entry: &veka_ui::schema::Entry,
@@ -3375,7 +3373,7 @@ impl Cx {
         span: Span,
     ) -> R<Element> {
         let mut params = Params(Vec::with_capacity(args.len() + usize::from(trailing.is_some())));
-        // Les paramètres déjà donnés, par nom (une petite liste sur la pile).
+        // The parameters already given, by name (a small list on the stack).
         let mut given: smallvec::SmallVec<[&str; 8]> = smallvec::SmallVec::new();
         let mut positional = entry.params.iter().filter(|p| p.ty != ValueType::Action);
         let mut verbatim = false;
@@ -3466,7 +3464,7 @@ impl Cx {
                 None if entry.children == Children::Many && entry.kind == EntryKind::Primitive => {
                     children = self.body(&c.body)?;
                 }
-                // `.contextMenu { … }`, `.toolbar { … }` : la vue modifiée, puis les éléments du bloc.
+                // `.contextMenu { … }`, `.toolbar { … }`: the modified view, then the elements of the block.
                 None if entry.children == Children::Many && entry.kind == EntryKind::Modifier => {
                     children.extend(self.body(&c.body)?);
                 }
@@ -3822,7 +3820,7 @@ impl Cx {
         })
     }
 
-    /// Le corps d'un `Canvas` : des `ctx.…(…)`, des `let`, des `if` et des `ForEach`.
+    /// The body of a `Canvas`: `ctx.…(…)`, `let`s, `if`s and `ForEach`s.
     fn canvas_exec(&mut self, stmts: &[Stmt], g: &mut veka_ui::views::GraphicsContext<'_>) -> R<()> {
         let mark = self.locals.len();
         let r = self.canvas_stmts(stmts, g);
@@ -4160,8 +4158,8 @@ impl Cx {
                 };
                 match id {
                     Some(id) if n == "openWindow" => {
-                        // Un nom proche d'une `window` du fichier : une faute de frappe. Sinon, la
-                        // fenêtre peut venir de l'hôte (`App::window_group`) : il décide.
+                        // A name close to a `window` of the file: a typing mistake. Otherwise the window may
+                        // come from the host (`App::window_group`): it decides.
                         if self.shared.module.window(&id).is_none() {
                             let hint = suggest(&id, self.shared.module.windows().map(|w| w.name.as_str()));
                             if !hint.is_empty() {
@@ -4428,7 +4426,7 @@ fn register_changes(undo: &veka_ui::UndoManager, name: Rc<str>, changes: Changes
     });
 }
 
-/// La valeur de `proxy` dans `ScrollViewReader { proxy in … }`.
+/// The value of `proxy` in `ScrollViewReader { proxy in … }`.
 const SCROLL_PROXY: &str = "\u{0}ScrollViewProxy";
 
 /// `proxy.scrollTo(id, anchor: .top)`.
@@ -4456,7 +4454,7 @@ fn scroll_to(method: &str, args: &[(Option<String>, Val)]) -> Result<(), String>
     Ok(())
 }
 
-/// Les méthodes qui changent un état : `toggle`, `append`, `insert`, `remove`…
+/// The methods that change a state: `toggle`, `append`, `insert`, `remove`…
 fn mutate(v: Val, method: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
     let pos = |i: usize| {
         args.iter()
@@ -4509,7 +4507,7 @@ fn mutate(v: Val, method: &str, args: &[(Option<String>, Val)]) -> Result<Val, S
                     }
                 }
                 "removeAll" => a.clear(),
-                // Les éléments dont la valeur (ou le champ `id`) est dans `ids` (avec `.onDelete`).
+                // The elements whose value (or field `id`) is in `ids` (with `.onDelete`).
                 "remove" if args.iter().any(|(l, _)| l.as_deref() == Some("ids")) => {
                     let ids = match args.iter().find(|(l, _)| l.as_deref() == Some("ids")) {
                         Some((_, Val::Array(ids))) => ids.clone(),
@@ -4529,7 +4527,7 @@ fn mutate(v: Val, method: &str, args: &[(Option<String>, Val)]) -> Result<Val, S
     }
 }
 
-/// `p.play()`, `p.seek(0.5)`… dans une action.
+/// `p.play()`, `p.seek(0.5)`… in an action.
 fn timeline_method(tl: TimelineState, name: &str, args: &[(Option<String>, Val)]) -> Result<(), String> {
     match name {
         "play" => tl.play(),
@@ -4559,7 +4557,7 @@ fn timeline_method(tl: TimelineState, name: &str, args: &[(Option<String>, Val)]
     Ok(())
 }
 
-/// `recv.name` ou `recv.name(args)`.
+/// `recv.name` or `recv.name(args)`.
 fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Result<Val, String> {
     match r {
         Val::Effect(e) => effect_method(*e, name, args.as_deref().unwrap_or(&[])),
@@ -4667,7 +4665,7 @@ fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Resu
             let a = args.unwrap_or_default();
             match a.as_slice() {
                 [(None, Val::Str(from)), (Some(l), Val::Str(to))] if l == "with" => {
-                    // Comme Swift, un motif vide ne remplace rien.
+                    // As in Swift, an empty pattern replaces nothing.
                     Ok(Val::Str(Rc::from(if from.is_empty() {
                         s.to_string()
                     } else {
@@ -4693,7 +4691,7 @@ fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Resu
     }
 }
 
-/// Les valeurs d'un `ForEach` paresseux.
+/// The values of a lazy `ForEach`.
 enum Items {
     Range(i64, i64),
     Array(Rc<Vec<Val>>),
@@ -4715,7 +4713,7 @@ impl Items {
     }
 }
 
-/// L'ordre de `sorted()` : nombres, puis textes (sans tenir compte des majuscules ni des accents en premier).
+/// The order of `sorted()`: numbers, then texts (first without regard to case or accents).
 fn compare(a: &Val, b: &Val) -> std::cmp::Ordering {
     use std::cmp::Ordering;
     match (a, b) {
@@ -4729,7 +4727,7 @@ fn compare(a: &Val, b: &Val) -> std::cmp::Ordering {
     }
 }
 
-/// Les noms de la bibliothèque (pour « vouliez-vous dire »).
+/// The names of the library (for "did you mean").
 const BUILTINS: &[&str] = &[
     "screens",
     "openURL",
@@ -4891,7 +4889,7 @@ const BUILTINS: &[&str] = &[
     "libraryRemove",
 ];
 
-/// Les fonctions qui touchent au système : l'hôte les fournit (`System`).
+/// The functions that touch the system: the host provides them (`System`).
 pub(crate) const SYSTEM_FNS: &[&str] = &[
     "readFile",
     "loadImage",
@@ -4967,7 +4965,7 @@ pub(crate) const SYSTEM_FNS: &[&str] = &[
     "libraryRemove",
 ];
 
-/// Chemins : purs (du texte), donc dans le cœur. Le séparateur reste `/` ; `\\` est lu comme `/`.
+/// Paths: pure (text), so in the core. The separator stays `/`; `\\` is read as `/`.
 fn path_fn(name: &str, args: &[(Option<String>, Val)]) -> Option<Result<Val, String>> {
     let strs: Result<Vec<String>, String> = args
         .iter()
@@ -5018,7 +5016,7 @@ fn path_fn(name: &str, args: &[(Option<String>, Val)]) -> Option<Result<Val, Str
     }))
 }
 
-/// `random(graine)` : un nombre de 0 à 1, toujours le même pour la même graine (SplitMix64).
+/// `random(seed)`: a number from 0 to 1, always the same for the same seed (SplitMix64).
 pub(crate) fn random01(seed: &Val) -> f64 {
     let bits = match seed {
         Val::Int(i) => *i as u64,
@@ -5079,7 +5077,7 @@ fn format_text(fmt: &str, args: &[Val]) -> Result<String, String> {
     Ok(out)
 }
 
-/// Les maths : `None` si `name` n'en est pas.
+/// Maths: `None` if `name` is not one of them.
 fn math(name: &str, args: &[(Option<String>, Val)]) -> Option<Result<Val, String>> {
     let n = |i: usize| -> Result<f64, String> {
         args.get(i)
@@ -5923,7 +5921,7 @@ pub(crate) fn binary(op: BinaryOp, l: &Val, r: &Val) -> Result<Val, String> {
     })
 }
 
-/// Construit les thèmes du fichier (dans l'ordre : un parent avant ses enfants).
+/// Builds the themes of the file (in order: a parent before its children).
 pub(crate) fn themes(module: &Module, schema: &Rc<Schema>) -> (HashMap<String, Arc<Theme>>, Vec<Diagnostic>) {
     let mut out: HashMap<String, Arc<Theme>> = HashMap::new();
     let mut errors = Vec::new();
@@ -6026,7 +6024,7 @@ pub(crate) fn several(stmts: &[Stmt], lazy: bool) -> bool {
     }
 }
 
-/// `Slot(nom)` dans un corps.
+/// `Slot(name)` in a body.
 fn slot_name(e: &Expr) -> Option<&str> {
     match &e.kind {
         ExprKind::Call {
@@ -6059,8 +6057,8 @@ fn c_span(c: &Closure, fallback: Span) -> Span {
     }
 }
 
-/// Construit la `Timeline` d'une déclaration ; `args` (de `@Timeline var p = Nom(…)`) remplace ses
-/// réglages. Rend aussi `autoplay`.
+/// Builds the `Timeline` of a declaration; `args` (of `@Timeline var p = Name(…)`) replaces its settings.
+/// Returns `autoplay` too.
 pub(crate) fn build_timeline(cx: &Cx, decl: &TimelineDecl, args: &[Arg]) -> R<(veka_anima::Timeline, bool)> {
     use veka_anima::{Curve, Keyframe, Timeline};
     let mut tl = Timeline::new();
@@ -6134,7 +6132,7 @@ pub(crate) fn build_timeline(cx: &Cx, decl: &TimelineDecl, args: &[Arg]) -> R<(v
     Ok((tl, autoplay))
 }
 
-/// Vérifie (et convertit) la valeur initiale d'un état contre son type écrit.
+/// Checks (and converts) the initial value of a state against its written type.
 pub(crate) fn check_type(ty: &Option<TypeName>, v: Val, span: Span) -> Result<Val, Diagnostic> {
     let Some(ty) = ty else { return Ok(v) };
     fn ok(ty: &TypeName, v: &Val) -> bool {
@@ -6179,7 +6177,7 @@ pub(crate) fn check_type(ty: &Option<TypeName>, v: Val, span: Span) -> Result<Va
     Ok(conv(ty, v))
 }
 
-/// L'analyse au chargement : les vues et entrées inconnues, les paramètres mal nommés.
+/// The analysis at loading: unknown views and entries, misnamed parameters.
 pub(crate) fn check(module: &Module, schema: &Schema) -> Vec<Diagnostic> {
     let mut out = Vec::new();
     let mut seen = std::collections::HashSet::new();
@@ -6215,7 +6213,7 @@ fn check_stmt(s: &Stmt, module: &Module, schema: &Schema, out: &mut Vec<Diagnost
     }
 }
 
-/// Une expression en position de vue : `Nom(…)`, `vue.modifier(…)`.
+/// An expression in the place of a view: `Name(…)`, `view.modifier(…)`.
 fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Diagnostic>) {
     let labels = |name: &str, args: &[Arg], out: &mut Vec<Diagnostic>| {
         let Some(entry) = schema.get(name) else { return };

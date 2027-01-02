@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 publish.workspace = true
-description = "Anima : courbes, ressorts, animations et transitions de Veka (sans appel système)."
+description = "Anima: curves, springs, animations and transitions of Veka (without a system call)."
 
 [dependencies]
 veka-foundation.workspace = true

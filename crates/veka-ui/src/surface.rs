@@ -1,5 +1,5 @@
-//! `Surface` : une interface Veka sans fenêtre. L'hôte (app native, moteur de jeu…) lui donne une
-//! taille et des événements, et lui demande une liste de dessin quand elle en a besoin.
+//! `Surface`: a Veka interface without a window. The host (native app, game engine…) gives it a size and
+//! events, and asks it for a draw list when it needs one.
 
 use std::rc::Rc;
 
@@ -31,7 +31,7 @@ mod outside;
 pub use drag::ExternalDrag;
 pub use outside::Outside;
 
-/// Bouton de souris.
+/// A mouse button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PointerButton {
     Primary,
@@ -39,7 +39,7 @@ pub enum PointerButton {
     Middle,
 }
 
-/// Événement d'entrée envoyé par l'hôte. Positions en points logiques, depuis le coin haut-gauche.
+/// An input event sent by the host. Positions in logical points, from the top left corner.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum InputEvent {
     PointerMoved {
@@ -53,20 +53,20 @@ pub enum InputEvent {
         position: Point,
         button: PointerButton,
     },
-    /// Le pointeur a quitté la fenêtre.
+    /// The pointer left the window.
     PointerLeft,
-    /// Les touches de modification tenues ont changé (l'hôte l'envoie avant un clic).
+    /// The modifier keys held changed (the host sends it before a click).
     Modifiers(veka_foundation::Modifiers),
-    /// Une touche appuyée ou relâchée (étape 9).
+    /// A key pressed or released (step 9).
     Key {
         key: veka_foundation::Key,
         modifiers: veka_foundation::Modifiers,
         pressed: bool,
         repeat: bool,
     },
-    /// Un caractère tapé (après les touches mortes).
+    /// A typed character (after the dead keys).
     Char(char),
-    /// La molette ou le pavé tactile (étape 10). `delta` en points, `y` positif vers le bas du contenu.
+    /// The wheel or the trackpad (step 10). `delta` in points, positive `y` toward the bottom of the content.
     Scroll {
         position: Point,
         delta: veka_foundation::Vector,
@@ -89,7 +89,7 @@ pub const FLOW_STEP: std::time::Duration = std::time::Duration::from_millis(18);
 /// at most, so ten pictures a second show the same drift as sixty, for a sixth of the work.
 pub const DRIFT_STEP: std::time::Duration = std::time::Duration::from_millis(100);
 
-/// Racine : remplit la fenêtre, peint le fond, centre le contenu.
+/// Root: fills the window, paints the background, centers the content.
 struct Root;
 
 impl Primitive for Root {
@@ -114,10 +114,10 @@ impl Primitive for Root {
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let bg = cx.env().resolve(&cx.env().background);
         cx.list().fill(Shape::Rectangle, rect, bg);
-        // Comme SwiftUI : le contenu est dessiné au-dessus du fond de la fenêtre, qui n'en fait pas
-        // partie. Un mode de fusion se mélange avec tout ce que l'interface a dessiné derrière la vue,
-        // mais pas avec le fond de la fenêtre : s'il y en a un, le contenu passe dans un calque
-        // transparent, posé ensuite normalement sur le fond.
+        // As SwiftUI: the content is drawn above the background of the window, which is not part of it. A
+        // blend mode mixes with all that the interface drew behind the view, but not with the background of
+        // the window: if there is one, the content goes in a transparent layer, then laid normally on the
+        // background.
         let start = cx.list().commands.len();
         cx.paint_children();
         let list = cx.list();
@@ -152,7 +152,7 @@ impl Primitive for Root {
     }
 }
 
-/// Une interface Veka : arbre de vues + layout + dessin + événements.
+/// A Veka interface: view tree + layout + drawing + events.
 pub struct Surface {
     id: u32,
     pub(crate) tree: Tree,
@@ -178,24 +178,24 @@ pub struct Surface {
     captured: Option<NodeId>,
     regions: Vec<WindowRegion>,
     regions_changed: bool,
-    /// L'heure de la dernière image, en secondes (donnée par l'hôte, voir `frame_at`).
+    /// The time of the last frame, in seconds (given by the host, see `frame_at`).
     now: f64,
-    /// Les touches de modification tenues (lues aux derniers événements du clavier).
+    /// The modifier keys held (read at the last keyboard events).
     modifiers: veka_foundation::Modifiers,
     /// The mouse button of the press in progress.
     button: PointerButton,
-    /// Les vues `.on_animation_end` dont le sous-arbre s'animait à l'image précédente.
+    /// The `.on_animation_end` views whose subtree was animating at the previous frame.
     animating_watchers: Vec<NodeId>,
-    /// Les vues `.on_appear` déjà apparues, et la dernière empreinte des vues `.on_change`.
+    /// The `.on_appear` views that already appeared, and the last fingerprint of the `.on_change` views.
     appeared: std::collections::HashSet<NodeId>,
     /// A `.focused` state asks for a view that cannot take the focus yet (see `apply_focus_requests`).
     focus_waiting: bool,
     /// The open sheets that took the keyboard, the last one in front, each with the view that had it before.
     modals: Vec<(NodeId, Option<NodeId>)>,
     change_keys: std::collections::HashMap<NodeId, u64>,
-    /// Vrai une fois que l'hôte a donné l'heure (`frame_at`) : avant, les timelines n'avancent pas.
+    /// True once the host gave the time (`frame_at`): before that, timelines do not advance.
     clock: bool,
-    /// Le pointeur, s'il est dans la fenêtre (lumière des verres `interactive`).
+    /// The pointer, if it is in the window (the light of the `interactive` glasses).
     pointer: Option<Point>,
     /// See [`Surface::outside`].
     outside: Vec<Outside>,
@@ -205,7 +205,7 @@ pub struct Surface {
     waves: crate::waves_field::FieldDriver,
     /// Actions of a focus change (end of editing), run when nothing is borrowed.
     deferred_actions: Vec<crate::Action>,
-    /// Le mode du système, et celui que les vues demandent pour la fenêtre (`.preferred_color_scheme`).
+    /// The system's mode, and the one that the views ask for the window (`.preferred_color_scheme`).
     system_scheme: ColorScheme,
     preferred_scheme: Option<ColorScheme>,
     preferred_changed: bool,
@@ -213,13 +213,13 @@ pub struct Surface {
     menu_actions: Vec<crate::views::MenuAction>,
     /// The commands of the system for the host (`take_app_commands`).
     app_commands: Vec<veka_foundation::menu::StandardCommand>,
-    /// Les vues qui bougent toutes seules (défilement, élan) : elles reçoivent `tick` à chaque image.
+    /// The views that move by themselves (scrolling, momentum): they receive `tick` at each frame.
     moving: Vec<NodeId>,
-    /// La vue qui reçoit le geste de défilement en cours, et l'heure de son dernier événement.
+    /// The view that receives the current scroll gesture, and the time of its last event.
     scroll_latch: Option<(NodeId, f64)>,
-    /// Le focus vient de changer : les vues qui défilent le font apparaître.
+    /// The focus just changed: the scrolling views bring it into view.
     reveal_focus: bool,
-    /// Un nœud qui demande à être montré ([`EventResult::reveal`] : le curseur d'un `TextEditor`).
+    /// A node that asks to be shown ([`EventResult::reveal`]: the cursor of a `TextEditor`).
     reveal_cursor: Option<NodeId>,
     /// Host mode: the last rectangle given to each `host_passthrough` zone.
     zone_rects: std::collections::HashMap<NodeId, Rect>,
@@ -386,7 +386,7 @@ impl Surface {
 }
 
 impl Surface {
-    /// Avec les polices par défaut.
+    /// With the default fonts.
     pub fn new(root: impl View) -> Self {
         Self::with_text_system(root, TextSystem::new())
     }
@@ -449,14 +449,14 @@ impl Surface {
         }
     }
 
-    /// L'heure de la plateforme, pour un événement qui en dépend (la vitesse d'un défilement). Sans
-    /// effet si elle est plus ancienne que la dernière image.
+    /// The platform's time, for an event that depends on it (the speed of a scroll). No effect if it is older
+    /// than the last frame.
     pub fn set_now(&mut self, now: veka_foundation::Instant) {
         self.now = veka_anima::seconds(now).max(self.now);
         self.clock = true;
     }
 
-    /// Appelé quand un état change hors d'un événement (pour que l'hôte demande une image).
+    /// Called when a state changes outside an event (so that the host asks for a frame).
     pub fn set_waker(&mut self, waker: impl Fn() + 'static) {
         state::set_waker(self.id, Some(Rc::new(waker)));
     }
@@ -480,7 +480,7 @@ impl Surface {
         self.needs_layout = true;
     }
 
-    /// L'état de la fenêtre (agrandie, active…), lu par les vues dans `Environment::window`.
+    /// The state of the window (maximized, active…), read by the views in `Environment::window`.
     pub fn set_window_info(&mut self, info: WindowInfo) {
         if self.env.window != info {
             self.env = Rc::new(Environment {
@@ -515,7 +515,7 @@ impl Surface {
         true
     }
 
-    /// Le mode clair ou sombre du système et sa couleur d'accent, donnés par l'hôte.
+    /// The light or dark mode of the system and its accent color, given by the host.
     pub fn set_system_appearance(&mut self, scheme: ColorScheme, accent: Option<Color>) {
         self.system_scheme = scheme;
         let scheme = self.preferred_scheme.unwrap_or(scheme);
@@ -540,7 +540,7 @@ impl Surface {
         }
     }
 
-    /// Le réglage « Réduire la transparence » du système, donné par l'hôte.
+    /// The system's "Reduce transparency" setting, given by the host.
     pub fn set_reduce_transparency(&mut self, reduce: bool) {
         if self.env.reduce_transparency != reduce {
             self.env = Rc::new(Environment {
@@ -581,7 +581,7 @@ impl Surface {
         }
     }
 
-    /// La qualité des effets d'arrière-plan.
+    /// The quality of the background effects.
     pub fn set_backdrop_quality(&mut self, quality: crate::env::BackdropQuality) {
         if self.env.backdrop_quality != quality {
             self.env = Rc::new(Environment {
@@ -607,24 +607,24 @@ impl Surface {
         self.env.window
     }
 
-    /// Les zones de la fenêtre (déplacement, boutons) issues du dernier layout, en points.
+    /// The areas of the window (drag, buttons) from the last layout, in points.
     pub fn regions(&self) -> &[WindowRegion] {
         &self.regions
     }
 
-    /// Les zones, seulement si elles ont changé depuis le dernier appel.
+    /// The areas, only if they changed since the last call.
     pub fn take_regions_if_changed(&mut self) -> Option<Vec<WindowRegion>> {
         std::mem::take(&mut self.regions_changed).then(|| self.regions.clone())
     }
 
-    /// Les actions sur la fenêtre demandées par les vues (boutons de fenêtre…), à exécuter par l'hôte.
-    /// Le mode demandé pour la fenêtre par `.preferred_color_scheme`, s'il a changé depuis le dernier
-    /// appel (`Some(None)` : de nouveau celui du système). L'hôte l'applique à la barre de titre.
+    /// The actions on the window asked by the views (window buttons…), to be run by the host. The mode asked
+    /// for the window by `.preferred_color_scheme`, if it changed since the last call (`Some(None)`: the
+    /// system's again). The host applies it to the title bar.
     pub fn take_preferred_color_scheme_if_changed(&mut self) -> Option<Option<ColorScheme>> {
         std::mem::take(&mut self.preferred_changed).then_some(self.preferred_scheme)
     }
 
-    /// Le mode demandé pour la fenêtre par `.preferred_color_scheme` (`None` : celui du système).
+    /// The mode asked for the window by `.preferred_color_scheme` (`None`: the system's).
     pub fn preferred_color_scheme(&self) -> Option<ColorScheme> {
         self.preferred_scheme
     }
@@ -633,14 +633,14 @@ impl Surface {
         crate::window::take_actions()
     }
 
-    /// `true` si une vue a demandé de fermer la fenêtre sans confirmation (`dismiss_window`).
+    /// `true` if a view asked to close the window without confirmation (`dismiss_window`).
     pub fn take_force_close(&mut self) -> bool {
         crate::window::take_force_close()
     }
 
-    /// L'utilisateur demande la fermeture (croix, ⌘W, ⌘Q…). Si une vue a `.on_close_request`, son
-    /// rappel est appelé et `true` est rendu : la fenêtre reste ouverte, c'est `dismiss_window` qui la
-    /// fermera. Sinon `false` : l'hôte ferme.
+    /// The user asks to close (cross, ⌘W, ⌘Q…). If a view has `.on_close_request`, its callback is called and
+    /// `true` is returned: the window stays open, and `dismiss_window` will close it. Otherwise `false`: the
+    /// host closes it.
     pub fn request_close(&mut self) -> bool {
         use crate::views::OnCloseRequestPrim;
         let action = self.live_nodes(self.root).into_iter().find_map(|id| {
@@ -656,7 +656,7 @@ impl Surface {
         }
     }
 
-    /// Taille en points logiques et échelle d'affichage (2.0 sur un écran Retina, 1.5 à 150 %…).
+    /// Size in logical points and display scale (2.0 on a Retina screen, 1.5 at 150 %…).
     pub fn resize(&mut self, size: Size, scale: f32) {
         if size != self.size || scale != self.scale {
             self.size = size;
@@ -675,7 +675,7 @@ impl Surface {
         self.scale
     }
 
-    /// Vrai si une nouvelle image est nécessaire. Faux au repos : l'hôte ne dessine rien.
+    /// True if a new frame is needed. False at rest: the host draws nothing.
     pub fn needs_frame(&self) -> bool {
         self.list.waves.flowing || self.needs_frame_now()
     }
@@ -707,7 +707,7 @@ impl Surface {
         flow.into_iter().chain(drift).min()
     }
 
-    /// Vrai tant qu'une animation tourne : l'hôte doit alors redessiner à chaque image.
+    /// True as long as an animation runs: the host must then draw at each frame.
     pub fn is_animating(&self) -> bool {
         self.list.waves.flowing || self.moves()
     }
@@ -736,21 +736,21 @@ impl Surface {
         })
     }
 
-    /// Comme [`frame`](Self::frame), à l'heure `now` (celle de la plateforme) : les animations
-    /// avancent jusque-là.
+    /// As [`frame`](Self::frame), at the time `now` (the platform's): the animations advance up to it.
     pub fn frame_at(&mut self, now: veka_foundation::Instant) -> &DrawList {
         self.now = veka_anima::seconds(now).max(self.now);
         self.clock = true;
         self.frame()
     }
 
-    /// Nombre total de nœuds créés depuis le début (sert aux tests : un nœud réutilisé n'est pas recréé).
+    /// Total number of nodes created since the start (serves the tests: a node used again is not created
+    /// again).
     pub fn nodes_created(&self) -> usize {
         self.tree.created
     }
 
-    /// Ré-évalue les vues dont l'état a changé, refait le layout si besoin et produit la liste de dessin.
-    /// Les animations restent à l'heure de la dernière image (voir [`frame_at`](Self::frame_at)).
+    /// Evaluates again the views whose state changed, lays out again if needed and produces the draw list.
+    /// The animations stay at the time of the last frame (see [`frame_at`](Self::frame_at)).
     pub fn frame(&mut self) -> &DrawList {
         let _active = crate::undo::activate(self.id);
         if crate::fonts::apply(&mut self.text, &mut self.fonts_applied) {
@@ -771,11 +771,11 @@ impl Surface {
         self.needs_layout |= ticked.layout;
         let mut spec = None;
         let mut dirty = state::take_dirty(self.id);
-        // Les états `.focused` ne changent qu'avec un état ou l'arbre : on ne les relit qu'alors.
+        // The `.focused` states change only with a state or the tree: they are read again only then.
         let mut focus_check = self.needs_layout || !dirty.is_empty();
         loop {
             while !dirty.is_empty() {
-                // Les plus hauts d'abord : ré-évaluer un parent ré-évalue ses enfants.
+                // The highest first: evaluating a parent evaluates its children.
                 dirty.sort_by_key(|&n| self.depth(n));
                 for n in dirty {
                     if self.tree.nodes.contains_key(n) {
@@ -784,17 +784,17 @@ impl Surface {
                 }
                 self.needs_layout = true;
                 spec = spec.or(state::take_transaction(self.id));
-                // Une vue a pu changer un état pendant son évaluation.
+                // A view may have changed a state during its evaluation.
                 dirty = state::take_dirty(self.id);
             }
             if !std::mem::take(&mut focus_check) || !self.apply_focus_requests() {
                 break;
             }
-            // Le focus a changé : les états reliés aussi (une seule fois de plus).
+            // The focus changed: the bound states too (only once more).
             dirty = state::take_dirty(self.id);
         }
         let tree_changed = self.needs_layout;
-        // Deux tours au plus : un `.preferred_color_scheme` qui change refait l'environnement.
+        // Two rounds at most: a `.preferred_color_scheme` that changes builds the environment again.
         for _ in 0..2 {
             if !self.needs_layout {
                 break;
@@ -810,7 +810,7 @@ impl Surface {
             );
             tree::place(&mut self.tree, &mut self.text, self.root, rect);
             crate::anim::after_layout(&mut self.tree, self.root, spec, now);
-            // Une `LazyVStack` a pu mesurer des lignes nouvelles : un tour de plus.
+            // A `LazyVStack` may have measured new rows: one more round.
             self.needs_layout = std::mem::take(&mut self.tree.relayout);
             self.needs_paint = true;
             self.laid_out = true;
@@ -849,7 +849,7 @@ impl Surface {
             self.tree.above.borrow_mut().clear();
             tree::paint(&self.tree, &mut self.list, self.root);
             tree::drain_above(&self.tree, &mut self.list);
-            // Les couches ouvertes (menus), par-dessus tout.
+            // The open layers (menus), over everything.
             let (apart, here): (Vec<_>, Vec<_>) = self
                 .open_overlays()
                 .into_iter()
@@ -1066,7 +1066,7 @@ impl Surface {
             .and_then(|c| crate::primitive::Primitive::cursor_at(c, node.state.as_ref(), node.rect, p))
     }
 
-    /// Les rappels `.on_appear` des vues nouvelles et `.on_change` des valeurs qui ont changé.
+    /// The `.on_appear` callbacks of the new views and the `.on_change` ones of the values that changed.
     fn lifecycle_actions(&mut self) -> Vec<crate::Action> {
         use crate::views::{OnAppearPrim, OnChangePrim};
         let mut out = Vec::new();
@@ -1086,13 +1086,13 @@ impl Surface {
                 }
             }
         }
-        // Une vue qui disparaît puis revient est de nouveau « apparue ».
+        // A view that disappears then comes back has "appeared" again.
         self.appeared.retain(|id| present.contains(id));
         self.change_keys.retain(|id, _| present.contains(id));
         out
     }
 
-    /// Les rappels `.on_animation_end` dont le sous-arbre vient d'arrêter de s'animer.
+    /// The `.on_animation_end` callbacks whose subtree just stopped animating.
     fn finished_animations(&mut self) -> Vec<crate::Action> {
         if self.tree.anims.is_empty() && self.animating_watchers.is_empty() {
             return Vec::new();
@@ -1160,7 +1160,7 @@ impl Surface {
         &self.list
     }
 
-    /// Le pointeur a bougé : une image de plus seulement s'il y a un effet qui le suit.
+    /// The pointer moved: one more frame only if an effect follows it.
     fn set_pointer(&mut self, p: Option<Point>) {
         if self.pointer == p {
             return;
@@ -1181,7 +1181,7 @@ impl Surface {
         }
     }
 
-    /// Traite un événement. Renvoie `true` si une nouvelle image est nécessaire.
+    /// Handles an event. Returns `true` if a new frame is needed.
     pub fn handle(&mut self, event: InputEvent) -> bool {
         let _active = crate::undo::activate(self.id);
         // The changes of one event are one step of the window's history.
@@ -1286,7 +1286,7 @@ impl Surface {
                 position,
                 button: PointerButton::Primary,
             } => {
-                // Un clic à côté d'un menu ouvert le ferme, et ne va pas plus loin.
+                // A click beside an open menu closes it, and goes no further.
                 let overlays = self.open_overlays();
                 let hit = self.hit_test(position);
                 if !overlays.is_empty() && hit.is_none() {
@@ -1312,7 +1312,7 @@ impl Surface {
                     return self.needs_frame();
                 }
                 self.waves.press(position, self.now);
-                // Un clic donne le focus à la vue qui peut le prendre sous le pointeur, ou le retire.
+                // A click gives the focus to the view under the pointer that can take it, or removes it.
                 let target = hit.and_then(|h| self.focusable_ancestor(h));
                 // A view that takes the focus itself keeps it if it has it, and gets it later otherwise.
                 let target = target
@@ -1326,8 +1326,8 @@ impl Surface {
                 }
                 self.button = PointerButton::Primary;
                 self.press(hit, position, &mut actions);
-                // La vue qui prend le focus apprend aussi le clic quand il tombe sur un de ses enfants
-                // (une `List` choisit la ligne cliquée).
+                // The view that takes the focus also learns of the click when it falls on one of its children
+                // (a `List` selects the clicked row).
                 if let Some(t) = target
                     && hit != Some(t)
                 {
@@ -1338,8 +1338,8 @@ impl Surface {
                 position,
                 button: button @ (PointerButton::Secondary | PointerButton::Middle),
             } => {
-                // Le clic droit ouvre le menu contextuel de la vue dessous ; un menu ouvert se ferme d'abord.
-                // A drag gesture that takes this button gets the press first.
+                // A right click opens the context menu of the view below; an open menu closes first. A drag
+                // gesture that takes this button gets the press first.
                 let overlays = self.open_overlays();
                 let hit = self.hit_test(position);
                 // `.context_menu_on_release`: the menu waits for the release, if the pointer stays put
@@ -1391,7 +1391,7 @@ impl Surface {
                     self.follow(position, true, &mut actions);
                     self.drag_released(position, &mut actions);
                     if !inside {
-                        // Relâché ailleurs : ce qui est sous le pointeur devient survolé.
+                        // Released elsewhere: what is under the pointer becomes hovered.
                         self.hovered = self.hit_test(position);
                         if let Some(h) = self.hovered {
                             self.send(
@@ -1481,7 +1481,7 @@ impl Surface {
                 self.send_message(Some(target), &request, &mut actions);
             }
         }
-        // Les actions tournent quand plus rien n'est emprunté : elles peuvent modifier l'état.
+        // The actions run when nothing is borrowed any more: they can change the state.
         actions.append(&mut self.deferred_actions);
         for a in actions {
             a.call();
@@ -1525,8 +1525,8 @@ impl Surface {
         true
     }
 
-    /// Rectangles des nœuds dont le primitive s'appelle `name`, dans l'ordre de l'arbre
-    /// (sert aux tests et, plus tard, à l'accessibilité).
+    /// The rectangles of the nodes whose primitive is called `name`, in tree order (serves the tests and,
+    /// later, accessibility).
     pub fn rects_of(&self, name: &str) -> Vec<Rect> {
         let mut out = Vec::new();
         self.walk(self.root, &mut |n| {
@@ -1574,7 +1574,7 @@ impl Surface {
         out
     }
 
-    /// Les textes affichés, dans l'ordre de l'arbre.
+    /// The displayed texts, in tree order.
     pub fn texts(&self) -> Vec<String> {
         let mut out = Vec::new();
         self.walk(self.root, &mut |n| {
@@ -1586,7 +1586,7 @@ impl Surface {
         out
     }
 
-    /// Parcourt l'arbre affiché, sans les nœuds qui sortent.
+    /// Walks the displayed tree, without the nodes on their way out.
     pub(crate) fn walk(&self, id: NodeId, f: &mut dyn FnMut(&tree::Node)) {
         let node = &self.tree.nodes[id];
         f(node);
@@ -1610,7 +1610,7 @@ impl Surface {
         node.prim.hit_shape().is_some_and(|s| s.contains(&node.rect, p))
     }
 
-    /// Le nœud le plus profond dont le rectangle contient `p`, qu'il reçoive le pointeur ou non (un texte).
+    /// The deepest node whose rectangle contains `p`, whether it receives the pointer or not (a text).
     fn deepest_at(&self, p: Point) -> Option<NodeId> {
         self.deepest_from(self.root, p)
     }
@@ -1641,7 +1641,7 @@ impl Surface {
         walk(&self.tree, from, self.tree.local_point(from, p))
     }
 
-    /// Le nœud le plus haut (dernier dessiné) qui reçoit le pointeur en `p`.
+    /// The topmost node (the last drawn) that receives the pointer at `p`.
     pub(crate) fn hit_test(&self, p: Point) -> Option<NodeId> {
         fn walk(tree: &Tree, id: NodeId, p: Point) -> Option<NodeId> {
             if !tree.reaches(id, p) {
@@ -1667,8 +1667,8 @@ impl Surface {
                 .filter(|s| s.contains(&node.rect, p))
                 .map(|_| id)
         }
-        // Les couches ouvertes d'abord (la plus haute en premier) : tant qu'un menu est ouvert, rien
-        // d'autre ne prend le pointeur.
+        // The open layers first (the topmost one first): as long as a menu is open, nothing else takes the
+        // pointer.
         let overlays = self.open_overlays();
         for &o in overlays.iter().rev() {
             if let Some(h) = walk(&self.tree, o, p) {
@@ -1757,7 +1757,7 @@ impl Surface {
         self.apply(id, r, actions)
     }
 
-    /// Applique le résultat d'un événement reçu par `id` ; rend `handled`. Un message part vers les parents.
+    /// Applies the result of an event received by `id`; returns `handled`. A message goes to the parents.
     fn apply(&mut self, id: NodeId, r: EventResult, actions: &mut Vec<crate::Action>) -> bool {
         if r.repaint {
             self.needs_paint = true;
@@ -1809,7 +1809,7 @@ impl Surface {
             .any(|n| self.tree.nodes[n].env.interactive_dismiss_disabled)
     }
 
-    /// Passe un message à `from`, puis à ses parents, jusqu'à ce qu'un primitive le prenne.
+    /// Passes a message to `from`, then to its parents, until a primitive takes it.
     fn send_message(
         &mut self,
         mut from: Option<NodeId>,
@@ -1842,7 +1842,7 @@ impl Surface {
         }
     }
 
-    /// Les couches ouvertes (menus), de la plus basse à la plus haute.
+    /// The open layers (menus), from the lowest to the topmost.
     pub(crate) fn in_menu(&self, id: NodeId) -> bool {
         std::iter::successors(Some(id), |&n| self.tree.nodes[n].parent)
             .any(|n| self.tree.nodes[n].prim.name() == "Menu" && self.tree.nodes[n].prim.is_overlay())
@@ -1949,7 +1949,7 @@ impl Surface {
                         return;
                     }
                 }
-                // Une vue interactive dans une zone de déplacement garde le pointeur.
+                // An interactive view in a drag area keeps the pointer.
                 out.push(WindowRegion {
                     rect,
                     kind: RegionKind::Client,
@@ -1970,9 +1970,8 @@ impl Surface {
         }
     }
 
-    /// Après un nouveau layout, le nœud survolé peut avoir disparu.
-    /// Du texte composé par l'IME (ou validé) pour la vue qui a le focus. Renvoie `true` si une nouvelle
-    /// image est nécessaire.
+    /// After a new layout, the hovered node may be gone. Text composed by the IME (or validated) for the view
+    /// that has the focus. Returns `true` if a new frame is needed.
     pub fn text_input(&mut self, input: TextInput) -> bool {
         if self.needs_layout || state::has_dirty(self.id) {
             self.frame();
@@ -1985,8 +1984,8 @@ impl Surface {
         self.needs_frame()
     }
 
-    /// La zone du texte en cours d'édition (pour placer la fenêtre de l'IME), si la vue qui a le focus
-    /// reçoit du texte. `None` : l'hôte peut couper l'IME.
+    /// The area of the text being edited (to place the IME's window), if the view that has the focus takes
+    /// text. `None`: the host can turn the IME off.
     pub fn text_input_area(&self) -> Option<Rect> {
         let f = self.tree.focused?;
         let node = &self.tree.nodes[f];
@@ -2029,12 +2028,12 @@ impl Surface {
         actions.extend(r.action);
     }
 
-    /// La vue qui a le focus du clavier, s'il y en a une (sert aux tests et aux hôtes).
+    /// The view that has the keyboard focus, if there is one (serves the tests and the hosts).
     pub fn focused_rect(&self) -> Option<Rect> {
         self.tree.focused.map(|f| self.tree.nodes[f].rect)
     }
 
-    /// Le nœud ou son premier parent qui peut prendre le focus.
+    /// The node or its first parent that can take the focus.
     fn focusable_ancestor(&self, mut id: NodeId) -> Option<NodeId> {
         loop {
             if self.can_focus(id) {
@@ -2131,7 +2130,7 @@ impl Surface {
         })
     }
 
-    /// `ancestor` est `id` ou l'un de ses parents.
+    /// `ancestor` is `id` or one of its parents.
     fn is_within(&self, mut id: NodeId, ancestor: NodeId) -> bool {
         loop {
             if id == ancestor {
@@ -2144,7 +2143,7 @@ impl Surface {
         }
     }
 
-    /// Les nœuds affichés, dans l'ordre de l'arbre.
+    /// The displayed nodes, in tree order.
     fn live_nodes(&self, from: NodeId) -> Vec<NodeId> {
         let mut out = Vec::new();
         let mut stack = vec![from];
@@ -2163,7 +2162,7 @@ impl Surface {
         out
     }
 
-    /// Donne le focus (ou le retire) et met à jour les états reliés par `.focused`.
+    /// Gives the focus (or removes it) and updates the states bound by `.focused`.
     fn set_focus(&mut self, focus: Option<NodeId>) {
         if focus.is_some() && focus != self.tree.focused {
             self.reveal_focus = true;
@@ -2208,8 +2207,8 @@ impl Surface {
                     .map(|b| (id, b.clone()))
             })
             .collect();
-        // D'abord ceux qui perdent le focus, puis celui qui le prend (un même état peut être relié à
-        // plusieurs vues).
+        // First those that lose the focus, then the one that takes it (a same state can be bound to several
+        // views).
         let (gain, lose): (Vec<_>, Vec<_>) = bindings
             .into_iter()
             .partition(|(id, _)| focus.is_some_and(|f| self.is_within(f, *id)));
@@ -2221,8 +2220,8 @@ impl Surface {
         }
     }
 
-    /// Les états `.focused` changés par le code : donne le focus au sous-arbre qui le demande, ou le
-    /// retire à celui qui ne le veut plus. Renvoie `true` si le focus a changé.
+    /// The `.focused` states changed by the code: gives the focus to the subtree that asks for it, or removes
+    /// it from the one that no longer wants it. Returns `true` if the focus changed.
     fn apply_focus_requests(&mut self) -> bool {
         if self
             .tree
@@ -2259,7 +2258,7 @@ impl Surface {
         self.tree.focused != before
     }
 
-    /// Une touche appuyée : la vue qui a le focus et ses parents, puis Tab, puis les raccourcis.
+    /// A key pressed: the view that has the focus and its parents, then Tab, then the shortcuts.
     fn key_down(&mut self, event: KeyEvent, actions: &mut Vec<crate::Action>) {
         self.modifiers = event.modifiers;
         // The keyboard is in use: the view clicked before shows its focus ring (a shortcut does not count).
@@ -2277,7 +2276,7 @@ impl Surface {
                 self.tree.nodes[n].parent
             })
         };
-        // Un menu ouvert prend le clavier en premier.
+        // An open menu takes the keyboard first.
         let overlays = self.open_overlays();
         let mut chain: Vec<NodeId> = overlays.iter().rev().copied().collect();
         chain.extend(
@@ -2285,8 +2284,8 @@ impl Surface {
                 .filter(|n| !overlays.contains(n))
                 .collect::<Vec<_>>(),
         );
-        // Les touches de page vont aussi à la vue sous le pointeur, quand celle qui a le focus n'est pas
-        // dans une vue qui défile (un bouton au-dessus de la liste…).
+        // The page keys also go to the view under the pointer, when the one that has the focus is not in a
+        // scrolling view (a button above the list…).
         let paging = matches!(
             event.key,
             veka_foundation::Key::PageUp
@@ -2301,7 +2300,7 @@ impl Surface {
                     .collect::<Vec<_>>(),
             );
         }
-        // Sans focus (ou pour les touches de page) : toutes les vues, les plus profondes d'abord.
+        // Without a focus (or for the page keys): all the views, the deepest first.
         if self.tree.focused.is_none() || paging {
             let mut all = self.live_nodes(self.root);
             all.reverse();
@@ -2820,7 +2819,8 @@ impl Surface {
         }
     }
 
-    /// Un défilement : à la vue qui a le geste en cours, sinon de la vue sous le pointeur vers la racine.
+    /// A scroll: to the view that has the current gesture, otherwise from the view under the pointer up to
+    /// the root.
     fn scroll(
         &mut self,
         position: Point,
@@ -2835,7 +2835,7 @@ impl Surface {
                     && match event.phase {
                         ScrollPhase::Began => false,
                         ScrollPhase::Changed | ScrollPhase::Ended => true,
-                        // Des crans rapprochés restent à la même vue, même si le contenu bouge dessous.
+                        // Close notches stay with the same view, even if the content moves below.
                         ScrollPhase::Wheel => self.now - t < 0.3,
                     }
             })
@@ -2889,7 +2889,7 @@ impl Surface {
         }
     }
 
-    /// À chaque image : les `scroll_to` demandés, le focus à montrer, puis un pas des vues qui bougent.
+    /// At each frame: the `scroll_to`s asked for, the focus to show, then a step of the views that move.
     fn scroll_frame(&mut self, now: f64) {
         for req in crate::views::take_scroll_requests() {
             let Some(target) = self
@@ -2897,7 +2897,7 @@ impl Surface {
                 .into_iter()
                 .find(|&n| self.tree.nodes[n].key.as_ref() == Some(&req.key))
             else {
-                // Une ligne pas encore construite (`LazyVStack`) : on va là où elle sera.
+                // A row not built yet (`LazyVStack`): go where it will be.
                 let lazy = self.live_nodes(self.root).into_iter().find_map(|n| {
                     let node = &self.tree.nodes[n];
                     node.prim
@@ -2946,7 +2946,7 @@ impl Surface {
                 button: self.button,
             });
             if r.moved {
-                // Seul le contenu de cette vue bouge : on ne replace que lui.
+                // Only the content of this view moves: it alone is placed again.
                 let rect = self.tree.nodes[id].layout_rect;
                 self.tree.unplace(id);
                 tree::place(&mut self.tree, &mut self.text, id, rect);
@@ -2964,7 +2964,7 @@ impl Surface {
                 still.push(id);
             }
         }
-        // Une vue a pu se remettre en mouvement pendant ce temps.
+        // A view may have started moving again in the meantime.
         for id in std::mem::take(&mut self.moving) {
             if !still.contains(&id) {
                 still.push(id);
@@ -3000,13 +3000,13 @@ impl Surface {
         );
     }
 
-    /// Fait défiler les vues qui contiennent `target` pour le montrer (de la plus proche à la plus haute).
+    /// Scrolls the views that contain `target` to show it (from the nearest to the highest).
     fn reveal(&mut self, target: NodeId, anchor: Option<veka_colora::UnitPoint>, animated: bool) {
         let rect = self.tree.nodes[target].layout_rect;
         self.reveal_from(target, rect, anchor, animated);
     }
 
-    /// Montre la partie du nœud qu'il choisit ([`Primitive::reveal_rect`]), ou tout le nœud.
+    /// Shows the part of the node that it chooses ([`Primitive::reveal_rect`]), or the whole node.
     fn reveal_part(&mut self, target: NodeId, animated: bool) {
         // A menu shows its highlighted line.
         let target = crate::views::highlighted_row(&self.tree, target).unwrap_or(target);
@@ -3018,7 +3018,7 @@ impl Surface {
         self.reveal_from(target, rect, None, animated);
     }
 
-    /// Fait défiler les vues qui contiennent `target` pour montrer `rect` (en coordonnées de la fenêtre).
+    /// Scrolls the views that contain `target` to show `rect` (in window coordinates).
     pub(crate) fn reveal_from(
         &mut self,
         target: NodeId,
@@ -3050,7 +3050,7 @@ impl Surface {
                 self.needs_paint = true;
             }
             self.start_moving(id);
-            // La vue du dessus montre la vue qui défile, à l'endroit où la cible va arriver.
+            // The view above shows the scrolling view, at the place where the target will arrive.
             rect = Rect::new(
                 rect.x() - (after.x - before.x),
                 rect.y() - (after.y - before.y),

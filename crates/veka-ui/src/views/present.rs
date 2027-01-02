@@ -1,5 +1,5 @@
-//! `.sheet` et `.popover` : une vue présentée par-dessus la fenêtre tant qu'un état booléen est vrai, avec
-//! les noms de SwiftUI.
+//! `.sheet` and `.popover`: a view presented over the window as long as a boolean state is true, with
+//! SwiftUI's names.
 //!
 //! ```
 //! # use veka_ui::prelude::*;
@@ -25,27 +25,26 @@ use crate::primitive::{
 use crate::views::Bind;
 use crate::views::controls::hide;
 
-/// Le retrait de la feuille par rapport aux bords de la fenêtre.
+/// The inset of the sheet from the edges of the window.
 const SHEET_MARGIN: f32 = 40.0;
 /// The margin above and below a sheet whose content would not fit with [`SHEET_MARGIN`], in a small window.
 const SHEET_TIGHT_MARGIN: f32 = 12.0;
-/// L'écart entre une vue et son popover.
-/// The margin a popover keeps from the window's edges.
+/// The gap between a view and its popover. The margin a popover keeps from the window's edges.
 const POPOVER_EDGE: f32 = 8.0;
 const POPOVER_GAP: f32 = 6.0;
-/// Les marges du contenu d'un popover.
+/// The margins of a popover's content.
 const POPOVER_PADDING: f32 = 12.0;
 
-/// Sous quelle forme la vue est présentée.
+/// In which form the view is presented.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Presentation {
-    /// Une feuille modale au centre de la fenêtre, derrière un voile ; seul le code (ou Échap) la ferme.
+    /// A modal sheet in the center of the window, over a veil; only the code (or Escape) closes it.
     Sheet,
-    /// Une bulle sous la vue ; un clic à côté ou Échap la ferme.
+    /// A bubble under the view; a click beside it or Escape closes it.
     Popover,
 }
 
-/// Le primitive de `.sheet` et `.popover`. Ses enfants : la vue et sa présentation.
+/// The primitive of `.sheet` and `.popover`. Its children: the view and its presentation.
 #[derive(Clone)]
 pub struct PresentPrim {
     pub kind: Presentation,
@@ -71,7 +70,7 @@ pub struct PresentState {
     clicked: Option<(crate::tree::NodeId, Rect)>,
 }
 
-/// Le message de la couche à sa vue : il faut la fermer.
+/// The message from the layer to its view: it must be closed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DismissPresentation;
 
@@ -351,7 +350,7 @@ impl Primitive for PresentPrim {
 
     fn message(&self, cx: &mut EventCx<'_>, message: &dyn Any) -> EventResult {
         let _ = cx;
-        // Un clic à côté ferme un popover ; une feuille ne se ferme que par `DismissPresentation`.
+        // A click beside it closes a popover; a sheet closes only through `DismissPresentation`.
         let close = message.is::<DismissPresentation>()
             || (self.kind == Presentation::Popover && message.is::<DismissOverlay>());
         if !close {
@@ -368,7 +367,7 @@ impl Primitive for PresentPrim {
     }
 }
 
-/// La couche d'une présentation : le voile et la feuille, ou la bulle.
+/// The layer of a presentation: the veil and the sheet, or the bubble.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PresentationLayer {
     pub kind: Presentation,
@@ -376,7 +375,7 @@ pub struct PresentationLayer {
     pub beside: bool,
 }
 
-/// Où est le panneau, posé au layout.
+/// Where the panel is, set at layout.
 #[derive(Default)]
 pub struct LayerState {
     panel: Rect,
@@ -488,7 +487,7 @@ impl Primitive for PresentationLayer {
     }
 
     fn hit_shape(&self) -> Option<Shape> {
-        // Une feuille prend tous les clics (elle est modale) ; une bulle, ceux de son rectangle.
+        // A sheet takes all the clicks (it is modal); a bubble, those in its rectangle.
         Some(match self.kind {
             Presentation::Sheet => Shape::Rectangle,
             Presentation::Popover => Shape::RoundedRectangle(CornerRadii::all(10.0)),
@@ -582,8 +581,8 @@ impl Element {
         e
     }
 
-    /// Une feuille modale au centre de la fenêtre tant que `presented` est vrai, comme `.sheet` de
-    /// SwiftUI. Échap la ferme (en mettant l'état à faux).
+    /// A modal sheet in the center of the window as long as `presented` is true, as SwiftUI's `.sheet`.
+    /// Escape closes it (by setting the state to false).
     pub fn sheet(self, presented: impl Into<Bind<bool>>, content: Element) -> Element {
         self.present(Presentation::Sheet, presented.into(), content, false)
     }
@@ -593,8 +592,8 @@ impl Element {
         self.present(Presentation::Sheet, presented, content, true)
     }
 
-    /// Une bulle sous la vue tant que `presented` est vrai, comme `.popover` de SwiftUI. Un clic à côté ou
-    /// Échap la ferme (en mettant l'état à faux).
+    /// A bubble under the view as long as `presented` is true, as SwiftUI's `.popover`. A click beside it or
+    /// Escape closes it (by setting the state to false).
     pub fn popover(self, presented: impl Into<Bind<bool>>, content: Element) -> Element {
         self.present(Presentation::Popover, presented.into(), content, false)
     }

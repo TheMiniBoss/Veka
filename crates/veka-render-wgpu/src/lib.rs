@@ -1,12 +1,12 @@
 //! # Veka Render wgpu
 //!
-//! Le premier renderer de Veka : DirectX 12 sur Windows, Metal sur macOS (Vulkan ailleurs).
+//! Veka's first renderer: DirectX 12 on Windows, Metal on macOS (Vulkan elsewhere).
 //!
-//! - Formes : quads instanciés, **SDF analytique** dans le shader (mêmes formules que
-//!   `veka-graphics`), antialiasing par la dérivée de la distance.
-//! - Texte : glyphes rastérisés par `swash` dans un atlas.
-//! - Tout est dessiné dans une **texture intermédiaire** puis copié vers la cible : c'est ce qui
-//!   permettra aux effets (`Backdrop`, verre) de lire ce qui est déjà dessiné.
+//! - Shapes: instanced quads, an **analytic SDF** in the shader (the same formulas as `veka-graphics`),
+//!   antialiasing by the derivative of the distance.
+//! - Text: glyphs rasterized by `swash` in an atlas.
+//! - Everything is drawn in an **intermediate texture**, then copied to the target: this lets the effects
+//!   (`Backdrop`, glass) read what is already drawn.
 
 mod atlas;
 mod backdrop;
@@ -31,7 +31,7 @@ pub use veka_render::{FrameInfo, RenderError, Renderer};
 pub use window::warm_up;
 pub use window::{SurfaceOptions, WindowRenderer};
 
-/// Instance, adaptateur, appareil et file du GPU.
+/// The GPU's instance, adapter, device and queue.
 #[derive(Clone)]
 pub struct Gpu {
     pub instance: wgpu::Instance,
@@ -52,7 +52,7 @@ impl std::fmt::Debug for Gpu {
 }
 
 impl Gpu {
-    /// Ouvre le GPU. `surface` : une surface que l'adaptateur doit pouvoir afficher.
+    /// Opens the GPU. `surface`: a surface that the adapter must be able to show.
     pub async fn new(
         instance: wgpu::Instance,
         surface: Option<&wgpu::Surface<'_>>,
@@ -122,18 +122,18 @@ impl Gpu {
         })
     }
 
-    /// GPU sans fenêtre (tests, rendu hors écran).
+    /// A GPU without a window (tests, offscreen rendering).
     pub fn headless() -> Result<Self, RenderError> {
         pollster::block_on(Self::new(Self::default_instance(), None))
     }
 }
 
-/// Dessine `list` hors écran et renvoie l'image en RGBA 8 bits (sRGB), ligne par ligne.
+/// Draws `list` offscreen and returns the image in 8-bit RGBA (sRGB), row by row.
 pub fn render_to_rgba(gpu: &Gpu, list: &veka_graphics::DrawList, frame: FrameInfo) -> Vec<u8> {
     render_to_rgba_with_stats(gpu, list, frame).0
 }
 
-/// Comme [`render_to_rgba`], avec ce que l'image a demandé au GPU.
+/// As [`render_to_rgba`], with what the image asked of the GPU.
 pub fn render_to_rgba_with_stats(
     gpu: &Gpu,
     list: &veka_graphics::DrawList,

@@ -1,15 +1,16 @@
 //! # Veka Platform Windows
 //!
-//! La plateforme Windows de Veka, écrite directement sur Win32 (crate `windows` de Microsoft) :
+//! Veka's Windows platform, written directly on Win32 (Microsoft's `windows` crate):
 //!
-//! - une classe de fenêtre et une `WndProc` qui traduit les messages en [`PlatformEvent`](veka_platform::PlatformEvent) ;
-//! - une boucle `GetMessageW`, qui dort au repos (0 % CPU) ;
-//! - DPI Per-Monitor V2 : l'échelle suit l'écran de la fenêtre (`WM_DPICHANGED`) ;
-//! - souris avec `TrackMouseEvent` pour savoir quand le pointeur sort ;
-//! - redessin à la demande : `InvalidateRect` puis `WM_PAINT` ;
+//! - a window class and a `WndProc` that turns messages into
+//!   [`PlatformEvent`](veka_platform::PlatformEvent)s;
+//! - a `GetMessageW` loop, which sleeps at rest (0 % CPU);
+//! - DPI Per-Monitor V2: the scale follows the screen of the window (`WM_DPICHANGED`);
+//! - the mouse with `TrackMouseEvent`, to know when the pointer leaves;
+//! - drawing on demand: `InvalidateRect` then `WM_PAINT`;
 //! - horloge `QueryPerformanceCounter`.
 //!
-//! Sur les autres systèmes, la crate est vide.
+//! On other systems, the crate is empty.
 
 #[cfg(windows)]
 mod access;

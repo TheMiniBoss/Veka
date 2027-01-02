@@ -1,0 +1,66 @@
+// Panels: `cargo run --example vk -- panels`.
+// `HSplitView` and `VSplitView` separate their panels with a handle to drag; `.frame` sets the minimum, the
+// starting size and the maximum of each. `OutlineGroup` and `DisclosureGroup` fold and unfold their
+// content.
+
+view Panels {
+    @State var files = [
+        { id: 1, name: "src", children: [
+            { id: 2, name: "main.vk", children: [] },
+            { id: 3, name: "util", children: [
+                { id: 4, name: "fs.vk", children: [] }
+            ] }
+        ] },
+        { id: 5, name: "Cargo.toml", children: [] },
+        { id: 6, name: "README.md", children: [] }
+    ]
+    @State var chosen = "main.vk"
+    @State var code = "view Main {\n    Text(\"Hello\")\n}\n"
+    @State var properties = true
+
+    HSplitView {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Files")
+                .font(.headline)
+            OutlineGroup(files, children: .children) { f in
+                Text(f.name)
+                    .onTapGesture {
+                        chosen = f.name
+                    }
+            }
+            Spacer()
+        }
+        .padding(12)
+        .frame(minWidth: 140, idealWidth: 220, maxWidth: 360, maxHeight: .infinity, alignment: .leading)
+
+        VSplitView {
+            TextEditor(text: $code)
+                .codeHighlighting(.vk)
+                .frame(minHeight: 80, maxWidth: .infinity, maxHeight: .infinity)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Console")
+                    .font(.headline)
+                Text("Chosen file: \(chosen)")
+                Spacer()
+            }
+            .padding(12)
+            .frame(minHeight: 60, idealHeight: 100, maxWidth: .infinity, maxHeight: 300)
+        }
+        .frame(minWidth: 200, maxWidth: .infinity, maxHeight: .infinity)
+
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Details")
+                .font(.headline)
+            DisclosureGroup("Properties", isExpanded: $properties) {
+                Text("Type: .vk")
+                Text("Size: 120 bytes")
+            }
+            DisclosureGroup("History") {
+                Text("Today: edited")
+            }
+            Spacer()
+        }
+        .padding(12)
+        .frame(minWidth: 140, idealWidth: 180, maxWidth: 300, maxHeight: .infinity, alignment: .leading)
+    }
+}

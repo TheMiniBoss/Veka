@@ -1,10 +1,10 @@
-// `List` (étape 11), en .vk : `cargo run --example vk -- contacts`
-// (même dessin que `contacts.rs`, testé). 100 000 contacts rangés par lettre, une recherche, la sélection
-// (clic, flèches, Maj, ⌘ ou Ctrl) et Suppr pour effacer.
+// `List` (step 11), in .vk: `cargo run --example vk -- contacts`
+// (the same drawing as `contacts.rs`, tested). 100,000 contacts sorted by letter, a search, the selection
+// (click, arrows, Shift, ⌘ or Ctrl) and Delete to erase.
 
-// 100 noms, autant de contacts par nom (1 000 pour 100 000 contacts) : le contact `i` a le nom `i / parNom`,
-// le prénom `i % parNom / 10 % 100` et la ville `i % 10`.
-func noms() {
+// 100 names, as many contacts per name (1,000 for 100,000 contacts): contact `i` has the name `i / perName`,
+// the first name `i % perName / 10 % 100` and the city `i % 10`.
+func names() {
     [
         "Adam", "Aubert", "Bailly", "Barbier", "Baron", "Bernard", "Bertin", "Blanc", "Bonnet", "Boucher",
         "Bourgeois", "Boyer", "Brun", "Caron", "Carpentier", "Chevalier", "Clément", "Colin", "Collet", "Cordier",
@@ -19,7 +19,7 @@ func noms() {
     ]
 }
 
-func prenoms() {
+func first_names() {
     [
         "Adèle", "Agathe", "Alice", "Ambre", "Amélie", "Anna", "Antoine", "Arthur", "Axel", "Baptiste",
         "Basile", "Bastien", "Benjamin", "Camille", "Capucine", "Céline", "Charles", "Chloé", "Clara", "Clément",
@@ -34,41 +34,41 @@ func prenoms() {
     ]
 }
 
-func villes() {
+func cities() {
     ["Bordeaux", "Brest", "Lille", "Lyon", "Marseille", "Nantes", "Nice", "Paris", "Rennes", "Toulouse"]
 }
 
-func lettres() {
+func letters() {
     ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]
 }
 
 view Contacts {
-    // Le nombre de contacts (arrondi à 100 près).
-    @Param var nombre = 100000
-    @State var recherche = ""
-    @State var choix = []
-    @State var effaces = []
+    // The number of contacts (rounded to a hundred).
+    @Param var count = 100000
+    @State var query = ""
+    @State var choice = []
+    @State var erased = []
 
-    let parNom = max(nombre / 100, 1)
-    let q = recherche.lowercased()
-    let shown = (0..<100).filter { n in noms()[n].lowercased().contains(q) }
-    let partis = effaces.count { e in shown.contains(e / parNom) }
+    let perName = max(count / 100, 1)
+    let q = query.lowercased()
+    let shown = (0..<100).filter { n in names()[n].lowercased().contains(q) }
+    let gone = erased.count { e in shown.contains(e / perName) }
 
     VStack(spacing: 12) {
         Text("Contacts")
             .font(.title)
-        TextField("Rechercher un nom", text: $recherche)
-        List(selection: $choix) {
-            ForEach(lettres().filter { l in shown.contains { n in noms()[n].hasPrefix(l) } }) { l in
+        TextField("Search a name", text: $query)
+        List(selection: $choice) {
+            ForEach(letters().filter { l in shown.contains { n in names()[n].hasPrefix(l) } }) { l in
                 Section(l) {
-                    ForEach(shown.filter { n in noms()[n].hasPrefix(l) }) { n in
-                        // Une plage tant que rien n'est effacé dans ce nom : rien n'est copié.
-                        let touche = effaces.contains { e in e / parNom == n }
-                        let tous = n * parNom..<n * parNom + parNom
-                        ForEach(touche ? tous.filter { i in !effaces.contains(i) } : tous) { i in
+                    ForEach(shown.filter { n in names()[n].hasPrefix(l) }) { n in
+                        // A range as long as nothing is erased in this name: nothing is copied.
+                        let touched = erased.contains { e in e / perName == n }
+                        let all = n * perName..<n * perName + perName
+                        ForEach(touched ? all.filter { i in !erased.contains(i) } : all) { i in
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(prenoms()[i % parNom / 10 % 100]) \(noms()[i / parNom])")
-                                Text(villes()[i % 10])
+                                Text("\(first_names()[i % perName / 10 % 100]) \(names()[i / perName])")
+                                Text(cities()[i % 10])
                                     .font(.caption)
                             }
                             .id(i)
@@ -78,9 +78,9 @@ view Contacts {
             }
         }
         .onDelete { ids in
-            effaces = effaces + ids
+            erased = erased + ids
         }
-        Text("\(shown.count * parNom - partis) contacts, \(choix.count) choisis")
+        Text("\(shown.count * perName - gone) contacts, \(choice.count) selected")
             .font(.caption)
     }
     .padding(24)

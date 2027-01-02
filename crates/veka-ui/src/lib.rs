@@ -1,7 +1,7 @@
 //! # Veka UI
 //!
-//! Vues déclaratives, état, layout, contrôles. Une vue est une fonction qui décrit l'interface ;
-//! Veka la ré-évalue quand son état change et ne met à jour que ce qui a changé.
+//! Declarative views, state, layout, controls. A view is a function that describes the interface; Veka
+//! evaluates it again when its state changes and updates only what changed.
 //!
 //! ```
 //! use veka_ui::prelude::*;
@@ -21,8 +21,8 @@
 //! assert!(!list.commands.is_empty());
 //! ```
 //!
-//! Ce module ne dépend d'aucune API système : la fenêtre, la souris et le dessin passent par
-//! [`Surface`], que l'hôte (app native, moteur de jeu…) alimente.
+//! This module depends on no system API: the window, the mouse and the drawing go through [`Surface`], which
+//! the host (native app, game engine…) feeds.
 
 pub mod access;
 mod anim;
@@ -159,7 +159,7 @@ pub use video::{
     VideoProjection, VideoStatus, VideoStereo, parse_subtitles, set_video_engine,
 };
 
-/// Tout ce qu'il faut pour écrire des vues : `use veka_ui::prelude::*;`.
+/// All it takes to write views: `use veka_ui::prelude::*;`.
 pub mod prelude {
     pub use crate::primitive::Proposal;
     pub use crate::views::*;

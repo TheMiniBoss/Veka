@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 publish.workspace = true
-description = "Les fonctions système du .vk pour une app native : fichiers et dossiers (les dialogues viennent ensuite)."
+description = "The system functions of .vk for a native app: files and folders."
 
 [dependencies]
 veka-lang.workspace = true

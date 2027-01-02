@@ -1,5 +1,5 @@
-//! Les contrôles (manques du hub, PR 1) : `Toggle`, `Slider`, `Stepper`, `Picker` et `Divider`, avec les
-//! noms et le comportement de SwiftUI. Chacun lit et écrit un état par un [`Bind`].
+//! The controls: `Toggle`, `Slider`, `Stepper`, `Picker` and `Divider`, with SwiftUI's names and behavior.
+//! Each one reads and writes a state through a [`Bind`].
 
 use std::any::Any;
 use std::ops::RangeInclusive;
@@ -15,7 +15,7 @@ use crate::primitive::{
 };
 use crate::state::State;
 
-/// Un état lu et écrit par un contrôle : un `State`, ou deux fonctions (le `.vk`, le C).
+/// A state read and written by a control: a `State`, or two functions (the `.vk`, C).
 pub struct Bind<T> {
     pub get: Rc<dyn Fn() -> T>,
     pub set: Rc<dyn Fn(T)>,
@@ -52,12 +52,12 @@ impl<T: Clone + PartialEq + 'static> From<State<T>> for Bind<T> {
     }
 }
 
-/// Espace entre le libellé d'un contrôle et le contrôle.
+/// The space between the label of a control and the control.
 pub(super) const LABEL_GAP: f32 = 12.0;
-/// Vitesse des petites animations des contrôles (fraction du chemin par seconde, environ).
+/// The speed of the small animations of the controls (roughly the fraction of the way per second).
 const SPEED: f32 = 14.0;
 
-/// Avance `x` vers `target` (une détente douce, pour l'interrupteur et le segment choisi).
+/// Advances `x` toward `target` (a soft release, for the switch and the chosen segment).
 pub(super) fn approach(x: &mut f32, target: f32, dt: f32) -> bool {
     let k = 1.0 - (-SPEED * dt).exp();
     *x += (target - *x) * k;
@@ -84,8 +84,8 @@ pub(super) fn glide(r: &mut Rect, to: Rect, dt: f32) -> bool {
     far(r.x(), to.x()) || far(r.y(), to.y()) || far(r.width(), to.width()) || far(r.height(), to.height())
 }
 
-/// Mesure le libellé (premier enfant) et place le contrôle de taille `control` à droite. Comme SwiftUI, le
-/// contrôle prend toute la largeur proposée quand il a un libellé.
+/// Measures the label (the first child) and places the control of size `control` on the right. As SwiftUI,
+/// the control takes the whole proposed width when it has a label.
 pub(super) fn labeled_size(cx: &mut LayoutCx<'_>, p: Proposal, control: Size) -> Size {
     let label = cx.children().first().copied();
     if cx.env().form_label_column {
@@ -112,7 +112,7 @@ pub(super) fn labeled_size(cx: &mut LayoutCx<'_>, p: Proposal, control: Size) ->
     Size::new(width, ls.height.max(control.height))
 }
 
-/// Place le libellé à gauche ; rend le rectangle du contrôle, à droite.
+/// Places the label on the left; returns the rectangle of the control, on the right.
 pub(super) fn labeled_place(cx: &mut LayoutCx<'_>, rect: Rect, control: Size) -> Rect {
     if cx.env().form_label_column {
         // The control on the left; the label right-aligned just before it, in the form's column.
@@ -172,7 +172,7 @@ fn switch_travel(env: &crate::env::Environment) -> f32 {
     s.width - 4.0 - (s.height - 4.0) * ratio
 }
 
-/// Un interrupteur avec son libellé, comme `Toggle` de SwiftUI : `Toggle("Wi-Fi", wifi)`.
+/// A switch with its label, as SwiftUI's `Toggle`: `Toggle("Wi-Fi", wifi)`.
 #[allow(non_snake_case)]
 pub fn Toggle(label: impl Into<String>, is_on: impl Into<Bind<bool>>) -> Element {
     let label = label.into();
@@ -185,7 +185,7 @@ pub fn Toggle(label: impl Into<String>, is_on: impl Into<Bind<bool>>) -> Element
     )
 }
 
-/// Le primitive de `Toggle` : le libellé est son enfant, l'interrupteur est dessiné.
+/// The primitive of `Toggle`: the label is its child, the switch is drawn.
 #[derive(Clone)]
 pub struct TogglePrim {
     pub is_on: Bind<bool>,
@@ -199,8 +199,7 @@ impl std::fmt::Debug for TogglePrim {
     }
 }
 
-/// L'état d'un interrupteur : la position affichée du bouton rond (0 éteint, 1 allumé) pendant
-/// l'animation.
+/// The state of a switch: the displayed position of the round knob (0 off, 1 on) during the animation.
 #[derive(Default)]
 pub struct ToggleState {
     shown: f32,
@@ -507,7 +506,7 @@ const SLIDER_HEIGHT: f32 = 22.0;
 const SLIDER_WIDTH: f32 = 200.0;
 const KNOB: f32 = 20.0;
 
-/// Une glissière, comme `Slider` de SwiftUI : `Slider(volume, 0.0..=1.0)`. Elle prend la largeur proposée.
+/// A slider, as SwiftUI's `Slider`: `Slider(volume, 0.0..=1.0)`. It takes the proposed width.
 #[allow(non_snake_case)]
 pub fn Slider(value: impl Into<Bind<f64>>, range: RangeInclusive<f64>) -> Element {
     Element::new(
@@ -522,13 +521,13 @@ pub fn Slider(value: impl Into<Bind<f64>>, range: RangeInclusive<f64>) -> Elemen
     )
 }
 
-/// Le primitive de `Slider`.
+/// The primitive of `Slider`.
 #[derive(Clone)]
 pub struct SliderPrim {
     pub value: Bind<f64>,
     pub lo: f64,
     pub hi: f64,
-    /// `.step` : la valeur va de `step` en `step` depuis `lo`.
+    /// `.step`: the value goes by steps of `step` from `lo`.
     pub step: Option<f64>,
     /// `.exact_entry(true)`: a click that does not move calls it (to type the value) instead of moving the
     /// knob; dragging still moves it.
@@ -560,7 +559,7 @@ impl SliderPrim {
     }
 }
 
-/// L'état d'une glissière : on la tient.
+/// The state of a slider: it is held.
 #[derive(Default)]
 pub struct SliderState {
     dragging: bool,
@@ -760,7 +759,7 @@ impl Primitive for SliderPrim {
 }
 
 impl Element {
-    /// La valeur d'une glissière va de `step` en `step` (`Slider(…).step(5.0)`).
+    /// The value of a slider goes by steps of `step` (`Slider(…).step(5.0)`).
     pub fn step(self, step: f64) -> Element {
         self.map_primitive(move |s: SliderPrim| SliderPrim {
             step: Some(step),
@@ -843,12 +842,12 @@ fn stepper_size(env: &crate::env::Environment) -> Size {
     Size::new(2.0 * h, h)
 }
 
-/// Le premier pas répété quand on garde le bouton appuyé, puis l'intervalle.
+/// The first repeated step when the button is held, then the interval.
 const REPEAT_DELAY: f64 = 0.45;
 const REPEAT_EVERY: f64 = 0.08;
 
-/// Deux boutons − et + avec un libellé, comme `Stepper` de SwiftUI :
-/// `Stepper(format!("Quantité : {n}"), n, 0..=10)`. Garder un bouton appuyé répète le pas.
+/// Two buttons − and + with a label, as SwiftUI's `Stepper`: `Stepper(format!("Quantity: {n}"), n, 0..=10)`.
+/// Holding a button repeats the step.
 #[allow(non_snake_case)]
 pub fn Stepper(label: impl Into<String>, value: impl Into<Bind<i64>>, range: RangeInclusive<i64>) -> Element {
     let v = value.into();
@@ -870,7 +869,7 @@ pub fn Stepper(label: impl Into<String>, value: impl Into<Bind<i64>>, range: Ran
     )
 }
 
-/// Le primitive de `Stepper` : le libellé est son enfant, les boutons sont dessinés.
+/// The primitive of `Stepper`: the label is its child, the buttons are drawn.
 #[derive(Clone)]
 pub struct StepperPrim {
     pub value: Bind<f64>,
@@ -885,7 +884,7 @@ impl std::fmt::Debug for StepperPrim {
     }
 }
 
-/// L'état d'un stepper : le bouton tenu (-1 ou 1) et le prochain pas répété.
+/// The state of a stepper: the held button (-1 or 1) and the next repeated step.
 #[derive(Default)]
 pub struct StepperState {
     held: i8,
@@ -921,7 +920,7 @@ impl StepperPrim {
         }
     }
 
-    /// La valeur après un pas dans la direction `dir`, ou `None` au bord.
+    /// The value after a step in the direction `dir`, or `None` at the edge.
     fn stepped(&self, dir: i8) -> Option<f64> {
         let v = (self.value.get)();
         let n = (v + self.step * dir as f64).clamp(self.lo, self.hi);
@@ -1131,21 +1130,20 @@ impl Primitive for StepperPrim {
 
 // --- Picker ------------------------------------------------------------------------------------------
 
-/// Le style d'un `Picker`, comme `.pickerStyle` de SwiftUI.
+/// The style of a `Picker`, as SwiftUI's `.pickerStyle`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PickerStyle {
     /// Segments side by side.
     #[default]
     Segmented,
-    /// Un bouton qui ouvre un menu (dessiné par Veka, au-dessus de la fenêtre).
+    /// A button that opens a menu (drawn by Veka, above the window).
     Menu,
 }
 
 const CHEVRON: f32 = 16.0;
 
-/// Un choix parmi plusieurs, comme `Picker` de SwiftUI :
-/// `Picker("Taille", taille, [(Taille::S, "S"), (Taille::M, "M")])`, segmenté ; `.picker_style(PickerStyle::Menu)`
-/// en fait un menu.
+/// A choice among several, as SwiftUI's `Picker`: `Picker("Size", size, [(Size::S, "S"), (Size::M, "M")])`,
+/// segmented; `.picker_style(PickerStyle::Menu)` makes it a menu.
 #[allow(non_snake_case)]
 pub fn Picker<T: Clone + PartialEq + 'static>(
     label: impl Into<String>,
@@ -1171,7 +1169,7 @@ pub fn Picker<T: Clone + PartialEq + 'static>(
     picker_element(label.into(), labels, index)
 }
 
-/// Un `Picker` à partir des libellés et de la place choisie (le `.vk`, le C).
+/// A `Picker` from the labels and the chosen place (the `.vk`, C).
 pub fn picker_element(label: String, labels: Vec<String>, index: Bind<Option<usize>>) -> Element {
     picker_of(label, labels.into_iter().map(crate::views::Text).collect(), index)
 }
@@ -1216,14 +1214,14 @@ pub fn picker_of(label: String, choices: Vec<Element>, index: Bind<Option<usize>
 }
 
 impl Element {
-    /// Le style d'un `Picker` : segmenté (par défaut) ou menu.
+    /// The style of a `Picker`: segmented (by default) or menu.
     pub fn picker_style(self, style: PickerStyle) -> Element {
         self.map_primitive(move |p: PickerPrim| PickerPrim { style, ..p })
             .unwrap_or_else(|e| e)
     }
 }
 
-/// Le primitive de `Picker`. Ses enfants : le libellé, un texte par choix, le chevron du menu et le menu.
+/// The primitive of `Picker`. Its children: the label, one text per choice, the menu's chevron and the menu.
 #[derive(Clone)]
 pub struct PickerPrim {
     pub index: Bind<Option<usize>>,
@@ -1238,7 +1236,8 @@ impl std::fmt::Debug for PickerPrim {
     }
 }
 
-/// L'état d'un `Picker` : la place affichée du segment choisi pendant qu'il glisse, le survol et le menu.
+/// The state of a `Picker`: the displayed place of the chosen segment while it slides, the hover and the
+/// menu.
 #[derive(Default)]
 pub struct PickerState {
     shown: f32,
@@ -1246,9 +1245,9 @@ pub struct PickerState {
     last: Option<f64>,
     hovered: Option<usize>,
     pressed: Option<usize>,
-    /// La largeur d'un segment (posée au layout).
+    /// The width of a segment (set at layout).
     segment: f32,
-    /// Le rectangle des segments, ou du bouton du menu (posé au layout).
+    /// The rectangle of the segments, or of the menu's button (set at layout).
     bar: Rect,
     count: usize,
     open: bool,
@@ -1277,12 +1276,12 @@ impl PickerState {
     }
 }
 
-/// Les messages d'un menu à son `Picker`.
+/// The messages from a menu to its `Picker`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MenuMessage {
-    /// Le pointeur est sur l'élément.
+    /// The pointer is over the item.
     Hover(usize),
-    /// L'élément est choisi.
+    /// The item is chosen.
     Choose(usize),
 }
 
@@ -1603,7 +1602,7 @@ impl Primitive for PickerPrim {
         let margin = cx.env().control_size.field_margin();
         let control = self.control_size(cx, &choices);
         let mut control = self.cut(cx, control, Some(rect.width()));
-        // Sans libellé, les segments se partagent toute la largeur.
+        // Without a label, the segments share the whole width.
         let label_w = cx.measure(ch[0], Proposal::new(None, None)).width;
         if label_w == 0.0 && self.style == PickerStyle::Segmented {
             control.width = rect.width().max(control.width);
@@ -1929,12 +1928,12 @@ impl Primitive for PickerPrim {
 
 const MENU_PADDING: f32 = 4.0;
 
-/// Le menu d'un `Picker` : une couche au-dessus de la fenêtre, ouverte par son `Picker`.
+/// The menu of a `Picker`: a layer above the window, opened by its `Picker`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MenuPrim {
-    /// Le choix courant (surligné à l'ouverture).
+    /// The current choice (highlighted on opening).
     pub current: Option<usize>,
-    /// Les lignes qu'on ne choisit pas (filets, texte) : le clavier les saute. Vide : toutes se choisissent.
+    /// The rows that cannot be chosen (rules, text): the keyboard skips them. Empty: all can be chosen.
     pub inert: Vec<bool>,
 }
 
@@ -1943,7 +1942,7 @@ impl MenuPrim {
         self.inert.get(i).copied().unwrap_or(false)
     }
 
-    /// La ligne à choisir après `from` (ou avant, si `forward` est faux), en sautant les lignes inertes.
+    /// The row to choose after `from` (or before, if `forward` is false), skipping the inert rows.
     fn step(&self, from: Option<usize>, forward: bool, n: usize) -> Option<usize> {
         let mut i = from;
         for _ in 0..n {
@@ -2135,7 +2134,7 @@ pub(crate) fn highlighted_row(
     tree.live_children_iter(rows).nth(i)
 }
 
-/// L'état d'un menu : l'élément surligné et la place des éléments.
+/// The state of a menu: the highlighted item and the place of the items.
 #[derive(Default)]
 pub struct MenuState {
     highlight: Option<usize>,
@@ -2290,7 +2289,7 @@ impl Primitive for MenuPrim {
     }
 
     fn pointer(&self, _cx: &mut EventCx<'_>, _event: PointerEvent) -> EventResult {
-        // Les clics sur le bord du menu s'arrêtent là.
+        // Clicks on the edge of the menu stop there.
         EventResult {
             handled: true,
             ..Default::default()
@@ -2375,11 +2374,11 @@ impl Primitive for MenuPrim {
     }
 }
 
-/// Un élément d'un menu.
+/// An item of a menu.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MenuItemPrim {
     pub index: usize,
-    /// La ligne ne se choisit pas (texte seul) : le pointeur la traverse sans rien dire au menu.
+    /// The row cannot be chosen (text only): the pointer goes through it without telling the menu.
     pub inert: bool,
     /// The content takes the whole width of the line: what it holds after its spacer sits at the trailing edge.
     pub fill: bool,
@@ -2461,18 +2460,18 @@ impl Primitive for MenuItemPrim {
 
 // --- Divider -----------------------------------------------------------------------------------------
 
-/// Un filet, comme `Divider` de SwiftUI : horizontal dans une `VStack`, vertical dans une `HStack`.
+/// A rule, as SwiftUI's `Divider`: horizontal in a `VStack`, vertical in an `HStack`.
 #[allow(non_snake_case)]
 pub fn Divider() -> Element {
     Element::new(DividerPrim, Vec::new())
 }
 
-/// Le primitive de `Divider`. Les piles lui donnent sa taille (1 point sur leur axe, toute la largeur
-/// sur l'autre).
+/// The primitive of `Divider`. The stacks give it its size (1 point on their axis, the whole width on the
+/// other).
 #[derive(Clone, Debug, PartialEq)]
 pub struct DividerPrim;
 
-/// L'épaisseur d'un `Divider`.
+/// The thickness of a `Divider`.
 pub const DIVIDER_THICKNESS: f32 = 1.0;
 
 impl Primitive for DividerPrim {
@@ -2489,7 +2488,7 @@ impl Primitive for DividerPrim {
     }
 
     fn size_that_fits(&self, _cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
-        // Hors d'une pile : horizontal.
+        // Outside a stack: horizontal.
         Size::new(
             p.width.filter(|w| w.is_finite()).unwrap_or(0.0),
             DIVIDER_THICKNESS,

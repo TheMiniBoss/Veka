@@ -1,5 +1,5 @@
-//! L'arbre retenu : un nœud par primitive ou vue composée. Il garde l'état, l'environnement résolu,
-//! le layout calculé, et n'est mis à jour que là où les `Element` ont changé.
+//! The retained tree: one node per primitive or composed view. It keeps the state, the resolved environment
+//! and the computed layout, and is updated only where the `Element`s changed.
 
 use std::any::{Any, TypeId};
 use std::cell::{Cell, RefCell};
@@ -19,7 +19,7 @@ use crate::state::{self, Owner, StateKey};
 use crate::views::data_flow::{EnvValues, same_values, values_above, with_values};
 
 new_key_type! {
-    /// Identifiant d'un nœud de l'arbre.
+    /// Identifier of a node of the tree.
     pub struct NodeId;
 }
 
@@ -38,7 +38,7 @@ pub(crate) struct ComponentData {
 
 pub(crate) struct Node {
     pub prim: Rc<dyn Primitive>,
-    /// Le type du primitive, ou de la vue composée et son `tag`.
+    /// The type of the primitive, or of the composed view and its `tag`.
     pub type_id: (TypeId, u64),
     pub key: Option<Key>,
     /// The element's place as written (`.vk`), see `Element::add_site`.
@@ -77,19 +77,19 @@ pub(crate) struct Node {
     near: bool,
     /// The kinds of views in the subtree (see [`marks`]), to find them without visiting every node.
     marks: u16,
-    /// Le rectangle affiché (celui qu'on dessine et qui reçoit le pointeur). Pendant une animation
-    /// de layout, il va de l'ancien rectangle vers `layout_rect`.
+    /// The displayed rectangle (the one that is drawn and receives the pointer). During a layout animation,
+    /// it goes from the former rectangle to `layout_rect`.
     pub rect: Rect,
-    /// Le rectangle calculé par le dernier layout.
+    /// The rectangle computed by the last layout.
     pub layout_rect: Rect,
-    /// `layout_rect` au dernier passage d'Anima (`None` : nœud tout juste inséré).
+    /// `layout_rect` at Anima's last pass (`None`: a node just inserted).
     pub last_layout: Option<Rect>,
-    /// Le primitive affiché pendant une animation de valeurs (sinon : `prim`).
+    /// The primitive displayed during an animation of values (otherwise: `prim`).
     pub shown: Option<Rc<dyn Primitive>>,
-    /// Le primitive d'avant, s'il a été remplacé depuis le dernier passage d'Anima.
+    /// The former primitive, if it was replaced since Anima's last pass.
     pub prev: Option<Rc<dyn Primitive>>,
-    /// Le nœud sort de l'arbre : il n'a plus de place ni de pointeur, il est encore dessiné le temps
-    /// de sa transition.
+    /// The node is leaving the tree: it has no place and no pointer any more, and is still drawn for the time
+    /// of its transition.
     pub leaving: bool,
     /// Its sizes since the last time something in the subtree was touched.
     pub cache: Vec<(Proposal, Size)>,
@@ -101,13 +101,13 @@ pub(crate) struct Node {
 }
 
 impl Node {
-    /// Le primitive à dessiner.
+    /// The primitive to draw.
     pub fn shown(&self) -> &Rc<dyn Primitive> {
         self.shown.as_ref().unwrap_or(&self.prim)
     }
 }
 
-/// Le primitive d'une vue composée : transparent, il contient le résultat de la vue.
+/// The primitive of a composed view: transparent, it contains the result of the view.
 struct ComponentPrim;
 
 impl Primitive for ComponentPrim {
@@ -123,15 +123,15 @@ impl Primitive for ComponentPrim {
 pub(crate) struct Tree {
     pub nodes: SlotMap<NodeId, Node>,
     pub surface: u32,
-    /// Nombre de nœuds créés depuis le début (pour les tests de réutilisation).
+    /// Number of nodes created since the start (for the tests of reuse).
     pub created: usize,
-    /// Les animations en cours, par nœud.
+    /// The running animations, by node.
     pub anims: HashMap<NodeId, NodeAnims>,
-    /// La vue qui a le focus du clavier.
+    /// The view that has the keyboard focus.
     pub focused: Option<NodeId>,
     /// The focus came from a click, and no key was used since: a `.focusable()` view shows no ring.
     pub focus_by_pointer: bool,
-    /// Un layout de plus est demandé (une `LazyVStack` a mesuré des lignes nouvelles).
+    /// One more layout is asked for (a `LazyVStack` measured new rows).
     pub relayout: bool,
     /// Nodes that asked for ticks during layout ([`crate::primitive::LayoutCx::request_tick`]).
     pub tick_requests: Vec<NodeId>,
@@ -234,7 +234,7 @@ impl Tree {
         self.nodes[id].layout_rect
     }
 
-    /// Crée le nœud d'un élément et tout son sous-arbre.
+    /// Creates the node of an element and its whole subtree.
     pub fn insert(&mut self, element: Element, parent: Option<NodeId>) -> NodeId {
         let key = element.key;
         let site = element.site;
@@ -308,7 +308,7 @@ impl Tree {
         id
     }
 
-    /// Supprime un nœud, son sous-arbre et leurs états.
+    /// Removes a node, its subtree and their states.
     pub fn remove(&mut self, id: NodeId) {
         self.anims.remove(&id);
         if self.focused == Some(id) {
@@ -460,7 +460,7 @@ impl Tree {
         }
     }
 
-    /// Retire un nœud de la liste de son parent, puis le supprime.
+    /// Takes a node out of its parent's list, then removes it.
     pub fn detach(&mut self, id: NodeId) {
         if let Some(p) = self.nodes.get(id).and_then(|n| n.parent)
             && let Some(parent) = self.nodes.get_mut(p)
@@ -471,12 +471,12 @@ impl Tree {
         self.remove(id);
     }
 
-    /// Les enfants qui ne sont pas en train de sortir.
+    /// The children that are not on their way out.
     pub fn live_children(&self, id: NodeId) -> Vec<NodeId> {
         self.live_children_iter(id).collect()
     }
 
-    /// Comme [`live_children`](Self::live_children), sans allouer.
+    /// As [`live_children`](Self::live_children), without allocating.
     pub fn live_children_iter(&self, id: NodeId) -> impl Iterator<Item = NodeId> + '_ {
         self.nodes[id]
             .children
@@ -557,7 +557,7 @@ impl Tree {
         }
     }
 
-    /// Ré-évalue une vue composée et met à jour son contenu.
+    /// Evaluates a composed view again and updates its content.
     pub fn rebuild(&mut self, id: NodeId) {
         // A view on its way out keeps its last look: what it reads may be gone already (the view of a
         // program reloaded without it).
@@ -576,8 +576,7 @@ impl Tree {
             },
             hooks,
         );
-        // Aucun emprunt de l'arbre pendant le code de l'utilisateur (les valeurs d'environnement sont
-        // copiées avant).
+        // The tree is not borrowed during the user's code (the environment values are copied before).
         let values = values_above(self, id);
         let (element, outside) = state::watch_outside(|| with_values(values.clone(), || render()));
         let hooks = state::end_frame();
@@ -634,17 +633,17 @@ impl Tree {
         false
     }
 
-    /// Le nœud et l'élément sont du même type (le nœud peut être mis à jour).
+    /// The node and the element are of the same type (the node can be updated).
     pub fn same_type(&self, id: NodeId, element: &Element) -> bool {
         self.nodes[id].type_id == element_type(element)
     }
 
-    /// Met à jour `id` avec un nouvel élément du même type.
+    /// Updates `id` with a new element of the same type.
     pub fn update_node(&mut self, id: NodeId, element: Element) {
         self.update(id, element);
     }
 
-    /// Met à jour `id` avec un nouvel élément du même type.
+    /// Updates `id` with a new element of the same type.
     fn update(&mut self, id: NodeId, element: Element) {
         self.nodes[id].source = element.source;
         self.nodes[id].site = element.site;
@@ -654,7 +653,7 @@ impl Tree {
                 let manages = prim.manages_children();
                 let same = node.prim.same_layout(prim.as_ref());
                 let old = std::mem::replace(&mut node.prim, prim);
-                // Le premier remplacement depuis le dernier passage d'Anima garde l'ancien.
+                // The first replacement since Anima's last pass keeps the former one.
                 if node.prev.is_none() {
                     node.prev = Some(old);
                 }
@@ -682,11 +681,11 @@ impl Tree {
         }
     }
 
-    /// Réconcilie les enfants : même type + même position (ou même `.id()`) = nœud réutilisé. A view from
-    /// `.vk` is looked for by where it is written rather than by its position.
+    /// Reconciles the children: same type + same position (or same `.id()`) = the node is used again. A view
+    /// from `.vk` is looked for by where it is written rather than by its position.
     pub fn reconcile_children(&mut self, id: NodeId, elements: Vec<Element>) {
         let all = std::mem::take(&mut self.nodes[id].children);
-        // Ceux qui sortent déjà ne comptent plus : ils gardent seulement leur place à l'écran.
+        // Those already on their way out no longer count: they only keep their place on screen.
         let mut leaving: smallvec::SmallVec<[(usize, NodeId); 4]> = all
             .iter()
             .enumerate()
@@ -736,7 +735,7 @@ impl Tree {
             match reuse {
                 Some(j) => {
                     let node = old[j].1;
-                    // Garde la place (positions des suivants) : remplacé par une valeur invalide.
+                    // Keeps the place (the positions of the next ones): replaced by an invalid value.
                     old[j].1 = NodeId::default();
                     self.update(node, element);
                     new.push(node);
@@ -744,8 +743,7 @@ impl Tree {
                 None => new.push(self.insert(element, Some(id))),
             }
         }
-        // Les autres sortent : Anima décide ensuite s'ils disparaissent tout de suite ou avec une
-        // transition.
+        // The others leave: Anima then decides whether they disappear at once or with a transition.
         for (i, o) in old {
             if o != NodeId::default() {
                 self.nodes[o].leaving = true;
@@ -801,7 +799,7 @@ impl Tree {
         let mut local = node.prim.local_layout();
         let mut near = node.prim.paints_near();
         let mut marks = marks::of(node.prim.as_ref());
-        // Par indice : sans copier la liste des enfants.
+        // By index: without copying the list of the children.
         let mut i = 0;
         while let Some(&child) = self.nodes[id].children.get(i) {
             self.resolve_env(child, &env);
@@ -989,7 +987,7 @@ pub(crate) fn place(tree: &mut Tree, text: &mut TextSystem, id: NodeId, rect: Re
         .parent
         .and_then(|p| tree.nodes.get(p))
         .map_or(Point::ZERO, |p| p.layout_rect.origin);
-    // Le rectangle affiché est mis à jour par Anima, juste après le layout.
+    // Anima updates the displayed rectangle, right after the layout.
     let node = &mut tree.nodes[id];
     node.from_parent = (rect.x() - from.x, rect.y() - from.y);
     let kept = node.placed && node.local && node.layout_rect.size == rect.size;
@@ -1044,7 +1042,7 @@ pub(crate) fn paint(tree: &Tree, list: &mut DrawList, id: NodeId) {
             return;
         }
     }
-    // Une couche (un menu) est dessinée à part, par-dessus tout (voir `Primitive::is_overlay`).
+    // A layer (a menu) is drawn apart, over everything (see `Primitive::is_overlay`).
     if tree.nodes[id].prim.is_overlay() {
         return;
     }
@@ -1159,7 +1157,7 @@ impl Tree {
     }
 }
 
-/// Dessine `id`, même si c'est une couche.
+/// Draws `id`, even if it is a layer.
 pub(crate) fn paint_overlay(tree: &Tree, list: &mut DrawList, id: NodeId) {
     let node = &tree.nodes[id];
     let anims = tree.anims.get(&id);

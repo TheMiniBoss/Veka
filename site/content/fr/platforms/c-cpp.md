@@ -9,7 +9,7 @@ La bibliothèque `veka-ffi` fournit `veka.dll` (Windows) ou `libveka.dylib` (mac
 
 ```c
 #include "veka.h"
-/* Voir examples/c/compteur.c dans le dépôt. */
+/* Voir examples/c/counter.c dans le dépôt. */
 ```
 
 Les exemples C se construisent avec CMake 3.20 ou plus (voir [Installer Veka](@/docs/start/install.md)).

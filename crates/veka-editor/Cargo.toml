@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 publish.workspace = true
-description = "Veka Editor : l'éditeur de projets .veka, en un exécutable autonome (double-clic, sans commande)."
+description = "Veka Editor: the editor of .veka projects, in one standalone executable (a double click, no command)."
 build = "build.rs"
 
 [[bin]]

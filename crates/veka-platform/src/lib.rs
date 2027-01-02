@@ -1,12 +1,12 @@
 //! # Veka Platform
 //!
-//! Les traits de la couche Platform : fenêtres, entrées, horloge. Aucune implémentation ici, et
-//! aucun appel au système : chaque OS a sa crate (`veka-platform-windows`, `veka-platform-macos`).
+//! The traits of the Platform layer: windows, input, clock. No implementation here, and no call to the
+//! system: each OS has its crate (`veka-platform-windows`, `veka-platform-macos`).
 //!
-//! Le principe : la plateforme possède la boucle d'événements ([`Platform::run`]) et appelle
-//! l'application ([`PlatformApp::event`]) avec un contexte ([`PlatformContext`]) qui permet de
-//! créer des fenêtres, lire l'heure et quitter. Toutes les tailles et positions sont en **points
-//! logiques** (indépendants de l'écran) ; l'échelle (`scale`) donne le nombre de pixels par point.
+//! The principle: the platform owns the event loop ([`Platform::run`]) and calls the app
+//! ([`PlatformApp::event`]) with a context ([`PlatformContext`]) that can create windows, read the time and
+//! quit. All sizes and positions are in **logical points** (independent of the screen); the scale (`scale`)
+//! gives the number of pixels per point.
 
 pub use accesskit;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
@@ -17,22 +17,22 @@ pub use veka_foundation::{
     WindowAction, WindowControl, WindowInfo, WindowLevel, WindowRegion,
 };
 
-/// L'apparence choisie dans les réglages du système.
+/// The appearance chosen in the system's settings.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Appearance {
-    /// Mode clair ou sombre des applications.
+    /// Light or dark mode of the apps.
     pub scheme: ColorScheme,
-    /// Couleur d'accent, si le système en a une.
+    /// Accent color, if the system has one.
     pub accent: Option<Color>,
-    /// « Réduire les animations » (macOS : Accessibilité > Affichage ; Windows : Accessibilité >
-    /// Effets visuels > Effets d'animation désactivés).
+    /// "Reduce motion" (macOS: Accessibility > Display; Windows: Accessibility > Visual effects > Animation
+    /// effects off).
     pub reduce_motion: bool,
-    /// « Réduire la transparence » (macOS : Accessibilité > Affichage ; Windows : Personnalisation >
-    /// Couleurs > Effets de transparence désactivés).
+    /// "Reduce transparency" (macOS: Accessibility > Display; Windows: Personalization > Colors >
+    /// Transparency effects off).
     pub reduce_transparency: bool,
-    /// « Augmenter le contraste » (macOS : Accessibilité > Affichage ; Windows : un thème à contraste élevé).
+    /// "Increase contrast" (macOS: Accessibility > Display; Windows: a contrast theme).
     pub increase_contrast: bool,
-    /// « Différencier sans couleur » (macOS : Accessibilité > Affichage ; Windows n'en a pas).
+    /// "Differentiate without color" (macOS: Accessibility > Display; Windows has none).
     pub differentiate_without_color: bool,
 }
 
@@ -91,12 +91,12 @@ pub enum ActivationPolicy {
     Accessory,
 }
 
-/// Erreur d'une plateforme.
+/// An error of a platform.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlatformError {
-    /// Cette plateforme ne sait pas encore faire ça (par exemple un `Chrome` pas encore construit).
+    /// This platform cannot do this yet (for example a `Chrome` not built yet).
     Unsupported(String),
-    /// Échec d'un appel au système, avec son message.
+    /// A call to the system failed, with its message.
     Os(String),
 }
 
@@ -113,31 +113,31 @@ impl std::error::Error for PlatformError {}
 
 pub type Result<T> = std::result::Result<T, PlatformError>;
 
-/// Identifiant d'une fenêtre, unique pendant toute la vie de l'application.
+/// Identifier of a window, unique for the whole life of the app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct WindowId(pub u64);
 
-/// Décoration d'une fenêtre.
+/// Decoration of a window.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum Chrome {
-    /// Barre de titre et boutons du système.
+    /// The system's title bar and buttons.
     #[default]
     System,
-    /// Barre masquée : macOS garde les « feux », Windows garde la bordure.
+    /// Hidden bar: macOS keeps the traffic lights, Windows keeps the border.
     Hidden,
     /// No decoration from the system: Veka draws everything.
     Custom {
-        /// Fond de fenêtre transparent.
+        /// Transparent window background.
         transparent: bool,
-        /// Ombre portée demandée au système.
+        /// Drop shadow asked of the system.
         shadow: bool,
-        /// Rayon des coins demandé au système (en points).
+        /// Corner radius asked of the system (in points).
         corner_radius: f32,
     },
 }
 
 impl Chrome {
-    /// `Custom` opaque, avec ombre et coins arrondis.
+    /// Opaque `Custom`, with a shadow and rounded corners.
     pub const fn custom() -> Self {
         Chrome::Custom {
             transparent: false,
@@ -146,7 +146,7 @@ impl Chrome {
         }
     }
 
-    /// `Custom` transparent : le bureau se voit là où Veka ne dessine rien.
+    /// Transparent `Custom`: the desktop shows where Veka draws nothing.
     pub const fn transparent() -> Self {
         Chrome::Custom {
             transparent: true,
@@ -155,7 +155,7 @@ impl Chrome {
         }
     }
 
-    /// La fenêtre laisse voir ce qui est derrière elle.
+    /// The window lets what is behind it show.
     pub const fn is_transparent(&self) -> bool {
         matches!(
             self,
@@ -167,17 +167,17 @@ impl Chrome {
     }
 }
 
-/// Matériau du système derrière le contenu de la fenêtre. Le bureau ne se voit qu'à travers lui : un
-/// verre de Veka ne lit que ce que Veka dessine. Veka se dessine par-dessus, sur un fond transparent.
+/// The system's material behind the content of the window. The desktop shows only through it: a glass of Veka
+/// reads only what Veka draws. Veka draws over it, on a transparent background.
 ///
 /// | Valeur | Windows 11 | macOS |
 /// |---|---|---|
-/// | `Mica` | Mica | fond de fenêtre (`underWindowBackground`) |
-/// | `MicaAlt` | Mica Alt (onglets) | barre latérale (`sidebar`) |
-/// | `Acrylic` | Acrylic (fenêtres passagères) | HUD (`hudWindow`) |
+/// | `Mica` | Mica | window background (`underWindowBackground`) |
+/// | `MicaAlt` | Mica Alt (tabs) | sidebar (`sidebar`) |
+/// | `Acrylic` | Acrylic (transient windows) | HUD (`hudWindow`) |
 ///
-/// Sans effet sur Windows 10 (le fond reste celui de la fenêtre) et quand « Réduire la transparence »
-/// est actif sur macOS (le système donne alors une teinte unie).
+/// No effect on Windows 10 (the background stays the window's) and when "Reduce transparency" is on in macOS
+/// (the system then gives a plain tone).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum SystemBackdrop {
@@ -188,7 +188,7 @@ pub enum SystemBackdrop {
     Acrylic,
 }
 
-/// Ce qu'il faut pour créer une fenêtre.
+/// What it takes to create a window.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowDesc {
     /// The name `open_window`, `show_window`, `hide_window` and `set_window_frame` know it by. `None`: a
@@ -197,13 +197,13 @@ pub struct WindowDesc {
     pub title: String,
     /// Size of the content, in points.
     pub size: Size,
-    /// Taille minimale du contenu, en points.
+    /// The smallest size of the content, in points.
     pub min_size: Option<Size>,
     pub resizable: bool,
     pub chrome: Chrome,
-    /// Largeur des bords de redimensionnement, en points (fenêtres sans décoration du système).
+    /// Width of the resizing edges, in points (windows without the system's decoration).
     pub resize_margin: f32,
-    /// Matériau du système derrière le contenu.
+    /// The system's material behind the content.
     pub backdrop: SystemBackdrop,
     /// Where the content's top-left corner goes on the screen, in points from the top-left of the main
     /// screen. `None`: where the system puts new windows.
@@ -315,7 +315,7 @@ impl WindowDesc {
         self
     }
 
-    /// Le contenu se dessine sur un fond transparent (fenêtre transparente ou matériau du système).
+    /// The content is drawn on a transparent background (transparent window or system material).
     pub fn is_transparent(&self) -> bool {
         self.chrome.is_transparent() || self.backdrop != SystemBackdrop::None
     }
@@ -351,7 +351,7 @@ impl WindowDesc {
     }
 }
 
-/// Bouton de la souris.
+/// A mouse button.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MouseButton {
     Primary,
@@ -360,16 +360,16 @@ pub enum MouseButton {
     Other(u16),
 }
 
-/// Un événement d'IME (étape 9).
+/// An IME event (step 9).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Ime {
-    /// Le texte en cours de composition, souligné dans le champ (vide : la composition est annulée).
-    /// `cursor` : la sélection dans ce texte, en octets.
+    /// The text being composed, underlined in the field (empty: the composition is cancelled). `cursor`: the
+    /// selection in this text, in bytes.
     Preedit {
         text: String,
         cursor: Option<(usize, usize)>,
     },
-    /// Le texte choisi, qui remplace la composition.
+    /// The chosen text, which replaces the composition.
     Commit(String),
 }
 
@@ -382,34 +382,34 @@ pub enum DragData {
     File(std::path::PathBuf),
 }
 
-/// Événement envoyé par la plateforme à l'application.
+/// An event sent by the platform to the app.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PlatformEvent {
-    /// La boucle démarre : c'est le moment de créer les fenêtres.
+    /// The loop starts: this is the time to create the windows.
     Resumed,
-    /// Le système demande d'ouvrir ces fichiers (double-clic sur un document associé à l'app). macOS
-    /// les envoie ainsi, au lancement comme pendant que l'app tourne ; Windows les passe en arguments.
-    /// A link of the app's own scheme (`veka://…`) comes the same way, as it is.
+    /// The system asks to open these files (a double click on a document of the app). macOS sends them this
+    /// way, at launch as well as while the app runs; Windows passes them as arguments. A link of the app's
+    /// own scheme (`veka://…`) comes the same way, as it is.
     OpenFiles {
         paths: Vec<std::path::PathBuf>,
     },
-    /// Nouvelle taille du contenu. `size` en points ; `width` et `height` en pixels.
+    /// The new size of the content. `size` in points; `width` and `height` in pixels.
     WindowResized {
         window: WindowId,
         size: Size,
         width: u32,
         height: u32,
     },
-    /// Nouvelle échelle (la fenêtre a changé d'écran, ou l'utilisateur a changé le zoom).
+    /// A new scale (the window changed screens, or the user changed the zoom).
     ScaleChanged {
         window: WindowId,
         scale: f32,
     },
-    /// L'utilisateur veut fermer la fenêtre. Rien ne se passe tant que l'app ne la ferme pas.
+    /// The user wants to close the window. Nothing happens until the app closes it.
     CloseRequested {
         window: WindowId,
     },
-    /// Agrandie, plein écran, active : voir [`WindowInfo`].
+    /// Maximized, full screen, active: see [`WindowInfo`].
     WindowStateChanged {
         window: WindowId,
         info: WindowInfo,
@@ -420,11 +420,11 @@ pub enum PlatformEvent {
         window: WindowId,
         position: Point,
     },
-    /// La fenêtre a été détruite.
+    /// The window was destroyed.
     WindowClosed {
         window: WindowId,
     },
-    /// Il faut dessiner la fenêtre.
+    /// The window must be drawn.
     RedrawRequested {
         window: WindowId,
     },
@@ -437,15 +437,16 @@ pub enum PlatformEvent {
         position: Point,
         button: MouseButton,
         pressed: bool,
-        /// Les touches de modification tenues au moment du clic (Maj + clic, ⌘ + clic).
+        /// The modifier keys held during the click (Shift + click, ⌘ + click).
         modifiers: Modifiers,
     },
-    /// Le pointeur a quitté la fenêtre.
+    /// The pointer left the window.
     PointerLeft {
         window: WindowId,
     },
-    /// La molette ou le pavé tactile (étape 10). `delta` : de combien faire défiler, en points (`y` positif
-    /// vers le bas du contenu, `x` positif vers la droite), sens « naturel » du système déjà appliqué.
+    /// The wheel or the trackpad (step 10). `delta`: how far to scroll, in points (positive `y` toward the
+    /// bottom of the content, positive `x` to the right), with the system's "natural" direction already
+    /// applied.
     Scroll {
         window: WindowId,
         position: Point,
@@ -490,7 +491,7 @@ pub enum PlatformEvent {
         window: WindowId,
         modifiers: Modifiers,
     },
-    /// Une touche appuyée ou relâchée (étape 9). `repeat` : répétition d'une touche tenue.
+    /// A key pressed or released (step 9). `repeat`: a held key repeats.
     Key {
         window: WindowId,
         key: Key,
@@ -498,18 +499,18 @@ pub enum PlatformEvent {
         pressed: bool,
         repeat: bool,
     },
-    /// Un caractère tapé, après les touches mortes (`^` puis `e` donne `ê`). Jamais un caractère de
-    /// contrôle : Entrée, Tab, Retour arrière… arrivent seulement en [`Key`](PlatformEvent::Key).
+    /// A typed character, after the dead keys (`^` then `e` gives `ê`). Never a control character: Enter,
+    /// Tab, Backspace… come only as [`Key`](PlatformEvent::Key).
     Char {
         window: WindowId,
         ch: char,
     },
-    /// La composition d'un IME (japonais, chinois, coréen…) : le texte en cours, puis le texte choisi.
+    /// The composition of an IME (Japanese, Chinese, Korean…): the current text, then the chosen text.
     Ime {
         window: WindowId,
         ime: Ime,
     },
-    /// L'utilisateur a changé le mode clair / sombre ou la couleur d'accent du système.
+    /// The user changed the light or dark mode or the accent color of the system.
     AppearanceChanged {
         appearance: Appearance,
     },
@@ -521,7 +522,7 @@ pub enum PlatformEvent {
     /// The mouse was pressed in a window of another app, or on the desktop: see
     /// [`PlatformContext::watch_presses`].
     PressedElsewhere,
-    /// Un autre fil a appelé le [`Waker`] de la boucle (fichier relu, travail fini…).
+    /// Another thread called the [`Waker`] of the loop (a file read again, a finished task…).
     Wake,
     /// A line of the menu bar given by [`PlatformContext::set_menu_bar`] was chosen: its `id`.
     MenuCommand {
@@ -547,18 +548,18 @@ pub enum PlatformEvent {
     },
 }
 
-/// Réveille la boucle depuis n'importe quel fil : elle reçoit un [`PlatformEvent::Wake`].
-/// Plusieurs appels rapprochés peuvent ne donner qu'un événement.
+/// Wakes the loop from any thread: it receives a [`PlatformEvent::Wake`]. Several close calls may give only
+/// one event.
 pub type Waker = std::sync::Arc<dyn Fn() + Send + Sync>;
 
-/// Une fenêtre ouverte. Ses poignées `raw-window-handle` servent au renderer.
+/// An open window. Its `raw-window-handle` handles serve the renderer.
 pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn id(&self) -> WindowId;
     /// Size of the content, in points.
     fn size(&self) -> Size;
-    /// Taille du contenu, en pixels.
+    /// Size of the content, in pixels.
     fn pixel_size(&self) -> (u32, u32);
-    /// Pixels par point (1.0 à 100 %, 1.5 à 150 %, 2.0 sur un écran Retina).
+    /// Pixels per point (1.0 at 100 %, 1.5 at 150 %, 2.0 on a Retina screen).
     fn scale(&self) -> f32;
     fn set_title(&self, title: &str);
     /// The window shows a document: `edited` (the dot in the close button on macOS) and its file (the
@@ -566,28 +567,27 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn set_document(&self, edited: bool, path: Option<&std::path::Path>) {
         let _ = (edited, path);
     }
-    /// Demande un `RedrawRequested` (regroupé avec les autres demandes).
+    /// Asks for a `RedrawRequested` (grouped with the other requests).
     fn request_redraw(&self);
-    /// Une fonction qui demande un redessin, à garder ailleurs (par exemple dans une `Surface`).
-    /// Elle doit être appelée sur le fil de la boucle.
+    /// A function that asks for a redraw, to keep elsewhere (for example in a `Surface`). It must be called
+    /// on the thread of the loop.
     fn redraw_requester(&self) -> Box<dyn Fn() + 'static>;
-    /// Les zones de la fenêtre pour le système (déplacement, boutons). Voir [`WindowRegion`].
+    /// The areas of the window for the system (drag, buttons). See [`WindowRegion`].
     fn set_regions(&self, regions: &[WindowRegion]);
-    /// Le mode clair ou sombre de la fenêtre elle-même (barre de titre du système) ; `None` : celui du
-    /// système.
+    /// The light or dark mode of the window itself (the system's title bar); `None`: the system's.
     fn set_color_scheme(&self, scheme: Option<ColorScheme>) {
         let _ = scheme;
     }
     /// The first frames are on screen: the window goes back to the system's color, after
     /// [`WindowDesc::first_color`].
     fn end_first_color(&self) {}
-    /// Fenêtre transparente : les zones où Veka dessine, en points. Ailleurs, les clics passent aux
-    /// fenêtres de dessous. `None` : toute la fenêtre prend les clics.
+    /// Transparent window: the areas where Veka draws, in points. Elsewhere, clicks go to the windows below.
+    /// `None`: the whole window takes clicks.
     fn set_hit_area(&self, area: Option<&[Rect]>) {
         let _ = area;
     }
-    /// La zone du texte en cours d'édition, en points, pour placer la fenêtre de l'IME juste dessous.
-    /// `None` : rien ne reçoit de texte, l'IME peut être coupé.
+    /// The area of the text being edited, in points, to place the IME's window right below. `None`: nothing
+    /// takes text, and the IME can be turned off.
     fn set_ime_area(&self, area: Option<Rect>) {
         let _ = area;
     }
@@ -625,32 +625,32 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn is_visible(&self) -> bool {
         true
     }
-    /// L'état actuel (agrandie, plein écran, active).
+    /// The current state (maximized, full screen, active).
     fn info(&self) -> WindowInfo;
     /// Gives the window's tree to the screen reader, if one is listening: `tree` is called only then (it
     /// gives the whole tree: [`Surface::accessibility_update`] in Veka). Call it after each frame.
     ///
     /// [`Surface::accessibility_update`]: https://docs.rs/veka-ui
     fn update_accessibility(&self, _tree: &mut dyn FnMut() -> accesskit::TreeUpdate) {}
-    /// Agit sur la fenêtre. Une action que la plateforme ne sait pas encore faire est ignorée.
+    /// Acts on the window. An action that the platform cannot do yet is ignored.
     fn perform(&self, action: WindowAction);
 }
 
-/// Ce que l'application peut demander à la plateforme pendant un événement.
+/// What the app can ask of the platform during an event.
 pub trait PlatformContext {
     fn create_window(&mut self, desc: WindowDesc) -> Result<WindowId>;
-    /// La fenêtre `id`. Panique si elle n'existe pas (ou plus).
+    /// The window `id`. Panics if it does not exist (or no longer does).
     fn window(&self, id: WindowId) -> &dyn PlatformWindow;
     fn close_window(&mut self, id: WindowId);
     /// The screens of the computer, the main one first. Empty where the platform does not know.
     fn screens(&self) -> Vec<Screen> {
         Vec::new()
     }
-    /// Horloge monotone de la plateforme.
+    /// The platform's monotonic clock.
     fn now(&self) -> Instant;
-    /// Quitte la boucle après l'événement en cours.
+    /// Leaves the loop after the current event.
     fn exit(&mut self);
-    /// Mode clair / sombre et couleur d'accent du système.
+    /// The light or dark mode and the accent color of the system.
     fn appearance(&self) -> Appearance {
         Appearance::default()
     }
@@ -663,7 +663,7 @@ pub trait PlatformContext {
     fn set_drop_operation(&mut self, operation: Option<DropOperation>) {
         let _ = operation;
     }
-    /// De quoi réveiller la boucle depuis un autre fil, si la plateforme le sait.
+    /// What wakes the loop from another thread, if the platform can.
     fn waker(&self) -> Option<Waker> {
         None
     }
@@ -716,13 +716,13 @@ pub trait PlatformContext {
     }
 }
 
-/// L'application, vue par la plateforme.
+/// The app, as the platform sees it.
 pub trait PlatformApp {
     fn event(&mut self, ctx: &mut dyn PlatformContext, event: PlatformEvent);
 }
 
-/// Une plateforme : elle possède la boucle d'événements.
+/// A platform: it owns the event loop.
 pub trait Platform {
-    /// Lance la boucle et ne rend la main qu'à la fin de l'application.
+    /// Starts the loop and returns only at the end of the app.
     fn run(self, app: Box<dyn PlatformApp>) -> Result<()>;
 }
