@@ -568,6 +568,26 @@ public enum Vibrance
     Vivid,
 }
 
+public enum VideoPlayerProjection
+{
+    Automatic,
+    Flat,
+    Vr180,
+    Vr360,
+    Fisheye180,
+    Fisheye190,
+    Fisheye200,
+    Fisheye220,
+}
+
+public enum VideoPlayerStereo
+{
+    Automatic,
+    Mono,
+    SideBySide,
+    TopBottom,
+}
+
 public enum WindowButtonControl
 {
     Close,
@@ -1252,6 +1272,30 @@ internal static unsafe class EnumNames
         Vibrance.Calm => Veka.Value.Name(Utf8.Literal("calm"u8)),
         Vibrance.Balanced => Veka.Value.Name(Utf8.Literal("balanced"u8)),
         Vibrance.Vivid => Veka.Value.Name(Utf8.Literal("vivid"u8)),
+        _ => throw new ArgumentOutOfRangeException(nameof(value)),
+    };
+
+    internal static Value Value(VideoPlayerProjection? value) => value switch
+    {
+        null => default,
+        VideoPlayerProjection.Automatic => Veka.Value.Name(Utf8.Literal("automatic"u8)),
+        VideoPlayerProjection.Flat => Veka.Value.Name(Utf8.Literal("flat"u8)),
+        VideoPlayerProjection.Vr180 => Veka.Value.Name(Utf8.Literal("vr180"u8)),
+        VideoPlayerProjection.Vr360 => Veka.Value.Name(Utf8.Literal("vr360"u8)),
+        VideoPlayerProjection.Fisheye180 => Veka.Value.Name(Utf8.Literal("fisheye180"u8)),
+        VideoPlayerProjection.Fisheye190 => Veka.Value.Name(Utf8.Literal("fisheye190"u8)),
+        VideoPlayerProjection.Fisheye200 => Veka.Value.Name(Utf8.Literal("fisheye200"u8)),
+        VideoPlayerProjection.Fisheye220 => Veka.Value.Name(Utf8.Literal("fisheye220"u8)),
+        _ => throw new ArgumentOutOfRangeException(nameof(value)),
+    };
+
+    internal static Value Value(VideoPlayerStereo? value) => value switch
+    {
+        null => default,
+        VideoPlayerStereo.Automatic => Veka.Value.Name(Utf8.Literal("automatic"u8)),
+        VideoPlayerStereo.Mono => Veka.Value.Name(Utf8.Literal("mono"u8)),
+        VideoPlayerStereo.SideBySide => Veka.Value.Name(Utf8.Literal("sideBySide"u8)),
+        VideoPlayerStereo.TopBottom => Veka.Value.Name(Utf8.Literal("topBottom"u8)),
         _ => throw new ArgumentOutOfRangeException(nameof(value)),
     };
 

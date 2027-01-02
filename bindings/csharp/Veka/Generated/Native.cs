@@ -1374,6 +1374,39 @@ internal unsafe struct VekaOwnedAction
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal unsafe struct VekaVideo
+{
+}
+
+internal enum VekaVideoProjection
+{
+    Automatic = 0,
+    Flat = 1,
+    Vr180 = 2,
+    Vr360 = 3,
+    Fisheye180 = 4,
+    Fisheye190 = 5,
+    Fisheye200 = 6,
+    Fisheye220 = 7,
+}
+
+internal enum VekaVideoStereo
+{
+    Automatic = 0,
+    Mono = 1,
+    SideBySide = 2,
+    TopBottom = 3,
+}
+
+internal enum VekaVideoStatus
+{
+    Idle = 0,
+    Loading = 1,
+    Ready = 2,
+    Failed = 3,
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal unsafe struct VekaVk
 {
 }
@@ -4020,6 +4053,89 @@ internal static unsafe partial class Native
     /// <summary>A transition as a parameter value (copied when used: the C side keeps it).</summary>
     [DllImport(Library, ExactSpelling = true)]
     internal static extern VekaValue veka_transition_value(VekaTransition* @transition);
+
+    /// <summary>The video at <c>url</c> (UTF-8): a path, <c>file://</c>, <c>http://</c> or <c>https://</c>. It opens when a view shows it, or when it plays. Keep it as long as the view: made in a body, it would start again at each evaluation.</summary>
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern VekaVideo* veka_video_new(byte* @url);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void veka_video_free(VekaVideo* @video);
+
+    /// <summary>The video with its controls. Dragging looks around a VR one, the wheel or a pinch zooms.</summary>
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern VekaElement* veka_video_player(VekaVideo* @video);
+
+    /// <summary>The picture of the video alone, to make one's own player.</summary>
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern VekaElement* veka_video_view(VekaVideo* @video);
+
+    /// <summary>Plays, from the start again once it reached its end.</summary>
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void veka_video_play(VekaVideo* @video);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void veka_video_pause(VekaVideo* @video);
+
+    /// <summary>Opens it again after a failure.</summary>
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void veka_video_reload(VekaVideo* @video);
+
+    /// <summary>Whether it plays. A body that reads it, or any other value of the video, is evaluated again when it changes.</summary>
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern bool veka_video_is_playing(VekaVideo* @video);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern VekaVideoStatus veka_video_status(VekaVideo* @video);
+
+    /// <summary>Where it is, in seconds.</summary>
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern double veka_video_time(VekaVideo* @video);
+
+    /// <summary>How long it lasts, in seconds; 0 when it is not known (it loads, or it is a live stream).</summary>
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern double veka_video_duration(VekaVideo* @video);
+
+    /// <summary>Goes to <c>seconds</c>, within its length.</summary>
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void veka_video_seek(VekaVideo* @video, double @seconds);
+
+    /// <summary>From 0 to 1.</summary>
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern double veka_video_volume(VekaVideo* @video);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void veka_video_set_volume(VekaVideo* @video, double @volume);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void veka_video_set_muted(VekaVideo* @video, bool @muted);
+
+    /// <summary>Its speed, from 0.25 to 4; 1 is normal.</summary>
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void veka_video_set_rate(VekaVideo* @video, double @rate);
+
+    /// <summary>Starts again at its end.</summary>
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void veka_video_set_loops(VekaVideo* @video, bool @loops);
+
+    /// <summary>How its frames are read, when its name does not say it.</summary>
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void veka_video_set_mode(VekaVideo* @video, VekaVideoProjection @projection, VekaVideoStereo @stereo);
+
+    /// <summary>Looks elsewhere in a VR video: <c>yaw</c> to the right and <c>pitch</c> up, in degrees. <c>zoom</c>: 1 is the usual angle. In a flat one, only <c>zoom</c> counts. 0, 0, 1 looks straight ahead again.</summary>
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void veka_video_look(VekaVideo* @video, float @yaw, float @pitch, float @zoom);
+
+    /// <summary>Adds subtitles to those found beside the file: their name in the menu, and the text of a <c>.srt</c> or <c>.vtt</c>.</summary>
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void veka_video_add_subtitles(VekaVideo* @video, byte* @name, byte* @text);
+
+    /// <summary>The subtitles shown, by their place among those of the video; -1: none.</summary>
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void veka_video_show_subtitles(VekaVideo* @video, int @index);
+
+    /// <summary>Calls <c>f</c> each time the video reaches its end and stops there, instead of the one given before. NULL: nothing. <c>user</c> must stay valid as long as the video.</summary>
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void veka_video_on_ended(VekaVideo* @video, delegate* unmanaged<void*, void> @f, void* @user);
 
     /// <summary>Loads a <c>.vk</c> file from its text. NULL if the text has errors (<c>veka_last_error</c> gives them, one per line, with their position).</summary>
     [DllImport(Library, ExactSpelling = true)]

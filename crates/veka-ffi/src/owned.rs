@@ -196,3 +196,94 @@ pub extern "C" fn veka_material_value(material: *const crate::VekaMaterial) -> V
         data: VekaValueData { material },
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use veka_ui::{Size, Surface};
+
+    use super::*;
+
+    thread_local! {
+        /// How many `user` exist, and how many were given.
+        static ALIVE: Cell<i32> = const { Cell::new(0) };
+        static GIVEN: Cell<i32> = const { Cell::new(0) };
+        static SEEN: Cell<i32> = const { Cell::new(0) };
+        static ON: Cell<bool> = const { Cell::new(false) };
+    }
+
+    fn give() -> *mut c_void {
+        ALIVE.set(ALIVE.get() + 1);
+        GIVEN.set(GIVEN.get() + 1);
+        Box::into_raw(Box::new(GIVEN.get())).cast()
+    }
+
+    unsafe extern "C" fn free(user: *mut c_void) {
+        ALIVE.set(ALIVE.get() - 1);
+        drop(unsafe { Box::from_raw(user.cast::<i32>()) });
+    }
+
+    unsafe extern "C" fn get(_: *mut c_void, v: *mut VekaValue) {
+        unsafe { *v = crate::veka_bool(ON.get()) };
+    }
+
+    unsafe extern "C" fn set(_: *mut c_void, v: *const VekaValue) {
+        ON.set(unsafe { (*v).data.boolean });
+    }
+
+    unsafe extern "C" fn child(cx: *mut VekaContext, _: *mut c_void) -> *mut VekaElement {
+        let first = veka_state_object(cx, give(), Some(free));
+        SEEN.set(unsafe { *first.cast::<i32>() });
+        let on = crate::VekaParam {
+            name: c"isOn".as_ptr(),
+            value: veka_binding_owned(Some(get), Some(set), give(), Some(free)),
+        };
+        unsafe { crate::veka_element(c"Toggle".as_ptr(), &on, 1, std::ptr::null(), 0) }
+    }
+
+    unsafe extern "C" fn parent(_: *mut VekaContext, turn: *mut c_void) -> *mut VekaElement {
+        let turn = unsafe { *turn.cast::<*mut crate::VekaShared>() };
+        unsafe { crate::veka_shared_read(turn) };
+        veka_view_owned(1, Some(child), give(), Some(free))
+    }
+
+    #[test]
+    fn what_veka_owns_is_freed_once_and_the_first_state_stays() {
+        let mut turn = crate::veka_shared_new();
+        let view = crate::app::window_view(None, Some(parent), (&raw mut turn).cast());
+        let mut surface = Surface::new(veka_ui::component(view));
+        surface.resize(Size::new(200.0, 100.0), 1.0);
+        surface.frame();
+        let first = SEEN.get();
+        let alive = ALIVE.get();
+        for _ in 0..3 {
+            unsafe { crate::veka_shared_changed(turn) };
+            surface.frame();
+        }
+        assert!(GIVEN.get() >= 12, "built {} times", GIVEN.get() / 3);
+        assert_eq!(SEEN.get(), first, "the view keeps its first object");
+        assert_eq!(ALIVE.get(), alive, "nothing piles up");
+        drop(surface);
+        assert_eq!(ALIVE.get(), 0);
+        unsafe { crate::veka_shared_free(turn) };
+    }
+
+    #[test]
+    fn what_is_refused_is_freed_too() {
+        assert!(veka_view_owned(1, None, give(), Some(free)).is_null());
+        let wrong = crate::VekaParam {
+            name: c"nothing".as_ptr(),
+            value: veka_binding_owned(Some(get), Some(set), give(), Some(free)),
+        };
+        assert!(unsafe { crate::veka_element(c"Toggle".as_ptr(), &wrong, 1, std::ptr::null(), 0) }.is_null());
+        assert_eq!(ALIVE.get(), 0);
+    }
+
+    #[test]
+    fn an_array_reads_back() {
+        let items = [crate::veka_number(0.0), crate::veka_int(10)];
+        let v = unsafe { value(&veka_array(items.as_ptr(), 2), "in") };
+        assert!(matches!(v, Ok(Value::Array(a)) if a.len() == 2));
+    }
+}

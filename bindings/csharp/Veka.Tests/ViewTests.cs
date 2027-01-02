@@ -162,6 +162,24 @@ public class ViewTests
     });
 
     [Fact]
+    public void OnWindowsTheThreadOfTheInterfaceIsSta()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            var state = ApartmentState.Unknown;
+            var thread = new Thread(() =>
+            {
+                App.EnterSta();
+                state = Thread.CurrentThread.GetApartmentState();
+            });
+            thread.SetApartmentState(ApartmentState.MTA);
+            thread.Start();
+            thread.Join();
+            Assert.Equal(ApartmentState.STA, state);
+        }
+    }
+
+    [Fact]
     public void TheExceptionOfAnActionGoesToTheApp() => Ui.Run(() =>
     {
         var errors = new List<string>();

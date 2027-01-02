@@ -1154,6 +1154,62 @@ public static unsafe partial class UI
             .With(Utf8.Literal("spacing"u8), spacing)
             .With(Utf8.Literal("alignment"u8), EnumNames.Value(alignment));
 
+    /// <summary>A video with its controls, flat or VR: <c>VideoPlayer(url: "dive_360_TB.mp4")</c>; its name tells how a VR video is made (<c>_180_SBS</c>, <c>_360_TB</c>, <c>_fisheye190</c>…), or <c>projection</c> and <c>stereo</c>; dragging looks around, the wheel zooms; <c>isPlaying: $p, time: $t</c> follow and drive it</summary>
+    /// <param name="url">a file (beside the <c>.vk</c>, or a whole path) or an address (<c>https://</c>)</param>
+    /// <param name="autoplay">plays as soon as it shows</param>
+    /// <param name="loops">starts again at its end</param>
+    /// <param name="muted">without its sound</param>
+    /// <param name="projection">how the picture is made (<c>.automatic</c> by default: what the name of the file says)</param>
+    /// <param name="stereo">where the pictures of the two eyes are (<c>.automatic</c> by default)</param>
+    /// <param name="isPlaying">a true or false state: whether it plays</param>
+    /// <param name="time">a number state: where it is, in seconds</param>
+    /// <param name="volume">a number state, from 0 to 1</param>
+    /// <param name="rate">a number state: its speed (1 is normal)</param>
+    /// <param name="duration">a number state that the video writes: its length, in seconds</param>
+    /// <param name="onEnded">what to do at its end</param>
+    public static Element VideoPlayer(string url, bool? autoplay = null, bool? loops = null, bool? muted = null, VideoPlayerProjection? projection = null, VideoPlayerStereo? stereo = null, Binding? isPlaying = null, Binding? time = null, Binding? volume = null, Binding? rate = null, Binding? duration = null, Action? onEnded = null) =>
+        new Node(Utf8.Literal("VideoPlayer"u8), null)
+            .With(Utf8.Literal("url"u8), url)
+            .With(Utf8.Literal("autoplay"u8), autoplay)
+            .With(Utf8.Literal("loops"u8), loops)
+            .With(Utf8.Literal("muted"u8), muted)
+            .With(Utf8.Literal("projection"u8), EnumNames.Value(projection))
+            .With(Utf8.Literal("stereo"u8), EnumNames.Value(stereo))
+            .With(Utf8.Literal("isPlaying"u8), isPlaying)
+            .With(Utf8.Literal("time"u8), time)
+            .With(Utf8.Literal("volume"u8), volume)
+            .With(Utf8.Literal("rate"u8), rate)
+            .With(Utf8.Literal("duration"u8), duration)
+            .With(Utf8.Literal("onEnded"u8), onEnded);
+
+    /// <summary>The picture of a video without controls, to make one's own player: <c>VideoView(url: "film.mp4", isPlaying: $p, time: $t, duration: $d)</c>; the same parameters as <c>VideoPlayer</c></summary>
+    /// <param name="url">a file (beside the <c>.vk</c>, or a whole path) or an address (<c>https://</c>)</param>
+    /// <param name="autoplay">plays as soon as it shows</param>
+    /// <param name="loops">starts again at its end</param>
+    /// <param name="muted">without its sound</param>
+    /// <param name="projection">how the picture is made (<c>.automatic</c> by default: what the name of the file says)</param>
+    /// <param name="stereo">where the pictures of the two eyes are (<c>.automatic</c> by default)</param>
+    /// <param name="isPlaying">a true or false state: whether it plays</param>
+    /// <param name="time">a number state: where it is, in seconds</param>
+    /// <param name="volume">a number state, from 0 to 1</param>
+    /// <param name="rate">a number state: its speed (1 is normal)</param>
+    /// <param name="duration">a number state that the video writes: its length, in seconds</param>
+    /// <param name="onEnded">what to do at its end</param>
+    public static Element VideoView(string url, bool? autoplay = null, bool? loops = null, bool? muted = null, VideoPlayerProjection? projection = null, VideoPlayerStereo? stereo = null, Binding? isPlaying = null, Binding? time = null, Binding? volume = null, Binding? rate = null, Binding? duration = null, Action? onEnded = null) =>
+        new Node(Utf8.Literal("VideoView"u8), null)
+            .With(Utf8.Literal("url"u8), url)
+            .With(Utf8.Literal("autoplay"u8), autoplay)
+            .With(Utf8.Literal("loops"u8), loops)
+            .With(Utf8.Literal("muted"u8), muted)
+            .With(Utf8.Literal("projection"u8), EnumNames.Value(projection))
+            .With(Utf8.Literal("stereo"u8), EnumNames.Value(stereo))
+            .With(Utf8.Literal("isPlaying"u8), isPlaying)
+            .With(Utf8.Literal("time"u8), time)
+            .With(Utf8.Literal("volume"u8), volume)
+            .With(Utf8.Literal("rate"u8), rate)
+            .With(Utf8.Literal("duration"u8), duration)
+            .With(Utf8.Literal("onEnded"u8), onEnded);
+
     /// <summary>Shows the first of its views that fits in the room at its ideal size, else the last; put the largest first (<c>ViewThatFits(in: .horizontal) { HStack { … } Menu("Actions") { … } }</c>)</summary>
     public static Element ViewThatFits(params Element?[] children) =>
         new Node(Utf8.Literal("ViewThatFits"u8), null, children);

@@ -21,13 +21,7 @@ public static unsafe class App
     /// </summary>
     public static void Run(params Window[] windows)
     {
-        if (OperatingSystem.IsWindows() && Thread.CurrentThread.GetApartmentState() != ApartmentState.STA)
-        {
-            // Drag and drop, the clipboard and the file dialogs need it; `[STAThread]` cannot be written on a
-            // program without a `Main`.
-            Thread.CurrentThread.SetApartmentState(ApartmentState.Unknown);
-            Thread.CurrentThread.SetApartmentState(ApartmentState.STA);
-        }
+        EnterSta();
         EnterMainThread();
         var before = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(new MainThreadContext());
@@ -112,6 +106,17 @@ public static unsafe class App
         }
         handler(exception);
         return true;
+    }
+
+    /// <summary>Drag and drop, the clipboard and the file dialogs of Windows need it; <c>[STAThread]</c> cannot be
+    /// written on a program without a <c>Main</c>.</summary>
+    internal static void EnterSta()
+    {
+        if (OperatingSystem.IsWindows() && Thread.CurrentThread.GetApartmentState() != ApartmentState.STA)
+        {
+            Thread.CurrentThread.SetApartmentState(ApartmentState.Unknown);
+            Thread.CurrentThread.SetApartmentState(ApartmentState.STA);
+        }
     }
 
     internal static void EnterMainThread() => mainThread = Environment.CurrentManagedThreadId;

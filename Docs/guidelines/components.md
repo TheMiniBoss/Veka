@@ -64,6 +64,7 @@ Use segments for two to four short choices that fit side by side. Switch to a me
 | `Chart` | Show a trend or relationship | Provide exact values when the decision requires them |
 | `Gauge` | Show a value within a range, such as disk usage | Active work belongs in a `ProgressView` |
 | `ProgressView` | Indicate work or completion fraction | A completed result needs stable text |
+| `VideoPlayer` | Watch a video, flat or VR, with its controls | A picture that needs no controls is a `VideoView` |
 
 ### VG-CONTROL-02 (should) Explain unavailable actions where people look for them.
 
@@ -79,6 +80,26 @@ lines short enough to read (about 760 points), and let `.onOpenURL` open a link 
 A window that is where work starts, such as Veka, the hub, can give learning material a page of its own: there,
 reading is what the person came to do. Veka shows the documentation on its **Learn** page, and opens a project's
 wiki from that project's menu.
+
+### VG-VIDEO-01 (must) Let people decide when a video makes a sound.
+
+Show a video paused on its first picture, and let people press **Play**. A video that starts by itself is muted, short
+and beside the point of the screen; stop it when Reduce Motion is on. Never raise the volume for people, and keep the one
+they chose from a video to the next.
+
+### VG-VIDEO-02 (should) Use the controls of `VideoPlayer` for anything people sit down to watch.
+
+They give the time, the volume, the speed, the subtitles and the full screen, the same in every app, with the keyboard:
+Space plays, the arrows go back and further or change the volume, F is the full screen. They hide while the video plays
+and come back when the pointer moves. Make your own player over `VideoView` only when the video is part of a larger task,
+such as an editor with its timeline, and keep at least a way to pause. Offer subtitles for speech: a `.srt` or `.vtt` file
+beside the video, with the same name, is enough.
+
+### VG-VIDEO-03 (should) In a VR video, only the person moves the view.
+
+Dragging looks around and the wheel zooms: say nothing more over the picture. Never turn the view by yourself, which makes
+people sick, and keep **Recenter** at hand once they looked away. Name the files for what they are (`dive_360_TB.mp4`) so
+that the picture is right at once; `VideoPlayer` lets people correct it in its options.
 
 ### VG-WEB-01 (should) Show a web page only for what lives on the web.
 

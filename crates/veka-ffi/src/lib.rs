@@ -67,6 +67,7 @@ mod text;
 mod tips;
 mod undo;
 mod value;
+mod video;
 mod vk;
 mod web;
 
@@ -112,6 +113,7 @@ pub use text::*;
 pub use tips::*;
 pub use undo::*;
 pub use value::*;
+pub use video::*;
 pub use vk::*;
 pub use web::*;
 

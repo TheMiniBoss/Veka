@@ -95,6 +95,16 @@ jobs:
           cargo test -p veka-render-wgpu -p veka-app --features veka-render-wgpu/opengl,veka-app/opengl --test opengl --test host_gpu opengl -- --nocapture 2>&1 | tee opengl.log
           # Without a driver these tests stop without failing: a crash in OpenGL once went unseen.
           ! grep "OpenGL.*skipped\|EGL.*skipped" opengl.log
+      - uses: actions/setup-dotnet@v4
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          dotnet-version: 10.0.x
+      - name: C# bindings (drawn in memory)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get install -y -qq mesa-vulkan-drivers
+          cargo build -p veka-ffi
+          dotnet test bindings/csharp/Veka.Tests
       - name: Time per frame (.vk, printed without a threshold)
         if: matrix.os == 'ubuntu-latest'
         run: |
@@ -168,6 +178,13 @@ jobs:
           for c in counter custom_window colora anima shop blend_modes sign_up_form contacts controls; do
             echo "::group::$c"; "build/c/Debug/$c.exe"; echo "::endgroup::"
           done
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: C# bindings (drawn in memory, then an example for one frame)
+        run: |
+          dotnet test bindings/csharp/Veka.Tests
+          dotnet run --project bindings/csharp/Counter
       - name: VekaEditor.exe (one frame then close, a .veka as argument)
         run: |
           target/debug/VekaEditor.exe
