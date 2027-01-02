@@ -198,6 +198,7 @@ jobs:
             target/package/VekaEditor-*-windows-x64.zip
             target/package/VekaCLI-*-windows-x64-cli.zip
             target/package/VekaSDK-*-windows-x64-cpp.zip
+            target/package/VekaOpenGL-*-windows-x64-opengl.zip
 
   macos:
     name: Image disque macOS

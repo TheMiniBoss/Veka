@@ -23,6 +23,6 @@ If your engine already draws in its own window, set up Veka in **host mode**. Yo
 2. Give Veka the size in points and the scale factor with `resize` or `veka_host_resize`. Pass the events with `event` or `veka_host_event`. The returned flag tells you whether Veka took the event. Send the events it lets through to your application.
 3. Give the frame time, in seconds, to `render_rgba` or `veka_host_render_rgba`. Compose the result over your scene with a blend suited to premultiplied alpha. If the interface does not change, reuse its last image.
 
-To work directly with the engine's textures, see the [host mode contract](https://github.com/TheMiniBoss/Veka/blob/main/Docs/HOST_MODE.md). It also describes the SFML 3 adapter. Dedicated bindings for [C#](@/platforms/csharp.md), [Unreal](@/platforms/unreal.md) and [Unity](@/platforms/unity.md) are planned.
+To work directly with the engine's textures, see the [host mode contract](https://github.com/TheMiniBoss/Veka/blob/main/Docs/HOST_MODE.md). OpenGL and SFML 3 come with the [`veka/opengl` plugin](https://github.com/TheMiniBoss/Veka/tree/main/plugins/opengl). Dedicated bindings for [C#](@/platforms/csharp.md), [Unreal](@/platforms/unreal.md) and [Unity](@/platforms/unity.md) are planned.
 
 Go on to the [Guides path](@/docs/guides/_index.md) to build a form.

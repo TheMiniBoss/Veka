@@ -244,44 +244,45 @@ impl std::fmt::Debug for Painter {
     }
 }
 
-/// A value computed on another thread, where there are threads (the web has none: computed at once).
-pub(crate) struct Later<T> {
+/// A value computed on another thread, where that is possible: the web has no threads, and the OpenGL context of a
+/// host is current on its own thread only.
+pub(crate) enum Later<T> {
     #[cfg(not(target_arch = "wasm32"))]
-    thread: std::thread::JoinHandle<T>,
-    #[cfg(target_arch = "wasm32")]
-    value: T,
+    Thread(std::thread::JoinHandle<T>),
+    Value(T),
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl<T: Send + 'static> Later<T> {
-    pub fn spawn(f: impl FnOnce() -> T + Send + 'static) -> Self {
-        Self {
-            thread: std::thread::Builder::new()
+    pub fn spawn(device: &wgpu::Device, f: impl FnOnce() -> T + Send + 'static) -> Self {
+        if device.adapter_info().backend == wgpu::Backend::Gl {
+            return Later::Value(f());
+        }
+        Later::Thread(
+            std::thread::Builder::new()
                 .name("Veka shaders".into())
                 .spawn(f)
                 .expect("thread to compile shaders"),
-        }
+        )
     }
 }
 
-/// On the web, GPU objects are not `Send` and there are no threads.
+/// On the web, GPU objects are not `Send`.
 #[cfg(target_arch = "wasm32")]
 impl<T> Later<T> {
-    pub fn spawn(f: impl FnOnce() -> T) -> Self {
-        Self { value: f() }
+    pub fn spawn(_: &wgpu::Device, f: impl FnOnce() -> T) -> Self {
+        Later::Value(f())
     }
 }
 
 impl<T> Later<T> {
     /// Waits for the value (a panic of its thread goes on here).
     pub fn get(self) -> T {
-        #[cfg(not(target_arch = "wasm32"))]
-        return self
-            .thread
-            .join()
-            .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
-        #[cfg(target_arch = "wasm32")]
-        self.value
+        match self {
+            #[cfg(not(target_arch = "wasm32"))]
+            Later::Thread(t) => t.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)),
+            Later::Value(v) => v,
+        }
     }
 }
 
@@ -371,7 +372,7 @@ pub(crate) fn pipeline(
     format: wgpu::TextureFormat,
     blend: Option<wgpu::BlendState>,
 ) -> Later<wgpu::RenderPipeline> {
-    let (device, module, layout) = (device.clone(), module.clone(), layout.clone());
+    let (on, module, layout) = (device.clone(), module.clone(), layout.clone());
     let buffers: Vec<_> = buffers
         .iter()
         .map(|b| {
@@ -379,7 +380,7 @@ pub(crate) fn pipeline(
                 .map(|b| (b.array_stride, b.step_mode, b.attributes.to_vec()))
         })
         .collect();
-    Later::spawn(move || {
+    Later::spawn(device, move || {
         let buffers: Vec<_> = buffers
             .iter()
             .map(|b| {
@@ -391,7 +392,7 @@ pub(crate) fn pipeline(
                     })
             })
             .collect();
-        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        on.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(vs),
             layout: Some(&layout),
             vertex: wgpu::VertexState {
@@ -498,9 +499,9 @@ impl Pipelines {
         });
         // The effects and layers compile meanwhile, on their own threads.
         let (d, layout) = (device.clone(), globals_layout.clone());
-        let backdrop = Later::spawn(move || BackdropPipelines::new(&d, format, &layout));
+        let backdrop = Later::spawn(device, move || BackdropPipelines::new(&d, format, &layout));
         let (d, layout) = (device.clone(), globals_layout.clone());
-        let groups = Later::spawn(move || GroupPipelines::new(&d, format, &layout));
+        let groups = Later::spawn(device, move || GroupPipelines::new(&d, format, &layout));
         let texture_layout = |label| {
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some(label),

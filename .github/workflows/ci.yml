@@ -86,6 +86,15 @@ jobs:
           # them (the Mac runner is also someone's computer).
           VEKA_LIBRARY: ${{ runner.temp }}/veka-library
         run: cargo test --workspace
+      - name: OpenGL (the library of the veka/opengl plugin)
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libegl1 libegl-mesa0 libgl1-mesa-dri
+          cargo test -p veka-render-wgpu -p veka-app --features veka-render-wgpu/opengl,veka-app/opengl --test opengl --test host_gpu opengl -- --nocapture 2>&1 | tee opengl.log
+          # Without a driver these tests stop without failing: a crash in OpenGL once went unseen.
+          ! grep "OpenGL.*skipped\|EGL.*skipped" opengl.log
       - name: Mesure du temps par image (.vk, affichée sans seuil)
         if: matrix.os == 'ubuntu-latest'
         run: |

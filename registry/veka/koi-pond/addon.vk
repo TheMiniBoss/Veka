@@ -1,8 +1,8 @@
 {
     id: "veka/koi-pond",
     name: "Koi Pond",
-    version: "1.0.4",
-    veka: "^0.131",
+    version: "1.0.5",
+    veka: "^0.132",
     description: "Koi that swim under your content and come where you click.",
     author: "Veka",
     license: "MIT",
