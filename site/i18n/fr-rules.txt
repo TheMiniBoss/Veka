@@ -126,6 +126,7 @@ VG-PLATFORM-02 = Séparer les commandes de la fenêtre de celles du document.
 VG-PLATFORM-03 = Tester la même tâche sur les deux systèmes.
 VG-PLATFORM-04 = Garder un Dock ou une barre à l’écart de l’app utilisée.
 VG-PLATFORM-05 = Garder à son bord une fenêtre posée au bord, quand les écrans changent.
+VG-PLATFORM-06 = Donner à une petite fenêtre sa vraie taille, et laisser ses menus en sortir.
 VG-DESIGNER-01 = Garder le fichier .vk comme seule source du design.
 VG-DESIGNER-02 = Donner à chaque vue une place qu’un clic peut atteindre.
 VG-DESIGNER-03 = Rendre chaque modification du canevas accessible au clavier et annulable.

@@ -1359,10 +1359,12 @@ impl PickerPrim {
                 (st.morph, st.menu_rect)
             };
             let p = morph.progress.clamp(0.0, 1.0);
+            let out = cx.leaves(menu_rect);
+            let fade = out || env.reduces_motion();
             let ch = cx.children();
             // Closed while it shrinks: the menu is gone (it takes no more clicks), its matter goes
             // back into the button.
-            if !open && morph.visible() {
+            if !open && morph.visible() && !out {
                 let m = super::morph::MorphFrame::new(
                     screen_bar,
                     bar.height() * 0.5,
@@ -1378,14 +1380,7 @@ impl PickerPrim {
                 && open
             {
                 let time = cx.list().waves.time;
-                super::morph::announce(
-                    menu,
-                    screen_bar,
-                    bar.height() * 0.5,
-                    morph.progress,
-                    env.reduces_motion(),
-                    time,
-                );
+                super::morph::announce(menu, screen_bar, bar.height() * 0.5, morph.progress, fade, time);
             }
             // The label is beside the button, not in it: it stays.
             if let Some(&label) = ch.first() {
@@ -1395,9 +1390,10 @@ impl PickerPrim {
             // menu, or by the button as it shrinks back) has the button's look at its start, so the
             // capsule is not drawn twice. Only the button's text fades, quickly, while the rows come.
             // « Reduce motion »: the button stays and the menu fades over it.
-            let fade = env.reduces_motion();
             let morphing = morph.visible() && !fade;
-            let shown = if fade {
+            let shown = if out {
+                1.0
+            } else if fade {
                 1.0 - p
             } else {
                 1.0 - (p / 0.35).clamp(0.0, 1.0)
@@ -1659,12 +1655,15 @@ impl Primitive for PickerPrim {
                 }
                 if open {
                     // Without a current choice: under the button, or above it without room; never out of the window.
-                    let win = cx.window_rect();
-                    let s = menu_size(cx, menu, win.height());
+                    let (win, s) = menu_room(cx, menu, bar);
+                    let out = win != cx.window_rect();
                     let w = s.width.max(bar.width());
                     // The menu grows out of its button, from where the button is.
                     let mut y = bar.y();
-                    if y + s.height > win.max_y() {
+                    if out {
+                        // Out of a small window: beside the button, which stays in view.
+                        y = beside(win, bar, 4.0, s.height);
+                    } else if y + s.height > win.max_y() {
                         y = (bar.max_y() - s.height).max(win.y());
                     }
                     let y = menu_y(win, y, s.height);
@@ -1680,10 +1679,15 @@ impl Primitive for PickerPrim {
                     let opens = cx.child_state::<MenuState>(menu).is_some_and(|st| !st.was_open);
                     cx.measure(menu, Proposal::exact(r.size));
                     cx.place(menu, r);
-                    if let Some(i) = current
+                    // A menu of commands has no choice to put over its title.
+                    let prim = cx.child_prim(menu);
+                    let of_choices = (prim.as_ref() as &dyn Any)
+                        .downcast_ref::<MenuPrim>()
+                        .is_some_and(|m| m.current.is_some());
+                    if let Some(i) = current.filter(|_| of_choices || !out)
                         && let Some(&choice) = choices.get(i)
                     {
-                        r = place_over_choice(cx, menu, i, choice, r, s.width, shown, opens);
+                        r = place_over_choice(cx, menu, i, choice, r, s.width, shown, opens, win);
                     }
                     menu_rect = Some(r);
                 } else {
@@ -1981,6 +1985,26 @@ pub(crate) fn menu_size(cx: &mut LayoutCx<'_>, menu: crate::tree::NodeId, room: 
     }
 }
 
+/// Where the menu `menu`, opened from `anchor`, has to stay, and its size there (see
+/// [`LayoutCx::overlay_room`]).
+pub(crate) fn menu_room(cx: &mut LayoutCx<'_>, menu: crate::tree::NodeId, anchor: Rect) -> (Rect, Size) {
+    let natural = cx.measure(menu, Proposal::new(None, None));
+    let room = cx.overlay_room(natural, anchor);
+    (room, menu_size(cx, menu, room.height()))
+}
+
+/// Where an open layer of this `height` goes out of the window: `gap` under `anchor`, or above it if it only
+/// fits there.
+pub(crate) fn beside(room: Rect, anchor: Rect, gap: f32, height: f32) -> f32 {
+    let (below, above) = (anchor.max_y() + gap, anchor.y() - gap - height);
+    let y = if below + height > room.max_y() && above >= room.y() {
+        above
+    } else {
+        below
+    };
+    menu_y(room, y, height)
+}
+
 /// The top of a menu of this `height` that would like to be at `y`: inside the window, as far from its top as
 /// from its bottom when the menu fills it.
 pub(crate) fn menu_y(win: Rect, y: f32, height: f32) -> f32 {
@@ -2002,7 +2026,7 @@ fn text_in(tree: &crate::tree::Tree, node: crate::tree::NodeId) -> crate::tree::
 }
 
 /// Moves the open menu of a picker, just placed at `r`, so that the text of its line `index` lies exactly over
-/// the text of `choice` in the button, as the pop-up buttons of macOS do. The menu stays in the window and keeps
+/// the text of `choice` in the button, as the pop-up buttons of macOS do. The menu stays in `win` and keeps
 /// covering `button`; `width` is the width its lines need. When it `opens` cut by the window, it scrolls to keep
 /// the line there. Returns where the menu is.
 #[allow(clippy::too_many_arguments)]
@@ -2015,6 +2039,7 @@ fn place_over_choice(
     width: f32,
     button: Rect,
     opens: bool,
+    win: Rect,
 ) -> Rect {
     let Some(&scroll) = cx.children_of(menu).first() else {
         return r;
@@ -2028,7 +2053,6 @@ fn place_over_choice(
     let target = cx.tree.nodes[text_in(cx.tree, choice)].layout_rect;
     let text = cx.tree.nodes[text_in(cx.tree, line)].layout_rect;
     let top = cx.tree.nodes[rows].layout_rect.y();
-    let win = cx.window_rect();
     // The top of the menu if it did not scroll: the line keeps its place while the person scrolls.
     let wanted = target.center().y - (text.center().y - top) - MENU_PADDING;
     let y = menu_y(win, wanted, r.height());

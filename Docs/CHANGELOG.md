@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.132.2: Smoother merging views
+## 0.132.3: Smoother merging views
 ### Changed
 - In a `.materialGroup`, a view with a `.materialID` grows out of the near end of a wide neighbour, such as a bar, and not
   from its middle.
@@ -10,12 +10,22 @@ Le plus récent en premier.
   card for instance, instead of at once.
 - A `.materialGroup` or a `.backdropEffectGroup` of more than eight shapes draws them all: past eight, they had no matter.
 
-## 0.132.1: Long documents in a text editor
+## 0.132.2: Long documents in a text editor
 ### Changed
 - In a `TextEditor`, a key lays out the paragraph it changes, not the whole document: 1 ms instead of 26 in a document of 3000
   lines. Resizing the window only wraps the lines again: 4 ms instead of 25.
 - Deleting the word before the cursor at the end of a text no longer takes two words when the last one has a single letter.
 - A double click past the end of a line selects its last word, not the line break.
+
+## 0.132.1: Menus leave a window too small for them
+### Changed
+- A menu, a context menu, a submenu or a popover that does not fit in its window opens out of it, on the screen: the
+  menu of a dock is no longer cut. One that fits stays in its window, as before.
+- A click anywhere else closes it, in another app too, even when its window never takes the keyboard.
+- Veka Guidelines: VG-PLATFORM-06, a small window keeps its real size and its menus leave it.
+### Known issues
+- The hints of `.help`, and the menus of an interface shown by a game engine, stay in their window.
+- On macOS, it has not been tried on a real Mac yet.
 
 ## 0.132.0: OpenGL and SFML become a plugin
 ### Added
