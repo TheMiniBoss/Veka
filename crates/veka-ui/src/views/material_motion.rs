@@ -11,7 +11,9 @@ use std::cell::RefCell;
 use std::hash::Hash;
 
 use veka_foundation::{Point, Rect, Transform2D};
-use veka_graphics::{BackdropEffect, DrawCommand, DrawList, Shape, SurfaceShape};
+use veka_graphics::{
+    BackdropEffect, CornerRadii, DrawCommand, DrawList, MAX_SURFACE_SHAPES, Shape, SurfaceShape,
+};
 
 use crate::element::Element;
 use crate::primitive::{PaintCx, Primitive};
@@ -152,6 +154,8 @@ struct Member {
     command: usize,
     /// Where its shape is drawn now.
     now: Rect,
+    /// With which shape.
+    shape: Shape,
     loose: Option<f32>,
     /// Its shape is drawn by the view that replaces it.
     replaced: bool,
@@ -190,7 +194,68 @@ fn around_center(c: Point, w: f32, h: f32) -> Rect {
     Rect::new(c.x - w * 0.5, c.y - h * 0.5, w, h)
 }
 
-/// A drop leaving a neighbour centered on `from` for its place `to`: at `p` 0 small, hidden inside it.
+/// Where a drop on its way to `to` leaves `neighbour`: the point nearest to it that is still well inside, so that
+/// it comes out of the near end of a long shape and not from its middle.
+fn exit(neighbour: Rect, to: Rect) -> Point {
+    let inset = neighbour.size.min_side() * 0.5;
+    let near = |v: f32, min: f32, max: f32| v.max(min + inset).min(max - inset);
+    let c = to.center();
+    Point::new(
+        near(c.x, neighbour.x(), neighbour.max_x()),
+        near(c.y, neighbour.y(), neighbour.max_y()),
+    )
+}
+
+/// The shape at `p` of the way from `from` to `to`: the corners change with the size. An ellipse has no corners:
+/// the new shape is drawn from the start.
+fn blend(from: SurfaceShape, to: SurfaceShape, p: f32) -> Shape {
+    if from.shape == to.shape || from.shape == Shape::Ellipse || to.shape == Shape::Ellipse || p >= 1.0 {
+        return to.shape;
+    }
+    let (a, b) = (
+        from.shape.corner_radii(&from.rect),
+        to.shape.corner_radii(&to.rect),
+    );
+    let l = |a: f32, b: f32| (a + (b - a) * p).max(0.0);
+    Shape::RoundedRectangle(CornerRadii {
+        top_left: l(a.top_left, b.top_left),
+        top_right: l(a.top_right, b.top_right),
+        bottom_right: l(a.bottom_right, b.bottom_right),
+        bottom_left: l(a.bottom_left, b.bottom_left),
+    })
+}
+
+/// The surfaces that draw `shapes`, which fuse within `smoothness` points: one, or several when there are more than
+/// a surface takes. Shapes that fuse stay in the same one, unless they alone are too many.
+pub(crate) fn surfaces(shapes: Vec<SurfaceShape>, smoothness: f32) -> Vec<Vec<SurfaceShape>> {
+    if shapes.len() <= MAX_SURFACE_SHAPES {
+        return if shapes.is_empty() {
+            Vec::new()
+        } else {
+            vec![shapes]
+        };
+    }
+    let mut fused: Vec<Vec<SurfaceShape>> = Vec::new();
+    for s in shapes {
+        let touches = |g: &Vec<SurfaceShape>| g.iter().any(|o| gap(o.rect, s.rect) <= smoothness);
+        let (near, apart): (Vec<_>, Vec<_>) = fused.into_iter().partition(touches);
+        fused = apart;
+        fused.push(near.into_iter().flatten().chain([s]).collect());
+    }
+    let mut out: Vec<Vec<SurfaceShape>> = Vec::new();
+    for part in fused.iter().flat_map(|g| g.chunks(MAX_SURFACE_SHAPES)) {
+        match out
+            .iter_mut()
+            .find(|o| o.len() + part.len() <= MAX_SURFACE_SHAPES)
+        {
+            Some(o) => o.extend_from_slice(part),
+            None => out.push(part.to_vec()),
+        }
+    }
+    out
+}
+
+/// A drop leaving a neighbour at `from` for its place `to`: at `p` 0 small, hidden inside it.
 fn emerge(from: Point, to: Rect, p: f32) -> Rect {
     let c = to.center();
     let at = Point::new(from.x + (c.x - from.x) * p, from.y + (c.y - from.y) * p);
@@ -253,6 +318,7 @@ fn read(commands: &[DrawCommand], start: usize, registered: Vec<Registered>) -> 
                         .map(|r| (r.end, r.info)),
                     command: i,
                     now: rect,
+                    shape: *shape,
                     loose: None,
                     replaced: false,
                     takes_over: false,
@@ -278,8 +344,9 @@ fn replace(members: &mut [Member]) {
             !m.replaced && m.info().id == info.id && m.info().presence.is_some_and(|(_, leaving)| leaving)
         });
         if let Some(j) = old {
-            let from = members[j].home.rect;
-            members[i].now = travel(from, members[i].home.rect, p);
+            let (from, to) = (members[j].home, members[i].home);
+            members[i].now = travel(from.rect, to.rect, p);
+            members[i].shape = blend(from, to, p);
             members[i].takes_over = true;
             members[j].replaced = true;
             members[j].now = members[i].now;
@@ -316,7 +383,7 @@ fn place(members: &mut [Member], spacing: f32) {
             .filter(|o| o.resting())
             .min_by(|a, b| union(b).cmp(&union(a)).then(apart(a).total_cmp(&apart(b))))
             .filter(|o| union(o) || apart(o) <= spacing + 0.5)
-            .map(|o| o.home.rect.center());
+            .map(|o| exit(o.home.rect, home));
         match neighbour {
             Some(from) if kind == MaterialTransition::MatchedGeometry => {
                 members[i].now = emerge(from, home, p);
@@ -368,7 +435,7 @@ fn fuse(members: &[Member]) -> Arranged {
     let mut loose = Vec::new();
     for m in members.iter().filter(|m| !m.replaced) {
         let shape = SurfaceShape {
-            shape: m.home.shape,
+            shape: m.shape,
             rect: m.now,
         };
         if let Some(p) = m.loose {
