@@ -6,16 +6,16 @@
 //! ```
 //! use veka_ui::prelude::*;
 //!
-//! fn compteur() -> impl View {
-//!     let mut clics = State::new(0);
+//! fn counter() -> impl View {
+//!     let mut clicks = State::new(0);
 //!     VStack![spacing: 16;
 //!         Text("Bonjour Veka").font(Font::Title),
-//!         Button(format!("Clics : {clics}"), move || clics += 1),
+//!         Button(format!("Clicks: {clicks}"), move || clicks += 1),
 //!     ]
 //!     .padding(24)
 //! }
 //!
-//! let mut surface = Surface::new(component(compteur));
+//! let mut surface = Surface::new(component(counter));
 //! surface.resize(Size::new(480.0, 320.0), 1.0);
 //! let list = surface.frame();
 //! assert!(!list.commands.is_empty());

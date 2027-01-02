@@ -7,11 +7,11 @@
 //! use veka_app::App;
 //! use veka_ui::prelude::*;
 //!
-//! fn bonjour() -> impl View {
-//!     Text("Bonjour Veka")
+//! fn hello() -> impl View {
+//!     Text("Hello Veka")
 //! }
 //!
-//! App::new().window("Bonjour", bonjour).run().unwrap();
+//! App::new().window("Hello", hello).run().unwrap();
 //! ```
 //!
 //! A window can also come from a `.vk` file: [`App::window_vk`]. In debug, the file is read again as soon as
@@ -524,15 +524,15 @@ impl App {
     /// use veka_ui::prelude::*;
     ///
     /// fn accueil() -> impl View {
-    ///     Button("Réglages", || open_window("Reglages"))
+    ///     Button("Settings", || open_window("Settings"))
     /// }
-    /// fn reglages() -> impl View {
-    ///     Button("Fermer", dismiss_window)
+    /// fn settings() -> impl View {
+    ///     Button("Close", dismiss_window)
     /// }
     ///
     /// App::new()
     ///     .window("Accueil", accueil)
-    ///     .window_group("Reglages", Window::new("Réglages").chrome(Chrome::Hidden), reglages)
+    ///     .window_group("Settings", Window::new("Settings").chrome(Chrome::Hidden), settings)
     ///     .run()
     ///     .unwrap();
     /// ```

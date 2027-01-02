@@ -6,22 +6,22 @@ use veka_ui::{InputEvent, PointerButton, Size, Surface, component};
 
 use super::*;
 
-struct Compteur {
+struct Counter {
     clics: *mut VekaState,
 }
 
 unsafe extern "C" fn incrementer(cx: *mut VekaContext, user: *mut c_void) {
-    let c = unsafe { &mut *(user as *mut Compteur) };
+    let c = unsafe { &mut *(user as *mut Counter) };
     veka_state_set_int(cx, c.clics, veka_state_get_int(cx, c.clics) + 1);
 }
 
 unsafe extern "C" fn setup(cx: *mut VekaContext, user: *mut c_void) {
-    let c = unsafe { &mut *(user as *mut Compteur) };
+    let c = unsafe { &mut *(user as *mut Counter) };
     c.clics = veka_state_new_int(cx, 0);
 }
 
 unsafe extern "C" fn body(cx: *mut VekaContext, user: *mut c_void) -> *mut VekaElement {
-    let c = unsafe { &mut *(user as *mut Compteur) };
+    let c = unsafe { &mut *(user as *mut Counter) };
     let libelle = std::ffi::CString::new(format!("Clics : {}", veka_state_get_int(cx, c.clics))).unwrap();
     unsafe {
         let formes = [
@@ -43,11 +43,11 @@ unsafe extern "C" fn body(cx: *mut VekaContext, user: *mut c_void) -> *mut VekaE
 }
 
 #[test]
-fn compteur_en_c() {
-    let mut c = Compteur {
+fn the_counter_in_c() {
+    let mut c = Counter {
         clics: std::ptr::null_mut(),
     };
-    let user = &mut c as *mut Compteur as *mut c_void;
+    let user = &mut c as *mut Counter as *mut c_void;
     let mut surface = Surface::new(component(app::window_view(Some(setup), Some(body), user)));
     surface.resize(Size::new(480.0, 320.0), 1.0);
     surface.frame();
@@ -79,7 +79,7 @@ fn compteur_en_c() {
 }
 
 #[test]
-fn erreurs_sans_panique() {
+fn errors_without_a_panic() {
     unsafe {
         // Unknown parameter: NULL and a message.
         let params = [VekaParam {
@@ -121,7 +121,7 @@ fn erreurs_sans_panique() {
 }
 
 #[test]
-fn fenetre_personnalisee() {
+fn a_custom_window() {
     unsafe {
         let lignes = [
             veka_title_bar(c"Veka".as_ptr()),
@@ -153,7 +153,7 @@ fn fenetre_personnalisee() {
 }
 
 #[test]
-fn colora_en_c() {
+fn colora_in_c() {
     use veka_colora::{ColorScheme, Paint};
     use veka_graphics::DrawCommand;
 
@@ -263,15 +263,15 @@ fn colora_en_c() {
 }
 
 struct Anima {
-    ouvert: *mut VekaState,
+    opened: *mut VekaState,
     tl: *mut VekaState,
     modele: *mut VekaTimeline,
     evenements: u32,
 }
 
-unsafe extern "C" fn ouvrir(cx: *mut VekaContext, user: *mut c_void) {
+unsafe extern "C" fn open(cx: *mut VekaContext, user: *mut c_void) {
     let a = unsafe { &mut *(user as *mut Anima) };
-    veka_state_set_bool(cx, a.ouvert, true);
+    veka_state_set_bool(cx, a.opened, true);
 }
 
 unsafe extern "C" fn compter(_cx: *mut VekaContext, name: *const std::ffi::c_char, user: *mut c_void) {
@@ -282,14 +282,14 @@ unsafe extern "C" fn compter(_cx: *mut VekaContext, name: *const std::ffi::c_cha
 
 unsafe extern "C" fn anima_setup(cx: *mut VekaContext, user: *mut c_void) {
     let a = unsafe { &mut *(user as *mut Anima) };
-    a.ouvert = veka_state_new_bool(cx, false);
+    a.opened = veka_state_new_bool(cx, false);
     a.tl = unsafe { veka_state_new_timeline(cx, a.modele, true) };
 }
 
 unsafe extern "C" fn anima_body(cx: *mut VekaContext, user: *mut c_void) -> *mut VekaElement {
     let a = unsafe { &mut *(user as *mut Anima) };
     veka_timeline_on_event(cx, a.tl, Some(compter), user);
-    let largeur = if veka_state_get_bool(cx, a.ouvert) {
+    let largeur = if veka_state_get_bool(cx, a.opened) {
         200.0
     } else {
         100.0
@@ -307,7 +307,7 @@ unsafe extern "C" fn anima_body(cx: *mut VekaContext, user: *mut c_void) -> *mut
 }
 
 #[test]
-fn anima_en_c() {
+fn anima_in_c() {
     use veka_foundation::Instant;
     use veka_graphics::DrawCommand;
 
@@ -330,7 +330,7 @@ fn anima_en_c() {
         veka_timeline_key(modele, c"o".as_ptr(), 1.0, 1.0, VekaCurve::Linear);
         veka_timeline_event(modele, 0.5, c"pic".as_ptr());
         let mut a = Anima {
-            ouvert: std::ptr::null_mut(),
+            opened: std::ptr::null_mut(),
             tl: std::ptr::null_mut(),
             modele,
             evenements: 0,
@@ -344,7 +344,7 @@ fn anima_en_c() {
         s.resize(Size::new(400.0, 300.0), 1.0);
         at(&mut s, 10.0);
         assert!(veka_timeline_is_playing(context(), a.tl));
-        veka_with_animation(context(), veka_animation_linear(1.0), Some(ouvrir), user);
+        veka_with_animation(context(), veka_animation_linear(1.0), Some(open), user);
         at(&mut s, 10.0);
         at(&mut s, 10.5);
         let w = s.rects_of("Rectangle")[0].width();
@@ -360,7 +360,7 @@ fn anima_en_c() {
 }
 
 #[test]
-fn anima_c_comme_rust() {
+fn anima_in_c_as_in_rust() {
     use veka_ui::prelude::*;
     let rust = Circle()
         .frame(20, 20)
@@ -453,7 +453,7 @@ unsafe extern "C" fn recu(
 }
 
 #[test]
-fn vk_depuis_le_c() {
+fn vk_from_c() {
     unsafe {
         let vk = veka_vk_load(BOUTIQUE_VK.as_ptr());
         assert!(!vk.is_null());
@@ -507,7 +507,7 @@ fn vk_depuis_le_c() {
 }
 
 #[test]
-fn flou_d_arriere_plan_en_c() {
+fn backdrop_blur_in_c() {
     use veka_ui::prelude::*;
     let dessin = |e: Element| {
         let mut s = Surface::new(e);
@@ -579,7 +579,7 @@ fn backdrop_shaders_in_c() {
 }
 
 #[test]
-fn modes_de_fusion_en_c() {
+fn blend_modes_in_c() {
     use veka_ui::prelude::*;
     let dessin = |e: Element| {
         let mut s = Surface::new(e);
@@ -612,11 +612,11 @@ fn modes_de_fusion_en_c() {
 
 /// The form of `examples/c/sign_up_form.c`, from Rust: typing in the fields (Tab goes from one to the next),
 /// Enter submits, Escape clears, and the keys and the focus in C.
-mod formulaire {
+mod sign_up_form {
     use super::*;
     use veka_ui::prelude::{KeyEquivalent, Modifiers};
 
-    struct Formulaire {
+    struct SignUpForm {
         nom: *mut VekaState,
         email: *mut VekaState,
         mdp: *mut VekaState,
@@ -633,7 +633,7 @@ mod formulaire {
     }
 
     unsafe extern "C" fn valider(cx: *mut VekaContext, user: *mut c_void) {
-        let f = unsafe { &*(user as *const Formulaire) };
+        let f = unsafe { &*(user as *const SignUpForm) };
         let (nom, email) = (texte(cx, f.nom), texte(cx, f.email));
         let message = if nom.is_empty() {
             "Il manque le nom.".to_owned()
@@ -644,8 +644,8 @@ mod formulaire {
         unsafe { veka_state_set_string(cx, f.message, message.as_ptr()) };
     }
 
-    unsafe extern "C" fn effacer(cx: *mut VekaContext, user: *mut c_void) {
-        let f = unsafe { &*(user as *const Formulaire) };
+    unsafe extern "C" fn clear(cx: *mut VekaContext, user: *mut c_void) {
+        let f = unsafe { &*(user as *const SignUpForm) };
         unsafe {
             for s in [f.nom, f.email, f.mdp] {
                 veka_state_set_string(cx, s, c"".as_ptr());
@@ -655,12 +655,12 @@ mod formulaire {
     }
 
     unsafe extern "C" fn compter(cx: *mut VekaContext, user: *mut c_void) {
-        let f = unsafe { &*(user as *const Formulaire) };
+        let f = unsafe { &*(user as *const SignUpForm) };
         veka_state_set_int(cx, f.touches, veka_state_get_int(cx, f.touches) + 1);
     }
 
     unsafe extern "C" fn setup(cx: *mut VekaContext, user: *mut c_void) {
-        let f = unsafe { &mut *(user as *mut Formulaire) };
+        let f = unsafe { &mut *(user as *mut SignUpForm) };
         unsafe {
             f.nom = veka_state_new_string(cx, c"".as_ptr());
             f.email = veka_state_new_string(cx, c"".as_ptr());
@@ -672,7 +672,7 @@ mod formulaire {
     }
 
     unsafe extern "C" fn body(cx: *mut VekaContext, user: *mut c_void) -> *mut VekaElement {
-        let f = unsafe { &*(user as *const Formulaire) };
+        let f = unsafe { &*(user as *const SignUpForm) };
         let focus = std::ffi::CString::new(format!(
             "Focus : {} · F2 : {}",
             veka_state_get_int(cx, f.focus),
@@ -682,7 +682,7 @@ mod formulaire {
         unsafe {
             let boutons = [
                 veka_keyboard_shortcut(
-                    veka_button(c"Effacer".as_ptr(), Some(effacer), user),
+                    veka_button(c"Effacer".as_ptr(), Some(clear), user),
                     c"escape".as_ptr(),
                     0,
                 ),
@@ -703,7 +703,7 @@ mod formulaire {
         }
     }
 
-    fn touche(s: &mut Surface, key: KeyEquivalent) {
+    fn press_key(s: &mut Surface, key: KeyEquivalent) {
         s.handle(InputEvent::Key {
             key,
             modifiers: Modifiers::NONE,
@@ -721,8 +721,8 @@ mod formulaire {
     }
 
     #[test]
-    fn formulaire_en_c() {
-        let mut f = Formulaire {
+    fn the_form_in_c() {
+        let mut f = SignUpForm {
             nom: std::ptr::null_mut(),
             email: std::ptr::null_mut(),
             mdp: std::ptr::null_mut(),
@@ -730,23 +730,23 @@ mod formulaire {
             focus: std::ptr::null_mut(),
             touches: std::ptr::null_mut(),
         };
-        let user = &mut f as *mut Formulaire as *mut c_void;
+        let user = &mut f as *mut SignUpForm as *mut c_void;
         let mut s = Surface::new(component(app::window_view(Some(setup), Some(body), user)));
         s.resize(Size::new(420.0, 400.0), 1.0);
         s.frame();
         let has = |s: &Surface, t: &str| s.texts().iter().any(|x| x == t);
         assert!(has(&s, "Focus : 0 · F2 : 0"), "{:?}", s.texts());
 
-        touche(&mut s, KeyEquivalent::Tab);
+        press_key(&mut s, KeyEquivalent::Tab);
         assert!(has(&s, "Focus : 1 · F2 : 0"), "{:?}", s.texts());
         taper(&mut s, "Ana");
-        touche(&mut s, KeyEquivalent::Tab);
+        press_key(&mut s, KeyEquivalent::Tab);
         taper(&mut s, "ana@exemple.fr");
-        touche(&mut s, KeyEquivalent::Tab);
+        press_key(&mut s, KeyEquivalent::Tab);
         taper(&mut s, "secret");
         assert!(has(&s, "Focus : 3 · F2 : 0"), "{:?}", s.texts());
-        touche(&mut s, KeyEquivalent::F(2));
-        touche(&mut s, KeyEquivalent::Enter);
+        press_key(&mut s, KeyEquivalent::F(2));
+        press_key(&mut s, KeyEquivalent::Enter);
         assert!(has(&s, "Bienvenue, Ana (ana@exemple.fr) !"), "{:?}", s.texts());
         assert!(has(&s, "Focus : 3 · F2 : 1"), "{:?}", s.texts());
 
@@ -754,10 +754,10 @@ mod formulaire {
         veka_state_set_int(context(), f.focus, 1);
         s.frame();
         taper(&mut s, " M.");
-        touche(&mut s, KeyEquivalent::Enter);
+        press_key(&mut s, KeyEquivalent::Enter);
         assert!(has(&s, "Bienvenue, Ana M. (ana@exemple.fr) !"), "{:?}", s.texts());
 
-        touche(&mut s, KeyEquivalent::Escape);
+        press_key(&mut s, KeyEquivalent::Escape);
         assert!(has(&s, "Formulaire effacé."), "{:?}", s.texts());
         assert_eq!(texte(context(), f.nom), "");
 
@@ -781,7 +781,7 @@ mod formulaire {
 }
 
 /// Scrolling in C: the wheel, then `veka_scroll_to`.
-mod liste {
+mod lists {
     use super::*;
     use veka_ui::prelude::{ScrollPhase, Vector};
 
@@ -817,7 +817,7 @@ mod liste {
     }
 
     #[test]
-    fn liste_en_c() {
+    fn the_scroll_list_in_c() {
         let mut s = Surface::new(component(app::window_view(
             None,
             Some(body),
@@ -882,7 +882,7 @@ mod liste {
     }
 }
 
-mod editeur {
+mod text_editor {
     use super::*;
 
     struct Notes {
@@ -906,7 +906,7 @@ mod editeur {
     }
 
     #[test]
-    fn text_editor_en_c() {
+    fn text_editor_in_c() {
         let mut n = Notes {
             notes: std::ptr::null_mut(),
         };
@@ -977,17 +977,17 @@ mod editeur {
     }
 }
 
-mod paresseux {
+mod lazy_views {
     use super::*;
 
-    unsafe extern "C" fn ligne(_cx: *mut VekaContext, i: usize, _user: *mut c_void) -> *mut VekaElement {
+    unsafe extern "C" fn row(_cx: *mut VekaContext, i: usize, _user: *mut c_void) -> *mut VekaElement {
         let t = std::ffi::CString::new(format!("Ligne {i}")).unwrap();
         unsafe { veka_frame(veka_text(t.as_ptr()), 200.0, 40.0) }
     }
 
     unsafe extern "C" fn body(_cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
         unsafe {
-            let items = [veka_for_each(100_000, Some(ligne), std::ptr::null_mut())];
+            let items = [veka_for_each(100_000, Some(row), std::ptr::null_mut())];
             veka_scroll_view(
                 VEKA_SCROLL_VERTICAL,
                 veka_lazy_vstack(0.0, items.as_ptr(), items.len()),
@@ -996,7 +996,7 @@ mod paresseux {
     }
 
     #[test]
-    fn lazy_vstack_en_c() {
+    fn lazy_vstack_in_c() {
         let mut s = Surface::new(component(app::window_view(
             None,
             Some(body),
@@ -1030,12 +1030,12 @@ mod paresseux {
         unsafe { veka_id(veka_text(t.as_ptr()), 10 + i as i64) }
     }
 
-    unsafe extern "C" fn efface(_cx: *mut VekaContext, ids: *const i64, n: usize, _u: *mut c_void) {
+    unsafe extern "C" fn erase(_cx: *mut VekaContext, ids: *const i64, n: usize, _u: *mut c_void) {
         let ids = unsafe { std::slice::from_raw_parts(ids, n) };
         EFFACES.with(|e| e.borrow_mut().extend_from_slice(ids));
     }
 
-    unsafe extern "C" fn liste(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+    unsafe extern "C" fn list_body(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
         unsafe {
             let choix = veka_state_new_int(cx, -1);
             CHOIX.with(|c| c.set(choix as usize));
@@ -1049,17 +1049,17 @@ mod paresseux {
             let l = veka_list(choix, sections.as_ptr(), 1);
             veka_on_delete(
                 veka_list_style(l, VekaListStyle::Inset),
-                Some(efface),
+                Some(erase),
                 std::ptr::null_mut(),
             )
         }
     }
 
     #[test]
-    fn list_en_c() {
+    fn list_in_c() {
         let mut s = Surface::new(component(app::window_view(
             None,
-            Some(liste),
+            Some(list_body),
             std::ptr::null_mut(),
         )));
         s.resize(Size::new(300.0, 300.0), 1.0);
@@ -1093,7 +1093,7 @@ mod paresseux {
     }
 }
 
-mod controles {
+mod form_controls {
     use super::*;
 
     thread_local! {
@@ -1121,7 +1121,7 @@ mod controles {
         }
     }
 
-    fn clic(s: &mut Surface, p: veka_ui::Point) {
+    fn click(s: &mut Surface, p: veka_ui::Point) {
         s.handle(InputEvent::PointerDown {
             position: p,
             button: PointerButton::Primary,
@@ -1134,7 +1134,7 @@ mod controles {
     }
 
     #[test]
-    fn controles_en_c() {
+    fn the_controls_in_c() {
         let mut s = Surface::new(component(app::window_view(
             None,
             Some(body),
@@ -1146,15 +1146,15 @@ mod controles {
         let (on, choix) = (on as *mut VekaState, choix as *mut VekaState);
         assert_eq!(s.rects_of("Divider").len(), 1);
         let t = s.rects_of("Toggle")[0];
-        clic(&mut s, t.center());
+        click(&mut s, t.center());
         assert!(veka_state_get_bool(std::ptr::null_mut(), on));
         let p = s.rects_of("Picker")[0];
-        clic(&mut s, veka_ui::Point::new(p.max_x() - 5.0, p.center().y));
+        click(&mut s, veka_ui::Point::new(p.max_x() - 5.0, p.center().y));
         assert_eq!(veka_state_get_int(std::ptr::null_mut(), choix), 2);
     }
 }
 
-mod interrupteur_mixte_en_c {
+mod mixed_switch_in_c {
     use super::*;
 
     thread_local! {
@@ -1170,7 +1170,7 @@ mod interrupteur_mixte_en_c {
     }
 
     #[test]
-    fn mixte_dessine_un_tiret_et_bascule() {
+    fn mixed_draws_a_dash_and_switches() {
         let mut s = Surface::new(component(app::window_view(
             None,
             Some(body),
@@ -1204,7 +1204,7 @@ mod interrupteur_mixte_en_c {
     }
 }
 
-mod panneaux {
+mod split_views {
     use super::*;
 
     thread_local! {
@@ -1212,26 +1212,26 @@ mod panneaux {
     }
 
     /// The names of the tree's nodes: 0 `src`, 1 `main.vk` (in `src`), 2 `LISEZMOI`.
-    unsafe extern "C" fn ligne(_cx: *mut VekaContext, i: usize, _user: *mut c_void) -> *mut VekaElement {
-        let noms = [c"src", c"main.vk", c"LISEZMOI"];
-        unsafe { veka_text(noms[i].as_ptr()) }
+    unsafe extern "C" fn row(_cx: *mut VekaContext, i: usize, _user: *mut c_void) -> *mut VekaElement {
+        let names = [c"src", c"main.vk", c"LISEZMOI"];
+        unsafe { veka_text(names[i].as_ptr()) }
     }
 
     unsafe extern "C" fn body(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
         unsafe {
-            let ouvert = veka_state_new_bool(cx, false);
-            OUVERT.with(|o| o.set(ouvert as usize));
+            let opened = veka_state_new_bool(cx, false);
+            OUVERT.with(|o| o.set(opened as usize));
             let parents = [-1i32, 0, -1];
             let gauche = [veka_text(c"Gauche".as_ptr())];
             let droite = [veka_disclosure_group(
                 c"Dossier".as_ptr(),
-                ouvert,
+                opened,
                 veka_text(c"dedans".as_ptr()),
             )];
             let panneaux = [
                 veka_modifier_flex(veka_vstack(0.0, gauche.as_ptr(), 1)),
                 veka_vstack(0.0, droite.as_ptr(), 1),
-                veka_outline_group(parents.as_ptr(), parents.len(), Some(ligne), std::ptr::null_mut()),
+                veka_outline_group(parents.as_ptr(), parents.len(), Some(row), std::ptr::null_mut()),
             ];
             veka_hsplit_view(panneaux.as_ptr(), panneaux.len())
         }
@@ -1246,7 +1246,7 @@ mod panneaux {
         unsafe { veka_modifier(e, c"frame".as_ptr(), params.as_ptr(), params.len()) }
     }
 
-    fn clic(s: &mut Surface, p: veka_ui::Point) {
+    fn click(s: &mut Surface, p: veka_ui::Point) {
         s.handle(InputEvent::PointerDown {
             position: p,
             button: PointerButton::Primary,
@@ -1259,7 +1259,7 @@ mod panneaux {
     }
 
     #[test]
-    fn panneaux_en_c() {
+    fn split_views_in_c() {
         let mut s = Surface::new(component(app::window_view(
             None,
             Some(body),
@@ -1273,15 +1273,15 @@ mod panneaux {
             vec!["Gauche", "Dossier", "src", "LISEZMOI"],
             "le groupe est replié et l'arbre n'a que ses racines"
         );
-        let ouvert = OUVERT.with(|o| o.get()) as *mut VekaState;
+        let opened = OUVERT.with(|o| o.get()) as *mut VekaState;
         // A click on the header of the group changes the bound state.
         let titre = s.rects_of("Text")[1].center();
-        clic(&mut s, titre);
-        assert!(veka_state_get_bool(std::ptr::null_mut(), ouvert));
+        click(&mut s, titre);
+        assert!(veka_state_get_bool(std::ptr::null_mut(), opened));
         assert!(s.texts().contains(&"dedans".to_string()));
         // The chevron of `src` unfolds `main.vk`.
         let chevron = s.rects_of("SystemImage")[1].center();
-        clic(&mut s, chevron);
+        click(&mut s, chevron);
         assert!(s.texts().contains(&"main.vk".to_string()), "{:?}", s.texts());
     }
 }
@@ -1294,7 +1294,7 @@ mod menus {
         static ONGLET: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     }
 
-    unsafe extern "C" fn ouvrir(_cx: *mut VekaContext, _user: *mut c_void) {
+    unsafe extern "C" fn open(_cx: *mut VekaContext, _user: *mut c_void) {
         DERNIER.with(|d| d.set(1));
     }
 
@@ -1307,18 +1307,18 @@ mod menus {
             let onglet = veka_state_new_int(cx, 0);
             ONGLET.with(|o| o.set(onglet as usize));
             let lignes = [
-                veka_button(c"Ouvrir".as_ptr(), Some(ouvrir), std::ptr::null_mut()),
+                veka_button(c"Ouvrir".as_ptr(), Some(open), std::ptr::null_mut()),
                 veka_divider(),
                 veka_button(c"Quitter".as_ptr(), Some(quitter), std::ptr::null_mut()),
             ];
             let menu = veka_menu(c"Fichier".as_ptr(), lignes.as_ptr(), lignes.len());
             let outils = [menu, veka_spacer()];
-            let titres = [c"Un".as_ptr(), c"Deux".as_ptr()];
+            let titles = [c"Un".as_ptr(), c"Deux".as_ptr()];
             let contenus = [veka_text(c"premier".as_ptr()), veka_text(c"second".as_ptr())];
-            let onglets = veka_tab_view(onglet, titres.as_ptr(), contenus.as_ptr(), contenus.len());
+            let onglets = veka_tab_view(onglet, titles.as_ptr(), contenus.as_ptr(), contenus.len());
             let droit = [veka_button(
                 c"Renommer".as_ptr(),
-                Some(ouvrir),
+                Some(open),
                 std::ptr::null_mut(),
             )];
             veka_toolbar(
@@ -1329,7 +1329,7 @@ mod menus {
         }
     }
 
-    fn clic(s: &mut Surface, p: veka_ui::Point, button: PointerButton) {
+    fn click(s: &mut Surface, p: veka_ui::Point, button: PointerButton) {
         s.handle(InputEvent::PointerMoved { position: p });
         s.handle(InputEvent::PointerDown { position: p, button });
         s.handle(InputEvent::PointerUp { position: p, button });
@@ -1337,7 +1337,7 @@ mod menus {
     }
 
     #[test]
-    fn menus_et_onglets_en_c() {
+    fn menus_and_tabs_in_c() {
         let mut s = Surface::new(component(app::window_view(
             None,
             Some(body),
@@ -1348,24 +1348,24 @@ mod menus {
         assert!(s.texts().contains(&"premier".to_string()), "{:?}", s.texts());
         // The menu of the toolbar runs the action of its row.
         let bouton = s.rects_of("Picker")[0].center();
-        clic(&mut s, bouton, PointerButton::Primary);
+        click(&mut s, bouton, PointerButton::Primary);
         let lignes: Vec<_> = s
             .rects_of("MenuItem")
             .into_iter()
             .filter(|r| r.width() > 0.0)
             .collect();
         assert_eq!(lignes.len(), 2);
-        clic(&mut s, lignes[1].center(), PointerButton::Primary);
+        click(&mut s, lignes[1].center(), PointerButton::Primary);
         assert_eq!(DERNIER.with(|d| d.get()), 2);
         // A click on the title of the second tab changes the state.
         let i = s.texts().iter().position(|t| t == "Deux").unwrap();
         let titre = s.rects_of("Text")[i].center();
-        clic(&mut s, titre, PointerButton::Primary);
+        click(&mut s, titre, PointerButton::Primary);
         let onglet = ONGLET.with(|o| o.get()) as *mut VekaState;
         assert_eq!(veka_state_get_int(std::ptr::null_mut(), onglet), 1);
         assert!(s.texts().contains(&"second".to_string()));
         // A right click on the view opens its menu.
-        clic(
+        click(
             &mut s,
             veka_ui::Point::new(250.0, 200.0),
             PointerButton::Secondary,
@@ -1376,7 +1376,7 @@ mod menus {
             .filter(|r| r.width() > 0.0)
             .collect();
         assert_eq!(lignes.len(), 1);
-        clic(&mut s, lignes[0].center(), PointerButton::Primary);
+        click(&mut s, lignes[0].center(), PointerButton::Primary);
         assert_eq!(DERNIER.with(|d| d.get()), 1);
     }
 }
@@ -1389,7 +1389,7 @@ mod presentations {
         static OUVERT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     }
 
-    unsafe extern "C" fn curseur(
+    unsafe extern "C" fn cursor_moved(
         _cx: *mut VekaContext,
         line: i64,
         column: i64,
@@ -1405,17 +1405,18 @@ mod presentations {
 
     unsafe extern "C" fn body(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
         unsafe {
-            let ouvert = veka_state_new_bool(cx, true);
-            OUVERT.with(|o| o.set(ouvert as usize));
+            let opened = veka_state_new_bool(cx, true);
+            OUVERT.with(|o| o.set(opened as usize));
             let texte = veka_state_new_string(cx, c"".as_ptr());
-            let editeur = veka_on_cursor_change(veka_text_editor(texte), Some(curseur), std::ptr::null_mut());
+            let editeur =
+                veka_on_cursor_change(veka_text_editor(texte), Some(cursor_moved), std::ptr::null_mut());
             let feuille = veka_text(c"Dans la feuille".as_ptr());
-            veka_sheet(editeur, ouvert, feuille)
+            veka_sheet(editeur, opened, feuille)
         }
     }
 
     #[test]
-    fn feuille_et_curseur_en_c() {
+    fn sheet_and_cursor_in_c() {
         let mut s = Surface::new(component(app::window_view(
             None,
             Some(body),
@@ -1424,7 +1425,7 @@ mod presentations {
         s.resize(Size::new(400.0, 300.0), 1.0);
         s.frame();
         assert!(s.rects_of("Sheet")[0].width() > 0.0, "ouverte au départ");
-        let ouvert = OUVERT.with(|o| o.get()) as *mut VekaState;
+        let opened = OUVERT.with(|o| o.get()) as *mut VekaState;
         s.handle(InputEvent::Key {
             key: veka_ui::prelude::KeyEquivalent::Escape,
             modifiers: veka_ui::prelude::Modifiers::NONE,
@@ -1432,7 +1433,7 @@ mod presentations {
             repeat: false,
         });
         s.frame();
-        assert!(!veka_state_get_bool(std::ptr::null_mut(), ouvert));
+        assert!(!veka_state_get_bool(std::ptr::null_mut(), opened));
         // The cursor of the TextEditor is reported.
         let zone = s.rects_of("TextEditor")[0];
         let p = veka_ui::Point::new(zone.x() + 5.0, zone.y() + 5.0);
@@ -1450,7 +1451,7 @@ mod presentations {
     }
 }
 
-mod couleur {
+mod color_picker {
     use super::*;
 
     thread_local! {
@@ -1466,7 +1467,7 @@ mod couleur {
     }
 
     #[test]
-    fn selecteur_de_couleur_en_c() {
+    fn color_picker_in_c() {
         let mut s = Surface::new(component(app::window_view(
             None,
             Some(body),
@@ -1519,7 +1520,7 @@ mod images {
     }
 
     #[test]
-    fn image_en_c() {
+    fn image_in_c() {
         let mut s = Surface::new(component(app::window_view(
             None,
             Some(body),
@@ -1583,7 +1584,7 @@ mod host_mode {
         static ZONE: std::cell::Cell<[f32; 4]> = const { std::cell::Cell::new([0.0; 4]) };
     }
 
-    unsafe extern "C" fn clic(_cx: *mut VekaContext, _user: *mut c_void) {
+    unsafe extern "C" fn click(_cx: *mut VekaContext, _user: *mut c_void) {
         CLICS.with(|c| c.set(c.get() + 1));
     }
 
@@ -1599,7 +1600,7 @@ mod host_mode {
                 std::ptr::null_mut(),
             );
             let bouton = veka_frame(
-                veka_button(c"Clic".as_ptr(), Some(clic), std::ptr::null_mut()),
+                veka_button(c"Clic".as_ptr(), Some(click), std::ptr::null_mut()),
                 100.0,
                 40.0,
             );
@@ -1688,14 +1689,14 @@ mod host_mode {
     }
 }
 
-mod commandes_de_fenetre_hote {
+mod host_window_commands {
     use super::*;
 
     thread_local! {
         static COMMANDES: std::cell::RefCell<Vec<VekaWindowCommand>> = const { std::cell::RefCell::new(Vec::new()) };
     }
 
-    unsafe extern "C" fn commande(c: VekaWindowCommand, _user: *mut c_void) {
+    unsafe extern "C" fn command(c: VekaWindowCommand, _user: *mut c_void) {
         COMMANDES.with(|v| v.borrow_mut().push(c));
     }
 
@@ -1723,7 +1724,7 @@ mod commandes_de_fenetre_hote {
     }
 
     #[test]
-    fn la_barre_de_titre_pilote_la_fenetre_de_l_hote() {
+    fn the_title_bar_drives_the_window_of_the_host() {
         unsafe {
             let host = veka_host_new(std::ptr::null_mut(), None, Some(body), std::ptr::null_mut());
             if host.is_null() {
@@ -1732,7 +1733,7 @@ mod commandes_de_fenetre_hote {
             }
             assert_eq!(veka_host_resize(host, 600.0, 300.0, 1.0), 0);
             assert_eq!(
-                veka_host_set_window_command_callback(host, Some(commande), std::ptr::null_mut()),
+                veka_host_set_window_command_callback(host, Some(command), std::ptr::null_mut()),
                 0
             );
             assert_eq!(veka_host_set_window_maximized(host, false), 0);
@@ -1797,7 +1798,7 @@ mod commandes_de_fenetre_hote {
     }
 }
 
-mod modifiers_de_layout_en_c {
+mod layout_modifiers_in_c {
     use super::*;
 
     unsafe extern "C" fn body(_cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
@@ -1834,7 +1835,7 @@ mod modifiers_de_layout_en_c {
     }
 
     #[test]
-    fn les_modifiers_de_layout_en_c() {
+    fn the_layout_modifiers_in_c() {
         let mut s = Surface::new(component(app::window_view(
             None,
             Some(body),
@@ -1868,7 +1869,7 @@ mod modifiers_de_layout_en_c {
     }
 }
 
-mod curseur_par_zone_en_c {
+mod cursor_by_area_in_c {
     use super::*;
 
     /// Left half: four arrows; right half: the default cursor.
@@ -1891,7 +1892,7 @@ mod curseur_par_zone_en_c {
     }
 
     #[test]
-    fn le_rappel_choisit_le_curseur() {
+    fn the_callback_chooses_the_cursor() {
         let mut s = Surface::new(component(app::window_view(
             None,
             Some(body),
@@ -1914,7 +1915,7 @@ mod curseur_par_zone_en_c {
     }
 
     #[test]
-    fn chaque_forme_fait_l_aller_retour() {
+    fn each_shape_makes_the_round_trip() {
         for c in 0..12u32 {
             let cursor = host::cursor_from(c).unwrap();
             assert_eq!(cursor_of(cursor) as u32, c);
@@ -1924,7 +1925,7 @@ mod curseur_par_zone_en_c {
     }
 }
 
-mod canvas_en_c {
+mod canvas_in_c {
     use std::ffi::c_void;
 
     use veka_graphics::DrawCommand;
@@ -1932,12 +1933,12 @@ mod canvas_en_c {
 
     use super::super::*;
 
-    struct Dessin {
+    struct Drawing {
         courbe: *mut VekaPath,
     }
 
-    unsafe extern "C" fn dessine(ctx: *mut VekaCanvasCtx, width: f32, height: f32, user: *mut c_void) {
-        let d = unsafe { &*(user as *const Dessin) };
+    unsafe extern "C" fn draw(ctx: *mut VekaCanvasCtx, width: f32, height: f32, user: *mut c_void) {
+        let d = unsafe { &*(user as *const Drawing) };
         unsafe {
             let fond = veka_path_rect(0.0, 0.0, width, height);
             veka_canvas_fill(ctx, fond, veka_rgb(0.1, 0.1, 0.1), VekaFillRule::NonZero);
@@ -1959,13 +1960,13 @@ mod canvas_en_c {
     }
 
     #[test]
-    fn un_canvas_en_c() {
+    fn a_canvas_in_c() {
         unsafe {
             let courbe = veka_path_new();
             veka_path_move_to(courbe, 0.0, 50.0);
             veka_path_cubic_to(courbe, 30.0, 0.0, 60.0, 100.0, 100.0, 50.0);
-            let d = Dessin { courbe };
-            let e = veka_canvas(Some(dessine), &d as *const Dessin as *mut c_void);
+            let d = Drawing { courbe };
+            let e = veka_canvas(Some(draw), &d as *const Drawing as *mut c_void);
             let mut s = Surface::new(take(e).unwrap());
             s.resize(Size::new(200.0, 100.0), 1.0);
             let c = s.frame().commands.clone();
@@ -1997,7 +1998,7 @@ mod canvas_en_c {
     }
 }
 
-mod gestes_en_c {
+mod gestures_in_c {
     use std::cell::RefCell;
     use std::ffi::c_void;
 
@@ -2013,7 +2014,7 @@ mod gestes_en_c {
         LOG.with(|l| l.borrow_mut().push(s));
     }
 
-    unsafe extern "C" fn glisse(_cx: *mut VekaContext, v: *const VekaDragValue, _u: *mut c_void) {
+    unsafe extern "C" fn dragged(_cx: *mut VekaContext, v: *const VekaDragValue, _u: *mut c_void) {
         let v = unsafe { &*v };
         log(format!("drag {} {}", v.translation_x, v.translation_y));
     }
@@ -2023,7 +2024,7 @@ mod gestes_en_c {
         log(format!("end {}", v.x));
     }
 
-    unsafe extern "C" fn survol(_cx: *mut VekaContext, inside: bool, _u: *mut c_void) {
+    unsafe extern "C" fn hovered(_cx: *mut VekaContext, inside: bool, _u: *mut c_void) {
         log(format!("hover {inside}"));
     }
 
@@ -2031,18 +2032,25 @@ mod gestes_en_c {
         log(format!("tap {n} at {x}"));
     }
 
-    unsafe extern "C" fn geometrie(_cx: *mut VekaContext, _x: f32, _y: f32, w: f32, h: f32, _u: *mut c_void) {
+    unsafe extern "C" fn geometry_changed(
+        _cx: *mut VekaContext,
+        _x: f32,
+        _y: f32,
+        w: f32,
+        h: f32,
+        _u: *mut c_void,
+    ) {
         log(format!("rect {w} {h}"));
     }
 
     #[test]
-    fn des_gestes_en_c() {
+    fn some_gestures_in_c() {
         unsafe {
             let e = veka_frame(veka_rectangle(), 100.0, 100.0);
             let e = veka_drag_gesture(
                 e,
                 0.0,
-                Some(glisse),
+                Some(dragged),
                 Some(fini),
                 VekaGesturePriority::Normal,
                 std::ptr::null_mut(),
@@ -2054,8 +2062,8 @@ mod gestes_en_c {
                 VekaGesturePriority::Simultaneous,
                 std::ptr::null_mut(),
             );
-            let e = veka_on_hover(e, Some(survol), std::ptr::null_mut());
-            let e = veka_on_geometry_change(e, Some(geometrie), std::ptr::null_mut());
+            let e = veka_on_hover(e, Some(hovered), std::ptr::null_mut());
+            let e = veka_on_geometry_change(e, Some(geometry_changed), std::ptr::null_mut());
             let e = veka_allows_hit_testing(veka_content_shape(e, VekaHitShape::Rectangle), true);
             let mut s = Surface::new(take(e).unwrap());
             s.resize(Size::new(100.0, 100.0), 1.0);
@@ -2087,7 +2095,7 @@ mod gestes_en_c {
     }
 }
 
-mod glisser_deposer_en_c {
+mod drag_and_drop_in_c {
     use std::cell::RefCell;
     use std::ffi::{CStr, c_void};
 
@@ -2103,7 +2111,7 @@ mod glisser_deposer_en_c {
         LOG.with(|l| l.borrow_mut().push(s));
     }
 
-    unsafe extern "C" fn depose(
+    unsafe extern "C" fn dropped(
         _cx: *mut VekaContext,
         items: *const VekaDragItem,
         count: usize,
@@ -2127,7 +2135,7 @@ mod glisser_deposer_en_c {
     }
 
     #[test]
-    fn glisser_deposer_en_c() {
+    fn drag_and_drop_in_c() {
         unsafe {
             let data = b"p1";
             let source = veka_draggable(
@@ -2141,7 +2149,7 @@ mod glisser_deposer_en_c {
                 veka_frame(veka_rectangle(), 60.0, 60.0),
                 kinds.as_ptr(),
                 kinds.len(),
-                Some(depose),
+                Some(dropped),
                 Some(vise),
                 std::ptr::null_mut(),
             );
@@ -2200,7 +2208,7 @@ mod glisser_deposer_en_c {
         VekaDropOperation::Link
     }
 
-    unsafe extern "C" fn dropped(
+    unsafe extern "C" fn dropped_anything(
         _cx: *mut VekaContext,
         _items: *const VekaDragItem,
         _count: usize,
@@ -2227,7 +2235,7 @@ mod glisser_deposer_en_c {
                 VekaDropOperation::Move as u32 | VekaDropOperation::Link as u32,
             );
             let destination =
-                || veka_drop_destination(square(), std::ptr::null(), 0, Some(dropped), None, null);
+                || veka_drop_destination(square(), std::ptr::null(), 0, Some(dropped_anything), None, null);
             let ops = [VekaDropOperation::Copy, VekaDropOperation::Move];
             let row = [
                 veka_on_drag_ended(source, Some(ended), null),
@@ -2256,7 +2264,7 @@ mod glisser_deposer_en_c {
     }
 }
 
-mod ecarts_etape13_en_c {
+mod step_13_gaps_in_c {
     use std::cell::RefCell;
     use std::ffi::c_void;
 
@@ -2273,7 +2281,7 @@ mod ecarts_etape13_en_c {
         LOG.with(|l| l.borrow_mut().push(s));
     }
 
-    unsafe extern "C" fn clic(
+    unsafe extern "C" fn click(
         _cx: *mut VekaContext,
         x: f32,
         _y: f32,
@@ -2284,7 +2292,7 @@ mod ecarts_etape13_en_c {
         log(format!("tap {count} button {button} at {x}"));
     }
 
-    unsafe extern "C" fn depose(
+    unsafe extern "C" fn dropped(
         _cx: *mut VekaContext,
         _i: *const VekaDragItem,
         _n: usize,
@@ -2301,13 +2309,13 @@ mod ecarts_etape13_en_c {
     }
 
     #[test]
-    fn clic_droit_depot_refuse_infobulle_et_graphique_en_c() {
+    fn right_click_refused_drop_tooltip_and_chart_in_c() {
         unsafe {
             let tap = veka_spatial_tap_gesture_buttons(
                 veka_frame(veka_rectangle(), 60.0, 60.0),
                 1,
                 VEKA_BUTTON_SECONDARY,
-                Some(clic),
+                Some(click),
                 VekaGesturePriority::Normal,
                 std::ptr::null_mut(),
             );
@@ -2324,7 +2332,7 @@ mod ecarts_etape13_en_c {
                 veka_frame(veka_rectangle(), 60.0, 60.0),
                 kinds.as_ptr(),
                 kinds.len(),
-                Some(depose),
+                Some(dropped),
                 None,
                 std::ptr::null_mut(),
             );
@@ -2386,7 +2394,7 @@ mod ecarts_etape13_en_c {
         }
     }
 
-    unsafe extern "C" fn etiquette(
+    unsafe extern "C" fn label(
         _i: *const VekaDragItem,
         _n: usize,
         x: f32,
@@ -2403,7 +2411,7 @@ mod ecarts_etape13_en_c {
     }
 
     #[test]
-    fn etiquette_de_depot_en_c() {
+    fn drop_label_in_c() {
         use veka_ui::views::DropHint;
         unsafe {
             let data = b"p1";
@@ -2418,11 +2426,11 @@ mod ecarts_etape13_en_c {
                 veka_frame(veka_rectangle(), 60.0, 60.0),
                 kinds.as_ptr(),
                 kinds.len(),
-                Some(depose),
+                Some(dropped),
                 None,
                 std::ptr::null_mut(),
             );
-            let dest = veka_drop_hint(dest, Some(etiquette), std::ptr::null_mut());
+            let dest = veka_drop_hint(dest, Some(label), std::ptr::null_mut());
             assert!(veka_drop_hint(std::ptr::null_mut(), None, std::ptr::null_mut()).is_null());
             let row = [source, dest];
             let mut s = Surface::new(take(veka_hstack(20.0, row.as_ptr(), row.len())).unwrap());
@@ -2466,7 +2474,7 @@ mod ecarts_etape13_en_c {
     }
 }
 
-mod edition_en_c {
+mod editing_in_c {
     use super::*;
 
     thread_local! {
@@ -2474,7 +2482,7 @@ mod edition_en_c {
         static EDITING: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
     }
 
-    unsafe extern "C" fn rien(_cx: *mut VekaContext, _u: *mut c_void) {}
+    unsafe extern "C" fn nothing(_cx: *mut VekaContext, _u: *mut c_void) {}
 
     unsafe extern "C" fn editing(_cx: *mut VekaContext, on: bool, _u: *mut c_void) {
         EDITING.with(|e| e.borrow_mut().push(if on { '+' } else { '-' }));
@@ -2500,7 +2508,7 @@ mod edition_en_c {
                 veka_int_field(std::ptr::null(), n, std::ptr::null()),
                 veka_text_selection(veka_text_field(c"T".as_ptr(), texte), a, b),
                 veka_disabled(
-                    veka_button(c"Non".as_ptr(), Some(rien), std::ptr::null_mut()),
+                    veka_button(c"Non".as_ptr(), Some(nothing), std::ptr::null_mut()),
                     true,
                 ),
                 veka_color_picker_range(
@@ -2521,7 +2529,7 @@ mod edition_en_c {
         }
     }
 
-    fn clic(s: &mut Surface, p: veka_ui::Point) {
+    fn click(s: &mut Surface, p: veka_ui::Point) {
         s.handle(InputEvent::PointerDown {
             position: p,
             button: PointerButton::Primary,
@@ -2533,7 +2541,11 @@ mod edition_en_c {
         s.frame();
     }
 
-    fn touche(s: &mut Surface, key: veka_ui::prelude::KeyEquivalent, modifiers: veka_ui::prelude::Modifiers) {
+    fn press_key(
+        s: &mut Surface,
+        key: veka_ui::prelude::KeyEquivalent,
+        modifiers: veka_ui::prelude::Modifiers,
+    ) {
         s.handle(InputEvent::Key {
             key,
             modifiers,
@@ -2544,7 +2556,7 @@ mod edition_en_c {
     }
 
     #[test]
-    fn edition_en_c() {
+    fn editing_in_c() {
         use veka_ui::prelude::{KeyEquivalent as K, Modifiers as M};
         let mut s = Surface::new(component(app::window_view(
             None,
@@ -2558,21 +2570,21 @@ mod edition_en_c {
         assert!(!champs.is_empty(), "{:?}", unsafe {
             std::ffi::CStr::from_ptr(veka_last_error())
         });
-        clic(&mut s, champs[0].center());
-        touche(&mut s, K::Character('a'), M::COMMAND);
+        click(&mut s, champs[0].center());
+        press_key(&mut s, K::Character('a'), M::COMMAND);
         for c in "42".chars() {
             s.handle(InputEvent::Char(c));
         }
-        touche(&mut s, K::Enter, M::NONE);
+        press_key(&mut s, K::Enter, M::NONE);
         assert_eq!(veka_state_get_number(std::ptr::null_mut(), x), 10.0, "clamped");
-        clic(&mut s, champs[1].center());
-        touche(&mut s, K::Character('a'), M::COMMAND);
+        click(&mut s, champs[1].center());
+        press_key(&mut s, K::Character('a'), M::COMMAND);
         for c in "7.6".chars() {
             s.handle(InputEvent::Char(c));
         }
-        clic(&mut s, champs[2].center());
+        click(&mut s, champs[2].center());
         assert_eq!(veka_state_get_int(std::ptr::null_mut(), n), 8);
-        touche(&mut s, K::End, M::NONE);
+        press_key(&mut s, K::End, M::NONE);
         assert_eq!(
             (
                 veka_state_get_int(std::ptr::null_mut(), a),
@@ -2863,7 +2875,7 @@ fn material_groups_in_c() {
     assert_ne!(c, rust(false));
 }
 
-mod structure_en_c {
+mod structure_in_c {
     use super::*;
     use crate::structure::{VekaTableColumn, veka_alternating_row_backgrounds, veka_table};
 
@@ -2874,7 +2886,7 @@ mod structure_en_c {
     const NOMS: [&std::ffi::CStr; 3] = [c"b.png", c"a.png", c"c.png"];
     const TAILLES: [&std::ffi::CStr; 3] = [c"30", c"12", c"7"];
 
-    unsafe extern "C" fn cellule(
+    unsafe extern "C" fn cell(
         _cx: *mut VekaContext,
         row: usize,
         column: usize,
@@ -2919,7 +2931,7 @@ mod structure_en_c {
                 3,
                 cols.as_ptr(),
                 cols.len(),
-                Some(cellule),
+                Some(cell),
                 Some(compare),
                 std::ptr::null_mut(),
                 choix,
@@ -2928,7 +2940,7 @@ mod structure_en_c {
         }
     }
 
-    fn clic(s: &mut Surface, p: veka_ui::Point) {
+    fn click(s: &mut Surface, p: veka_ui::Point) {
         s.handle(InputEvent::PointerDown {
             position: p,
             button: PointerButton::Primary,
@@ -2945,12 +2957,12 @@ mod structure_en_c {
         s.rects_of("Text")[i]
     }
 
-    fn noms(s: &Surface) -> Vec<String> {
+    fn names(s: &Surface) -> Vec<String> {
         s.texts().into_iter().filter(|t| t.ends_with(".png")).collect()
     }
 
     #[test]
-    fn table_en_c() {
+    fn table_in_c() {
         let mut s = Surface::new(component(app::window_view(
             None,
             Some(body),
@@ -2958,15 +2970,15 @@ mod structure_en_c {
         )));
         s.resize(Size::new(400.0, 300.0), 1.0);
         s.frame();
-        assert_eq!(noms(&s), ["b.png", "a.png", "c.png"]);
+        assert_eq!(names(&s), ["b.png", "a.png", "c.png"]);
         let p = rect(&s, "Taille").center();
-        clic(&mut s, p);
-        assert_eq!(noms(&s), ["c.png", "a.png", "b.png"]);
+        click(&mut s, p);
+        assert_eq!(names(&s), ["c.png", "a.png", "b.png"]);
         let p = rect(&s, "Nom").center();
-        clic(&mut s, p);
-        assert_eq!(noms(&s), ["a.png", "b.png", "c.png"]);
+        click(&mut s, p);
+        assert_eq!(names(&s), ["a.png", "b.png", "c.png"]);
         let p = rect(&s, "c.png").center();
-        clic(&mut s, p);
+        click(&mut s, p);
         let choix = CHOIX.with(|c| c.get()) as *mut VekaState;
         assert_eq!(
             veka_state_get_int(std::ptr::null_mut(), choix),
@@ -2979,7 +2991,7 @@ mod structure_en_c {
                 1,
                 std::ptr::null(),
                 0,
-                Some(cellule),
+                Some(cell),
                 None,
                 std::ptr::null_mut(),
                 std::ptr::null_mut(),
@@ -2994,22 +3006,22 @@ mod structure_en_c {
     }
 
     /// 0 `src` holds 1 `main.vk`; 2 `doc` holds 3 `guide.md`.
-    unsafe extern "C" fn noeud(_cx: *mut VekaContext, i: usize, _u: *mut c_void) -> *mut VekaElement {
-        let noms = [c"src", c"main.vk", c"doc", c"guide.md"];
-        unsafe { veka_text(noms[i].as_ptr()) }
+    unsafe extern "C" fn node(_cx: *mut VekaContext, i: usize, _u: *mut c_void) -> *mut VekaElement {
+        let names = [c"src", c"main.vk", c"doc", c"guide.md"];
+        unsafe { veka_text(names[i].as_ptr()) }
     }
 
-    unsafe extern "C" fn arbre(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
+    unsafe extern "C" fn tree(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
         unsafe {
             let choix = veka_state_new_int(cx, -1);
             let cible = veka_state_new_int(cx, -1);
             ARBRE.with(|a| a.set((choix as usize, cible as usize)));
             let parents = [-1i32, 0, -1, 2];
             let ouverts = OUVERTS.with(|o| o.as_ptr() as *mut bool);
-            crate::panneaux::veka_outline_group_ex(
+            crate::split_views::veka_outline_group_ex(
                 parents.as_ptr(),
                 parents.len(),
-                Some(noeud),
+                Some(node),
                 std::ptr::null_mut(),
                 choix,
                 ouverts,
@@ -3019,11 +3031,11 @@ mod structure_en_c {
     }
 
     #[test]
-    fn arbre_en_c() {
+    fn tree_in_c() {
         OUVERTS.with(|o| *o.borrow_mut() = [true, false, false, false]);
         let mut s = Surface::new(component(app::window_view(
             None,
-            Some(arbre),
+            Some(tree),
             std::ptr::null_mut(),
         )));
         s.resize(Size::new(400.0, 300.0), 1.0);
@@ -3032,7 +3044,7 @@ mod structure_en_c {
         let (choix, cible) = ARBRE.with(|a| a.get());
         let (choix, cible) = (choix as *mut VekaState, cible as *mut VekaState);
         let p = rect(&s, "main.vk").center();
-        clic(&mut s, p);
+        click(&mut s, p);
         assert_eq!(veka_state_get_int(std::ptr::null_mut(), choix), 1);
 
         veka_state_set_int(std::ptr::null_mut(), cible, 3);
@@ -3045,7 +3057,7 @@ mod structure_en_c {
 
         // A click on the chevron of `src` closes it, in the C array.
         let p = s.rects_of("SystemImage")[0].center();
-        clic(&mut s, p);
+        click(&mut s, p);
         assert_eq!(OUVERTS.with(|o| *o.borrow()), [false, false, true, false]);
         assert!(!s.texts().contains(&"main.vk".to_string()));
     }
@@ -3054,7 +3066,7 @@ mod structure_en_c {
         static GEO: std::cell::Cell<(f32, bool)> = const { std::cell::Cell::new((0.0, false)) };
     }
 
-    unsafe extern "C" fn ligne(_cx: *mut VekaContext, i: usize, _u: *mut c_void) -> *mut VekaElement {
+    unsafe extern "C" fn row(_cx: *mut VekaContext, i: usize, _u: *mut c_void) -> *mut VekaElement {
         let t = std::ffi::CString::new(format!("Ligne {i}")).unwrap();
         unsafe { veka_text(t.as_ptr()) }
     }
@@ -3070,7 +3082,7 @@ mod structure_en_c {
 
     unsafe extern "C" fn console(_cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
         unsafe {
-            let rows = [crate::lazy::veka_for_each(30, Some(ligne), std::ptr::null_mut())];
+            let rows = [crate::lazy::veka_for_each(30, Some(row), std::ptr::null_mut())];
             let l = crate::lazy::veka_list(std::ptr::null_mut(), rows.as_ptr(), 1);
             let l = crate::structure::veka_on_scroll_geometry(l, Some(geo), std::ptr::null_mut());
             crate::structure::veka_default_scroll_anchor(l, 0.5, 1.0)
@@ -3078,7 +3090,7 @@ mod structure_en_c {
     }
 
     #[test]
-    fn defilement_en_c() {
+    fn scrolling_in_c() {
         let mut s = Surface::new(component(app::window_view(
             None,
             Some(console),
@@ -3094,7 +3106,7 @@ mod structure_en_c {
     }
 }
 
-mod menus_clavier_en_c {
+mod app_keys_in_c {
     use super::*;
     use crate::menus::{
         VekaContextTarget, veka_context_menu_on, veka_key_label, veka_menu, veka_on_any_key,
@@ -3106,7 +3118,7 @@ mod menus_clavier_en_c {
         static ETATS: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
     }
 
-    unsafe extern "C" fn touche(
+    unsafe extern "C" fn press_key(
         _cx: *mut VekaContext,
         key: *const c_char,
         mods: u32,
@@ -3120,20 +3132,24 @@ mod menus_clavier_en_c {
         true
     }
 
-    unsafe extern "C" fn rien(_cx: *mut VekaContext, _u: *mut c_void) {}
+    unsafe extern "C" fn nothing(_cx: *mut VekaContext, _u: *mut c_void) {}
 
     unsafe extern "C" fn body(cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
         unsafe {
             let grille = veka_state_new_bool(cx, false);
             let raccourci = crate::keyboard::veka_state_new_string(cx, c"".as_ptr());
             ETATS.with(|e| e.set((grille as usize, raccourci as usize)));
-            let sous = [veka_button(c"PNG".as_ptr(), Some(rien), std::ptr::null_mut())];
+            let sous = [veka_button(c"PNG".as_ptr(), Some(nothing), std::ptr::null_mut())];
             let items = [
                 veka_toggle(c"Grille".as_ptr(), grille),
                 veka_menu(c"Exporter".as_ptr(), sous.as_ptr(), 1),
             ];
-            let fond = [veka_button(c"Nouveau".as_ptr(), Some(rien), std::ptr::null_mut())];
-            let zone = veka_on_any_key(veka_text(c"zone".as_ptr()), Some(touche), std::ptr::null_mut());
+            let fond = [veka_button(
+                c"Nouveau".as_ptr(),
+                Some(nothing),
+                std::ptr::null_mut(),
+            )];
+            let zone = veka_on_any_key(veka_text(c"zone".as_ptr()), Some(press_key), std::ptr::null_mut());
             let enfants = [
                 veka_menu(c"Affichage".as_ptr(), items.as_ptr(), items.len()),
                 veka_shortcut_recorder(raccourci),
@@ -3152,7 +3168,7 @@ mod menus_clavier_en_c {
             .unwrap_or_else(|| panic!("{t} in {:?}", s.texts()))
     }
 
-    fn clic(s: &mut Surface, p: veka_ui::Point) {
+    fn click(s: &mut Surface, p: veka_ui::Point) {
         s.handle(InputEvent::PointerMoved { position: p });
         s.handle(InputEvent::PointerDown {
             position: p,
@@ -3165,7 +3181,7 @@ mod menus_clavier_en_c {
         s.frame();
     }
 
-    fn touche_pressee(s: &mut Surface, k: veka_ui::prelude::KeyEquivalent, m: veka_ui::prelude::Modifiers) {
+    fn key_pressed(s: &mut Surface, k: veka_ui::prelude::KeyEquivalent, m: veka_ui::prelude::Modifiers) {
         s.handle(InputEvent::Key {
             key: k,
             modifiers: m,
@@ -3176,7 +3192,7 @@ mod menus_clavier_en_c {
     }
 
     #[test]
-    fn menus_et_touches_en_c() {
+    fn menus_and_keys_in_c() {
         use veka_ui::prelude::{KeyEquivalent as K, Modifiers as M};
         let mut s = Surface::new(component(app::window_view(
             None,
@@ -3189,18 +3205,18 @@ mod menus_clavier_en_c {
         let (grille, raccourci) = (grille as *mut VekaState, raccourci as *mut VekaState);
 
         let p = s.rects_of("Picker")[0].center();
-        clic(&mut s, p);
+        click(&mut s, p);
         let p = shown(&s, "Grille").center();
-        clic(&mut s, p);
+        click(&mut s, p);
         assert!(veka_state_get_bool(std::ptr::null_mut(), grille));
         assert_eq!(s.rects_of("Submenu").len(), 1);
 
-        touche_pressee(&mut s, K::F(3), M::SHIFT);
+        key_pressed(&mut s, K::F(3), M::SHIFT);
         assert_eq!(TOUCHE.with(|t| t.borrow().clone()), "1+f3");
 
         let p = shown(&s, "No shortcut").center();
-        clic(&mut s, p);
-        touche_pressee(&mut s, K::Character('p'), M::CONTROL);
+        click(&mut s, p);
+        key_pressed(&mut s, K::Character('p'), M::CONTROL);
         let r = crate::keyboard::veka_state_get_string(std::ptr::null_mut(), raccourci);
         assert_eq!(unsafe { std::ffi::CStr::from_ptr(r) }.to_str().unwrap(), "ctrl+p");
 
@@ -3216,7 +3232,7 @@ mod menus_clavier_en_c {
 }
 
 #[test]
-fn presse_papiers_en_c() {
+fn clipboard_in_c() {
     use crate::clipboard::*;
     unsafe {
         veka_clipboard_set(
@@ -3239,7 +3255,7 @@ fn presse_papiers_en_c() {
 }
 
 #[test]
-fn polices_en_c() {
+fn fonts_in_c() {
     use crate::fonts::*;
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -3286,7 +3302,7 @@ fn polices_en_c() {
     }
 }
 
-mod graphique_survol_en_c {
+mod chart_hover_in_c {
     use super::*;
 
     thread_local! {
@@ -3317,7 +3333,7 @@ mod graphique_survol_en_c {
     }
 
     #[test]
-    fn le_point_survole_en_c() {
+    fn the_hovered_point_in_c() {
         let mut s = Surface::new(component(app::window_view(
             Some(setup),
             Some(body),
@@ -3334,7 +3350,7 @@ mod graphique_survol_en_c {
     }
 }
 
-mod grille_en_c {
+mod lazy_grid_in_c {
     use super::*;
 
     unsafe extern "C" fn case(_cx: *mut VekaContext, i: usize, _u: *mut c_void) -> *mut VekaElement {
@@ -3343,7 +3359,7 @@ mod grille_en_c {
     }
 
     #[test]
-    fn une_grille_en_c() {
+    fn a_lazy_grid_in_c() {
         unsafe {
             let cols = [VekaGridItem {
                 kind: VekaGridItemKind::Adaptive,
@@ -3370,7 +3386,7 @@ mod grille_en_c {
     }
 }
 
-mod champ_glissable_en_c {
+mod draggable_field_in_c {
     use super::*;
 
     thread_local! {
@@ -3390,7 +3406,7 @@ mod champ_glissable_en_c {
     }
 
     #[test]
-    fn un_champ_glissable_en_c() {
+    fn a_draggable_field_in_c() {
         let mut s = Surface::new(component(app::window_view(
             Some(setup),
             Some(body),
@@ -3419,7 +3435,7 @@ mod champ_glissable_en_c {
 
 /// The 8th KrampusEngine audit in C: column weights (#2), a drag cancelled by Escape or by the app (#19),
 /// the dragged items read at each move (#8), a right click that selects before the menu (#16).
-mod audit8_en_c {
+mod audit8_in_c {
     use super::*;
     use crate::structure::{VekaTableColumn, veka_table};
     use veka_ui::Point;
@@ -3436,7 +3452,7 @@ mod audit8_en_c {
         LOG.with(|l| l.borrow().clone())
     }
 
-    unsafe extern "C" fn depose(
+    unsafe extern "C" fn dropped(
         _cx: *mut VekaContext,
         _i: *const VekaDragItem,
         _n: usize,
@@ -3451,7 +3467,7 @@ mod audit8_en_c {
         log(format!("targeted {on}"));
     }
 
-    unsafe extern "C" fn bouge(
+    unsafe extern "C" fn moved(
         _cx: *mut VekaContext,
         items: *const VekaDragItem,
         n: usize,
@@ -3467,18 +3483,18 @@ mod audit8_en_c {
         }
     }
 
-    unsafe extern "C" fn clic_droit(_cx: *mut VekaContext, x: f32, _y: f32, _u: *mut c_void) {
+    unsafe extern "C" fn right_click(_cx: *mut VekaContext, x: f32, _y: f32, _u: *mut c_void) {
         log(format!("right {x}"));
     }
 
-    unsafe extern "C" fn rien(_cx: *mut VekaContext, _u: *mut c_void) {}
+    unsafe extern "C" fn nothing(_cx: *mut VekaContext, _u: *mut c_void) {}
 
     fn ev(s: &mut Surface, e: InputEvent) {
         s.handle(e);
         s.frame();
     }
 
-    fn moved(s: &mut Surface, x: f32, y: f32) {
+    fn move_pointer(s: &mut Surface, x: f32, y: f32) {
         ev(
             s,
             InputEvent::PointerMoved {
@@ -3500,7 +3516,7 @@ mod audit8_en_c {
     }
 
     #[test]
-    fn glisser_annule_apercu_et_clic_droit_en_c() {
+    fn cancelled_drag_preview_and_right_click_in_c() {
         LOG.with(|l| l.borrow_mut().clear());
         unsafe {
             let data = b"Lampe";
@@ -3515,16 +3531,16 @@ mod audit8_en_c {
                 veka_frame(veka_rectangle(), 100.0, 60.0),
                 kinds.as_ptr(),
                 kinds.len(),
-                Some(depose),
+                Some(dropped),
                 Some(cible),
                 std::ptr::null_mut(),
             );
-            let dest = veka_on_drop_move(dest, Some(bouge), std::ptr::null_mut());
+            let dest = veka_on_drop_move(dest, Some(moved), std::ptr::null_mut());
             assert!(veka_on_drop_move(std::ptr::null_mut(), None, std::ptr::null_mut()).is_null());
-            let dest = veka_on_right_click(dest, Some(clic_droit), std::ptr::null_mut());
+            let dest = veka_on_right_click(dest, Some(right_click), std::ptr::null_mut());
             let items = [veka_button(
                 c"Supprimer".as_ptr(),
-                Some(rien),
+                Some(nothing),
                 std::ptr::null_mut(),
             )];
             let dest = veka_context_menu(dest, items.as_ptr(), items.len());
@@ -3538,8 +3554,8 @@ mod audit8_en_c {
 
             // Escape cancels.
             button(&mut s, true, b, src.x, src.y);
-            moved(&mut s, src.x + 10.0, src.y);
-            moved(&mut s, dst.x() + 10.0, dst.y() + 5.0);
+            move_pointer(&mut s, src.x + 10.0, src.y);
+            move_pointer(&mut s, dst.x() + 10.0, dst.y() + 5.0);
             ev(
                 &mut s,
                 InputEvent::Key {
@@ -3552,8 +3568,8 @@ mod audit8_en_c {
             button(&mut s, false, b, dst.x() + 10.0, dst.y() + 5.0);
             // `veka_drag_cancel` from the move callback.
             button(&mut s, true, b, src.x, src.y);
-            moved(&mut s, src.x + 10.0, src.y);
-            moved(&mut s, dst.x() + 50.0, dst.y() + 5.0);
+            move_pointer(&mut s, src.x + 10.0, src.y);
+            move_pointer(&mut s, dst.x() + 50.0, dst.y() + 5.0);
             assert!(!s.is_dragging());
             button(&mut s, false, b, dst.x() + 50.0, dst.y() + 5.0);
             // A right click.
@@ -3592,7 +3608,7 @@ mod audit8_en_c {
         }
     }
 
-    unsafe extern "C" fn cellule(
+    unsafe extern "C" fn cell(
         _cx: *mut VekaContext,
         _r: usize,
         column: usize,
@@ -3602,7 +3618,7 @@ mod audit8_en_c {
     }
 
     #[test]
-    fn colonnes_par_poids_en_c() {
+    fn columns_by_weight_in_c() {
         unsafe {
             let col = |title: &'static std::ffi::CStr, width: f32, weight: f32| VekaTableColumn {
                 title: title.as_ptr(),
@@ -3621,7 +3637,7 @@ mod audit8_en_c {
                 1,
                 cols.as_ptr(),
                 cols.len(),
-                Some(cellule),
+                Some(cell),
                 None,
                 std::ptr::null_mut(),
                 std::ptr::null_mut(),
@@ -3641,7 +3657,7 @@ mod audit8_en_c {
 
 /// The 9th KrampusEngine audit in C: a slider whose value can be typed, table grid lines, a context menu on
 /// release that a callback can refuse, opened by the app too.
-mod audit9_en_c {
+mod audit9_in_c {
     use super::*;
     use crate::structure::{VekaTableColumn, veka_table, veka_table_grid_lines};
     use veka_ui::Point;
@@ -3650,13 +3666,13 @@ mod audit9_en_c {
         static V: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     }
 
-    unsafe extern "C" fn rien(_cx: *mut VekaContext, _u: *mut c_void) {}
+    unsafe extern "C" fn nothing(_cx: *mut VekaContext, _u: *mut c_void) {}
 
     unsafe extern "C" fn accepte(x: f32, _y: f32, _u: *mut c_void) -> bool {
         x < 150.0
     }
 
-    unsafe extern "C" fn cellule(
+    unsafe extern "C" fn cell(
         _cx: *mut VekaContext,
         _r: usize,
         _c: usize,
@@ -3676,7 +3692,7 @@ mod audit9_en_c {
             );
             let items = [veka_button(
                 c"Supprimer".as_ptr(),
-                Some(rien),
+                Some(nothing),
                 std::ptr::null_mut(),
             )];
             let zone = veka_context_menu_accepts(
@@ -3699,7 +3715,7 @@ mod audit9_en_c {
                 2,
                 cols.as_ptr(),
                 cols.len(),
-                Some(cellule),
+                Some(cell),
                 None,
                 std::ptr::null_mut(),
                 std::ptr::null_mut(),
@@ -3720,7 +3736,7 @@ mod audit9_en_c {
         ev(s, InputEvent::PointerUp { position: p, button });
     }
 
-    fn ouvert(s: &Surface) -> bool {
+    fn opened(s: &Surface) -> bool {
         s.rects_of("Text")
             .into_iter()
             .zip(s.texts())
@@ -3728,7 +3744,7 @@ mod audit9_en_c {
     }
 
     #[test]
-    fn audit9_en_c() {
+    fn audit9_in_c() {
         let mut s = Surface::new(component(app::window_view(
             None,
             Some(body),
@@ -3767,7 +3783,7 @@ mod audit9_en_c {
                 button: PointerButton::Secondary,
             },
         );
-        assert!(!ouvert(&s));
+        assert!(!opened(&s));
         ev(
             &mut s,
             InputEvent::PointerUp {
@@ -3775,22 +3791,22 @@ mod audit9_en_c {
                 button: PointerButton::Secondary,
             },
         );
-        assert!(ouvert(&s));
+        assert!(opened(&s));
         press(&mut s, PointerButton::Primary, Point::new(390.0, 290.0));
-        assert!(!ouvert(&s));
+        assert!(!opened(&s));
         press(
             &mut s,
             PointerButton::Secondary,
             Point::new(z.x() + 180.0, z.center().y),
         );
-        assert!(!ouvert(&s));
+        assert!(!opened(&s));
         veka_context_menu_open(p.x, p.y);
         ev(&mut s, InputEvent::PointerMoved { position: p });
-        assert!(ouvert(&s));
+        assert!(opened(&s));
     }
 }
 
-mod fenetres_flottantes_en_c {
+mod floating_windows_in_c {
     use std::cell::{Cell, RefCell};
     use std::ffi::{CStr, c_void};
 
@@ -4019,7 +4035,7 @@ mod fenetres_flottantes_en_c {
 }
 
 /// The audit of 0.17.0 in C: the sizes of a table's columns after a resize, given back to restore it.
-mod tailles_de_colonnes_en_c {
+mod column_sizes_in_c {
     use super::*;
     use crate::structure::{VekaTableColumn, VekaTableColumnSize, veka_table, veka_table_on_column_resize};
     use veka_ui::Point;
@@ -4029,7 +4045,7 @@ mod tailles_de_colonnes_en_c {
         static DONNEES: std::cell::RefCell<Option<Vec<VekaTableColumnSize>>> = const { std::cell::RefCell::new(None) };
     }
 
-    unsafe extern "C" fn cellule(
+    unsafe extern "C" fn cell(
         _cx: *mut VekaContext,
         _r: usize,
         _c: usize,
@@ -4038,7 +4054,7 @@ mod tailles_de_colonnes_en_c {
         unsafe { veka_text(c"a".as_ptr()) }
     }
 
-    unsafe extern "C" fn tailles(
+    unsafe extern "C" fn sizes(
         _cx: *mut VekaContext,
         sizes: *const VekaTableColumnSize,
         count: usize,
@@ -4086,12 +4102,12 @@ mod tailles_de_colonnes_en_c {
                 2,
                 cols.as_ptr(),
                 cols.len(),
-                Some(cellule),
+                Some(cell),
                 None,
                 std::ptr::null_mut(),
                 std::ptr::null_mut(),
             );
-            veka_table_on_column_resize(table, Some(tailles), std::ptr::null_mut())
+            veka_table_on_column_resize(table, Some(sizes), std::ptr::null_mut())
         }
     }
 
@@ -4136,7 +4152,7 @@ mod tailles_de_colonnes_en_c {
         );
     }
 
-    fn titres(s: &Surface) -> Vec<f32> {
+    fn titles(s: &Surface) -> Vec<f32> {
         s.rects_of("Text")
             .into_iter()
             .zip(s.texts())
@@ -4146,7 +4162,7 @@ mod tailles_de_colonnes_en_c {
     }
 
     #[test]
-    fn tailles_de_colonnes_en_c() {
+    fn column_sizes_in_c() {
         let mut s = surface();
         assert!(VUES.with(|v| v.borrow().is_empty()));
         // The fixed column, then the stretched one.
@@ -4159,11 +4175,11 @@ mod tailles_de_colonnes_en_c {
         assert!(sizes[1].width > 120.0 && sizes[1].weight == 0.0, "{sizes:?}");
         assert!(sizes[0].weight < 1.0 && sizes[0].width > 0.0, "{sizes:?}");
         assert!(sizes[2].weight == 1.0, "{sizes:?}");
-        let before = titres(&s);
+        let before = titles(&s);
 
         // A new start with the sizes kept: the same table.
         DONNEES.with(|d| *d.borrow_mut() = Some(sizes));
-        let after = titres(&surface());
+        let after = titles(&surface());
         for (a, b) in before.iter().zip(&after) {
             assert!((a - b).abs() < 0.5, "{before:?} -> {after:?}");
         }
@@ -4172,7 +4188,7 @@ mod tailles_de_colonnes_en_c {
 
 /// A drag with the right or the middle button in C (a camera panned in a viewport), and the context menu of
 /// a right click that does not move.
-mod glisser_boutons_en_c {
+mod drag_buttons_in_c {
     use super::*;
     use crate::gestures::{
         VEKA_BUTTON_MIDDLE, VEKA_BUTTON_SECONDARY, VekaDragValue, VekaGesturePriority,
@@ -4185,7 +4201,7 @@ mod glisser_boutons_en_c {
         static LOG: RefCell<Vec<(bool, VekaDragValue)>> = const { RefCell::new(Vec::new()) };
     }
 
-    unsafe extern "C" fn bouge(_cx: *mut VekaContext, v: *const VekaDragValue, _u: *mut c_void) {
+    unsafe extern "C" fn moved(_cx: *mut VekaContext, v: *const VekaDragValue, _u: *mut c_void) {
         LOG.with(|l| l.borrow_mut().push((false, unsafe { *v })));
     }
 
@@ -4194,13 +4210,13 @@ mod glisser_boutons_en_c {
     }
 
     #[test]
-    fn glisser_boutons_en_c() {
+    fn drag_buttons_in_c() {
         unsafe {
             let e = veka_drag_gesture_buttons(
                 veka_frame(veka_rectangle(), 200.0, 100.0),
                 0.0,
                 VEKA_BUTTON_SECONDARY | VEKA_BUTTON_MIDDLE,
-                Some(bouge),
+                Some(moved),
                 Some(lache),
                 VekaGesturePriority::Normal,
                 std::ptr::null_mut(),
@@ -4254,21 +4270,21 @@ mod glisser_boutons_en_c {
     }
 }
 
-mod overflow_en_c {
+mod overflow_in_c {
     use super::*;
     use crate::menus::{
         VEKA_OVERFLOW_NEVER, veka_overflow_priority, veka_overflow_stack, veka_view_that_fits,
     };
     use crate::scroll::VEKA_SCROLL_HORIZONTAL;
 
-    unsafe extern "C" fn rien(_cx: *mut VekaContext, _user: *mut c_void) {}
+    unsafe extern "C" fn nothing(_cx: *mut VekaContext, _user: *mut c_void) {}
 
     unsafe extern "C" fn body(_cx: *mut VekaContext, _user: *mut c_void) -> *mut VekaElement {
         unsafe {
             let names = [c"Cut", c"Copy", c"Paste", c"Delete", c"Rename"];
             let mut items: Vec<*mut VekaElement> = names
                 .iter()
-                .map(|n| veka_button(n.as_ptr(), Some(rien), std::ptr::null_mut()))
+                .map(|n| veka_button(n.as_ptr(), Some(nothing), std::ptr::null_mut()))
                 .collect();
             items[0] = veka_overflow_priority(items[0], VEKA_OVERFLOW_NEVER);
             let row = veka_overflow_stack(6.0, items.as_ptr(), items.len());
@@ -4283,7 +4299,7 @@ mod overflow_en_c {
     }
 
     #[test]
-    fn overflow_en_c() {
+    fn overflow_in_c() {
         let mut s = Surface::new(component(app::window_view(
             None,
             Some(body),
@@ -4301,15 +4317,15 @@ mod overflow_en_c {
     }
 }
 
-unsafe extern "C" fn lien_ouvert(_cx: *mut VekaContext, url: *const std::ffi::c_char, user: *mut c_void) {
+unsafe extern "C" fn link_opened(_cx: *mut VekaContext, url: *const std::ffi::c_char, user: *mut c_void) {
     let out = unsafe { &mut *(user as *mut String) };
     *out = unsafe { CStr::from_ptr(url) }.to_string_lossy().into_owned();
 }
 
 #[test]
-fn texte_riche_en_c() {
-    let mut ouvert = String::new();
-    let user = &mut ouvert as *mut String as *mut c_void;
+fn rich_text_in_c() {
+    let mut opened = String::new();
+    let user = &mut opened as *mut String as *mut c_void;
     let e = unsafe {
         let gras = veka_bold(veka_text(c"Veka".as_ptr()));
         let symbole = veka_text_view(veka_frame(veka_circle(), 10.0, 10.0));
@@ -4317,7 +4333,7 @@ fn texte_riche_en_c() {
         let rouge = veka_rgb(1.0, 0.0, 0.0);
         let lien = veka_on_open_url(
             veka_text_markdown(c"Voir [le site](https://veka.dev)".as_ptr()),
-            Some(lien_ouvert),
+            Some(link_opened),
             user,
         );
         let long =
@@ -4369,7 +4385,7 @@ fn texte_riche_en_c() {
         button: PointerButton::Primary,
     });
     s.frame();
-    assert_eq!(ouvert, "https://veka.dev");
+    assert_eq!(opened, "https://veka.dev");
     let lines = s.rects_of("Text")[2].height() / s.rects_of("Text")[3].height();
     assert!(lines < 2.5, "two lines at most: {lines}");
 }
@@ -4378,7 +4394,7 @@ unsafe extern "C" fn guide_moitie(d: VekaViewDimensions, _user: *mut c_void) -> 
     -d.width
 }
 
-unsafe extern "C" fn lire_geometrie(proxy: *const VekaGeometryProxy, _user: *mut c_void) -> *mut VekaElement {
+unsafe extern "C" fn read_geometry(proxy: *const VekaGeometryProxy, _user: *mut c_void) -> *mut VekaElement {
     let size = unsafe { veka_geometry_size(proxy) };
     let zone = unsafe { veka_geometry_frame(proxy, c"zone".as_ptr()) };
     let local = unsafe { veka_geometry_frame(proxy, c"".as_ptr()) };
@@ -4387,7 +4403,7 @@ unsafe extern "C" fn lire_geometrie(proxy: *const VekaGeometryProxy, _user: *mut
 }
 
 /// Puts the subviews one after the other on a diagonal, each `step` (the layout value "step") lower.
-unsafe extern "C" fn diagonale_taille(
+unsafe extern "C" fn diagonal_size(
     _proposal: VekaProposal,
     subviews: *mut VekaSubviews,
     _user: *mut c_void,
@@ -4431,7 +4447,7 @@ unsafe extern "C" fn diagonale_place(
 }
 
 #[test]
-fn grille_et_geometrie_en_c() {
+fn grid_and_geometry_in_c() {
     let e = unsafe {
         let carre = |w: f32, h: f32| veka_frame(veka_rectangle(), w, h);
         let l1 = [carre(50.0, 10.0), carre(20.0, 10.0)];
@@ -4471,7 +4487,7 @@ fn grille_et_geometrie_en_c() {
             std::ptr::null_mut(),
         );
         let lecteur = veka_frame(
-            veka_geometry_reader(Some(lire_geometrie), std::ptr::null_mut()),
+            veka_geometry_reader(Some(read_geometry), std::ptr::null_mut()),
             -1.0,
             40.0,
         );
@@ -4480,7 +4496,7 @@ fn grille_et_geometrie_en_c() {
             veka_layout_value(carre(10.0, 10.0), c"step".as_ptr(), 5.0),
         ];
         let diagonale = veka_custom_layout(
-            Some(diagonale_taille),
+            Some(diagonal_size),
             Some(diagonale_place),
             std::ptr::null_mut(),
             diag.as_ptr(),
@@ -4539,7 +4555,7 @@ struct Jeu {
     total: f64,
 }
 
-unsafe extern "C" fn vue_score(_cx: *mut VekaContext, user: *mut c_void) -> *mut VekaElement {
+unsafe extern "C" fn score_view(_cx: *mut VekaContext, user: *mut c_void) -> *mut VekaElement {
     let j = unsafe { &mut *(user as *mut Jeu) };
     j.lectures_score += 1;
     unsafe { veka_shared_read_key(j.model, 0) };
@@ -4547,7 +4563,7 @@ unsafe extern "C" fn vue_score(_cx: *mut VekaContext, user: *mut c_void) -> *mut
     unsafe { veka_text(t.as_ptr()) }
 }
 
-unsafe extern "C" fn vue_vies(_cx: *mut VekaContext, user: *mut c_void) -> *mut VekaElement {
+unsafe extern "C" fn lives_view(_cx: *mut VekaContext, user: *mut c_void) -> *mut VekaElement {
     let j = unsafe { &mut *(user as *mut Jeu) };
     unsafe { veka_shared_read_key(j.model, 1) };
     let echelle = unsafe { veka_environment_get_number(c"echelle".as_ptr(), 1.0) };
@@ -4563,7 +4579,7 @@ unsafe extern "C" fn total_vu(_cx: *mut VekaContext, value: f64, user: *mut c_vo
 }
 
 #[test]
-fn donnees_partagees_en_c() {
+fn shared_data_in_c() {
     let mut jeu = Box::new(Jeu {
         model: veka_shared_new(),
         score: 0,
@@ -4574,8 +4590,8 @@ fn donnees_partagees_en_c() {
     let user = &mut *jeu as *mut Jeu as *mut c_void;
     let e = unsafe {
         let vues = [
-            veka_preference(veka_view(None, Some(vue_score), user), c"poids".as_ptr(), 2.0),
-            veka_preference(veka_view(None, Some(vue_vies), user), c"poids".as_ptr(), 5.0),
+            veka_preference(veka_view(None, Some(score_view), user), c"poids".as_ptr(), 2.0),
+            veka_preference(veka_view(None, Some(lives_view), user), c"poids".as_ptr(), 5.0),
         ];
         let pile = veka_vstack(0.0, vues.as_ptr(), vues.len());
         let pile = veka_environment_number(pile, c"echelle".as_ptr(), 2.0);
@@ -4611,13 +4627,13 @@ fn donnees_partagees_en_c() {
     unsafe { veka_shared_free(jeu.model) };
 }
 
-struct Reglages {
+struct Settings {
     jour: *mut VekaState,
     ouvertes: Vec<String>,
 }
 
-unsafe extern "C" fn reglages_setup(cx: *mut VekaContext, user: *mut c_void) {
-    let r = unsafe { &mut *(user as *mut Reglages) };
+unsafe extern "C" fn settings_setup(cx: *mut VekaContext, user: *mut c_void) {
+    let r = unsafe { &mut *(user as *mut Settings) };
     let debut = VekaDateTime {
         year: 2026,
         month: 1,
@@ -4629,8 +4645,8 @@ unsafe extern "C" fn reglages_setup(cx: *mut VekaContext, user: *mut c_void) {
     r.jour = veka_state_new_date_time(cx, debut);
 }
 
-unsafe extern "C" fn reglages_body(_cx: *mut VekaContext, user: *mut c_void) -> *mut VekaElement {
-    let r = unsafe { &mut *(user as *mut Reglages) };
+unsafe extern "C" fn settings_body(_cx: *mut VekaContext, user: *mut c_void) -> *mut VekaElement {
+    let r = unsafe { &mut *(user as *mut Settings) };
     unsafe {
         let section = [
             veka_date_picker(
@@ -4667,8 +4683,8 @@ unsafe extern "C" fn reglages_body(_cx: *mut VekaContext, user: *mut c_void) -> 
     }
 }
 
-unsafe extern "C" fn ouvrir_adresse(url: *const std::ffi::c_char, user: *mut c_void) -> bool {
-    let r = unsafe { &mut *(user as *mut Reglages) };
+unsafe extern "C" fn open_address(url: *const std::ffi::c_char, user: *mut c_void) -> bool {
+    let r = unsafe { &mut *(user as *mut Settings) };
     r.ouvertes
         .push(unsafe { CStr::from_ptr(url) }.to_string_lossy().into_owned());
     true
@@ -4686,14 +4702,14 @@ unsafe extern "C" fn jour_fixe(_user: *mut c_void) -> VekaDateTime {
 }
 
 #[test]
-fn controles_du_lot_5_en_c() {
-    let mut r = Box::new(Reglages {
+fn more_controls_in_c() {
+    let mut r = Box::new(Settings {
         jour: std::ptr::null_mut(),
         ouvertes: Vec::new(),
     });
-    let user = &mut *r as *mut Reglages as *mut c_void;
-    unsafe { veka_set_open_url(Some(ouvrir_adresse), user) };
-    let e = unsafe { take(veka_view(Some(reglages_setup), Some(reglages_body), user)).unwrap() };
+    let user = &mut *r as *mut Settings as *mut c_void;
+    unsafe { veka_set_open_url(Some(open_address), user) };
+    let e = unsafe { take(veka_view(Some(settings_setup), Some(settings_body), user)).unwrap() };
     let mut s = Surface::new(e);
     s.resize(Size::new(400.0, 500.0), 1.0);
     s.frame();
@@ -4775,7 +4791,7 @@ unsafe extern "C" fn corbeille_body(_cx: *mut VekaContext, user: *mut c_void) ->
 }
 
 #[test]
-fn alertes_en_c() {
+fn alerts_in_c() {
     let mut c = Box::new(Corbeille {
         ouverte: std::ptr::null_mut(),
         videe: 0,
@@ -4859,7 +4875,7 @@ unsafe extern "C" fn classeur_setup(cx: *mut VekaContext, user: *mut c_void) {
     c.recherche = unsafe { veka_state_new_string(cx, c"".as_ptr()) };
 }
 
-unsafe extern "C" fn page_fichier(
+unsafe extern "C" fn file_page(
     _cx: *mut VekaContext,
     value: *const c_char,
     _user: *mut c_void,
@@ -4882,7 +4898,7 @@ unsafe extern "C" fn classeur_body(_cx: *mut VekaContext, user: *mut c_void) -> 
         ];
         let racine = veka_navigation_destination(
             veka_navigation_title(veka_vstack(8.0, liens.as_ptr(), 2), c"Files".as_ptr()),
-            Some(page_fichier),
+            Some(file_page),
             std::ptr::null_mut(),
         );
         let pile = veka_navigation_stack(racine, c.chemin);
@@ -4904,7 +4920,7 @@ unsafe extern "C" fn classeur_body(_cx: *mut VekaContext, user: *mut c_void) -> 
 }
 
 #[test]
-fn navigation_en_c() {
+fn navigation_in_c() {
     let mut c = Box::new(Classeur {
         chemin: std::ptr::null_mut(),
         recherche: std::ptr::null_mut(),
@@ -4958,19 +4974,19 @@ fn navigation_en_c() {
     drop(s);
 }
 
-unsafe extern "C" fn compte(_cx: *mut VekaContext, user: *mut c_void) {
+unsafe extern "C" fn count_up(_cx: *mut VekaContext, user: *mut c_void) {
     // SAFETY: a `Cell<u32>` of the test.
     let c = unsafe { &*(user as *const std::cell::Cell<u32>) };
     c.set(c.get() + 1);
 }
 
 #[test]
-fn menus_d_app_en_c() {
+fn app_menus_in_c() {
     let count = std::cell::Cell::new(0u32);
     let user = &count as *const _ as *mut c_void;
     let e = unsafe {
         let count_line = veka_keyboard_shortcut(
-            veka_button(c"Count words".as_ptr(), Some(compte), user),
+            veka_button(c"Count words".as_ptr(), Some(count_up), user),
             c"k".as_ptr(),
             VEKA_MODIFIER_COMMAND,
         );
@@ -5033,7 +5049,7 @@ fn design_tokens_use_the_schema_abi() {
 }
 
 #[test]
-fn annuler_en_c() {
+fn undo_in_c() {
     use crate::undo::*;
     use std::ffi::{CStr, c_void};
     thread_local! {
@@ -5085,7 +5101,7 @@ fn annuler_en_c() {
 }
 
 #[test]
-fn accessibilite_en_c() {
+fn accessibility_in_c() {
     use crate::access::*;
     use veka_ui::access::accesskit::Role;
     // SAFETY: test.
@@ -5118,7 +5134,7 @@ fn accessibilite_en_c() {
 }
 
 #[test]
-fn reglages_en_c() {
+fn settings_in_c() {
     use crate::storage::*;
     use std::ffi::{CStr, c_char, c_void};
     thread_local! {
@@ -5171,7 +5187,7 @@ fn reglages_en_c() {
 }
 
 #[test]
-fn documents_en_c() {
+fn documents_in_c() {
     use crate::documents::*;
     use std::ffi::{CStr, c_void};
     thread_local! {
@@ -5214,7 +5230,7 @@ fn documents_en_c() {
 }
 
 #[test]
-fn traduction_en_c() {
+fn translation_in_c() {
     use crate::localization::*;
     use std::ffi::CStr;
     let json = c"{\"sourceLanguage\":\"en\",\"strings\":{\"Hello\":{\"localizations\":{\"fr\":{\"stringUnit\":{\"state\":\"translated\",\"value\":\"Bonjour\"}}}}}}";
@@ -5243,7 +5259,7 @@ fn traduction_en_c() {
 }
 
 #[test]
-fn pdf_en_c() {
+fn pdf_in_c() {
     use crate::print::*;
     // SAFETY: test.
     unsafe {
@@ -5259,7 +5275,7 @@ fn pdf_en_c() {
 }
 
 #[test]
-fn notifications_en_c() {
+fn notifications_in_c() {
     use std::cell::{Cell, RefCell};
     thread_local! {
         static GRANTED: Cell<Option<bool>> = const { Cell::new(None) };
@@ -5325,7 +5341,7 @@ fn notifications_en_c() {
     }
 }
 
-mod groupes_et_fichiers_en_c {
+mod groups_and_files_in_c {
     use super::*;
 
     thread_local! {
@@ -5369,7 +5385,7 @@ mod groupes_et_fichiers_en_c {
     }
 
     #[test]
-    fn groupes_et_fichiers_en_c() {
+    fn groups_and_files_in_c() {
         let mut s = Surface::new(component(app::window_view(
             None,
             Some(body),
@@ -5406,7 +5422,7 @@ mod groupes_et_fichiers_en_c {
     }
 }
 
-mod defilement_avance_en_c {
+mod advanced_scrolling_in_c {
     use super::*;
 
     thread_local! {
@@ -5439,7 +5455,7 @@ mod defilement_avance_en_c {
     }
 
     #[test]
-    fn defilement_avance_en_c() {
+    fn advanced_scrolling_in_c() {
         let mut s = Surface::new(component(app::window_view(
             None,
             Some(body),
@@ -5461,7 +5477,7 @@ mod defilement_avance_en_c {
     }
 }
 
-mod images_distantes_en_c {
+mod remote_images_in_c {
     use std::ffi::c_char;
 
     use super::*;
@@ -5521,7 +5537,7 @@ mod images_distantes_en_c {
     }
 
     #[test]
-    fn images_distantes_en_c() {
+    fn remote_images_in_c() {
         // SAFETY: test.
         unsafe { veka_set_image_fetcher(Some(chercher), std::ptr::null_mut()) };
         let mut s = Surface::new(component(app::window_view(
@@ -5570,7 +5586,7 @@ mod images_distantes_en_c {
     }
 }
 
-mod bulles_d_aide_en_c {
+mod tips_in_c {
     use std::ffi::c_char;
 
     use super::*;
@@ -5579,7 +5595,7 @@ mod bulles_d_aide_en_c {
         static CLICS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
     }
 
-    unsafe extern "C" fn clic(id: *const c_char, _user: *mut c_void) {
+    unsafe extern "C" fn click(id: *const c_char, _user: *mut c_void) {
         // SAFETY: given by Veka during the call.
         CLICS.with(|c| {
             c.borrow_mut()
@@ -5594,7 +5610,7 @@ mod bulles_d_aide_en_c {
             message: std::ptr::null(),
             image: c"star".as_ptr(),
             action_title: c"Learn more".as_ptr(),
-            action: Some(clic),
+            action: Some(click),
             user: std::ptr::null_mut(),
             event: c"opened".as_ptr(),
             event_count: 0,
@@ -5607,7 +5623,7 @@ mod bulles_d_aide_en_c {
     }
 
     #[test]
-    fn bulles_d_aide_en_c() {
+    fn tips_in_c() {
         veka_ui::set_standard_defaults(veka_ui::UserDefaults::in_memory());
         veka_tips_reset();
         let mut s = Surface::new(component(app::window_view(

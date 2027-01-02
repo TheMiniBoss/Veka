@@ -1428,7 +1428,7 @@ impl Cx {
         Ok(())
     }
 
-    /// Une expression qui décrit une vue.
+    /// An expression that describes a view.
     /// A view of a declaration of the file itself carries its place when the program marks them
     /// (`Program::set_source_marks`).
     fn marked(&self, e: Element, span: Span) -> Element {
@@ -2256,8 +2256,8 @@ impl Cx {
         })
     }
 
-    /// `.draggable("texte", kind: "sorte") { aperçu }`, `.dropDestination(for: ["sorte"], isTargeted: $cible) { items,
-    /// location in … }`, `.help("…")`, `.onMove { ids, cible, apres in … }` (`None`: not one of them).
+    /// `.draggable("text", kind: "kind") { preview }`, `.dropDestination(for: ["kind"], isTargeted: $target) { items,
+    /// location in … }`, `.help("…")`, `.onMove { ids, target, after in … }` (`None`: not one of them).
     fn drag_modifier(
         &mut self,
         child: &Element,
@@ -3628,7 +3628,7 @@ impl Cx {
         Ok(Val::Object(crate::value::Obj::new(&class.name, fields)))
     }
 
-    /// `.environment(doc)`, `.preference("titre", valeur)`, `.onPreferenceChange("titre") { v in … }`,
+    /// `.environment(doc)`, `.preference("title", value)`, `.onPreferenceChange("title") { v in … }`,
     /// `.overlayPreferenceValue("titre") { v in … }`.
     fn data_modifier(
         &mut self,
