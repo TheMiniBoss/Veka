@@ -214,6 +214,14 @@ impl LabelPrim {
 }
 
 impl Primitive for LabelPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "Label"
     }
@@ -327,6 +335,14 @@ impl SymbolPrim {
 }
 
 impl Primitive for SymbolPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn accessibility(
         &self,
         _: &dyn std::any::Any,
@@ -869,6 +885,14 @@ pub enum SymbolEnv {
 }
 
 impl Primitive for SymbolEnv {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         match self {
             SymbolEnv::Variants(_) => "symbolVariant",

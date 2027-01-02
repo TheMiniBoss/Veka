@@ -110,6 +110,14 @@ impl ImagePrim {
 }
 
 impl Primitive for ImagePrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn accessibility(
         &self,
         _: &dyn std::any::Any,

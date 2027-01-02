@@ -34,6 +34,7 @@ VG-RADIUS-01 = Accorder les coins imbriqués à la surface qui les contient.
 VG-RADIUS-02 = Choisir les coins selon la taille de la surface.
 VG-LAYOUT-01 = Montrer les liens par l’alignement et la distance.
 VG-LAYOUT-02 = Garder les actions essentielles accessibles quand la fenêtre rétrécit.
+VG-LAYOUT-03 = Garder rapides les longues listes et les grandes fenêtres.
 VG-TYPE-01 = Choisir un rôle de texte avant une taille.
 VG-TYPE-02 = Se limiter à trois niveaux de texte dans une vue.
 VG-TYPE-03 = Préserver le sens quand le texte grandit.

@@ -196,6 +196,14 @@ pub struct OpacityPrim {
 visual!(OpacityPrim, "opacity", [opacity]);
 
 impl Primitive for OpacityPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "opacity"
     }
@@ -229,6 +237,14 @@ pub struct OffsetPrim {
 visual!(OffsetPrim, "offset", [x, y]);
 
 impl Primitive for OffsetPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "offset"
     }
@@ -263,6 +279,14 @@ pub struct ScaleEffectPrim {
 visual!(ScaleEffectPrim, "scaleEffect", [x, y]);
 
 impl Primitive for ScaleEffectPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "scaleEffect"
     }
@@ -296,6 +320,14 @@ pub struct RotationPrim {
 visual!(RotationPrim, "rotationEffect", [degrees]);
 
 impl Primitive for RotationPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "rotationEffect"
     }
@@ -330,6 +362,14 @@ pub struct AnimationPrim {
 }
 
 impl Primitive for AnimationPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "animation"
     }
@@ -342,6 +382,14 @@ pub struct TransitionPrim {
 }
 
 impl Primitive for TransitionPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "transition"
     }
@@ -355,6 +403,14 @@ pub struct MatchedGeometryPrim {
 }
 
 impl Primitive for MatchedGeometryPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "matchedGeometryEffect"
     }
@@ -367,6 +423,14 @@ pub struct AnimationEndPrim {
 }
 
 impl Primitive for AnimationEndPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn name(&self) -> &'static str {
         "onAnimationEnd"
     }
@@ -379,6 +443,14 @@ pub struct OnAppearPrim {
 }
 
 impl Primitive for OnAppearPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn name(&self) -> &'static str {
         "onAppear"
     }
@@ -405,6 +477,14 @@ pub struct OnChangePrim {
 }
 
 impl Primitive for OnChangePrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn name(&self) -> &'static str {
         "onChange"
     }

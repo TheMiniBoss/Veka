@@ -476,6 +476,7 @@ impl Surface {
                         return false;
                     }
                     crate::undo::for_surface(self.id).group("", || a.call());
+                    self.tree.layout_all = true;
                     self.needs_layout = true;
                     return true;
                 }
@@ -530,6 +531,7 @@ impl Surface {
             Some(a) => {
                 let undo = crate::undo::for_surface(self.id);
                 undo.group("", || a.call());
+                self.tree.layout_all = true;
                 self.needs_layout = true;
                 true
             }

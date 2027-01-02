@@ -290,6 +290,14 @@ pub(crate) fn rtl_event(env: &crate::env::Environment, rect: Rect, event: Pointe
 }
 
 impl Primitive for TogglePrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn accessibility(
         &self,
         _: &dyn std::any::Any,
@@ -614,6 +622,14 @@ pub struct SliderState {
 }
 
 impl Primitive for SliderPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn accessibility(
         &self,
         _: &dyn std::any::Any,
@@ -1054,6 +1070,14 @@ impl StepperPrim {
 }
 
 impl Primitive for StepperPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn accessibility(
         &self,
         _: &dyn std::any::Any,
@@ -2705,6 +2729,14 @@ pub struct DividerPrim;
 pub const DIVIDER_THICKNESS: f32 = 1.0;
 
 impl Primitive for DividerPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "Divider"
     }

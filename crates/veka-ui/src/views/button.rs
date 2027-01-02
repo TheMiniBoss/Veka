@@ -137,6 +137,14 @@ fn margins(cx: &mut LayoutCx<'_>, p: Proposal) -> (Insets, Size) {
 }
 
 impl Primitive for ButtonPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn accessibility(
         &self,
         _: &dyn std::any::Any,

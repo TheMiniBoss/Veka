@@ -15,7 +15,7 @@ use crate::primitive::{
     EventCx, EventResult, KeyEvent, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal, TextInput,
 };
 use crate::state;
-use crate::tree::{self, NodeId, Tree};
+use crate::tree::{self, NodeId, Tree, marks};
 
 #[path = "surface_gestures.rs"]
 mod gestures;
@@ -272,6 +272,9 @@ enum Hit {
 }
 
 fn walk(tree: &Tree, id: NodeId, p: Point) -> Hit {
+    if !tree.reaches(id, p) {
+        return Hit::None;
+    }
     let node = &tree.nodes[id];
     if node.prim.clips_hits() && !node.rect.contains(p) {
         return Hit::None;
@@ -311,7 +314,7 @@ impl Surface {
     /// The web pages the window shows, the front one last.
     pub fn web_pages(&self) -> Vec<WebPlace> {
         let mut out: Vec<WebPlace> = Vec::new();
-        for id in self.live_nodes(self.root) {
+        for id in self.tree.marked(self.root, marks::HOST) {
             let any = self.tree.nodes[id].prim.as_ref() as &dyn std::any::Any;
             let Some(w) = any.downcast_ref::<crate::views::WebViewPrim>() else {
                 continue;
@@ -365,7 +368,8 @@ impl Surface {
 
     /// The keys of the `.keyboard_shortcut` that answer now.
     pub fn shortcuts(&self) -> Vec<(veka_foundation::Key, veka_foundation::Modifiers)> {
-        self.live_nodes(self.root)
+        self.tree
+            .marked(self.root, marks::SHORTCUT)
             .into_iter()
             .filter(|&n| {
                 !self.tree.nodes[n].env.disabled && !self.in_closed_presentation(n) && !self.behind_modal(n)
@@ -662,6 +666,7 @@ impl Surface {
             self.size = size;
             self.scale = scale;
             self.tree.scale = scale;
+            self.tree.layout_all |= scale != self.scale;
             self.needs_layout = true;
         }
     }
@@ -798,6 +803,7 @@ impl Surface {
                 break;
             }
             self.tree.resolve_env(self.root, &self.env);
+            self.tree.layout_all = false;
             let rect = Rect::from_origin_size(Point::ZERO, self.size);
             tree::measure(
                 &mut self.tree,
@@ -840,6 +846,8 @@ impl Surface {
         }
         if self.needs_paint {
             self.painted_at = self.now;
+            self.tree.update_reach(self.root);
+            self.tree.view.set(None);
             self.list.clear();
             self.tree.above.borrow_mut().clear();
             tree::paint(&self.tree, &mut self.list, self.root);
@@ -909,9 +917,11 @@ impl Surface {
     /// Builds the root view again although no state changed: data of the host that the view reads
     /// (outside any `State`) changed, such as a texture made after the view.
     pub fn refresh(&mut self) {
+        self.tree.renew();
         for child in self.tree.nodes[self.root].children.clone() {
             self.tree.rebuild(child);
         }
+        self.tree.layout_all = true;
         self.needs_layout = true;
     }
 
@@ -920,7 +930,7 @@ impl Surface {
         use crate::views::HostPassthroughPrim;
         let mut calls = Vec::new();
         let mut present = std::collections::HashSet::new();
-        for id in self.live_nodes(self.root) {
+        for id in self.tree.marked(self.root, marks::HOST) {
             let any = self.tree.nodes[id].prim.as_ref() as &dyn std::any::Any;
             if let Some(z) = any.downcast_ref::<HostPassthroughPrim>() {
                 present.insert(id);
@@ -941,7 +951,7 @@ impl Surface {
     pub fn floating_windows(&self) -> Vec<crate::views::FloatingWindow> {
         use crate::views::FloatingWindowPrim;
         let mut out: Vec<crate::views::FloatingWindow> = Vec::new();
-        for id in self.live_nodes(self.root) {
+        for id in self.tree.marked(self.root, marks::HOST) {
             let any = self.tree.nodes[id].prim.as_ref() as &dyn std::any::Any;
             if let Some(w) = any.downcast_ref::<FloatingWindowPrim>()
                 && !out.iter().any(|o| o.id == w.id)
@@ -955,6 +965,7 @@ impl Surface {
     /// Replaces the root view (a floating window whose declaration was built again): the views that stay
     /// the same keep their states.
     pub fn set_root(&mut self, root: impl View) {
+        self.tree.renew();
         self.tree.reconcile_children(self.root, vec![root.into_element()]);
         self.needs_layout = true;
     }
@@ -997,7 +1008,7 @@ impl Surface {
 
     /// Host mode: does a `keyboard_shortcut` of Veka match this key?
     pub fn shortcut_matches(&self, key: veka_foundation::Key, modifiers: veka_foundation::Modifiers) -> bool {
-        self.live_nodes(self.root).iter().any(|&n| {
+        self.tree.marked(self.root, marks::SHORTCUT).iter().any(|&n| {
             !self.tree.nodes[n].env.disabled
                 && self.tree.nodes[n].prim.keyboard_shortcut() == Some((key, modifiers))
                 && !self.in_closed_presentation(n)
@@ -1031,6 +1042,9 @@ impl Surface {
 
     /// The cursor a `.cursor_at` inside `id` (or `id` itself) asks for at `p`, the deepest one first.
     fn cursor_below(&self, id: NodeId, p: Point) -> Option<veka_foundation::Cursor> {
+        if !self.tree.reaches(id, p) {
+            return None;
+        }
         let node = &self.tree.nodes[id];
         if !node.rect.contains(p) && !self.tree.moves_content(id) {
             return None;
@@ -1053,7 +1067,7 @@ impl Surface {
         use crate::views::{OnAppearPrim, OnChangePrim};
         let mut out = Vec::new();
         let mut present = std::collections::HashSet::new();
-        for id in self.live_nodes(self.root) {
+        for id in self.tree.marked(self.root, marks::LIFE) {
             let any = self.tree.nodes[id].prim.as_ref() as &dyn std::any::Any;
             if let Some(w) = any.downcast_ref::<OnAppearPrim>() {
                 present.insert(id);
@@ -1089,6 +1103,9 @@ impl Surface {
             before: &[NodeId],
             out: &mut Vec<crate::Action>,
         ) {
+            if !tree.may_hold(id, marks::ANIMATION_END) {
+                return;
+            }
             let node = &tree.nodes[id];
             if let Some(w) =
                 (node.prim.as_ref() as &dyn std::any::Any).downcast_ref::<crate::views::AnimationEndPrim>()
@@ -1130,6 +1147,7 @@ impl Surface {
             let s = tree::measure(&mut self.tree, &mut self.text, child, proposal);
             size = Size::new(size.width.max(s.width), size.height.max(s.height));
         }
+        self.tree.layout_all = true;
         self.needs_layout = true;
         size
     }
@@ -1194,10 +1212,11 @@ impl Surface {
             .focused
             .and_then(|f| self.tree.nodes.get(f))
             .is_some_and(|n| n.prim.accepts_text() && !n.env.disabled);
-        let mut window_undo = false;
-        self.walk(self.root, &mut |n| {
-            window_undo |= n.env.window_undo && n.prim.accepts_text()
-        });
+        let window_undo = self
+            .tree
+            .marked(self.root, marks::TEXT)
+            .into_iter()
+            .any(|n| self.tree.nodes[n].env.window_undo);
         crate::undo::set_edit_focus(self.id, crate::undo::EditFocus { text, window_undo });
     }
 
@@ -1599,6 +1618,9 @@ impl Surface {
 
     fn deepest_from(&self, from: NodeId, p: Point) -> Option<NodeId> {
         fn walk(tree: &Tree, id: NodeId, p: Point) -> Option<NodeId> {
+            if !tree.reaches(id, p) {
+                return None;
+            }
             let node = &tree.nodes[id];
             let here = node.rect.contains(p);
             if !here && !tree.moves_content(id) {
@@ -1618,6 +1640,9 @@ impl Surface {
     /// Le nœud le plus haut (dernier dessiné) qui reçoit le pointeur en `p`.
     pub(crate) fn hit_test(&self, p: Point) -> Option<NodeId> {
         fn walk(tree: &Tree, id: NodeId, p: Point) -> Option<NodeId> {
+            if !tree.reaches(id, p) {
+                return None;
+            }
             let node = &tree.nodes[id];
             if node.prim.clips_hits() && !node.rect.contains(p) {
                 return None;
@@ -1740,6 +1765,7 @@ impl Surface {
             self.reveal_cursor = Some(id);
         }
         if r.relayout {
+            self.tree.touch(id);
             self.needs_layout = true;
             self.needs_paint = true;
         }
@@ -1819,8 +1845,11 @@ impl Surface {
     }
 
     fn open_overlays(&self) -> Vec<NodeId> {
-        // In the tree's order, without listing every node (each pointer move asks).
+        // In the tree's order, without visiting every node (each pointer move asks).
         fn walk(tree: &Tree, id: NodeId, out: &mut Vec<NodeId>) {
+            if !tree.may_hold(id, marks::OVERLAY) {
+                return;
+            }
             let node = &tree.nodes[id];
             if node.prim.is_overlay() && node.rect.width() > 0.0 && node.rect.height() > 0.0 {
                 out.push(id);
@@ -1836,6 +1865,9 @@ impl Surface {
 
     fn update_preferred_scheme(&mut self) {
         fn find(tree: &Tree, id: NodeId) -> Option<ColorScheme> {
+            if !tree.may_hold(id, marks::SCHEME) {
+                return None;
+            }
             let node = &tree.nodes[id];
             if let Some(s) = node.prim.preferred_color_scheme() {
                 return Some(s);
@@ -1873,6 +1905,10 @@ impl Surface {
             }
         }
         fn collect(tree: &Tree, id: NodeId, in_drag: bool, out: &mut Vec<WindowRegion>) {
+            // In a draggable zone, the views that react keep the pointer: every view matters there.
+            if !in_drag && !tree.may_hold(id, marks::REGION) {
+                return;
+            }
             let node = &tree.nodes[id];
             // A window drawn as a preview (`WindowPreview`) does not move or resize the real one.
             if node.env.window_preview {
@@ -2159,7 +2195,8 @@ impl Surface {
             self.deferred_actions.extend(actions);
         }
         let bindings: Vec<(NodeId, crate::views::FocusBinding)> = self
-            .live_nodes(self.root)
+            .tree
+            .marked(self.root, marks::FOCUS)
             .into_iter()
             .filter_map(|id| {
                 let prim = self.tree.nodes[id].prim.as_ref() as &dyn std::any::Any;
@@ -2193,7 +2230,7 @@ impl Surface {
         let mut want = None;
         let mut release = false;
         let mut waiting = false;
-        for id in self.live_nodes(self.root) {
+        for id in self.tree.marked(self.root, marks::FOCUS) {
             let prim = self.tree.nodes[id].prim.as_ref() as &dyn std::any::Any;
             let Some(b) = prim.downcast_ref::<crate::views::FocusBinding>() else {
                 continue;
@@ -2301,6 +2338,7 @@ impl Surface {
             let manager =
                 crate::views::data_flow::with_values_above(&self.tree, at, crate::UndoManager::current);
             if if redo { manager.redo() } else { manager.undo() } {
+                self.tree.layout_all = true;
                 self.needs_layout = true;
                 return;
             }
@@ -2503,13 +2541,18 @@ impl Surface {
     /// A click (without ⌥ or Alt) in a `source_picker` that picks: the innermost declaration under the pointer (the last one in
     /// the order of drawing) goes to its handler. `true` when the click was taken.
     fn pick_source(&mut self, p: Point, actions: &mut Vec<crate::Action>) -> bool {
-        let Some((picker, on_pick)) = self.live_nodes(self.root).into_iter().find_map(|n| {
-            let node = &self.tree.nodes[n];
-            (node.rect.contains(p) && self.reached(n, p))
-                .then(|| node.prim.source_picker())
-                .flatten()
-                .map(|h| (n, h))
-        }) else {
+        let Some((picker, on_pick)) = self
+            .tree
+            .marked(self.root, marks::SOURCE_PICKER)
+            .into_iter()
+            .find_map(|n| {
+                let node = &self.tree.nodes[n];
+                (node.rect.contains(p) && self.reached(n, p))
+                    .then(|| node.prim.source_picker())
+                    .flatten()
+                    .map(|h| (n, h))
+            })
+        else {
             return false;
         };
         // A view that takes clicks while picking (the handle of a window preview), or a view outside the
@@ -2901,6 +2944,7 @@ impl Surface {
             if r.moved {
                 // Seul le contenu de cette vue bouge : on ne replace que lui.
                 let rect = self.tree.nodes[id].layout_rect;
+                self.tree.unplace(id);
                 tree::place(&mut self.tree, &mut self.text, id, rect);
                 crate::anim::after_layout(&mut self.tree, id, None, now);
                 self.revalidate_pointer();
@@ -2996,6 +3040,7 @@ impl Surface {
             st.go_to(to, animated);
             if !animated {
                 let rect = node.layout_rect;
+                self.tree.unplace(id);
                 tree::place(&mut self.tree, &mut self.text, id, rect);
                 crate::anim::after_layout(&mut self.tree, id, None, self.now);
                 self.needs_paint = true;

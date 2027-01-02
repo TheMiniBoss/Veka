@@ -373,6 +373,10 @@ impl Shared {
 /// Un rappel d'événement (`.on(acheter) { prix in … }`).
 pub(crate) type Handler = Rc<dyn Fn(Val)>;
 
+/// The callbacks given to a view (`.on(event) { … }`), by event. Shared with the contexts of the view: they
+/// change without evaluating it again.
+pub(crate) type Handlers = Rc<RefCell<HashMap<String, Handler>>>;
+
 /// Ce que l'hôte partage avec toutes les vues : ses données et son rappel d'événements.
 #[derive(Default)]
 pub(crate) struct Host {
@@ -383,6 +387,15 @@ pub(crate) struct Host {
     pub source_dir: RefCell<Option<std::path::PathBuf>>,
     #[allow(clippy::type_complexity)]
     pub on_event: RefCell<Option<Rc<dyn Fn(&str, &str, &Val)>>>,
+}
+
+impl Host {
+    /// The functions of the host. What they return changes without Veka knowing: the view that asks for them
+    /// is always evaluated again with the view around it.
+    fn system(&self) -> Option<Rc<dyn crate::System>> {
+        veka_ui::reads_outside();
+        self.system.borrow().clone()
+    }
 }
 
 /// Le contenu d'un `@Slot`, évalué chez l'appelant.
@@ -397,7 +410,31 @@ pub(crate) enum SlotVal {
 pub(crate) struct Instance {
     pub params: Vars,
     pub slots: HashMap<String, SlotVal>,
-    pub handlers: HashMap<String, Handler>,
+    pub handlers: Handlers,
+}
+
+impl Instance {
+    /// A view made from `new` shows the same as the one made from `self`, which takes its callbacks.
+    pub fn same(&self, new: &Self) -> bool {
+        // What a slot shows comes from the view that gives it.
+        let same = self.slots.is_empty()
+            && new.slots.is_empty()
+            && self.params.len() == new.params.len()
+            && self
+                .params
+                .iter()
+                .all(|(k, v)| new.params.get(k).is_some_and(|n| v.shows_same(n)))
+            && {
+                let (a, b) = (self.handlers.borrow(), new.handlers.borrow());
+                a.len() == b.len() && a.keys().all(|k| b.contains_key(k))
+            };
+        // Copied, as `new` may be shown at several places.
+        if same && !Rc::ptr_eq(&self.handlers, &new.handlers) {
+            let handlers = new.handlers.borrow().clone();
+            self.handlers.replace(handlers);
+        }
+        same
+    }
 }
 
 /// Construit une vue du fichier.
@@ -423,7 +460,7 @@ pub(crate) struct Cx {
     pub view: Rc<str>,
     pub params: Rc<Vars>,
     pub slots: Rc<HashMap<String, SlotVal>>,
-    pub handlers: Rc<HashMap<String, Handler>>,
+    pub handlers: Handlers,
     pub tl_handlers: TimelineHandlers,
     /// Profondeur des appels de fonctions (contre la récursion sans fin).
     pub depth: u32,
@@ -457,14 +494,14 @@ impl Cx {
             vars: Rc<Vars>,
             name: Rc<str>,
             slots: Rc<HashMap<String, SlotVal>>,
-            handlers: Rc<HashMap<String, Handler>>,
+            handlers: Handlers,
         }
         thread_local! {
             static EMPTY: Empty = Empty {
                 vars: Rc::new(Vars::default()),
                 name: Rc::from(""),
                 slots: Rc::new(HashMap::new()),
-                handlers: Rc::new(HashMap::new()),
+                handlers: Handlers::default(),
             };
         }
         let (vars, name, slots, handlers) = EMPTY.with(|e| {
@@ -756,7 +793,7 @@ impl Cx {
                 let i = self.eval(index)?;
                 match (&r, &i) {
                     (Val::Array(_) | Val::Range(..), Val::Int(k)) => {
-                        let len = r.items().map_or(0, |v| v.len());
+                        let len = r.count().unwrap_or(0);
                         usize::try_from(*k).ok().and_then(|k| r.index(k)).ok_or_else(|| {
                             err(index.span, format!("indice {k} hors du tableau ({len} éléments)"))
                         })?
@@ -886,7 +923,7 @@ impl Cx {
                             && self.lookup_at(p, &recv.cache.back).is_none()
                         {
                             let full = format!("{p}.{name}");
-                            let Some(system) = self.host.system.borrow().clone() else {
+                            let Some(system) = self.host.system() else {
                                 return Err(err(
                                     span,
                                     format!("`{full}` : les plugins ne sont pas chargés dans cet hôte"),
@@ -955,7 +992,7 @@ impl Cx {
                             };
                         }
                         if SYSTEM_FNS.contains(&n.as_str()) {
-                            let Some(system) = self.host.system.borrow().clone() else {
+                            let Some(system) = self.host.system() else {
                                 return Err(err(
                                     span,
                                     format!(
@@ -1368,11 +1405,12 @@ impl Cx {
         let coll = args
             .first()
             .ok_or_else(|| err(span, "`ForEach` : une collection attendue"))?;
-        let items = self
-            .eval(&coll.value)?
-            .items()
+        let items = self.eval(&coll.value)?;
+        let count = items
+            .count()
             .ok_or_else(|| err(coll.value.span, "`ForEach` parcourt un tableau ou une plage"))?;
-        for (i, v) in items.into_iter().enumerate() {
+        for i in 0..count {
+            let v = items.index(i).expect("an index under the count");
             let mark = self.locals.len();
             if let Some(p) = body.params.first() {
                 self.locals.push((p.clone(), v));
@@ -1562,7 +1600,7 @@ impl Cx {
             return Err(err(span, "une vue attendue"));
         };
         let full = format!("{p}.{name}");
-        let Some(system) = self.host.system.borrow().clone() else {
+        let Some(system) = self.host.system() else {
             return Err(err(
                 span,
                 format!("`{full}` : les plugins ne sont pas chargés dans cet hôte"),
@@ -1601,7 +1639,7 @@ impl Cx {
             },
             _ => return Err(err(span, "`PluginView(name: \"prefix.Vue\")`")),
         };
-        let Some(system) = self.host.system.borrow().clone() else {
+        let Some(system) = self.host.system() else {
             return Err(err(
                 span,
                 format!("`{full}` : les plugins ne sont pas chargés dans cet hôte"),
@@ -1617,7 +1655,7 @@ impl Cx {
     /// Une fermeture `{ valeur in … }` qui agit dans ce contexte.
     fn handler(&self, c: &Closure) -> Handler {
         let cx = self.clone();
-        let body = Rc::new(c.body.clone());
+        let body = c.body.clone();
         let param = c.params.first().cloned();
         Rc::new(move |v| {
             let mut cx = cx.clone();
@@ -1689,7 +1727,7 @@ impl Cx {
             };
             inst.slots.insert(
                 first.clone(),
-                SlotVal::Body(Box::new(self.clone()), Rc::new(c.body.clone())),
+                SlotVal::Body(Box::new(self.clone()), c.body.clone()),
             );
         }
         for p in &decl.params {
@@ -1712,7 +1750,7 @@ impl Cx {
                     ),
                 ));
             }
-            inst.handlers.insert(name, h);
+            inst.handlers.borrow_mut().insert(name, h);
         }
         Ok(inst)
     }
@@ -2210,7 +2248,7 @@ impl Cx {
     /// A closure `{ a, b in … }` that takes several values.
     fn handler_n(&self, c: &Closure) -> Rc<dyn Fn(Vec<Val>)> {
         let cx = self.clone();
-        let body = Rc::new(c.body.clone());
+        let body = c.body.clone();
         let params = c.params.clone();
         Rc::new(move |vals| {
             let mut cx = cx.clone();
@@ -2489,7 +2527,7 @@ impl Cx {
                     )
                 })?;
                 let cx = self.clone();
-                let body = Rc::new(c.body.clone());
+                let body = c.body.clone();
                 let params = c.params.clone();
                 let run = move |vals: Vec<Val>| -> Option<veka_ui::views::VisualEffect> {
                     let mut cx = cx.clone();
@@ -2876,7 +2914,14 @@ impl Cx {
         let image = match self.eval(&a.value)? {
             Val::Image(i) => i,
             Val::Str(path) => {
-                let Some(system) = self.host.system.borrow().clone() else {
+                // The file named in the code is a part of the app, which does not change.
+                let system = match &a.value.kind {
+                    ExprKind::Str(parts) if parts.iter().all(|p| matches!(p, StrPart::Text(_))) => {
+                        self.host.system.borrow().clone()
+                    }
+                    _ => self.host.system(),
+                };
+                let Some(system) = system else {
                     return Err(err(
                         span,
                         "`Image(chemin)` n'est disponible que dans une app Veka native (pas dans cet hôte)",
@@ -2955,7 +3000,7 @@ impl Cx {
         }
         if name == "VkPreview" {
             let vals = self.args(args)?;
-            let system = self.host.system.borrow().clone();
+            let system = self.host.system();
             let dir = self.host.source_dir.borrow().clone();
             // The previewed app reads its own translations, not those of the app showing it.
             return crate::program::preview(&shared, system, dir, &vals, cache)
@@ -3190,7 +3235,7 @@ impl Cx {
             .items()
             .ok_or_else(|| err(span, "`Table` parcourt un tableau d'enregistrements"))?;
         let mut columns = Vec::new();
-        for stmt in &body.body {
+        for stmt in body.body.iter() {
             let Stmt::Expr(e) = stmt else {
                 return Err(err(span, "`Table { … }` : seulement des `TableColumn(…)`"));
             };
@@ -3436,7 +3481,7 @@ impl Cx {
 
     fn action(&self, c: &Closure) -> veka_ui::Action {
         let cx = self.clone();
-        let body = Rc::new(c.body.clone());
+        let body = c.body.clone();
         Action::new(move || {
             let mut cx = cx.clone();
             if let Err(d) = cx.act(&body) {
@@ -3592,7 +3637,7 @@ impl Cx {
                 [a] if a.label.is_none() => match self.eval(&a.value)? {
                     Val::Object(o) => {
                         let key = format!("{ENV_PREFIX}{}", o.class());
-                        Ok(child.environment_named(&key, Rc::new(Val::Object(o))))
+                        Ok(crate::value::give_object(child, &key, o))
                     }
                     v => Err(err(
                         a.value.span,
@@ -3907,7 +3952,8 @@ impl Cx {
                         Some(e) => self.eval(e)?,
                         None => Val::Unit,
                     };
-                    if let Some(h) = self.handlers.get(name).cloned() {
+                    let handler = self.handlers.borrow().get(name).cloned();
+                    if let Some(h) = handler {
                         h(v);
                     } else if let Some(f) = self.host.on_event.borrow().clone() {
                         f(&self.view, name, &v);
@@ -6206,14 +6252,14 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                     || n == "OutlineGroup" =>
             {
                 if let Some(c) = trailing {
-                    for s in &c.body {
+                    for s in c.body.iter() {
                         check_stmt(s, module, schema, out);
                     }
                 }
             }
             // Its closure lists columns, whose own closures are cells.
             ExprKind::Ident(n) if n == "Table" && module.view(n).is_none() => {
-                for s in trailing.iter().flat_map(|c| &c.body) {
+                for s in trailing.iter().flat_map(|c| c.body.iter()) {
                     let mut col = match s {
                         Stmt::Expr(e) => e,
                         _ => continue,
@@ -6222,7 +6268,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                         match &callee.kind {
                             ExprKind::Member { recv, .. } => col = recv,
                             _ => {
-                                for s in trailing.iter().flat_map(|c| &c.body) {
+                                for s in trailing.iter().flat_map(|c| c.body.iter()) {
                                     check_stmt(s, module, schema, out);
                                 }
                                 break;
@@ -6238,11 +6284,14 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                 }
                 labels(n, args, out);
                 if let (Some(c), Some(_)) = (trailing, module.view(n)) {
-                    for s in &c.body {
+                    for s in c.body.iter() {
                         check_stmt(s, module, schema, out);
                     }
                 }
-                for s in trailing.iter().flat_map(|c| c.label.iter().flatten()) {
+                for s in trailing
+                    .iter()
+                    .flat_map(|c| c.label.iter().flat_map(|l| l.iter()))
+                {
                     check_stmt(s, module, schema, out);
                 }
                 if let Some(c) = trailing
@@ -6251,14 +6300,14 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                         .get(n)
                         .is_some_and(|e| e.params.iter().any(|p| p.ty == ValueType::Action))
                 {
-                    for s in &c.body {
+                    for s in c.body.iter() {
                         check_stmt(s, module, schema, out);
                     }
                 }
             }
             // `prefix.Name(…) { … }`: a view of a plugin; its block holds views.
             ExprKind::Member { recv, name } if is_plugin_view_name(recv, name) => {
-                for s in trailing.iter().flat_map(|c| &c.body) {
+                for s in trailing.iter().flat_map(|c| c.body.iter()) {
                     check_stmt(s, module, schema, out);
                 }
             }

@@ -310,6 +310,9 @@ impl Surface {
     /// take the pointer).
     fn hover_chain(&self, p: Point) -> Vec<NodeId> {
         fn walk(tree: &Tree, id: NodeId, p: Point, window: Point, out: &mut Vec<NodeId>) -> bool {
+            if !tree.reaches(id, p) {
+                return false;
+            }
             let node = &tree.nodes[id];
             // Views moved out of their parent are found too, as for a click.
             let here = node.rect.contains(p);
@@ -438,7 +441,7 @@ impl Surface {
         }
         let mut out = Vec::new();
         let mut present = std::collections::HashSet::new();
-        for id in self.live_nodes(self.root) {
+        for id in self.tree.marked(self.root, crate::tree::marks::GEOMETRY) {
             // `.scroll_position(id:)`: the view at the start changed by scrolling.
             if let Some(p) = downcast::<crate::views::ScrollViewPrim>(&self.tree, id)
                 && let Some(pos) = p.position.clone()

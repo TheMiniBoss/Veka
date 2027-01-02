@@ -5,6 +5,7 @@
 //! nom `B.Bouton`. Les thèmes restent communs à tous les fichiers.
 
 use std::collections::HashSet;
+use std::rc::Rc;
 
 use crate::ast::{Expr, ExprKind, Item, Module, Stmt, StrPart};
 
@@ -228,9 +229,9 @@ fn expr(e: &mut Expr, f: &mut dyn FnMut(&mut Expr)) {
                 expr(&mut a.value, f);
             }
             if let Some(c) = trailing {
-                stmts(&mut c.body, f);
+                stmts(Rc::make_mut(&mut c.body).as_mut_slice(), f);
                 if let Some(label) = &mut c.label {
-                    stmts(label, f);
+                    stmts(Rc::make_mut(label).as_mut_slice(), f);
                 }
             }
         }

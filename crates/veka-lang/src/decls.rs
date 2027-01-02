@@ -1259,7 +1259,7 @@ fn view(e: &Expr, out: &mut Vec<(String, Span)>) {
             }
             if let Some(c) = trailing {
                 stmts(&c.body, out);
-                stmts(c.label.as_deref().unwrap_or_default(), out);
+                stmts(c.label.as_deref().map_or(&[], Vec::as_slice), out);
             }
         }
         ExprKind::Ternary { then, els, .. } => {

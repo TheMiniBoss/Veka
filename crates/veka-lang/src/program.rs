@@ -428,8 +428,7 @@ impl Program {
     /// `@Environment(Class.self)`).
     pub fn document_view(&self, obj: &crate::Obj) -> Element {
         let key = format!("{}{}", crate::eval::ENV_PREFIX, obj.class());
-        self.window_view(obj.class())
-            .environment_named(&key, Rc::new(Val::Object(obj.clone())))
+        crate::value::give_object(self.window_view(obj.class()), &key, obj.clone())
     }
 
     /// Le contenu de la fenêtre `name`, comme une vue.
@@ -460,7 +459,11 @@ impl Program {
         let program = self.clone();
         let name: Rc<str> = name.into();
         let inst = Rc::new(inst);
-        component_tagged(tag(&name), "vk", move || program.render(&name, &inst))
+        let props = Rc::new(ViewProps {
+            shared: self.inner.shared.borrow().clone(),
+            inst: inst.clone(),
+        });
+        veka_ui::component_with_props(tag(&name), "vk", props, move || program.render(&name, &inst))
     }
 
     fn render(&self, name: &str, inst: &Instance) -> Element {
@@ -481,7 +484,7 @@ impl Program {
         base.view = Rc::from(name);
         base.language = Some(crate::eval::Language::of_the_view());
         base.slots = Rc::new(inst.slots.clone());
-        base.handlers = Rc::new(inst.handlers.clone());
+        base.handlers = inst.handlers.clone();
         // Les paramètres : ceux de l'appelant, sinon leur défaut.
         let mut params = Vars::default();
         for p in &decl.params {
@@ -604,6 +607,18 @@ impl Program {
         decl.clocks.hash(&mut h);
         let decl = Rc::new(decl.clone());
         component_tagged(h.finish(), "vk-timelines", move || timelines(cx.clone(), &decl))
+    }
+}
+
+/// What a view of the file is made from: its program, as last read, and what its caller gives it.
+struct ViewProps {
+    shared: Rc<Shared>,
+    inst: Rc<Instance>,
+}
+
+impl veka_ui::ComponentProps for ViewProps {
+    fn same(&self, new: &Self) -> bool {
+        Rc::ptr_eq(&self.shared, &new.shared) && self.inst.same(&new.inst)
     }
 }
 
