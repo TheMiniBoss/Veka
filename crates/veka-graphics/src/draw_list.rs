@@ -311,6 +311,8 @@ pub struct Behind {
     pub image: crate::Image,
     /// Where it lies, in points of the window (it usually goes far past its edges).
     pub rect: Rect,
+    /// What is behind the window where the picture is not; `None`: nothing known.
+    pub around: Option<veka_foundation::Color>,
 }
 
 /// Tout ce qu'il faut pour dessiner une image.

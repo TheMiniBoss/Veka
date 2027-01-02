@@ -19,6 +19,12 @@ mod extensions;
 use extensions::{Record, Store};
 
 #[cfg(target_os = "macos")]
+#[path = "picture_macos.rs"]
+mod picture;
+#[cfg(windows)]
+#[path = "picture_windows.rs"]
+mod picture;
+#[cfg(target_os = "macos")]
 #[path = "macos.rs"]
 mod system;
 #[cfg(windows)]

@@ -2,6 +2,15 @@
 
 Le plus récent en premier.
 
+## 0.128.1: Materials bend the web page under them
+### Added
+- Glass, Abstract Waves and the blurred materials over a web page bend it and take its colors, as over the views of Veka,
+  and follow it while it scrolls or plays. Nobody is asked anything, and nothing is captured while no material is over the
+  page. Veka does it by itself: no setting, in Rust, `.vk` and C.
+### Known issues
+- On macOS, it has not been tried on a real Mac yet, and the materials follow the page up to fifteen times a second.
+- With several pages in a window, the materials bend the largest one, and are solid over the others.
+
 ## 0.128.0: Web pages and a browser
 ### Added
 - `WebView(&page)` shows a web page, and `WebBrowser(&page)` adds Back, Forward, Reload, an address bar that also searches,

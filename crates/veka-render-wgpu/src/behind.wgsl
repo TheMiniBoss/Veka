@@ -6,6 +6,8 @@ struct Behind {
     rect: vec4f,
     // x: 1 when its bytes are sRGB in a format without sRGB.
     how: vec4f,
+    // Where the picture is not: linear, premultiplied.
+    around: vec4f,
 };
 
 @group(0) @binding(0) var drawn: texture_2d<f32>;
@@ -36,6 +38,6 @@ fn behind_fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
         c = srgb_decode(c);
     }
     let here = all(uv >= vec2f(0.0)) && all(uv <= vec2f(1.0));
-    let under = select(vec4f(0.0), vec4f(c, 1.0), here);
+    let under = select(behind.around, vec4f(c, 1.0), here);
     return top + under * (1.0 - top.a);
 }

@@ -13,6 +13,49 @@ fn a_ready_page_shows_through_the_layer_of_the_content() {
     shows_through(true);
 }
 
+/// A material over a page takes its colors, once the engine gives its picture.
+#[test]
+fn a_material_bends_the_page() {
+    let Ok(gpu) = veka_render_wgpu::Gpu::headless() else {
+        return;
+    };
+    set_web_engine(true);
+    let page = WebPage::new();
+    page.update_info(|i| i.is_ready = true);
+    let view = ZStack![
+        WebView(&page),
+        Text("").frame(200, 200).material(Material::regular())
+    ];
+    let mut s = Surface::new(view.window_ambient_background());
+    s.resize(Size::new(600.0, 400.0), 1.0);
+    let mut center = |rgba: Option<[u8; 4]>| {
+        page.update_info(|i| {
+            i.picture = rgba.map(|p| veka::graphics::Image::from_rgba(1, 1, p.to_vec()).unwrap());
+        });
+        for _ in 0..3 {
+            s.frame();
+        }
+        assert!(s.web_pages()[0].covered);
+        let list = s.frame().clone();
+        let frame = veka_render_wgpu::FrameInfo {
+            width: 600,
+            height: 400,
+            scale: 1.0,
+        };
+        let img = veka_render_wgpu::render_to_rgba(&gpu, &list, frame);
+        assert_eq!(img[(20 * 600 + 20) * 4 + 3], 0, "the picture itself is not drawn");
+        <[u8; 4]>::try_from(&img[(200 * 600 + 300) * 4..][..4]).unwrap()
+    };
+    let (plain, red, black) = (
+        center(None),
+        center(Some([255, 0, 0, 255])),
+        center(Some([0, 0, 0, 255])),
+    );
+    assert_eq!([plain[3], red[3], black[3]], [255; 3]);
+    assert!(red[0] > red[1] + 20, "{plain:?} {red:?}");
+    assert!(black[0] + 20 < plain[0], "{plain:?} {black:?}");
+}
+
 fn shows_through(blend: bool) {
     let Ok(gpu) = veka_render_wgpu::Gpu::headless() else {
         return;

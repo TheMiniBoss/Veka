@@ -32,6 +32,7 @@ use veka_platform::{Point, WindowId};
 use veka_platform_macos as platform;
 use veka_ui::web::{ScriptResult, WeakWebPage, WebCommand, WebPage};
 
+use super::picture::Picture;
 use super::{Answer, Mouse, Record, Window, fail, key_of};
 use crate::output::Output;
 
@@ -95,6 +96,8 @@ struct Page {
     delegate: Retained<Delegate>,
     window: Option<WindowId>,
     frame: Rect,
+    /// For the materials over it.
+    picture: Option<Picture>,
 }
 
 impl Drop for Page {
@@ -248,6 +251,7 @@ impl Engine {
                 }
                 if let (Some(page), Some(layer)) = (self.pages.get_mut(&id), self.layers.get(&w.id)) {
                     page.place(w.id, layer, place.rect);
+                    page.take_picture(place.covered, mtm);
                 }
             }
         }
@@ -310,6 +314,7 @@ impl Engine {
             delegate,
             window: None,
             frame: Rect::new(0.0, 0.0, 0.0, 0.0),
+            picture: None,
         }
     }
 
@@ -554,8 +559,28 @@ impl Page {
         }
     }
 
+    /// Keeps the picture of the page up to date while a material is over it.
+    fn take_picture(&mut self, covered: bool, mtm: MainThreadMarker) {
+        if !covered {
+            if self.picture.take().is_some()
+                && let Some(p) = self.weak.upgrade()
+            {
+                p.update_info(|i| i.picture = None);
+            }
+            return;
+        }
+        let picture = self.picture.get_or_insert_default();
+        picture.update(&self.web, self.frame.width(), mtm);
+        if let (Some(image), Some(p)) = (picture.image(), self.weak.upgrade()) {
+            p.update_info(|i| i.picture = Some(image));
+        }
+    }
+
     /// Takes the page out of its window. It stays loaded.
     fn hide(&mut self) {
+        if let Some(mtm) = main_thread() {
+            self.take_picture(false, mtm);
+        }
         if self.window.take().is_some() {
             self.web.removeFromSuperview();
         }
