@@ -43,7 +43,7 @@ veka-install = { path = "crates/veka-install" }
 veka-plugin = { path = "crates/veka-plugin" }
 veka-symbols = { path = "crates/veka-symbols" }
 
-# `libm` plutôt que `std` : sans `std`, fontique ne lit aucun fichier (pas de memmap2 / libc). Sur
+# `libm` rather than `std`: without `std`, fontique reads no file (no memmap2 / libc). On
 # Windows and macOS, veka-app adds `system` to read the system's fonts; the core crates never do.
 parley = { version = "0.13", default-features = false, features = ["libm"] }
 slotmap = "1.1"
@@ -179,8 +179,8 @@ all = { level = "warn", priority = -1 }
 [profile.dev.package."*"]
 opt-level = 2
 
-# Le cœur de Veka optimisé même en debug : un `.vk` animé (une évaluation par image) reste fluide, et le
-# pas-à-pas reste correct à ce niveau. Une application qui dépend de Veka peut copier ces lignes.
+# Veka's core, optimized even in debug: an animated `.vk` (one evaluation per frame) stays smooth, and
+# stepping through it still works at this level. An app that depends on Veka can copy these lines.
 [profile.dev.package.veka-foundation]
 opt-level = 1
 [profile.dev.package.veka-graphics]
@@ -196,8 +196,8 @@ opt-level = 1
 [profile.dev.package.veka-lang]
 opt-level = 1
 
-# macOS : strippée par rustc (`strip = "debuginfo"`, le défaut en release), `libveka.dylib` a une table des
-# chaînes mal alignée que le linker d'Xcode 27 refuse (« mis-aligned LINKEDIT string pool »). On la garde intacte.
+# macOS: stripped by rustc (`strip = "debuginfo"`, the release default), `libveka.dylib` has a misaligned
+# string table that the linker of Xcode 27 refuses ("mis-aligned LINKEDIT string pool"). It is kept whole.
 [profile.release.package.veka-ffi]
 strip = "none"
 

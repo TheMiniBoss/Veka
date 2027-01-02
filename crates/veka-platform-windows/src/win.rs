@@ -1,8 +1,8 @@
-//! Implémentation Win32.
+//! The Win32 implementation.
 //!
-//! Les messages arrivent dans `wndproc`, parfois de façon imbriquée (par exemple `CreateWindowExW`
-//! envoie `WM_SIZE` pendant que l'application traite un événement). On les met donc dans une file,
-//! et on ne la vide que si l'application n'est pas déjà en train de traiter un événement.
+//! Messages arrive in `wndproc`, sometimes nested (for example `CreateWindowExW` sends `WM_SIZE` while the
+//! app is handling an event). So they go in a queue, which is emptied only if the app is not already handling
+//! an event.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
@@ -77,11 +77,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{HSTRING, PCWSTR, w};
 
 const CLASS: PCWSTR = w!("VekaWindow");
-/// Message de fil (sans fenêtre) : un `Waker` a été appelé.
+/// A thread message (without a window): a `Waker` was called.
 const WM_VEKA_WAKE: u32 = WM_APP + 1;
 const BASE_DPI: f32 = 96.0;
 
-/// La plateforme Windows. `WindowsPlatform::new().run(app)` ouvre la boucle.
+/// The Windows platform. `WindowsPlatform::new().run(app)` opens the loop.
 #[derive(Debug, Default)]
 pub struct WindowsPlatform;
 
@@ -91,7 +91,7 @@ impl WindowsPlatform {
     }
 }
 
-/// Ce que la `WndProc` doit connaître d'une fenêtre. Partagé entre la fenêtre et la table des HWND.
+/// What the `WndProc` must know about a window. Shared between the window and the table of the HWNDs.
 #[derive(Debug)]
 struct WinData {
     id: WindowId,
@@ -103,22 +103,22 @@ struct WinData {
     tracking: Cell<bool>,
     buttons: Cell<u32>,
     regions: RefCell<Vec<WindowRegion>>,
-    /// Sans décoration du système (`Chrome::Hidden` ou `Chrome::Custom`).
+    /// Without the system's decoration (`Chrome::Hidden` or `Chrome::Custom`).
     custom: bool,
     resizable: bool,
     resize_margin: f32,
     info: Cell<WindowInfo>,
-    /// Le pointeur est sur un bouton annoncé au système (zone non cliente).
+    /// The pointer is over a button announced to the system (non-client area).
     nc_tracking: Cell<bool>,
-    /// Mode imposé par l'application à la barre de titre (`None` : celui du système).
+    /// The mode that the app forces on the title bar (`None`: the system's).
     scheme: Cell<Option<ColorScheme>>,
-    /// Fenêtre transparente (`Chrome::Custom { transparent: true }`).
+    /// Transparent window (`Chrome::Custom { transparent: true }`).
     transparent: bool,
-    /// Zones qui prennent les clics (pixels du client), dernière région envoyée au système.
+    /// The areas that take clicks (client pixels), the last region sent to the system.
     hit_area: RefCell<Option<Vec<[i32; 4]>>>,
-    /// Première moitié d'un caractère hors du plan de base (`WM_CHAR` arrive en UTF-16).
+    /// The first half of a character outside the basic plane (`WM_CHAR` comes in UTF-16).
     high_surrogate: Cell<u16>,
-    /// La zone du texte édité (points), pour la fenêtre de l'IME. `None` : IME coupé.
+    /// The area of the edited text (points), for the IME's window. `None`: the IME is off.
     ime_area: Cell<Option<Rect>>,
     /// The styles it was made with, to turn a content frame into a window frame.
     style: WINDOW_STYLE,
@@ -144,7 +144,7 @@ struct BeforeFullscreen {
     maximized: bool,
 }
 
-/// Une fenêtre Win32 ouverte par Veka.
+/// A Win32 window opened by Veka.
 #[derive(Debug)]
 pub struct Win32Window {
     data: Rc<WinData>,
@@ -155,7 +155,7 @@ impl Win32Window {
         self.data.hwnd.get()
     }
 
-    /// Les zones envoyées par [`PlatformWindow::set_regions`] (utilisées par `Chrome::Custom`).
+    /// The areas sent by [`PlatformWindow::set_regions`] (used by `Chrome::Custom`).
     pub fn regions(&self) -> Vec<WindowRegion> {
         self.data.regions.borrow().clone()
     }
@@ -166,7 +166,8 @@ impl HasWindowHandle for Win32Window {
         let hwnd = NonZeroIsize::new(self.hwnd().0 as isize).ok_or(HandleError::Unavailable)?;
         let mut handle = Win32WindowHandle::new(hwnd);
         handle.hinstance = NonZeroIsize::new(self.data.hinstance.0 as isize);
-        // SAFETY : la fenêtre existe tant que ce `Win32Window` existe (il est retiré avant `DestroyWindow`).
+        // SAFETY: the window exists as long as this `Win32Window` does (it is removed before
+        // `DestroyWindow`).
         Ok(unsafe { WindowHandle::borrow_raw(RawWindowHandle::Win32(handle)) })
     }
 }
@@ -243,7 +244,7 @@ impl PlatformWindow for Win32Window {
         if *self.data.hit_area.borrow() == px {
             return;
         }
-        // SAFETY : HWND valide ; la région créée appartient au système après `SetWindowRgn`.
+        // SAFETY: valid HWND; the created region belongs to the system after `SetWindowRgn`.
         unsafe { set_window_region(self.hwnd(), px.as_deref()) };
         *self.data.hit_area.borrow_mut() = px;
     }
@@ -322,7 +323,7 @@ impl PlatformWindow for Win32Window {
 
     fn perform(&self, action: WindowAction) {
         let hwnd = self.hwnd();
-        // SAFETY : HWND valide ; ces appels envoient des messages traités par `wndproc`.
+        // SAFETY: valid HWND; these calls send messages handled by `wndproc`.
         unsafe {
             match action {
                 WindowAction::Minimize => {
@@ -475,15 +476,15 @@ unsafe fn corners(hwnd: HWND, corners: DWM_WINDOW_CORNER_PREFERENCE) {
 /// # Safety
 /// `hwnd` must be a valid window.
 unsafe fn show(hwnd: HWND, activates: bool) {
-    // SAFETY : HWND valide (contrat).
+    // SAFETY: valid HWND (contract).
     unsafe {
         let _ = ShowWindow(hwnd, if activates { SW_SHOW } else { SW_SHOWNA });
     }
 }
 
-/// Demande un `WM_PAINT`. Sans effet si la fenêtre n'existe plus (le système vérifie le HWND).
+/// Asks for a `WM_PAINT`. Does nothing if the window no longer exists (the system checks the HWND).
 fn invalidate(hwnd: isize) {
-    // SAFETY : `InvalidateRect` accepte un HWND périmé et renvoie simplement un échec.
+    // SAFETY: `InvalidateRect` accepts a stale HWND and simply returns a failure.
     unsafe {
         let _ = InvalidateRect(Some(HWND(hwnd as *mut c_void)), None, false);
     }
@@ -553,7 +554,7 @@ impl PlatformContext for Ctx {
         } else {
             WS_OVERLAPPEDWINDOW & !(WS_THICKFRAME | WS_MAXIMIZEBOX)
         };
-        // Fenêtre transparente : pas de surface GDI, le contenu vient de DirectComposition (wgpu).
+        // Transparent window: no GDI surface, the content comes from DirectComposition (wgpu).
         let mut ex_style = if desc.is_transparent() {
             WS_EX_NOREDIRECTIONBITMAP
         } else {
@@ -577,7 +578,7 @@ impl PlatformContext for Ctx {
             let screens = crate::screens();
             Screen::at(&screens, content.center(), None).map(|s| (s.scale * BASE_DPI).round() as u32)
         });
-        // SAFETY : appel sans pointeur.
+        // SAFETY: a call without a pointer.
         let dpi = there.unwrap_or_else(|| unsafe { GetDpiForSystem() });
         let data = Rc::new(WinData {
             id,
@@ -622,7 +623,7 @@ impl PlatformContext for Ctx {
             None => (CW_USEDEFAULT, CW_USEDEFAULT),
         };
         let owner = desc.owner.and_then(|o| self.windows.get(&o)).map(|w| w.hwnd());
-        // SAFETY : `data` vit au moins jusqu'à la fin de l'appel ; `WM_NCCREATE` en prend une référence.
+        // SAFETY: `data` lives at least until the end of the call; `WM_NCCREATE` takes a reference to it.
         let hwnd = unsafe {
             CreateWindowExW(
                 ex_style,
@@ -650,8 +651,7 @@ impl PlatformContext for Ctx {
             },
         ));
 
-        // La fenêtre peut s'ouvrir sur un écran dont l'échelle n'est pas celle du système.
-        // SAFETY : HWND tout juste créé.
+        // The window may open on a screen whose scale is not the system's. SAFETY: HWND just created.
         unsafe {
             let real = GetDpiForWindow(hwnd);
             if real != 0 && real != dpi {
@@ -660,7 +660,7 @@ impl PlatformContext for Ctx {
                 let _ = SetWindowPos(hwnd, None, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
             }
             apply_scheme(hwnd, APPEARANCE.with(|a| a.get()).scheme);
-            // Pas d'IME tant qu'aucun champ n'a le focus.
+            // No IME as long as no field has the focus.
             crate::text::set_ime_area(hwnd, None, 1.0);
             if custom {
                 decorate(hwnd, desc.chrome);
@@ -716,7 +716,7 @@ impl PlatformContext for Ctx {
 
     fn close_window(&mut self, id: WindowId) {
         if let Some(window) = self.windows.remove(&id) {
-            // SAFETY : HWND encore valide, plus aucune référence côté application.
+            // SAFETY: the HWND is still valid, without any reference left on the app's side.
             unsafe {
                 let _ = DestroyWindow(window.hwnd());
             }
@@ -725,7 +725,7 @@ impl PlatformContext for Ctx {
 
     fn now(&self) -> Instant {
         let mut counter = 0i64;
-        // SAFETY : pointeur vers une variable locale.
+        // SAFETY: a pointer to a local variable.
         unsafe {
             let _ = QueryPerformanceCounter(&mut counter);
         }
@@ -733,7 +733,7 @@ impl PlatformContext for Ctx {
     }
 
     fn exit(&mut self) {
-        // SAFETY : appel sans pointeur.
+        // SAFETY: a call without a pointer.
         unsafe { PostQuitMessage(0) };
     }
 
@@ -768,7 +768,7 @@ impl PlatformContext for Ctx {
 
     fn waker(&self) -> Option<veka_platform::Waker> {
         let thread = self.thread;
-        // SAFETY : message sans pointeur ; un fil terminé fait simplement échouer l'appel.
+        // SAFETY: a message without a pointer; a finished thread simply makes the call fail.
         Some(std::sync::Arc::new(move || unsafe {
             let _ = PostThreadMessageW(thread, WM_VEKA_WAKE, WPARAM(0), LPARAM(0));
         }))
@@ -792,14 +792,14 @@ fn rounding(chrome: Chrome) -> DWM_WINDOW_CORNER_PREFERENCE {
     }
 }
 
-/// Ombre et coins demandés à DWM pour une fenêtre sans décoration, puis recalcul du cadre.
+/// The shadow and corners asked of DWM for a window without decoration, then the frame is computed again.
 ///
 /// # Safety
 ///
-/// `hwnd` doit être une fenêtre valide.
+/// `hwnd` must be a valid window.
 unsafe fn decorate(hwnd: HWND, chrome: Chrome) {
     let shadow = !matches!(chrome, Chrome::Custom { shadow: false, .. });
-    // Une marge d'un pixel suffit pour que DWM dessine l'ombre ; ce pixel est recouvert par Veka.
+    // A margin of one pixel is enough for DWM to draw the shadow; Veka covers that pixel.
     let margins = MARGINS {
         cxLeftWidth: 0,
         cxRightWidth: 0,
@@ -807,10 +807,10 @@ unsafe fn decorate(hwnd: HWND, chrome: Chrome) {
         cyBottomHeight: 0,
     };
     let rounding = rounding(chrome);
-    // SAFETY : HWND valide (contrat) et pointeurs vers des variables locales.
+    // SAFETY: valid HWND (contract) and pointers to local variables.
     unsafe {
         let _ = DwmExtendFrameIntoClientArea(hwnd, &margins);
-        // Échoue sans conséquence sur Windows 10 (coins droits).
+        // Fails without consequence on Windows 10 (square corners).
         corners(hwnd, rounding);
         let _ = SetWindowPos(
             hwnd,
@@ -824,10 +824,10 @@ unsafe fn decorate(hwnd: HWND, chrome: Chrome) {
     }
 }
 
-/// Matériau de DWM sous tout le contenu (Windows 11 22H2 et plus ; sans effet avant).
+/// DWM's material under the whole content (Windows 11 22H2 and later; no effect before).
 ///
 /// # Safety
-/// `hwnd` doit être une fenêtre valide.
+/// `hwnd` must be a valid window.
 unsafe fn system_backdrop(hwnd: HWND, backdrop: SystemBackdrop) {
     let kind = match backdrop {
         SystemBackdrop::Mica => DWMSBT_MAINWINDOW,
@@ -835,15 +835,15 @@ unsafe fn system_backdrop(hwnd: HWND, backdrop: SystemBackdrop) {
         SystemBackdrop::Acrylic => DWMSBT_TRANSIENTWINDOW,
         _ => return,
     };
-    // Le cadre étendu à tout le contenu : DWM y dessine le matériau, que Veka laisse voir là où il
-    // dessine du transparent.
+    // The frame extended to the whole content: DWM draws the material in it, and Veka lets it show where it
+    // draws something transparent.
     let margins = MARGINS {
         cxLeftWidth: -1,
         cxRightWidth: -1,
         cyTopHeight: -1,
         cyBottomHeight: -1,
     };
-    // SAFETY : HWND valide (contrat) et pointeurs vers des variables locales.
+    // SAFETY: valid HWND (contract) and pointers to local variables.
     unsafe {
         let _ = DwmExtendFrameIntoClientArea(hwnd, &margins);
         let _ = DwmSetWindowAttribute(
@@ -855,8 +855,8 @@ unsafe fn system_backdrop(hwnd: HWND, backdrop: SystemBackdrop) {
     }
 }
 
-/// Taille extérieure (bordures comprises) pour un contenu de `size` points. Sans décoration du
-/// système (`custom`), la fenêtre n'est que son contenu.
+/// The outer size (borders included) for a content of `size` points. Without the system's decoration
+/// (`custom`), the window is only its content.
 fn outer_size(
     size: Size,
     style: WINDOW_STYLE,
@@ -874,7 +874,7 @@ fn outer_size(
     if custom {
         return (rect.right, rect.bottom);
     }
-    // SAFETY : pointeur vers une variable locale.
+    // SAFETY: a pointer to a local variable.
     unsafe {
         let _ = AdjustWindowRectExForDpi(&mut rect, style, false, ex_style, dpi);
     }
@@ -891,7 +891,7 @@ fn outer_rect(content: Rect, style: WINDOW_STYLE, ex_style: WINDOW_EX_STYLE, dpi
         bottom: (content.max_y() * scale).round() as i32,
     };
     if !custom {
-        // SAFETY : pointeur vers une variable locale.
+        // SAFETY: a pointer to a local variable.
         unsafe {
             let _ = AdjustWindowRectExForDpi(&mut rect, style, false, ex_style, dpi);
         }
@@ -913,11 +913,11 @@ thread_local! {
     static SCREENS: RefCell<Vec<Screen>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Lit un DWORD de `HKEY_CURRENT_USER`.
+/// Reads a DWORD of `HKEY_CURRENT_USER`.
 pub(crate) fn read_dword(key: PCWSTR, value: PCWSTR) -> Option<u32> {
     let mut data = 0u32;
     let mut size = std::mem::size_of::<u32>() as u32;
-    // SAFETY : tampon local de la bonne taille.
+    // SAFETY: a local buffer of the right size.
     let err = unsafe {
         RegGetValueW(
             HKEY_CURRENT_USER,
@@ -932,7 +932,7 @@ pub(crate) fn read_dword(key: PCWSTR, value: PCWSTR) -> Option<u32> {
     err.is_ok().then_some(data)
 }
 
-/// Mode clair / sombre (Paramètres > Personnalisation > Couleurs) et couleur d'accent.
+/// Light or dark mode (Settings > Personalization > Colors) and accent color.
 fn read_appearance() -> Appearance {
     let light = read_dword(
         w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
@@ -950,9 +950,9 @@ fn read_appearance() -> Appearance {
             ((v >> 16) & 0xFF) as f32 / 255.0,
         )
     });
-    // Effets d'animation : désactivés = réduire les animations.
+    // Animation effects: off = reduce motion.
     let mut animations = windows::core::BOOL(1);
-    // SAFETY : `animations` est un BOOL valide pendant l'appel.
+    // SAFETY: `animations` is a BOOL valid during the call.
     let ok = unsafe {
         SystemParametersInfoW(
             SPI_GETCLIENTAREAANIMATION,
@@ -962,7 +962,7 @@ fn read_appearance() -> Appearance {
         )
     };
     let reduce_motion = ok.is_ok() && !animations.as_bool();
-    // Effets de transparence : 0 = désactivés.
+    // Transparency effects: 0 = off.
     let reduce_transparency = read_dword(
         w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
         w!("EnableTransparency"),
@@ -993,22 +993,22 @@ fn read_appearance() -> Appearance {
     }
 }
 
-/// Fenêtre transparente : la région de la fenêtre devient l'union des zones dessinées (pixels du
-/// client). Hors de la région, le système envoie les clics aux fenêtres de dessous, quelle que soit
-/// leur application ; rien n'y est dessiné de toute façon. `None` : toute la fenêtre.
+/// Transparent window: the region of the window becomes the union of the drawn areas (client pixels). Outside
+/// the region, the system sends clicks to the windows below, whatever their app; nothing is drawn there
+/// anyway. `None`: the whole window.
 ///
 /// # Safety
 ///
-/// `hwnd` doit être une fenêtre valide.
+/// `hwnd` must be a valid window.
 unsafe fn set_window_region(hwnd: HWND, area: Option<&[[i32; 4]]>) {
-    // SAFETY : garanti par l'appelant ; les régions intermédiaires sont libérées, la dernière est
-    // donnée au système.
+    // SAFETY: guaranteed by the caller; the intermediate regions are freed, the last one is given to the
+    // system.
     unsafe {
         let Some(area) = area else {
             let _ = SetWindowRgn(hwnd, None, true);
             return;
         };
-        // Le client peut être décalé dans la fenêtre (coordonnées de la région : la fenêtre).
+        // The client may be offset in the window (the region's coordinates: the window).
         let mut win = RECT::default();
         let _ = GetWindowRect(hwnd, &mut win);
         let mut origin = POINT::default();
@@ -1026,14 +1026,14 @@ unsafe fn set_window_region(hwnd: HWND, area: Option<&[[i32; 4]]>) {
     }
 }
 
-/// Barre de titre du système sombre ou claire, comme les applications.
+/// The system's title bar dark or light, as the apps.
 ///
 /// # Safety
 ///
-/// `hwnd` doit être une fenêtre valide.
+/// `hwnd` must be a valid window.
 unsafe fn apply_scheme(hwnd: HWND, scheme: ColorScheme) {
     let dark: i32 = (scheme == ColorScheme::Dark) as i32;
-    // SAFETY : garanti par l'appelant ; échoue sans dommage avant Windows 10 20H1.
+    // SAFETY: guaranteed by the caller; fails harmlessly before Windows 10 20H1.
     unsafe {
         let _ = DwmSetWindowAttribute(
             hwnd,
@@ -1044,13 +1044,13 @@ unsafe fn apply_scheme(hwnd: HWND, scheme: ColorScheme) {
     }
 }
 
-/// Relit l'apparence du système ; prévient l'application et les fenêtres si elle a changé.
+/// Reads the system's appearance again; tells the app and the windows if it changed.
 fn refresh_appearance() {
     let now = read_appearance();
     if APPEARANCE.with(|a| a.replace(now)) != now {
         BY_HWND.with(|m| {
             for data in m.borrow().values() {
-                // SAFETY : les HWND de la table sont vivants (retirés à WM_DESTROY).
+                // SAFETY: the HWNDs of the table are alive (removed at WM_DESTROY).
                 unsafe { apply_scheme(data.hwnd.get(), data.scheme.get().unwrap_or(now.scheme)) };
             }
         });
@@ -1066,7 +1066,7 @@ fn refresh_screens() {
     }
 }
 
-/// Une fenêtre de ce fil (pour posséder le presse-papiers), s'il y en a une.
+/// A window of this thread (to own the clipboard), if there is one.
 pub(crate) fn any_hwnd() -> Option<HWND> {
     BY_HWND.with(|m| m.borrow().keys().next().map(|&h| HWND(h as *mut c_void)))
 }
@@ -1075,7 +1075,7 @@ pub(crate) fn push(event: PlatformEvent) {
     QUEUE.with(|q| q.borrow_mut().push_back(event));
 }
 
-/// Donne les événements en attente à l'application, sauf si elle est déjà en train d'en traiter un.
+/// Gives the waiting events to the app, unless it is already handling one.
 pub(crate) fn pump() {
     RUNNER.with(|runner| {
         let Ok(mut guard) = runner.try_borrow_mut() else {
@@ -1113,9 +1113,9 @@ fn drag_out() {
 impl Platform for WindowsPlatform {
     fn run(self, app: Box<dyn PlatformApp>) -> Result<()> {
         let os = |e: windows::core::Error| PlatformError::Os(e.message());
-        // SAFETY : appels Win32 avec des structures locales correctement remplies.
+        // SAFETY: Win32 calls with local structures filled correctly.
         unsafe {
-            // Peut échouer si le manifeste de l'exécutable a déjà choisi : on garde son choix.
+            // May fail if the executable's manifest already chose: its choice is kept.
             let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
             // OLE: drag and drop with the other apps (a single-threaded apartment, as the dialogs use).
             let _ = OleInitialize(None);
@@ -1178,10 +1178,10 @@ impl Platform for WindowsPlatform {
                 drag_out();
             }
 
-            // Fin : on ferme ce qui reste ouvert.
+            // The end: what is still open is closed.
             let runner = RUNNER.with(|r| r.borrow_mut().take());
             if let Some(Runner { app, mut ctx }) = runner {
-                // L'application d'abord : ses renderers utilisent encore les fenêtres.
+                // The app first: its renderers still use the windows.
                 drop(app);
                 let ids: Vec<WindowId> = ctx.windows.keys().copied().collect();
                 for id in ids {
@@ -1194,27 +1194,27 @@ impl Platform for WindowsPlatform {
     }
 }
 
-/// Un cran de molette (`WHEEL_DELTA`).
+/// A notch of the wheel (`WHEEL_DELTA`).
 const WHEEL_DELTA: f32 = 120.0;
-/// `MK_SHIFT` dans le `wParam` de `WM_MOUSEWHEEL`.
+/// `MK_SHIFT` in the `wParam` of `WM_MOUSEWHEEL`.
 const MK_SHIFT_BIT: usize = 0x0004;
 const MK_CONTROL_BIT: usize = 0x0008;
-/// Une ligne, en points, pour la molette.
+/// A line, in points, for the wheel.
 const LINE: f32 = 20.0;
 
-/// Lignes par cran de molette (réglage de Windows, 3 par défaut).
+/// Lines per notch of the wheel (a Windows setting, 3 by default).
 fn wheel_lines() -> f32 {
     wheel_setting(SPI_GETWHEELSCROLLLINES)
 }
 
-/// Caractères par cran de molette horizontale (3 par défaut).
+/// Characters per notch of the horizontal wheel (3 by default).
 fn wheel_chars() -> f32 {
     wheel_setting(SPI_GETWHEELSCROLLCHARS)
 }
 
 fn wheel_setting(action: SYSTEM_PARAMETERS_INFO_ACTION) -> f32 {
     let mut n: u32 = 3;
-    // SAFETY : `n` est un u32 valide pendant l'appel.
+    // SAFETY: `n` is a u32 valid during the call.
     let ok = unsafe {
         SystemParametersInfoW(
             action,
@@ -1224,7 +1224,7 @@ fn wheel_setting(action: SYSTEM_PARAMETERS_INFO_ACTION) -> f32 {
         )
     };
     match n {
-        // « Un écran à la fois » : environ une page.
+        // "One screen at a time": about a page.
         u32::MAX => 20.0,
         n if ok.is_ok() => n.clamp(1, 100) as f32,
         _ => 3.0,
@@ -1254,9 +1254,9 @@ fn button_of(msg: u32, wparam: WPARAM) -> Option<(MouseButton, bool)> {
     })
 }
 
-/// Les modificateurs tenus pendant le message en cours.
+/// The modifiers held during the current message.
 fn modifiers() -> Modifiers {
-    // SAFETY : GetKeyState lit l'état du clavier du fil, sans pointeur.
+    // SAFETY: GetKeyState reads the keyboard state of the thread, without a pointer.
     let down = |vk: VIRTUAL_KEY| unsafe { GetKeyState(vk.0 as i32) } < 0;
     let mut m = Modifiers::NONE;
     if down(VK_SHIFT) {
@@ -1307,7 +1307,7 @@ pub fn held_modifiers() -> Modifiers {
     modifiers()
 }
 
-/// La touche logique d'une touche virtuelle, selon la disposition du clavier.
+/// The logical key of a virtual key, according to the keyboard layout.
 pub fn key_of(vk: VIRTUAL_KEY) -> Option<Key> {
     Some(match vk {
         VK_RETURN => Key::Enter,
@@ -1326,8 +1326,8 @@ pub fn key_of(vk: VIRTUAL_KEY) -> Option<Key> {
         VK_NEXT => Key::PageDown,
         v if (VK_F1.0..=VK_F24.0).contains(&v.0) => Key::F((v.0 - VK_F1.0 + 1) as u8),
         _ => {
-            // Le caractère de la touche sans Maj, dans la disposition active (bit 31 : touche morte).
-            // SAFETY : MapVirtualKeyW ne prend pas de pointeur.
+            // The character of the key without Shift, in the active layout (bit 31: dead key). SAFETY:
+            // MapVirtualKeyW takes no pointer.
             let c = unsafe { MapVirtualKeyW(vk.0 as u32, MAPVK_VK_TO_CHAR) } & 0x7FFF_FFFF;
             let c = char::from_u32(c).filter(|c| *c != '\0' && !c.is_control())?;
             Key::Character(c.to_lowercase().next().unwrap_or(c))
@@ -1336,8 +1336,8 @@ pub fn key_of(vk: VIRTUAL_KEY) -> Option<Key> {
 }
 
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    // SAFETY (toute la fonction) : le système appelle avec un HWND valide et des paramètres
-    // conformes à la documentation de chaque message.
+    // SAFETY (the whole function): the system calls with a valid HWND and parameters that follow the
+    // documentation of each message.
     unsafe {
         if msg == WM_NCCREATE {
             let create = &*(lparam.0 as *const CREATESTRUCTW);
@@ -1493,12 +1493,12 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                     },
                 );
                 pump();
-                // Le système donne le focus clavier à la fenêtre.
+                // The system gives the keyboard focus to the window.
                 return DefWindowProcW(hwnd, msg, wparam, lparam);
             }
             WM_NCCALCSIZE if data.custom && wparam.0 != 0 => {
-                // Pas de cadre : le contenu occupe toute la fenêtre. Agrandie, Windows place la fenêtre
-                // un cadre au-delà de l'écran : on le retire pour ne rien perdre.
+                // No frame: the content fills the whole window. For a maximized window, Windows places it one
+                // frame past the screen: the frame is taken off so that nothing is lost.
                 if IsZoomed(hwnd).as_bool() {
                     let dpi = GetDpiForWindow(hwnd);
                     let pad = GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
@@ -1540,7 +1540,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 data.nc_tracking.set(false);
                 push(PlatformEvent::PointerLeft { window });
             }
-            // Le bouton agrandir est annoncé au système (Snap Layouts) : ses clics arrivent ici.
+            // The maximize button is announced to the system (Snap Layouts): its clicks arrive here.
             WM_NCLBUTTONDOWN | WM_NCLBUTTONUP | WM_NCLBUTTONDBLCLK
                 if data.custom && wparam.0 as u32 == HTMAXBUTTON =>
             {
@@ -1590,10 +1590,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                     });
                 }
                 let horizontal = msg == WM_MOUSEHWHEEL || (wparam.0 & MK_SHIFT_BIT) != 0;
-                // Un cran vaut 120 : moins, c'est un pavé tactile de précision (ou une molette fine).
+                // A notch is worth 120: less comes from a precision touchpad (or a fine wheel).
                 let notch = raw % 120 == 0;
                 let delta = if horizontal {
-                    // `WM_MOUSEHWHEEL` : positif vers la droite ; Maj + molette vers le haut : vers la gauche.
+                    // `WM_MOUSEHWHEEL`: positive to the right; Shift + wheel up: to the left.
                     let sign = if msg == WM_MOUSEHWHEEL { 1.0 } else { -1.0 };
                     Vector::new(sign * amount * wheel_chars() * LINE, 0.0)
                 } else {
@@ -1629,11 +1629,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                         key,
                         modifiers: modifiers(),
                         pressed,
-                        // Bit 30 : la touche était déjà enfoncée.
+                        // Bit 30: the key was already down.
                         repeat: pressed && (lparam.0 >> 30) & 1 == 1,
                     });
                 }
-                // Alt+F4, Alt+Espace… restent au système.
+                // Alt+F4, Alt+Space… are left to the system.
                 if msg == WM_SYSKEYDOWN || msg == WM_SYSKEYUP {
                     return DefWindowProcW(hwnd, msg, wparam, lparam);
                 }
@@ -1653,7 +1653,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                     push(PlatformEvent::Char { window, ch });
                 }
             }
-            // L'IME écrit dans le champ (souligné) : pas de fenêtre de composition du système.
+            // The IME writes in the field (underlined): no composition window of the system.
             WM_IME_SETCONTEXT => {
                 let lparam = LPARAM(lparam.0 & !(ISC_SHOWUICOMPOSITIONWINDOW as isize));
                 return DefWindowProcW(hwnd, msg, wparam, lparam);
@@ -1685,7 +1685,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 let Some((button, pressed)) = button_of(msg, wparam) else {
                     return DefWindowProcW(hwnd, msg, wparam, lparam);
                 };
-                // On garde la souris pendant un appui, pour recevoir le relâchement hors de la fenêtre.
+                // The mouse is kept during a press, to receive the release outside the window.
                 if pressed {
                     if data.buttons.get() == 0 {
                         SetCapture(hwnd);
@@ -1712,7 +1712,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
     }
 }
 
-/// Met à jour l'état de la fenêtre et prévient l'application s'il a changé.
+/// Updates the state of the window and tells the app if it changed.
 fn set_info(data: &WinData, info: WindowInfo) {
     if data.info.get() != info {
         data.info.set(info);
@@ -1723,35 +1723,35 @@ fn set_info(data: &WinData, info: WindowInfo) {
     }
 }
 
-/// Position du pointeur (coordonnées d'écran dans `lparam`) en points dans la fenêtre.
+/// The pointer's position (screen coordinates in `lparam`), in points in the window.
 ///
 /// # Safety
 ///
-/// `hwnd` doit être une fenêtre valide.
+/// `hwnd` must be a valid window.
 unsafe fn client_point(hwnd: HWND, lparam: LPARAM, scale: f32) -> Point {
     let mut p = POINT {
         x: (lparam.0 & 0xffff) as u16 as i16 as i32,
         y: ((lparam.0 >> 16) & 0xffff) as u16 as i16 as i32,
     };
-    // SAFETY : HWND valide (contrat), pointeur local.
+    // SAFETY: valid HWND (contract), local pointer.
     unsafe {
         let _ = ScreenToClient(hwnd, &mut p);
     }
     Point::new(p.x as f32 / scale, p.y as f32 / scale)
 }
 
-/// Ce que le système doit faire au point donné : bords, déplacement, bouton agrandir ou contenu.
+/// What the system must do at the given point: edges, drag, maximize button or content.
 ///
 /// # Safety
 ///
-/// `hwnd` doit être une fenêtre valide.
+/// `hwnd` must be a valid window.
 unsafe fn hit_test(hwnd: HWND, data: &WinData, lparam: LPARAM) -> u32 {
     let scale = data.scale.get();
     // In full screen, the window neither moves nor resizes.
     if data.before_fullscreen.get().is_some() {
         return HTCLIENT;
     }
-    // SAFETY : contrat de la fonction.
+    // SAFETY: the contract of the function.
     let p = unsafe { client_point(hwnd, lparam, scale) };
     let (w, h) = data.pixels.get();
     let (w, h) = (w as f32 / scale, h as f32 / scale);

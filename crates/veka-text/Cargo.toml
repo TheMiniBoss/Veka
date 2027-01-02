@@ -17,5 +17,5 @@ workspace = true
 
 [features]
 default = ["default-fonts"]
-## Embarque LT Flode Neue (licence SIL OFL) : rendu identique partout, sans police du système.
+## Embeds LT Flode Neue (SIL OFL license): the same rendering everywhere, without a system font.
 default-fonts = []

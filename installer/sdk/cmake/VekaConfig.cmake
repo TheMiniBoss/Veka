@@ -1,15 +1,15 @@
-# Veka pour CMake : find_package(Veka REQUIRED) puis target_link_libraries(mon_app PRIVATE Veka::veka).
+# Veka for CMake: find_package(Veka REQUIRED), then target_link_libraries(my_app PRIVATE Veka::veka).
 #
-# L'installateur pose ce dossier dans le SDK et la variable VEKA_SDK :
+# The installer puts this folder in the SDK and sets the variable VEKA_SDK:
 #   cmake -S . -B build -DCMAKE_PREFIX_PATH="$ENV{VEKA_SDK}"
 #
-#   Veka::veka         bibliothèque dynamique (veka.dll, libveka.dylib)
-#   Veka::veka_static  bibliothèque statique (veka.lib, libveka.a)
-#   veka_copy_dll(cible)  Windows : copie veka.dll à côté de l'exécutable.
+#   Veka::veka         dynamic library (veka.dll, libveka.dylib)
+#   Veka::veka_static  static library (veka.lib, libveka.a)
+#   veka_copy_dll(target)  Windows: copies veka.dll beside the executable.
 
 get_filename_component(VEKA_SDK_DIR "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 set(VEKA_INCLUDE_DIR "${VEKA_SDK_DIR}/include")
-# Les bibliothèques système dont a besoin la version statique (`--print native-static-libs`).
+# The system libraries that the static version needs (`--print native-static-libs`).
 set(VEKA_STATIC_LIBS "")
 if(EXISTS "${VEKA_SDK_DIR}/lib/veka-static-libs.txt")
     file(READ "${VEKA_SDK_DIR}/lib/veka-static-libs.txt" VEKA_STATIC_LIBS)

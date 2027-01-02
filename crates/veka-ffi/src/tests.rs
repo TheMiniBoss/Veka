@@ -1,4 +1,4 @@
-//! Le compteur de `examples/c/compteur.c`, écrit avec les mêmes fonctions, depuis Rust.
+//! The counter of `examples/c/compteur.c`, written with the same functions, from Rust.
 
 use std::ffi::{CStr, c_void};
 
@@ -81,7 +81,7 @@ fn compteur_en_c() {
 #[test]
 fn erreurs_sans_panique() {
     unsafe {
-        // Paramètre inconnu : NULL et un message.
+        // Unknown parameter: NULL and a message.
         let params = [VekaParam {
             name: c"nimporte".as_ptr(),
             value: veka_number(1.0),
@@ -94,15 +94,15 @@ fn erreurs_sans_panique() {
         // Composant inconnu.
         assert!(veka_element(c"Truc".as_ptr(), std::ptr::null(), 0, std::ptr::null(), 0).is_null());
 
-        // Un état hors d'une vue : NULL, pas de panique.
+        // A state outside a view: NULL, no panic.
         veka_clear_error();
         assert!(veka_state_new_int(std::ptr::null_mut(), 0).is_null());
         assert!(!veka_last_error().is_null());
 
-        // Un modifier sur NULL.
+        // A modifier on NULL.
         assert!(veka_padding(std::ptr::null_mut(), 4.0).is_null());
 
-        // Chemin données complet : VStack(spacing: 8) { Text("a") }.padding(4)
+        // The whole data path: VStack(spacing: 8) { Text("a") }.padding(4)
         let enfants = [veka_text(c"a".as_ptr())];
         let params = [VekaParam {
             name: c"spacing".as_ptr(),
@@ -172,7 +172,7 @@ fn colora_en_c() {
             .collect()
     };
     unsafe {
-        // Un thème : Tint orange en clair, et un jeton maison qui vaut un dégradé.
+        // A theme: an orange Tint in light mode, and a token of its own that is a gradient.
         let theme = veka_theme_new(c"Marque".as_ptr(), std::ptr::null());
         assert_eq!(
             veka_theme_set_color(
@@ -209,7 +209,7 @@ fn colora_en_c() {
         let p = peintures(veka_theme(forme(c"Marque.Fond"), theme), ColorScheme::Dark);
         assert!(matches!(p[1], Paint::Linear(_)), "{p:?}");
 
-        // Arrêts en jetons, espace d'interpolation, réglage.
+        // Stops as tokens, interpolation space, adjustment.
         let arrets = [
             VekaStop {
                 color: veka_rgb(0.0, 0.0, 0.0),
@@ -241,7 +241,7 @@ fn colora_en_c() {
         let c = p[1].solid().unwrap();
         assert!((c.r - c.g).abs() < 1e-3, "{c:?}");
 
-        // Le chemin données : fill(paint:) avec une peinture prêtée.
+        // The data path: fill(paint:) with a lent paint.
         let maille = [veka_hex(0xFF0000); 4];
         let mesh = veka_mesh_gradient(2, 2, std::ptr::null(), maille.as_ptr());
         let params = [VekaParam {
@@ -252,7 +252,7 @@ fn colora_en_c() {
         assert!(matches!(peintures(e, ColorScheme::Light)[1], Paint::Mesh(_)));
         veka_paint_free(mesh);
 
-        // Erreurs : jeton NULL, maillage trop petit, arrêts sur une couleur unie.
+        // Errors: NULL token, mesh too small, stops on a plain color.
         assert!(veka_token(std::ptr::null(), VekaHierarchy::Primary).is_null());
         assert!(veka_mesh_gradient(1, 3, std::ptr::null(), maille.as_ptr()).is_null());
         assert!(veka_paint_stops(veka_solid(veka_hex(0)), arrets.as_ptr(), 2).is_null());
@@ -401,7 +401,7 @@ fn anima_c_comme_rust() {
         assert_eq!(a.draw_list().to_string(), b.draw_list().to_string());
         assert_eq!(Animation::from(spec), Animation::snappy().delay(0.2));
 
-        // Aller-retour des specs.
+        // Specs there and back.
         for a in [
             Animation::linear(1.0),
             Animation::ease_in(0.3).repeat(3, true),
@@ -425,7 +425,7 @@ fn anima_c_comme_rust() {
     }
 }
 
-// --- Le langage .vk depuis le C -------------------------------------------------------------------
+// --- The .vk language from C ----------------------------------------------------------------------
 
 const BOUTIQUE_VK: &std::ffi::CStr = c"view Boutique {
     @Event acheter(String)
@@ -496,7 +496,7 @@ fn vk_depuis_le_c() {
             button: PointerButton::Primary,
         });
         assert_eq!(events, ["Boutique.acheter(Arc)"]);
-        // Une erreur : NULL et un message avec sa position.
+        // An error: NULL and a message with its position.
         assert!(veka_vk_load(c"view A {\n    Txt(\"x\")\n}\n".as_ptr()).is_null());
         let e = CStr::from_ptr(veka_last_error()).to_string_lossy().into_owned();
         assert!(e.starts_with("2:5") && e.contains("`Text`"), "{e}");
@@ -586,7 +586,7 @@ fn modes_de_fusion_en_c() {
         s.resize(Size::new(200.0, 100.0), 1.0);
         s.frame().to_string()
     };
-    // L'énumération C suit l'ordre des modes.
+    // The C enumeration follows the order of the modes.
     assert_eq!(
         VekaBlendMode::PlusLighter as usize,
         BlendMode::PlusLighter as usize
@@ -610,8 +610,8 @@ fn modes_de_fusion_en_c() {
     }
 }
 
-/// Le formulaire de `examples/c/formulaire.c`, depuis Rust : frappe dans les champs (Tab pour passer
-/// de l'un à l'autre), Entrée valide, Échap efface, et les touches et le focus en C.
+/// The form of `examples/c/formulaire.c`, from Rust: typing in the fields (Tab goes from one to the next),
+/// Enter submits, Escape clears, and the keys and the focus in C.
 mod formulaire {
     use super::*;
     use veka_ui::prelude::{KeyEquivalent, Modifiers};
@@ -750,7 +750,7 @@ mod formulaire {
         assert!(has(&s, "Bienvenue, Ana (ana@exemple.fr) !"), "{:?}", s.texts());
         assert!(has(&s, "Focus : 3 · F2 : 1"), "{:?}", s.texts());
 
-        // Le focus donné par le code : l'état entier.
+        // The focus given by the code: the integer state.
         veka_state_set_int(context(), f.focus, 1);
         s.frame();
         taper(&mut s, " M.");
@@ -761,7 +761,7 @@ mod formulaire {
         assert!(has(&s, "Formulaire effacé."), "{:?}", s.texts());
         assert_eq!(texte(context(), f.nom), "");
 
-        // Une touche inconnue est une erreur, sans panique.
+        // An unknown key is an error, without a panic.
         let e = unsafe {
             veka_on_key_press(
                 veka_text(c"x".as_ptr()),
@@ -846,7 +846,7 @@ mod liste {
             s.frame_at(at(t));
         }
         assert!((avant - premiere(&s).y() - 80.0).abs() < 0.5);
-        // Sans élastique : vers le haut, on s'arrête net à 0.
+        // Without the elastic: going up, it stops dead at 0.
         s.handle(InputEvent::Scroll {
             position: sv.center(),
             delta: Vector::new(0.0, -500.0),
@@ -857,7 +857,7 @@ mod liste {
             s.frame_at(at(t));
         }
         assert_eq!(premiere(&s).y(), avant);
-        // Le bouton : la ligne 50 au milieu.
+        // The button: line 50 in the middle.
         let b = s.rects_of("Button")[0].center();
         for e in [
             InputEvent::PointerDown {
@@ -1211,7 +1211,7 @@ mod panneaux {
         static OUVERT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     }
 
-    /// Les noms des nœuds de l'arbre : 0 `src`, 1 `main.vk` (dans `src`), 2 `LISEZMOI`.
+    /// The names of the tree's nodes: 0 `src`, 1 `main.vk` (in `src`), 2 `LISEZMOI`.
     unsafe extern "C" fn ligne(_cx: *mut VekaContext, i: usize, _user: *mut c_void) -> *mut VekaElement {
         let noms = [c"src", c"main.vk", c"LISEZMOI"];
         unsafe { veka_text(noms[i].as_ptr()) }
@@ -1237,7 +1237,7 @@ mod panneaux {
         }
     }
 
-    /// `.frame(minWidth: 80)` par le schéma.
+    /// `.frame(minWidth: 80)` through the schema.
     unsafe fn veka_modifier_flex(e: *mut VekaElement) -> *mut VekaElement {
         let params = [VekaParam {
             name: c"minWidth".as_ptr(),
@@ -1274,12 +1274,12 @@ mod panneaux {
             "le groupe est replié et l'arbre n'a que ses racines"
         );
         let ouvert = OUVERT.with(|o| o.get()) as *mut VekaState;
-        // Un clic sur l'en-tête du groupe change l'état relié.
+        // A click on the header of the group changes the bound state.
         let titre = s.rects_of("Text")[1].center();
         clic(&mut s, titre);
         assert!(veka_state_get_bool(std::ptr::null_mut(), ouvert));
         assert!(s.texts().contains(&"dedans".to_string()));
-        // Le chevron de `src` déplie `main.vk`.
+        // The chevron of `src` unfolds `main.vk`.
         let chevron = s.rects_of("SystemImage")[1].center();
         clic(&mut s, chevron);
         assert!(s.texts().contains(&"main.vk".to_string()), "{:?}", s.texts());
@@ -1346,7 +1346,7 @@ mod menus {
         s.resize(Size::new(500.0, 300.0), 1.0);
         s.frame();
         assert!(s.texts().contains(&"premier".to_string()), "{:?}", s.texts());
-        // Le menu de la barre d'outils lance l'action de sa ligne.
+        // The menu of the toolbar runs the action of its row.
         let bouton = s.rects_of("Picker")[0].center();
         clic(&mut s, bouton, PointerButton::Primary);
         let lignes: Vec<_> = s
@@ -1357,14 +1357,14 @@ mod menus {
         assert_eq!(lignes.len(), 2);
         clic(&mut s, lignes[1].center(), PointerButton::Primary);
         assert_eq!(DERNIER.with(|d| d.get()), 2);
-        // Le clic sur le titre du second onglet change l'état.
+        // A click on the title of the second tab changes the state.
         let i = s.texts().iter().position(|t| t == "Deux").unwrap();
         let titre = s.rects_of("Text")[i].center();
         clic(&mut s, titre, PointerButton::Primary);
         let onglet = ONGLET.with(|o| o.get()) as *mut VekaState;
         assert_eq!(veka_state_get_int(std::ptr::null_mut(), onglet), 1);
         assert!(s.texts().contains(&"second".to_string()));
-        // Le clic droit sur la vue ouvre son menu.
+        // A right click on the view opens its menu.
         clic(
             &mut s,
             veka_ui::Point::new(250.0, 200.0),
@@ -1433,7 +1433,7 @@ mod presentations {
         });
         s.frame();
         assert!(!veka_state_get_bool(std::ptr::null_mut(), ouvert));
-        // Le curseur du TextEditor est signalé.
+        // The cursor of the TextEditor is reported.
         let zone = s.rects_of("TextEditor")[0];
         let p = veka_ui::Point::new(zone.x() + 5.0, zone.y() + 5.0);
         s.handle(InputEvent::PointerDown {
@@ -1541,7 +1541,7 @@ mod images {
             })
             .count();
         assert_eq!(n, 1);
-        // Des pixels en trop ou en moins sont refusés ; un format inconnu aussi.
+        // Too many or too few pixels are refused; an unknown format too.
         unsafe {
             assert!(veka_image_decode(b"GIF89a".as_ptr(), 6).is_null());
             assert!(veka_image_rgba(1, 1, std::ptr::null()).is_null());

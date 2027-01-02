@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 publish.workspace = true
-description = "Outils sans fenêtre autour du .vk : liste des composants, vérification, aperçu. Partagé par le MCP et l'éditeur."
+description = "Tools without a window around .vk: list of components, checks, preview. Shared by the MCP server and the editor."
 
 [dependencies]
 veka-lang.workspace = true

@@ -1,5 +1,5 @@
-//! `Menu`, `.contextMenu`, `.toolbar` et `TabView`, avec les noms de SwiftUI. Les menus sont dessinés
-//! par Veka dans la fenêtre (les menus du système viendront plus tard).
+//! `Menu`, `.contextMenu`, `.toolbar` and `TabView`, with SwiftUI's names. Veka draws the menus in the
+//! window.
 //!
 //! ```
 //! # use veka_ui::prelude::*;
@@ -30,7 +30,7 @@ use crate::views::{
     TextPrim, stack,
 };
 
-/// Les actions des lignes d'un menu : `None` pour un filet ou un texte.
+/// The actions of a menu's rows: `None` for a rule or a text.
 pub(crate) type Actions = Rc<Vec<Option<Action>>>;
 
 /// The items of a menu with its sections opened: a [`Section`](crate::views::Section) gives a separator
@@ -146,15 +146,15 @@ fn shortcut_text(k: &crate::views::KeyboardShortcut) -> String {
     veka_foundation::shortcut_label(k.key, k.modifiers, cfg!(target_os = "macos"))
 }
 
-/// Le menu (la couche) et les actions de ses lignes, à partir des vues :
-/// - un `Button` devient une ligne qu'on choisit, avec son raccourci à droite s'il en a un
-///   (`.keyboard_shortcut`, qui marche aussi menu fermé) ;
-/// - un `Toggle`, une ligne cochée ou non, qui l'inverse ;
-/// - un `Menu`, un sous-menu qui s'ouvre au survol ;
-/// - un `Picker`, un sous-menu de ses choix, le choix courant coché ;
-/// - une `Section`, un filet, son titre et ses lignes ;
-/// - un `Divider`, un filet ; `.disabled(true)`, une ligne pâle qu'on ne choisit pas ;
-/// - le reste, une ligne de texte qu'on ne choisit pas.
+/// The menu (the layer) and the actions of its rows, from the views:
+/// - a `Button` becomes a row that can be chosen, with its shortcut on the right if it has one
+///   (`.keyboard_shortcut`, which works with the menu closed too);
+/// - a `Toggle`, a row checked or not, which inverts it;
+/// - a `Menu`, a submenu that opens on hover;
+/// - a `Picker`, a submenu of its choices, with the current one checked;
+/// - a `Section`, a rule, its title and its rows;
+/// - a `Divider`, a rule; `.disabled(true)`, a pale row that cannot be chosen;
+/// - the rest, a row of text that cannot be chosen.
 pub(crate) fn menu_rows(items: Vec<Element>) -> (Element, Actions) {
     let items = flatten(items);
     let mut rows = Vec::with_capacity(items.len());
@@ -575,9 +575,9 @@ impl Primitive for MenuButtonPrim {
     }
 }
 
-/// Un bouton qui ouvre un menu, comme `Menu` de SwiftUI. Les `Button` du contenu sont les lignes, les
-/// `Divider` des filets ; un `Menu` dedans est un sous-menu, un `Toggle` une ligne cochée, un `Picker` un
-/// sous-menu de ses choix, une `Section` un groupe avec son titre.
+/// A button that opens a menu, as SwiftUI's `Menu`. The `Button`s of the content are the rows, the `Divider`s
+/// are rules; a `Menu` in it is a submenu, a `Toggle` a checked row, a `Picker` a submenu of its choices, a
+/// `Section` a group with its title.
 #[allow(non_snake_case)]
 pub fn Menu(title: impl Into<String>, items: Vec<Element>) -> Element {
     menu_button(crate::localization::localized(title.into()), items, true)
@@ -632,7 +632,7 @@ fn menu_button_of(title: String, label: Element, items: Vec<Element>, indicator:
     .wrap(kept)
 }
 
-/// Le primitive de `.context_menu` : ses enfants sont la vue et le menu.
+/// The primitive of `.context_menu`: its children are the view and the menu.
 #[derive(Clone)]
 pub struct ContextMenuPrim {
     actions: Actions,
@@ -645,7 +645,7 @@ impl std::fmt::Debug for ContextMenuPrim {
     }
 }
 
-/// L'état d'un menu contextuel : ouvert, et où (le point du clic).
+/// The state of a context menu: open, and where (the point of the click).
 #[derive(Default)]
 pub struct ContextMenuState {
     open: bool,
@@ -655,7 +655,7 @@ pub struct ContextMenuState {
     menu_rect: Rect,
 }
 
-/// Le message d'un clic droit, envoyé de la vue sous le pointeur vers ses parents.
+/// The message of a right click, sent from the view under the pointer to its parents.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ContextRequest {
     pub position: Point,
@@ -701,7 +701,7 @@ impl Primitive for ContextMenuPrim {
         cx.place(content, rect);
         let (open, anchor) = cx.state_and_text::<ContextMenuState, _>(|st, _, _| (st.open, st.anchor));
         if open {
-            // Au point du clic, sans sortir de la fenêtre.
+            // At the point of the click, without leaving the window.
             let at = Rect::new(anchor.x, anchor.y, 0.0, 0.0);
             let (win, s) = menu_room(cx, menu, rect);
             let x = anchor.x.min(win.max_x() - s.width).max(win.x());
@@ -912,7 +912,7 @@ impl Element {
         self.wrap(RightClickPrim(Rc::new(std::cell::RefCell::new(f))))
     }
 
-    /// Un menu qui s'ouvre au clic droit sur la vue, comme `.contextMenu` de SwiftUI.
+    /// A menu that opens on a right click on the view, as SwiftUI's `.contextMenu`.
     pub fn context_menu(self, items: Vec<Element>) -> Element {
         self.context_menu_on(ContextMenuTarget::All, items)
     }
@@ -930,7 +930,7 @@ impl Element {
 
 // --- TabView -----------------------------------------------------------------------------------------
 
-/// Le titre d'un onglet : `.tab_item("Fichiers")`.
+/// The title of a tab: `.tab_item("Files")`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TabItemPrim {
     pub title: String,
@@ -951,7 +951,7 @@ impl Primitive for TabItemPrim {
 }
 
 impl Element {
-    /// Le titre de l'onglet que cette vue remplit dans un `TabView`, comme `.tabItem` de SwiftUI.
+    /// The title of the tab that this view fills in a `TabView`, as SwiftUI's `.tabItem`.
     pub fn tab_item(self, title: impl Into<String>) -> Element {
         self.wrap(TabItemPrim {
             title: crate::localization::localized(title.into()),
@@ -959,8 +959,8 @@ impl Element {
     }
 }
 
-/// Des onglets : une barre de titres et la vue de l'onglet choisi, comme `TabView` de SwiftUI.
-/// Chaque onglet est un triplet (valeur de `selection`, titre, vue). Seule la vue choisie est construite.
+/// Tabs: a bar of titles and the view of the chosen tab, as SwiftUI's `TabView`. Each tab is a triplet (value
+/// of `selection`, title, view). Only the chosen view is built.
 #[allow(non_snake_case)]
 pub fn TabView<T: Clone + PartialEq + 'static>(
     selection: impl Into<Bind<T>>,
@@ -990,7 +990,7 @@ pub fn TabView<T: Clone + PartialEq + 'static>(
     tab_view_element(titles, contents, index)
 }
 
-/// Un `TabView` à partir des titres, des vues et de la place de l'onglet choisi (le `.vk`, le C).
+/// A `TabView` from the titles, the views and the place of the chosen tab (the `.vk`, C).
 pub fn tab_view_element(titles: Vec<String>, contents: Vec<Element>, index: Bind<Option<usize>>) -> Element {
     let current = (index.get)().filter(|&i| i < contents.len());
     // The tabs are a segmented capsule over the content, centered; the selection is a
@@ -1016,7 +1016,7 @@ pub fn tab_view_element(titles: Vec<String>, contents: Vec<Element>, index: Bind
     )
 }
 
-/// Le titre et la valeur d'un onglet d'après sa vue : `.tab_item(…)` (sinon son texte) et `.id(…)`.
+/// The title and the value of a tab from its view: `.tab_item(…)` (otherwise its text) and `.id(…)`.
 pub fn tab_parts(e: &Element, index: usize) -> (String, Option<Key>) {
     let title = e
         .primitive::<TabItemPrim>()

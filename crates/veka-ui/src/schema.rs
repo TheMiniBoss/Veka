@@ -1,8 +1,7 @@
-//! Le schéma : chaque primitive et chaque modifier de Veka y est déclaré, avec ses paramètres typés.
+//! The schema: each primitive and each modifier of Veka is declared in it, with its typed parameters.
 //!
-//! C'est la règle « rien n'est réservé au Rust » : tout ce que le Rust
-//! construit peut aussi être construit **à partir de données** (nom + paramètres), le chemin que
-//! prendront les fichiers `.vk`, l'interface C et les autres langages.
+//! This is the rule "nothing is reserved to Rust": all that Rust builds can also be built **from data**
+//! (name + parameters), the path that the `.vk` files, the C interface and the other languages take.
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -22,7 +21,7 @@ use crate::layout::{Alignment, Axis, DEFAULT_SPACER_MIN, DEFAULT_SPACING, Spacer
 use crate::views;
 use crate::window;
 
-/// Une valeur de paramètre.
+/// A parameter value.
 #[derive(Clone, Debug)]
 pub enum Value {
     Bool(bool),
@@ -30,28 +29,28 @@ pub enum Value {
     Float(f64),
     String(Rc<str>),
     Color(Color),
-    /// Une peinture Colora : couleur, jeton ou dégradé.
+    /// A Colora paint: color, token or gradient.
     Paint(Paint),
-    /// Un thème Colora.
+    /// A Colora theme.
     Theme(Arc<Theme>),
-    /// Une valeur d'énumération par son nom (`"title"`, `"leading"`…).
+    /// An enumeration value by its name (`"title"`, `"leading"`…).
     Enum(Rc<str>),
     Action(Action),
-    /// Une spec d'animation Anima (courbe ou ressort).
+    /// An Anima animation spec (curve or spring).
     Animation(Animation),
     Timed(Animation, crate::DurationToken),
-    /// Une transition d'entrée et de sortie.
+    /// A transition in and out.
     Transition(Transition),
-    /// Un état lu et écrit par la vue (`$nom` en `.vk`), comme un `Binding` de SwiftUI (étape 9).
+    /// A state read and written by the view (`$name` in `.vk`), as SwiftUI's `Binding` (step 9).
     Binding(Binding),
-    /// Un tableau de valeurs simples (la sélection multiple d'une `List`).
+    /// An array of simple values (the multiple selection of a `List`).
     Array(Rc<[Value]>),
     /// A material of the Veka Material System (`.abstractWaves(...)`).
     Material(Rc<views::Material>),
 }
 
-/// Un état lu et écrit par une vue (`.focused($focus)`, `TextField(text: $nom)`), sous forme de valeurs
-/// simples du schéma.
+/// A state read and written by a view (`.focused($focus)`, `TextField(text: $name)`), as simple values of the
+/// schema.
 #[derive(Clone)]
 pub struct Binding {
     pub get: Rc<dyn Fn() -> Value>,
@@ -65,11 +64,11 @@ impl fmt::Debug for Binding {
 }
 
 impl Value {
-    /// L'empreinte d'une valeur simple (pour `animation` et `matchedGeometryEffect`).
+    /// The fingerprint of a simple value (for `animation` and `matchedGeometryEffect`).
     pub fn key(&self) -> u64 {
         match self {
             Value::Bool(b) => views::value_key(&(0u8, *b)),
-            // Un entier et le même nombre en flottant ont la même empreinte.
+            // An integer and the same number as a float have the same fingerprint.
             Value::Int(i) => views::value_key(&(1u8, (*i as f64).to_bits())),
             Value::Float(f) => views::value_key(&(1u8, f.to_bits())),
             Value::String(s) | Value::Enum(s) => views::value_key(&(2u8, &**s)),
@@ -80,14 +79,14 @@ impl Value {
     }
 }
 
-/// Type d'un paramètre.
+/// The type of a parameter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ValueType {
     Bool,
     Number,
     String,
     Color,
-    /// Une peinture : accepte aussi une couleur.
+    /// A paint: accepts a color too.
     Paint,
     Theme,
     Enum(&'static [&'static str]),
@@ -96,16 +95,16 @@ pub enum ValueType {
     Transition,
     /// A material (`.abstractWaves(...)`).
     Material,
-    /// Un état lu et écrit par la vue (`$nom`).
+    /// A state read and written by the view (`$name`).
     Binding,
-    /// Une valeur simple quelconque (booléen, nombre, texte, couleur), comparée par empreinte.
+    /// Any simple value (boolean, number, text, color), compared by fingerprint.
     Any,
     /// A weight: a name (`.bold`, one of [`WEIGHTS`]) or any number from 1 to 1000 (`550`), so that a
     /// slider can set it.
     Weight,
 }
 
-/// Un paramètre déclaré.
+/// A declared parameter.
 #[derive(Clone, Copy, Debug)]
 pub struct ParamSpec {
     pub name: &'static str,
@@ -118,20 +117,20 @@ pub struct ParamSpec {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Children {
     None,
-    /// Exactement un : l'élément modifié (pour les modifiers).
+    /// Exactly one: the modified element (for the modifiers).
     One,
     Many,
 }
 
-/// Primitive ou modifier.
+/// Primitive or modifier.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EntryKind {
     Primitive,
     Modifier,
 }
 
-/// Paramètres reçus. Les noms du schéma sont `'static` : les passer par [`with_static`](Self::with_static)
-/// n'alloue pas.
+/// The parameters received. The names of the schema are `'static`: passing them through
+/// [`with_static`](Self::with_static) does not allocate.
 #[derive(Clone, Debug, Default)]
 pub struct Params(pub Vec<(Cow<'static, str>, Value)>);
 
@@ -145,7 +144,7 @@ impl Params {
         self
     }
 
-    /// Comme [`with`](Self::with), pour un nom du schéma (sans allocation).
+    /// As [`with`](Self::with), for a name of the schema (without allocating).
     pub fn with_static(mut self, name: &'static str, value: Value) -> Self {
         self.0.push((Cow::Borrowed(name), value));
         self
@@ -201,7 +200,7 @@ impl Params {
         }
     }
 
-    /// Une peinture (une couleur en est une).
+    /// A paint (a color is one).
     pub fn paint(&self, name: &str) -> Option<Paint> {
         match self.get(name)? {
             Value::Color(c) => Some(Paint::Solid(*c)),
@@ -245,7 +244,7 @@ impl Params {
         }
     }
 
-    /// Une touche : un nom (`"return"`, `".escape"`) ou un caractère (`"s"`).
+    /// A key: a name (`"return"`, `".escape"`) or a character (`"s"`).
     pub fn key(&self, name: &str) -> Option<veka_foundation::Key> {
         let text = match self.get(name)? {
             Value::String(s) | Value::Enum(s) => s.clone(),
@@ -264,7 +263,7 @@ impl Params {
     }
 }
 
-/// Erreur de construction depuis des données.
+/// An error when building from data.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SchemaError {
     Unknown(String),
@@ -310,7 +309,7 @@ impl std::error::Error for SchemaError {}
 /// How an entry builds its element from its parameters and its children.
 pub type BuildFn = fn(&Params, Vec<Element>) -> Element;
 
-/// Une entrée du schéma.
+/// An entry of the schema.
 #[derive(Clone)]
 pub struct Entry {
     pub name: &'static str,
@@ -362,7 +361,7 @@ pub struct Schema {
 }
 
 impl Schema {
-    /// Le schéma avec tous les composants et modifiers de Veka.
+    /// The schema with all of Veka's components and modifiers.
     pub fn builtin() -> Self {
         let mut s = Self::default();
         for e in builtin_entries() {
@@ -371,7 +370,7 @@ impl Schema {
         s
     }
 
-    /// Ajoute (ou remplace) une entrée : un composant écrit par l'utilisateur s'enregistre ainsi.
+    /// Adds (or replaces) an entry: this is how a component written by the user registers.
     pub fn register(&mut self, entry: Entry) {
         self.entries.insert(entry.name, entry);
     }
@@ -384,7 +383,7 @@ impl Schema {
         self.entries.values()
     }
 
-    /// Construit un élément à partir de données, en vérifiant paramètres et enfants.
+    /// Builds an element from data, checking its parameters and children.
     pub fn build(&self, name: &str, params: Params, children: Vec<Element>) -> Result<Element, SchemaError> {
         let entry = self
             .get(name)
@@ -392,8 +391,8 @@ impl Schema {
         Self::build_entry(entry, params, children)
     }
 
-    /// Comme [`build`](Self::build), avec l'entrée déjà trouvée (un interpréteur la garde d'une fois sur
-    /// l'autre).
+    /// As [`build`](Self::build), with the entry already found (an interpreter keeps it from one time to the
+    /// next).
     pub fn build_entry(
         entry: &Entry,
         params: Params,
@@ -478,9 +477,9 @@ fn type_matches(ty: ValueType, v: &Value) -> bool {
     }
 }
 
-/// Les valeurs de `.scrollIndicators`.
+/// The values of `.scrollIndicators`.
 const SCROLL_INDICATORS: &[&str] = &["automatic", "visible", "hidden", "never"];
-/// Les valeurs de `.scrollBounceBehavior`.
+/// The values of `.scrollBounceBehavior`.
 const PICKER_STYLES: &[&str] = &["segmented", "menu"];
 const CONTENT_MODES: &[&str] = &["fit", "fill"];
 const INTERPOLATIONS: &[&str] = &["none", "low", "medium", "high", "auto"];
@@ -544,10 +543,10 @@ fn web_profile(p: &Params) -> crate::web::WebProfile {
     }
 }
 
-/// Les styles de `.textFieldStyle`.
+/// The styles of `.textFieldStyle`.
 const FIELD_STYLES: &[&str] = &["roundedBorder", "plain", "automatic"];
 
-/// Un `TextField` ou un `SecureField` relié à un état du schéma.
+/// A `TextField` or a `SecureField` bound to a state of the schema.
 const NUMBER_FORMATS: &[&str] = &["number", "percent", "integer"];
 const CHANNEL_RANGES: &[&str] = &["byte", "unit"];
 
@@ -656,11 +655,11 @@ fn text_field(p: &Params, secure: bool, multiline: bool) -> Element {
     }
 }
 
-/// Le primitive de `.focused` à partir d'un état du schéma.
+/// The primitive of `.focused` from a state of the schema.
 fn focus_binding(b: Binding, equals: Option<Value>) -> views::FocusBinding {
     let get = b.get.clone();
     match equals {
-        // Un booléen.
+        // A boolean.
         None => views::FocusBinding {
             is_on: Rc::new(move || matches!(get(), Value::Bool(true))),
             set: Rc::new(move |on| {
@@ -669,7 +668,8 @@ fn focus_binding(b: Binding, equals: Option<Value>) -> views::FocusBinding {
                 }
             }),
         },
-        // Une valeur : l'état la prend avec le focus, et revient à « rien » (texte vide, 0, faux) sans.
+        // A value: the state takes it with the focus, and goes back to "nothing" (empty text, 0, false)
+        // without it.
         Some(want) => {
             let key = want.key();
             let empty = match want {
@@ -692,7 +692,7 @@ fn focus_binding(b: Binding, equals: Option<Value>) -> views::FocusBinding {
     }
 }
 
-/// Les modificateurs d'un raccourci : `.command` par défaut, ou les noms écrits (`[.command, .shift]`).
+/// The modifiers of a shortcut: `.command` by default, or the names written (`[.command, .shift]`).
 fn modifiers(v: Option<&Value>) -> veka_foundation::Modifiers {
     use veka_foundation::Modifiers as M;
     let text = match v {
@@ -985,7 +985,7 @@ fn value_number(v: &Value) -> Option<f64> {
     }
 }
 
-/// Une plage du schéma : `0...100` (deux nombres) ; `None` sans plage.
+/// A range of the schema: `0...100` (two numbers); `None` without a range.
 fn range_param(p: &Params, name: &str) -> Option<(f64, f64)> {
     match p.get(name)? {
         Value::Array(a) if a.len() == 2 => Some((value_number(&a[0])?, value_number(&a[1])?)),
@@ -1030,13 +1030,13 @@ fn format_date_value(d: crate::DateTime, c: views::DatePickerComponents) -> Stri
     }
 }
 
-/// Un état nombre du schéma, vu comme un `f64`.
+/// A number state of the schema, seen as an `f64`.
 fn number_bind(b: Binding) -> views::Bind<f64> {
     let (get, set) = (b.get.clone(), b.set.clone());
     views::Bind::new(
         move || value_number(&get()).unwrap_or(0.0),
         move |v: f64| {
-            // Un état entier reste entier.
+            // An integer state stays an integer.
             let new = match (b.get)() {
                 Value::Int(_) => Value::Int(v.round() as i64),
                 _ => Value::Float(v),
@@ -1048,8 +1048,8 @@ fn number_bind(b: Binding) -> views::Bind<f64> {
     )
 }
 
-/// Le `Picker` du schéma : chaque enfant est un choix, son texte est le libellé et son `.tag(…)` (ou
-/// `.id(…)`) la valeur ; sans étiquette, la valeur est le libellé.
+/// The schema's `Picker`: each child is a choice, its text is the label and its `.tag(…)` (or `.id(…)`) the
+/// value; without a tag, the value is the label.
 fn picker(p: &Params, children: Vec<Element>) -> Element {
     let b = p.binding("selection").expect("checked by the schema");
     let mut values = Vec::new();
@@ -1083,8 +1083,8 @@ fn picker(p: &Params, children: Vec<Element>) -> Element {
     }
 }
 
-/// Le `TabView` du schéma : chaque enfant est un onglet, son titre vient de `.tabItem("…")` et sa valeur
-/// de `.tag(…)` (sinon sa place).
+/// The schema's `TabView`: each child is a tab, its title comes from `.tabItem("…")` and its value from
+/// `.tag(…)` (otherwise its place).
 fn tab_view(p: &Params, children: Vec<Element>) -> Element {
     let b = p.binding("selection").expect("checked by the schema");
     let mut titles = Vec::new();
@@ -1238,15 +1238,14 @@ fn tip_from(p: &Params) -> views::Tip {
     tip
 }
 
-/// La vue modifiée, puis les éléments du bloc (`.contextMenu { … }`).
+/// The modified view, then the elements of the block (`.contextMenu { … }`).
 fn split_first(children: Vec<Element>) -> (Element, Vec<Element>) {
     let mut it = children.into_iter();
     let first = it.next().expect("the modified view (checked by the schema)");
     (first, it.collect())
 }
 
-/// L'état booléen `isPresented` d'un `.sheet` ou d'un `.popover`.
-/// The `placement:` of a `ToolbarItem`.
+/// The boolean state `isPresented` of a `.sheet` or a `.popover`. The `placement:` of a `ToolbarItem`.
 fn toolbar_placement(p: &Params) -> views::ToolbarItemPlacement {
     p.enumeration("placement")
         .and_then(views::ToolbarItemPlacement::from_name)
@@ -1326,7 +1325,7 @@ fn bool_bind(p: &Params) -> views::Bind<bool> {
     )
 }
 
-/// Un seul élément : le premier, ou une pile verticale.
+/// A single element: the first one, or a vertical stack.
 fn group(mut items: Vec<Element>) -> Element {
     if items.len() == 1 {
         return items.remove(0);
@@ -3355,7 +3354,7 @@ fn builtin_entries() -> Vec<Entry> {
             },
             build: |p, c| {
                 let axes = axes_param(p, "axes", views::ScrollAxes::VERTICAL);
-                // Plusieurs enfants : une pile dans le sens du défilement, comme SwiftUI.
+                // Several children: a stack in the direction of the scroll, as SwiftUI.
                 let content = if c.len() == 1 {
                     one(c)
                 } else {
@@ -4212,7 +4211,7 @@ fn builtin_entries() -> Vec<Entry> {
             doc: "forces the light or dark appearance of the subtree",
             params: const { &[p("scheme", ValueType::Enum(SCHEMES), true, "mode")] },
             build: |p, c| {
-                // `system` : comme le parent (rien n'est imposé).
+                // `system`: as the parent (nothing is forced).
                 match p.enumeration("scheme") {
                     Some("dark") => one(c).color_scheme(ColorScheme::Dark),
                     Some("system") => one(c).wrap(views::EnvModifier::ParentColorScheme),
@@ -5485,7 +5484,7 @@ const BACKDROP_SHADER_GROUP_PARAMS: &[ParamSpec] = backdrop_shader_params!(p(
     "fusion distance, in points (16)"
 ));
 
-/// La forme donnée par `shape` et `cornerRadius`.
+/// The shape given by `shape` and `cornerRadius`.
 fn shape_param(p: &Params) -> Option<Shape> {
     let corner = p.number("cornerRadius");
     match p.enumeration("shape") {
@@ -5545,7 +5544,7 @@ fn backdrop_params(p: &Params) -> crate::views::BackdropBlur {
 
 /// A color adjustment: a single parameter `amount`.
 fn adjust(name: &'static str, doc: &'static str) -> Entry {
-    // Le schéma veut une `fn` sans capture : chaque réglage a la sienne.
+    // The schema wants a `fn` without captures: each setting has its own.
     let build: BuildFn = match name {
         "brightness" => |p, c| one(c).brightness(p.number("amount").unwrap_or(0.0)),
         "contrast" => |p, c| one(c).contrast(p.number("amount").unwrap_or(1.0)),

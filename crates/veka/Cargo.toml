@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 publish.workspace = true
-description = "Veka : bibliothèque d'interface utilisateur pour Windows et macOS, utilisable partout."
+description = "Veka: a user interface library for Windows and macOS, usable anywhere."
 
 [dependencies]
 veka-foundation.workspace = true

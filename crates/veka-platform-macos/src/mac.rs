@@ -1,8 +1,7 @@
-//! Implémentation AppKit.
+//! The AppKit implementation.
 //!
-//! Comme sur Windows, AppKit peut appeler nos méthodes pendant que l'application traite déjà un
-//! événement (créer une fenêtre provoque un redimensionnement). Les événements passent donc par une
-//! file, vidée seulement quand l'application est libre.
+//! As on Windows, AppKit may call our methods while the app is already handling an event (creating a window
+//! causes a resize). Events therefore go through a queue, emptied only when the app is free.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
@@ -44,10 +43,10 @@ use veka_platform::{
     WindowDesc, WindowId, WindowInfo, WindowLevel, WindowRegion,
 };
 
-/// Une ligne de molette, en points.
+/// A line of the wheel, in points.
 const WHEEL_LINE: f32 = 20.0;
 
-/// La plateforme macOS. `MacPlatform::new().run(app)` ouvre la boucle (sur le fil principal).
+/// The macOS platform. `MacPlatform::new().run(app)` opens the loop (on the main thread).
 #[derive(Debug, Default)]
 pub struct MacPlatform;
 
@@ -57,24 +56,24 @@ impl MacPlatform {
     }
 }
 
-/// Ce que la vue et le délégué doivent connaître d'une fenêtre.
+/// What the view and the delegate must know about a window.
 #[derive(Debug)]
 struct WinData {
     id: WindowId,
     scale: Cell<f32>,
     size: Cell<Size>,
     regions: RefCell<Vec<WindowRegion>>,
-    /// La vue dessine sa propre barre (`Chrome::Hidden` ou `Chrome::Custom`).
+    /// The view draws its own bar (`Chrome::Hidden` or `Chrome::Custom`).
     custom: bool,
     /// `Chrome::Custom { transparent: true }`.
     transparent: bool,
     /// `WindowDesc::window_buttons`.
     buttons: Option<Point>,
-    /// Dernier état envoyé à l'application.
+    /// The last state sent to the app.
     info: Cell<WindowInfo>,
-    /// Fenêtre transparente : les zones dessinées (points), hors desquelles les clics passent.
+    /// Transparent window: the drawn areas (points), outside which clicks go through.
     hit_area: RefCell<Option<Vec<Rect>>>,
-    /// La zone du texte édité (points), pour la fenêtre de l'IME. `None` : rien ne reçoit de texte.
+    /// The area of the edited text (points), for the IME's window. `None`: nothing takes text.
     ime_area: Cell<Option<Rect>>,
     /// What a drop can do with the drag carried out of the window.
     drag_operations: Cell<DropOperations>,
@@ -94,20 +93,20 @@ struct WinData {
 #[derive(Debug)]
 struct ViewIvars {
     data: Rc<WinData>,
-    /// Le `CADisplayLink` de la vue (macOS 14+), créé à la première image demandée. Il cadence les
-    /// animations : `setNeedsDisplay` appelé pendant `drawRect:` est oublié par AppKit, donc une
-    /// animation qui redemande une image depuis son rendu s'arrêterait après la première.
+    /// The view's `CADisplayLink` (macOS 14+), created at the first frame asked for. It paces the animations:
+    /// AppKit forgets a `setNeedsDisplay` called during `drawRect:`, so an animation that asks for a frame
+    /// from its rendering would stop after the first.
     link: RefCell<Option<Retained<AnyObject>>>,
-    /// Une image est demandée pour la prochaine synchronisation verticale.
+    /// A frame is asked for at the next vertical sync.
     wants_frame: Cell<bool>,
-    /// Fenêtre transparente : minuterie qui regarde si le pointeur est sur une zone dessinée.
+    /// Transparent window: a timer that checks whether the pointer is over a drawn area.
     poll: RefCell<Option<Retained<AnyObject>>>,
-    /// Le texte en cours de composition (IME, touche morte), vide sinon.
+    /// The text being composed (IME, dead key), empty otherwise.
     marked: RefCell<String>,
 }
 
 define_class!(
-    // SAFETY : NSView n'a pas d'exigence particulière pour être sous-classée ; pas de `Drop`.
+    // SAFETY: NSView has no special requirement to be subclassed; no `Drop`.
     #[unsafe(super(NSView, NSResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "VekaView"]
@@ -180,14 +179,14 @@ define_class!(
                 push(PlatformEvent::RedrawRequested { window: self.id() });
                 pump();
             }
-            // Rien de redemandé pendant le rendu : on arrête le lien (0 % de CPU au repos).
+            // Nothing asked again during the rendering: the link stops (0 % CPU at rest).
             if !self.ivars().wants_frame.get() {
                 self.set_link_paused(true);
             }
         }
 
-        /// Fenêtre transparente : hors des zones dessinées, la fenêtre ignore la souris et les clics
-        /// passent aux fenêtres de dessous (pas pendant un glisser).
+        /// Transparent window: outside the drawn areas, the window ignores the mouse and clicks go to the
+        /// windows below (not during a drag).
         #[unsafe(method(vekaPollPointer:))]
         fn poll_pointer(&self, _timer: &AnyObject) {
             let Some(window) = self.window() else {
@@ -210,7 +209,7 @@ define_class!(
 
         #[unsafe(method(setFrameSize:))]
         fn set_frame_size(&self, size: NSSize) {
-            // SAFETY : on appelle l'implémentation de NSView avec le même argument.
+            // SAFETY: calls NSView's implementation with the same argument.
             let _: () = unsafe { msg_send![super(self), setFrameSize: size] };
             self.update_size();
             self.setNeedsDisplay(true);
@@ -373,7 +372,7 @@ define_class!(
         }
     }
 
-    // L'IME et les touches mortes passent par `interpretKeyEvents:`, qui rappelle ces méthodes.
+    // The IME and the dead keys go through `interpretKeyEvents:`, which calls these methods back.
     unsafe impl NSTextInputClient for VekaView {
         #[unsafe(method(insertText:replacementRange:))]
         unsafe fn insert_text(&self, string: &AnyObject, _replacement: NSRange) {
@@ -396,7 +395,7 @@ define_class!(
 
         #[unsafe(method(doCommandBySelector:))]
         unsafe fn do_command_by_selector(&self, _selector: Sel) {
-            // Entrée, Retour arrière, flèches… sont déjà partis en `PlatformEvent::Key`.
+            // Enter, Backspace, arrows… already left as `PlatformEvent::Key`.
         }
 
         #[unsafe(method(setMarkedText:selectedRange:replacementRange:))]
@@ -481,7 +480,7 @@ define_class!(
     }
 );
 
-/// Les modificateurs d'un événement.
+/// The modifiers of an event.
 fn modifiers_of(event: &NSEvent) -> Modifiers {
     modifiers_from(event.modifierFlags())
 }
@@ -503,8 +502,8 @@ fn modifiers_from(f: NSEventModifierFlags) -> Modifiers {
     m
 }
 
-/// La touche logique d'un événement : les touches nommées par leur code (kVK_*), les autres par leur
-/// caractère sans modificateur, dans la disposition active.
+/// The logical key of an event: named keys by their code (kVK_*), the others by their character without
+/// modifiers, in the active layout.
 fn key_of(event: &NSEvent) -> Option<Key> {
     Some(match event.keyCode() {
         36 | 76 => Key::Enter,
@@ -544,7 +543,7 @@ fn key_of(event: &NSEvent) -> Option<Key> {
         _ => {
             let s = event.charactersIgnoringModifiers()?.to_string();
             let c = s.chars().next().filter(|c| !c.is_control())?;
-            // Les touches de fonction d'AppKit (U+F700…) sans code connu sont ignorées.
+            // AppKit's function keys (U+F700…) without a known code are ignored.
             if ('\u{F700}'..='\u{F8FF}').contains(&c) {
                 return None;
             }
@@ -553,7 +552,7 @@ fn key_of(event: &NSEvent) -> Option<Key> {
     })
 }
 
-/// Le texte d'un `NSString` ou d'un `NSAttributedString` reçu de l'IME.
+/// The text of an `NSString` or an `NSAttributedString` received from the IME.
 fn ns_text(object: &AnyObject) -> String {
     if let Some(s) = object.downcast_ref::<NSAttributedString>() {
         return s.string().to_string();
@@ -573,14 +572,14 @@ fn byte_offset(text: &[u16], units: usize) -> usize {
 
 /// The text of the system clipboard.
 pub fn clipboard_text() -> Option<String> {
-    // SAFETY : `NSPasteboardTypeString` est une constante d'AppKit.
+    // SAFETY: `NSPasteboardTypeString` is a constant of AppKit.
     let kind = unsafe { NSPasteboardTypeString };
     NSPasteboard::generalPasteboard()
         .stringForType(kind)
         .map(|s| s.to_string())
 }
 
-/// Met du texte dans le presse-papiers du système.
+/// Puts text in the system clipboard.
 pub fn set_clipboard_text(text: &str) {
     let board = NSPasteboard::generalPasteboard();
     board.clearContents();
@@ -656,15 +655,15 @@ impl VekaView {
             poll: RefCell::new(None),
             marked: RefCell::new(String::new()),
         });
-        // SAFETY : `initWithFrame:` est l'initialiseur désigné de NSView.
+        // SAFETY: `initWithFrame:` is the designated initializer of NSView.
         let view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
         view.setWantsLayer(true);
-        // Survol et sortie, sur toute la vue quelle que soit sa taille.
+        // Hover and exit, over the whole view whatever its size.
         let options = NSTrackingAreaOptions::MouseEnteredAndExited
             | NSTrackingAreaOptions::MouseMoved
             | active
             | NSTrackingAreaOptions::InVisibleRect;
-        // SAFETY : la vue possède la zone de suivi et vit plus longtemps qu'elle.
+        // SAFETY: the view owns the tracking area and outlives it.
         let area = unsafe {
             NSTrackingArea::initWithRect_options_owner_userInfo(
                 NSTrackingArea::alloc(),
@@ -742,13 +741,13 @@ impl VekaView {
         self.ivars().data.id
     }
 
-    /// Une touche : l'événement `Key`, puis, à l'appui, le texte tapé (sans ⌘ ni Ctrl, qui font des
-    /// raccourcis). `characters` donne déjà le caractère composé après une touche morte.
+    /// A key: the `Key` event, then, on a press, the typed text (without ⌘ or Ctrl, which make shortcuts).
+    /// `characters` already gives the composed character after a dead key.
     fn key(&self, event: &NSEvent, pressed: bool) {
         let window = self.id();
         let modifiers = modifiers_of(event);
         let composing = !self.ivars().marked.borrow().is_empty();
-        // Pendant une composition, les touches (Entrée, flèches…) sont à l'IME.
+        // During a composition, the keys (Enter, arrows…) belong to the IME.
         if !composing && let Some(key) = key_of(event) {
             push(PlatformEvent::Key {
                 window,
@@ -760,8 +759,8 @@ impl VekaView {
         }
         let shortcut = modifiers.contains(Modifiers::META) || modifiers.contains(Modifiers::CONTROL);
         if pressed && self.ivars().data.ime_area.get().is_some() && (composing || !shortcut) {
-            // Un champ a le focus : l'IME et les touches mortes, qui rappellent `insertText:` et
-            // `setMarkedText:`.
+            // A field has the focus: the IME and the dead keys, which call `insertText:` and `setMarkedText:`
+            // back.
             let events = NSArray::from_retained_slice(&[event.retain()]);
             self.interpretKeyEvents(&events);
         } else if pressed && !shortcut {
@@ -775,13 +774,13 @@ impl VekaView {
         pump();
     }
 
-    /// Demande une image à la prochaine synchronisation verticale de l'écran de la fenêtre.
+    /// Asks for a frame at the next vertical sync of the window's screen.
     fn request_frame(&self) {
         self.ivars().wants_frame.set(true);
         if self.ivars().link.borrow().is_none() {
-            // SAFETY : `displayLinkWithTarget:selector:` (NSView, macOS 14) renvoie un
-            // CADisplayLink autoreleasé ; la cible (la vue) répond au sélecteur. Le lien retient la
-            // vue : il est invalidé à la fermeture (`invalidate_link`).
+            // SAFETY: `displayLinkWithTarget:selector:` (NSView, macOS 14) returns an autoreleased
+            // CADisplayLink; the target (the view) responds to the selector. The link retains the view: it is
+            // invalidated on closing (`invalidate_link`).
             let has_link: bool =
                 unsafe { msg_send![self, respondsToSelector: sel!(displayLinkWithTarget:selector:)] };
             let link: Option<Retained<AnyObject>> = if has_link {
@@ -790,9 +789,9 @@ impl VekaView {
                 None
             };
             let Some(link) = link else {
-                // Sans lien (ancien macOS) : le dessin d'AppKit, en dehors de `drawRect:`.
+                // Without a link (an older macOS): AppKit's drawing, outside `drawRect:`.
                 let view = self.retain();
-                // SAFETY : la file principale existe toute la vie du processus.
+                // SAFETY: the main queue exists for the whole life of the process.
                 unsafe {
                     dispatch_async_f(
                         &raw const _dispatch_main_q,
@@ -803,8 +802,8 @@ impl VekaView {
                 return;
             };
             let run_loop = AnyClass::get(c"NSRunLoop").expect("NSRunLoop");
-            // SAFETY : `mainRunLoop` existe toujours ; `NSRunLoopCommonModes` est une constante de
-            // Foundation. Les modes communs gardent les animations pendant un redimensionnement.
+            // SAFETY: `mainRunLoop` always exists; `NSRunLoopCommonModes` is a constant of Foundation. The
+            // common modes keep the animations during a resize.
             unsafe {
                 let main: *mut AnyObject = msg_send![run_loop, mainRunLoop];
                 let _: () = msg_send![&*link, addToRunLoop: main, forMode: NSRunLoopCommonModes];
@@ -816,20 +815,20 @@ impl VekaView {
 
     fn set_link_paused(&self, paused: bool) {
         if let Some(link) = self.ivars().link.borrow().as_ref() {
-            // SAFETY : `setPaused:` de CADisplayLink.
+            // SAFETY: `setPaused:` of CADisplayLink.
             let _: () = unsafe { msg_send![&**link, setPaused: paused] };
         }
     }
 
-    /// Lance la minuterie de `vekaPollPointer:` (20 fois par seconde), une seule fois.
+    /// Starts the timer of `vekaPollPointer:` (20 times per second), only once.
     fn start_pointer_poll(&self) {
         if self.ivars().poll.borrow().is_some() {
             return;
         }
         let class = AnyClass::get(c"NSTimer").expect("NSTimer");
-        // SAFETY : `scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:` ajoute la
-        // minuterie à la boucle courante (la principale) ; la vue répond au sélecteur. La minuterie
-        // retient la vue : elle est invalidée à la fermeture.
+        // SAFETY: `scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:` adds the timer to the
+        // current loop (the main one); the view responds to the selector. The timer retains the view: it is
+        // invalidated on closing.
         let timer: Option<Retained<AnyObject>> = unsafe {
             msg_send![class, scheduledTimerWithTimeInterval: 0.05f64, target: self,
                 selector: sel!(vekaPollPointer:), userInfo: std::ptr::null::<AnyObject>(), repeats: true]
@@ -837,14 +836,14 @@ impl VekaView {
         *self.ivars().poll.borrow_mut() = timer;
     }
 
-    /// Retire le lien de la boucle (il retient la vue).
+    /// Removes the link from the loop (it retains the view).
     fn invalidate_link(&self) {
         if let Some(timer) = self.ivars().poll.borrow_mut().take() {
-            // SAFETY : `invalidate` de NSTimer.
+            // SAFETY: `invalidate` of NSTimer.
             let _: () = unsafe { msg_send![&*timer, invalidate] };
         }
         if let Some(link) = self.ivars().link.borrow_mut().take() {
-            // SAFETY : `invalidate` de CADisplayLink.
+            // SAFETY: `invalidate` of CADisplayLink.
             let _: () = unsafe { msg_send![&*link, invalidate] };
         }
     }
@@ -865,14 +864,14 @@ impl VekaView {
         pump();
     }
 
-    /// La molette ou le pavé tactile. L'élan du système (`momentumPhase`) est ignoré : Veka calcule le
-    /// sien, le même sur Windows et sur macOS.
+    /// The wheel or the trackpad. The system's momentum (`momentumPhase`) is ignored: Veka computes its own,
+    /// the same on Windows and on macOS.
     fn scroll(&self, event: &NSEvent) {
         if event.momentumPhase() != NSEventPhase::None {
             return;
         }
         let precise = event.hasPreciseScrollingDeltas();
-        // Une souris à molette donne des lignes ; le pavé tactile, des points.
+        // A mouse wheel gives lines; the trackpad gives points.
         let unit = if precise { 1.0 } else { WHEEL_LINE };
         let delta = Vector::new(
             -(event.scrollingDeltaX() as f32) * unit,
@@ -966,8 +965,8 @@ impl VekaView {
         }
     }
 
-    /// Clic dans une zone de déplacement : AppKit déplace la fenêtre, le double-clic suit le réglage
-    /// du système (agrandir ou réduire). Renvoie `true` si le clic est pris.
+    /// A click in a drag area: AppKit moves the window, and a double click follows the system setting (zoom
+    /// or minimize). Returns `true` if the click is taken.
     fn drag_window(&self, event: &NSEvent) -> bool {
         let data = &self.ivars().data;
         if !data.custom {
@@ -1021,8 +1020,8 @@ fn pixels(size: Size, scale: f32) -> (u32, u32) {
     )
 }
 
-// ---------------------------------------------------------------------------------------------
-// Le délégué de fenêtre
+// --------------------------------------------------------------------------------------------- The window
+// delegate
 
 #[derive(Debug)]
 struct DelegateIvars {
@@ -1069,7 +1068,7 @@ impl VekaPanel {
 }
 
 define_class!(
-    // SAFETY : NSObject n'a pas d'exigence pour être sous-classé ; pas de `Drop`.
+    // SAFETY: NSObject has no requirement to be subclassed; no `Drop`.
     #[unsafe(super(NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "VekaWindowDelegate"]
@@ -1082,7 +1081,7 @@ define_class!(
     unsafe impl NSWindowDelegate for WindowDelegate {
         #[unsafe(method(windowShouldClose:))]
         fn window_should_close(&self, _sender: &NSWindow) -> bool {
-            // C'est l'application qui décide de fermer.
+            // The app decides to close.
             push(PlatformEvent::CloseRequested {
                 window: self.ivars().data.id,
             });
@@ -1118,7 +1117,7 @@ define_class!(
 
         #[unsafe(method(windowDidBecomeKey:))]
         fn did_become_key(&self, notification: &NSNotification) {
-            // La couleur d'accent n'a pas d'avis sur la vue : on la relit quand la fenêtre revient.
+            // The accent color sends no notice to the view: it is read again when the window comes back.
             refresh_appearance(MainThreadMarker::from(self));
             self.state_changed(notification);
         }
@@ -1247,7 +1246,7 @@ fn window_info(window: &NSWindow) -> WindowInfo {
 impl WindowDelegate {
     fn new(mtm: MainThreadMarker, data: Rc<WinData>) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(DelegateIvars { data });
-        // SAFETY : `init` de NSObject.
+        // SAFETY: `init` of NSObject.
         unsafe { msg_send![super(this), init] }
     }
 
@@ -1260,7 +1259,7 @@ impl WindowDelegate {
         }
     }
 
-    /// Envoie le nouvel état de la fenêtre s'il a changé.
+    /// Sends the new state of the window if it changed.
     fn state_changed(&self, notification: &NSNotification) {
         let Some(object) = notification.object() else {
             return;
@@ -1283,11 +1282,11 @@ impl WindowDelegate {
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Le délégué d'application
+// --------------------------------------------------------------------------------------------- The app
+// delegate
 
 define_class!(
-    // SAFETY : NSObject n'a pas d'exigence pour être sous-classé ; pas de `Drop`.
+    // SAFETY: NSObject has no requirement to be subclassed; no `Drop`.
     #[unsafe(super(NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "VekaAppDelegate"]
@@ -1305,16 +1304,16 @@ define_class!(
             LAUNCHED.with(|l| l.set(true));
         }
 
-        /// Double-clic sur un document de l'app dans le Finder, ou lien du schéma de l'app (`veka://…`),
-        /// tous deux déclarés dans l'`Info.plist`, au lancement comme pendant que l'app tourne.
+        /// A double click on a document of the app in the Finder, or a link of the app's scheme (`veka://…`),
+        /// both declared in the `Info.plist`, at launch as well as while the app runs.
         #[unsafe(method(application:openURLs:))]
         fn open_urls(&self, application: &NSApplication, urls: &NSArray<NSURL>) {
-            // Déjà ouverte : l'app passe au premier plan, comme au lancement.
+            // Already open: the app comes to the front, as at launch.
             application.activate();
             let paths: Vec<std::path::PathBuf> = (0..urls.count())
                 .filter_map(|i| {
                     let url = urls.objectAtIndex(i);
-                    // Un fichier par son chemin, un lien tel quel.
+                    // A file by its path, a link as it is.
                     if url.isFileURL() {
                         url.path()
                     } else {
@@ -1329,10 +1328,9 @@ define_class!(
             }
         }
 
-        /// ⌘Q, « Quitter » du Dock, fermeture de session : comme sur Windows, chaque fenêtre reçoit
-        /// une demande de fermeture et l'application décide ; la boucle s'arrête quand la dernière
-        /// est fermée. AppKit ne termine donc jamais le processus lui-même (les renderers sont
-        /// détruits proprement).
+        /// ⌘Q, "Quit" in the Dock, log out: as on Windows, each window receives a request to close and the
+        /// app decides; the loop stops when the last one is closed. So AppKit never ends the process itself
+        /// (the renderers are destroyed cleanly).
         #[unsafe(method(applicationShouldTerminate:))]
         fn should_terminate(&self, _sender: &NSApplication) -> NSApplicationTerminateReply {
             request_close_all();
@@ -1359,8 +1357,8 @@ define_class!(
             pump();
         }
 
-        /// « Réduire les animations », contraste… (Réglages > Accessibilité) ou couleur d'accent
-        /// changés pendant que l'application tourne.
+        /// "Reduce motion", contrast… (Settings > Accessibility) or the accent color changed while the app
+        /// runs.
         #[unsafe(method(vekaSystemSettingsChanged:))]
         fn system_settings_changed(&self, _notification: &NSNotification) {
             refresh_appearance(MainThreadMarker::from(self));
@@ -1379,11 +1377,11 @@ define_class!(
 impl AppDelegate {
     fn new(mtm: MainThreadMarker) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(());
-        // SAFETY : `init` de NSObject.
+        // SAFETY: `init` of NSObject.
         let this: Retained<Self> = unsafe { msg_send![super(this), init] };
         let selector = sel!(vekaSystemSettingsChanged:);
-        // SAFETY : le délégué répond au sélecteur ; il vit jusqu'à la fin de `run`, où il est retiré
-        // des deux centres (`stop_observing`).
+        // SAFETY: the delegate responds to the selector; it lives until the end of `run`, where it is removed
+        // from both centers (`stop_observing`).
         unsafe {
             NSWorkspace::sharedWorkspace()
                 .notificationCenter()
@@ -1410,7 +1408,7 @@ impl AppDelegate {
     }
 
     fn stop_observing(&self) {
-        // SAFETY : retire l'observateur ajouté dans `new`.
+        // SAFETY: removes the observer added in `new`.
         unsafe {
             NSWorkspace::sharedWorkspace()
                 .notificationCenter()
@@ -1420,7 +1418,7 @@ impl AppDelegate {
     }
 }
 
-/// Demande la fermeture de toutes les fenêtres (voir `applicationShouldTerminate:`).
+/// Asks all the windows to close (see `applicationShouldTerminate:`).
 fn request_close_all() {
     let ids: Vec<WindowId> = RUNNER.with(|r| {
         r.try_borrow()
@@ -1434,7 +1432,7 @@ fn request_close_all() {
     pump();
 }
 
-/// Le nom du paquet .app s'il y en a un, sinon celui de l'exécutable.
+/// The name of the .app bundle if there is one, otherwise that of the executable.
 fn app_name() -> String {
     NSRunningApplication::currentApplication()
         .localizedName()
@@ -1572,8 +1570,8 @@ fn set_menu_bar(mtm: MainThreadMarker, bar: &veka_platform::menu::MenuBar) {
     use veka_platform::menu::MenuRole;
     let app = NSApplication::sharedApplication(mtm);
     let new_item = move |title: &str, action: Option<Sel>, key: &str| {
-        // SAFETY : initialiseur désigné ; l'action va à la chaîne de répondeurs (le délégué de l'app
-        // répond à `vekaMenuItem:`).
+        // SAFETY: designated initializer; the action goes to the responder chain (the app's delegate responds
+        // to `vekaMenuItem:`).
         unsafe {
             NSMenuItem::initWithTitle_action_keyEquivalent(
                 NSMenuItem::alloc(mtm),
@@ -1601,15 +1599,15 @@ fn set_menu_bar(mtm: MainThreadMarker, bar: &veka_platform::menu::MenuBar) {
     app.setMainMenu(Some(&main));
 }
 
-/// Le menu d'application minimal que macOS attend : sans lui, ni ⌘Q ni ⌘H ni ⌘W.
+/// The smallest app menu that macOS expects: without it, no ⌘Q, ⌘H or ⌘W.
 fn install_menu(mtm: MainThreadMarker, app: &NSApplication) {
     let name = app_name();
     // The names macOS itself uses, in the two languages of the framework's catalog.
     let fr = crate::locale::read_locale().identifier.starts_with("fr");
     let tr = |en: &'static str, french: &'static str| if fr { french } else { en };
     let item = |title: &str, action: Option<objc2::runtime::Sel>, key: &str| {
-        // SAFETY : initialiseur désigné ; les actions sont des méthodes standard d'AppKit, envoyées
-        // à la chaîne de répondeurs.
+        // SAFETY: designated initializer; the actions are standard methods of AppKit, sent to the responder
+        // chain.
         unsafe {
             NSMenuItem::initWithTitle_action_keyEquivalent(
                 NSMenuItem::alloc(mtm),
@@ -1663,8 +1661,8 @@ fn install_menu(mtm: MainThreadMarker, app: &NSApplication) {
         "f",
     );
     full_screen.setKeyEquivalentModifierMask(NSEventModifierFlags::Command | NSEventModifierFlags::Control);
-    // `miniaturize:` et `zoom:` plutôt que `performMiniaturize:` / `performZoom:` : ces derniers
-    // simulent un clic sur les boutons, masqués avec `Chrome::Custom`.
+    // `miniaturize:` and `zoom:` rather than `performMiniaturize:` / `performZoom:`: those simulate a click
+    // on the buttons, which are hidden with `Chrome::Custom`.
     let (window_item, window_menu) = submenu(
         tr("Window", "Fenêtre"),
         vec![
@@ -1682,10 +1680,10 @@ fn install_menu(mtm: MainThreadMarker, app: &NSApplication) {
     app.setWindowsMenu(Some(&window_menu));
 }
 
-// ---------------------------------------------------------------------------------------------
-// Fenêtre et contexte
+// --------------------------------------------------------------------------------------------- Window and
+// context
 
-/// Une fenêtre AppKit ouverte par Veka.
+/// An AppKit window opened by Veka.
 #[derive(Debug)]
 pub struct MacWindow {
     data: Rc<WinData>,
@@ -1699,7 +1697,7 @@ impl MacWindow {
         &self.view
     }
 
-    /// Les zones envoyées par [`PlatformWindow::set_regions`] (utilisées par `Chrome::Custom`).
+    /// The areas sent by [`PlatformWindow::set_regions`] (used by `Chrome::Custom`).
     pub fn regions(&self) -> Vec<WindowRegion> {
         self.data.regions.borrow().clone()
     }
@@ -1708,7 +1706,7 @@ impl MacWindow {
 impl HasWindowHandle for MacWindow {
     fn window_handle(&self) -> std::result::Result<WindowHandle<'_>, HandleError> {
         let view = NonNull::from(&*self.view).cast::<c_void>();
-        // SAFETY : la vue est retenue par ce `MacWindow`.
+        // SAFETY: this `MacWindow` retains the view.
         Ok(unsafe { WindowHandle::borrow_raw(RawWindowHandle::AppKit(AppKitWindowHandle::new(view))) })
     }
 }
@@ -1784,8 +1782,8 @@ impl PlatformWindow for MacWindow {
     }
 
     fn set_color_scheme(&self, scheme: Option<ColorScheme>) {
-        // `nil` : la fenêtre reprend l'apparence de l'application (celle du système).
-        // SAFETY : constantes d'AppKit, lues sur le fil principal.
+        // `nil`: the window takes the app's appearance again (the system's). SAFETY: constants of AppKit,
+        // read on the main thread.
         let name = unsafe {
             match scheme {
                 Some(ColorScheme::Dark) => Some(NSAppearanceNameDarkAqua),
@@ -1899,7 +1897,7 @@ fn show(window: &NSWindow, activates: bool) {
     }
 }
 
-/// Barre transparente pour `Hidden`, feux masqués en plus pour `Custom`.
+/// A transparent bar for `Hidden`, the traffic lights hidden too for `Custom`.
 fn decorate(window: &NSWindow, chrome: Chrome) {
     let Chrome::Custom {
         transparent, shadow, ..
@@ -1969,8 +1967,8 @@ impl PlatformContext for Ctx {
         if desc.resizable {
             style |= NSWindowStyleMask::Resizable;
         }
-        // La fenêtre reste « titrée » pour garder bords, ombre, coins et plein écran du système ;
-        // le contenu passe simplement sous la barre.
+        // The window stays "titled" to keep the system's edges, shadow, corners and full screen; the content
+        // simply goes under the bar.
         let custom = desc.chrome != Chrome::System;
         if custom {
             style |= NSWindowStyleMask::FullSizeContentView;
@@ -1979,7 +1977,7 @@ impl PlatformContext for Ctx {
             NSPoint::new(0.0, 0.0),
             NSSize::new(desc.size.width as f64, desc.size.height as f64),
         );
-        // SAFETY : initialiseur désigné de NSWindow, sur le fil principal.
+        // SAFETY: designated initializer of NSWindow, on the main thread.
         let window = unsafe {
             if desc.activates {
                 NSWindow::initWithContentRect_styleMask_backing_defer(
@@ -2008,7 +2006,7 @@ impl PlatformContext for Ctx {
             );
             window.setExcludedFromWindowsMenu(true);
         }
-        // SAFETY : la fenêtre est retenue par `MacWindow` ; AppKit ne doit pas la libérer à la fermeture.
+        // SAFETY: `MacWindow` retains the window; AppKit must not free it on closing.
         unsafe { window.setReleasedWhenClosed(false) };
         window.setTitle(&NSString::from_str(&desc.title));
         window.setAcceptsMouseMovedEvents(true);
@@ -2068,7 +2066,7 @@ impl PlatformContext for Ctx {
             }
             None => window.center(),
         }
-        // La vue reçoit les touches.
+        // The view receives the keys.
         window.makeFirstResponder(Some(&view));
         if desc.visible {
             show(&window, desc.activates);
@@ -2156,8 +2154,8 @@ impl PlatformContext for Ctx {
     }
 
     fn waker(&self) -> Option<veka_platform::Waker> {
-        // SAFETY : la file principale existe toute la vie du processus ; `wake_on_main` n'utilise
-        // pas le contexte.
+        // SAFETY: the main queue exists for the whole life of the process; `wake_on_main` does not use the
+        // context.
         Some(std::sync::Arc::new(|| unsafe {
             dispatch_async_f(&raw const _dispatch_main_q, std::ptr::null_mut(), wake_on_main);
         }))
@@ -2166,7 +2164,7 @@ impl PlatformContext for Ctx {
     fn exit(&mut self) {
         let app = NSApplication::sharedApplication(self.mtm);
         app.stop(None);
-        // `stop` n'agit qu'après le prochain événement : on en poste un vide.
+        // `stop` acts only after the next event: an empty one is posted.
         let event = NSEvent::otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2(
             NSEventType::ApplicationDefined,
             NSPoint::new(0.0, 0.0),
@@ -2202,8 +2200,8 @@ thread_local! {
     static SCREENS: RefCell<Vec<Screen>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Mode clair / sombre de l'application (celui des Réglages, sauf si l'app le force) et couleur
-/// d'accent du système.
+/// The app's light or dark mode (that of the Settings, unless the app forces it) and the system's accent
+/// color.
 fn read_appearance(mtm: MainThreadMarker) -> Appearance {
     let name = NSApplication::sharedApplication(mtm).effectiveAppearance().name();
     // `DarkAqua`, `VibrantDark`, `AccessibilityHighContrastDarkAqua`…
@@ -2234,7 +2232,7 @@ fn read_appearance(mtm: MainThreadMarker) -> Appearance {
     }
 }
 
-/// Relit l'apparence ; prévient l'application si elle a changé.
+/// Reads the appearance again; tells the app if it changed.
 fn refresh_appearance(mtm: MainThreadMarker) {
     let now = read_appearance(mtm);
     if APPEARANCE.with(|a| a.replace(now)) != now {
@@ -2368,7 +2366,7 @@ extern "C" fn pump_on_timer(_: *const std::ffi::c_void, _: *mut std::ffi::c_void
     pump();
 }
 
-/// Donne les événements en attente à l'application, sauf si elle est déjà en train d'en traiter un.
+/// Gives the waiting events to the app, unless it is already handling one.
 fn pump() {
     RUNNER.with(|runner| {
         let Ok(mut guard) = runner.try_borrow_mut() else {
@@ -2381,7 +2379,7 @@ fn pump() {
     });
 }
 
-/// libdispatch (dans libSystem) : la file principale tourne dans la boucle d'AppKit.
+/// libdispatch (in libSystem): the main queue runs in AppKit's loop.
 #[repr(C)]
 struct DispatchQueue {
     _private: [u8; 0],
@@ -2401,7 +2399,7 @@ unsafe extern "C" {
 }
 
 extern "C" fn needs_display_on_main(view: *mut std::ffi::c_void) {
-    // SAFETY : `view` vient de `Retained::into_raw` dans `request_frame`.
+    // SAFETY: `view` comes from `Retained::into_raw` in `request_frame`.
     let view = unsafe { Retained::from_raw(view.cast::<VekaView>()) }.expect("view");
     view.setNeedsDisplay(true);
 }
@@ -2432,7 +2430,7 @@ impl Platform for MacPlatform {
         RUNNER.with(|r| *r.borrow_mut() = Some(Runner { app, ctx }));
         ns_app.run();
 
-        // Fin : l'application d'abord (ses renderers utilisent les vues), puis les fenêtres.
+        // The end: the app first (its renderers use the views), then the windows.
         let runner = RUNNER.with(|r| r.borrow_mut().take());
         if let Some(Runner { app, mut ctx }) = runner {
             drop(app);
