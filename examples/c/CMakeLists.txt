@@ -1,16 +1,16 @@
-# Les exemples en C.
+# The examples in C.
 #
 #   cmake -S examples/c -B build/c
 #   cmake --build build/c
-#   build/c/compteur            (Windows : build\c\Debug\compteur.exe)
+#   build/c/counter            (Windows: build\c\Debug\counter.exe)
 #
-# CMake lance `cargo build -p veka-ffi` puis lie l'exécutable à la bibliothèque dynamique de Veka
-# (veka.dll sous Windows, libveka.dylib sous macOS).
+# CMake runs `cargo build -p veka-ffi`, then links the executable to Veka's dynamic library (veka.dll on
+# Windows, libveka.dylib on macOS).
 cmake_minimum_required(VERSION 3.20)
-project(veka_compteur C)
+project(veka_examples C)
 
 set(VEKA_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
-set(VEKA_PROFILE "debug" CACHE STRING "Profil cargo de Veka : debug ou release")
+set(VEKA_PROFILE "debug" CACHE STRING "Cargo profile of Veka: debug or release")
 if(VEKA_PROFILE STREQUAL "release")
     set(VEKA_CARGO_FLAGS --release)
 endif()
@@ -41,30 +41,29 @@ if(WIN32)
 endif()
 add_dependencies(veka veka_cargo)
 
-# Les exemples : compteur (étape 1), fenetre_perso (étape 2), colora (étape 3), anima (étape 4) et
-# boutique (étape 5, le langage .vk), fusion (étape 8), formulaire (étape 9), contacts (étape 11), controles (les contrôles), editeur_courbes (étape 13), inspecteur (étape 14), dock_editor (the veka/dock plugin).
-foreach(exemple compteur fenetre_perso colora anima boutique fusion formulaire contacts controles editeur_courbes inspecteur dock_editor)
-    add_executable(${exemple} ${exemple}.c)
-    target_link_libraries(${exemple} PRIVATE veka)
+# The examples. `shop` shows the .vk language from C, `dock_editor` the veka/dock plugin.
+foreach(example counter custom_window colora anima shop blend_modes sign_up_form contacts controls curve_editor inspector dock_editor)
+    add_executable(${example} ${example}.c)
+    target_link_libraries(${example} PRIVATE veka)
     if(MSVC)
-        target_compile_options(${exemple} PRIVATE /W4 /utf-8)
+        target_compile_options(${example} PRIVATE /W4 /utf-8)
     else()
-        target_compile_options(${exemple} PRIVATE -Wall -Wextra -pedantic)
+        target_compile_options(${example} PRIVATE -Wall -Wextra -pedantic)
     endif()
     if(WIN32)
-        # La DLL à côté de l'exécutable.
-        add_custom_command(TARGET ${exemple} POST_BUILD
-            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${VEKA_LIB}" "$<TARGET_FILE_DIR:${exemple}>")
+        # The DLL beside the executable.
+        add_custom_command(TARGET ${example} POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${VEKA_LIB}" "$<TARGET_FILE_DIR:${example}>")
     else()
-        set_target_properties(${exemple} PROPERTIES BUILD_RPATH "${VEKA_LIB_DIR}")
+        set_target_properties(${example} PROPERTIES BUILD_RPATH "${VEKA_LIB_DIR}")
     endif()
 endforeach()
-# `editeur_courbes` uses `hypotf`.
+# `curve_editor` uses `hypotf`.
 if(NOT WIN32)
-    target_link_libraries(editeur_courbes PRIVATE m)
+    target_link_libraries(curve_editor PRIVATE m)
 endif()
-# `boutique` lit `boutique.vk` dans ce dossier.
-target_compile_definitions(boutique PRIVATE VEKA_VK_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+# `shop` reads `shop.vk` in this folder.
+target_compile_definitions(shop PRIVATE VEKA_VK_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 
 # `dock_editor` loads the `veka/dock` plugin: cargo builds it, and its package (`plugin.vk` and `bin/`) is
 # made in the build folder.

@@ -6,7 +6,7 @@ order: 40
 From the root of the repository, open the counter and set the size and title of its window.
 
 ```sh
-veka run crates/veka/examples/vk/compteur.vk --view Compteur --size 480x320 --title "Counter"
+veka run crates/veka/examples/vk/counter.vk --view Counter --size 480x320 --title "Counter"
 ```
 
 After building from source, Cargo knows this program as `veka-run`. You can, for example, check the version from the repository with `cargo run -p veka-run -- --version`.

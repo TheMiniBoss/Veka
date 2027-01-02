@@ -5,7 +5,7 @@
 #[repr(C)]
 pub struct VekaApiTable {
     pub size: usize,
-    pub functions: [*const (); 685usize],
+    pub functions: [*const (); 707usize],
 }
 unsafe impl Sync for VekaApiTable {}
 #[doc = r" The table given to plugins."]
@@ -694,6 +694,28 @@ pub static VEKA_API: VekaApiTable = VekaApiTable {
         crate::effects::veka_backdrop_shader_default as *const (),
         crate::effects::veka_backdrop_effect as *const (),
         crate::effects::veka_backdrop_effect_group as *const (),
+        crate::video::veka_video_new as *const (),
+        crate::video::veka_video_free as *const (),
+        crate::video::veka_video_player as *const (),
+        crate::video::veka_video_view as *const (),
+        crate::video::veka_video_play as *const (),
+        crate::video::veka_video_pause as *const (),
+        crate::video::veka_video_reload as *const (),
+        crate::video::veka_video_is_playing as *const (),
+        crate::video::veka_video_status as *const (),
+        crate::video::veka_video_time as *const (),
+        crate::video::veka_video_duration as *const (),
+        crate::video::veka_video_seek as *const (),
+        crate::video::veka_video_volume as *const (),
+        crate::video::veka_video_set_volume as *const (),
+        crate::video::veka_video_set_muted as *const (),
+        crate::video::veka_video_set_rate as *const (),
+        crate::video::veka_video_set_loops as *const (),
+        crate::video::veka_video_set_mode as *const (),
+        crate::video::veka_video_look as *const (),
+        crate::video::veka_video_add_subtitles as *const (),
+        crate::video::veka_video_show_subtitles as *const (),
+        crate::video::veka_video_on_ended as *const (),
         crate::drag::veka_row_draggable as *const (),
         crate::drag::veka_row_drag_add as *const (),
         crate::lazy::veka_on_primary_action as *const (),
