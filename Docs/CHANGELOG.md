@@ -17,6 +17,7 @@ Newest first.
   storage.
 ### Known issues
 - On Linux, and in the preview of Veka Editor, these services stay in memory.
+- On macOS, they have not been tried on a real Mac yet.
 
 ## 0.133.0: Videos, flat and VR
 ### Added
