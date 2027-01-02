@@ -354,3 +354,20 @@ pub unsafe extern "C" fn veka_host_accessibility_nodes(
         Ok(nodes.len())
     })
 }
+
+/// The screen reader says `text`: for what changes without the focus moving there ("Saved", "3 results").
+/// `urgent`: at once, for an error that stops the task; otherwise after what it is saying.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_announce(text: *const c_char, urgent: bool) {
+    guard((), || {
+        // SAFETY: contract of the API.
+        let text = unsafe { crate::string(text, "veka_announce") }?;
+        let priority = if urgent {
+            veka_ui::AnnouncementPriority::High
+        } else {
+            veka_ui::AnnouncementPriority::Default
+        };
+        veka_ui::announce_with(text, priority);
+        Ok(())
+    });
+}

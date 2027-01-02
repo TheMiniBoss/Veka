@@ -703,3 +703,10 @@ veka_video_look
 veka_video_add_subtitles
 veka_video_show_subtitles
 veka_video_on_ended
+veka_announce
+veka_rotate_gesture
+veka_long_press_gesture
+veka_default_focus
+veka_prefers_default_focus
+veka_focus_scope
+veka_focus_section

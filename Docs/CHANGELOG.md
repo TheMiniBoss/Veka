@@ -2,6 +2,20 @@
 
 Newest first.
 
+## 0.133.1: Long presses, turns and where the focus starts
+### Added
+- `LongPressGesture` and `.onLongPressGesture`: an action when a view is held, without running its click.
+- `RotateGesture`: two fingers turning on the Mac's trackpad, along with a pinch.
+- `.defaultFocus($focus, value)` and `.prefersDefaultFocus()`: where the focus starts in a window, a sheet or a popover.
+- `.focusSection()`: the arrow keys move the focus between its views, then to the nearest other section. `.focusScope()`: a group that
+  Tab enters by its default view.
+- `announce("3 results")`: the screen reader says what changed elsewhere in the window.
+- In C: `veka_long_press_gesture`, `veka_rotate_gesture`, `veka_default_focus`, `veka_prefers_default_focus`, `veka_focus_scope`,
+  `veka_focus_section` and `veka_announce`.
+- Veka Guidelines: VG-ACCESS-05, every gesture has another way, and VG-ACCESS-06, announce a result that appears elsewhere.
+### Known issues
+- On Windows, the trackpad does not send turns yet.
+
 ## 0.133.0: Videos, flat and VR
 ### Added
 - `VideoPlayer` plays a file or an address with its controls: play, time, volume, speed, subtitles, loop and full screen.

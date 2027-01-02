@@ -10,22 +10,29 @@
 //!
 //! Values are records: a drag `{ location, startLocation, translation, velocity, predictedEndLocation,
 //! predictedEndTranslation, time }` (points `{ x, y }`, sizes `{ width, height }`), a tap `{ location, count }`, a
-//! pinch `{ magnification, startLocation }`, a hover `{ active, location }`, the wheel `{ location, delta,
+//! pinch `{ magnification, startLocation }`, a turn `{ rotation, startLocation }` (degrees, clockwise), a long press
+//! `{ location, modifiers }` (`.onChanged` of a long press gets a boolean: held or not), a hover `{ active, location }`, the wheel `{ location, delta,
 //! phase }`, a geometry `{ x, y, width, height }`.
 
 use std::rc::Rc;
 
 use veka_foundation::{Point, Rect, ScrollPhase, Vector};
 use veka_ui::views::{
-    DragGesture, DragValue, Gesture, HoverPhase, MagnifyGesture, MagnifyValue, ScrollWheelValue,
-    SpatialTapGesture, SpatialTapValue,
+    DragGesture, DragValue, Gesture, HoverPhase, LongPressGesture, LongPressValue, MagnifyGesture,
+    MagnifyValue, RotateGesture, RotateValue, ScrollWheelValue, SpatialTapGesture, SpatialTapValue,
 };
 
 use crate::eval::Handler;
 use crate::value::Val;
 
 /// The names of the gestures.
-pub(crate) const GESTURES: &[&str] = &["DragGesture", "SpatialTapGesture", "MagnifyGesture"];
+pub(crate) const GESTURES: &[&str] = &[
+    "DragGesture",
+    "SpatialTapGesture",
+    "MagnifyGesture",
+    "RotateGesture",
+    "LongPressGesture",
+];
 
 /// The modifiers of gestures that take a closure with a value (outside the schema).
 pub(crate) const MODIFIERS: &[&str] = &[
@@ -119,6 +126,20 @@ fn magnify(v: MagnifyValue) -> Val {
     ])
 }
 
+fn rotate(v: RotateValue) -> Val {
+    Val::record([
+        ("rotation", Val::Float(v.rotation.into())),
+        ("startLocation", point(v.start_location)),
+    ])
+}
+
+fn long_press(v: LongPressValue) -> Val {
+    Val::record([
+        ("location", point(v.location)),
+        ("modifiers", modifiers(v.modifiers)),
+    ])
+}
+
 pub(crate) fn hover(p: HoverPhase) -> Val {
     Val::record([
         ("active", Val::Bool(p.location().is_some())),
@@ -155,7 +176,8 @@ pub(crate) fn rect(r: Rect) -> Val {
     ])
 }
 
-/// `DragGesture(minimumDistance: 0)`, `SpatialTapGesture(count: 2)`, `MagnifyGesture()`.
+/// `DragGesture(minimumDistance: 0)`, `SpatialTapGesture(count: 2)`, `MagnifyGesture()`, `RotateGesture()`,
+/// `LongPressGesture(minimumDuration: 1)`.
 pub(crate) fn gesture_value(name: &str, args: &Args) -> Result<Val, String> {
     let number = |label: &str| -> Result<Option<f64>, String> {
         match labelled(args, label).or_else(|| args.iter().find(|(l, _)| l.is_none()).map(|(_, v)| v)) {
@@ -192,6 +214,19 @@ pub(crate) fn gesture_value(name: &str, args: &Args) -> Result<Val, String> {
             }
             Gesture::SpatialTap(g)
         }
+        "RotateGesture" => Gesture::Rotate(RotateGesture::new()),
+        "LongPressGesture" => {
+            let mut g = LongPressGesture::new();
+            if let Some(s) = number("minimumDuration")? {
+                g = g.minimum_duration(s);
+            }
+            if labelled(args, "maximumDistance").is_some()
+                && let Some(d) = number("maximumDistance")?
+            {
+                g = g.maximum_distance(d as f32);
+            }
+            Gesture::LongPress(g)
+        }
         _ => Gesture::Magnify(MagnifyGesture::new()),
     };
     Ok(Val::Gesture(Rc::new(g)))
@@ -205,6 +240,12 @@ pub(crate) fn with_callback(g: &Gesture, name: &str, h: Handler) -> Result<Val, 
         (Gesture::SpatialTap(t), "onEnded") => Gesture::SpatialTap(t.on_ended(move |v| h(tap(v)))),
         (Gesture::Magnify(m), "onChanged") => Gesture::Magnify(m.on_changed(move |v| h(magnify(v)))),
         (Gesture::Magnify(m), "onEnded") => Gesture::Magnify(m.on_ended(move |v| h(magnify(v)))),
+        (Gesture::Rotate(r), "onChanged") => Gesture::Rotate(r.on_changed(move |v| h(rotate(v)))),
+        (Gesture::Rotate(r), "onEnded") => Gesture::Rotate(r.on_ended(move |v| h(rotate(v)))),
+        (Gesture::LongPress(l), "onChanged") => {
+            Gesture::LongPress(l.on_changed(move |held| h(Val::Bool(held))))
+        }
+        (Gesture::LongPress(l), "onEnded") => Gesture::LongPress(l.on_ended(move |v| h(long_press(v)))),
         (g, _) => {
             let possible = match g {
                 Gesture::SpatialTap(_) => "onEnded",

@@ -75,6 +75,14 @@ Le **focus** indique quelle vue reçoit les touches. Ces champs peuvent déjà l
 
 Pour rendre une vue personnalisée accessible avec Tab, ajoutez `.focusable()` en Rust ou en `.vk`, ou enveloppez-la dans `veka_focusable` en C. Son anneau de focus apparaît quand on utilise le clavier, pas après un clic. Pour traiter une touche quand cette vue a le focus, utilisez `on_key_press`, `onKeyPress` ou `veka_on_key_press`. L'exemple `cargo run --example vk -- keyboard` montre des tuiles qui réagissent à Entrée.
 
+## Choisissez où il commence, et comment il se déplace
+
+`default_focus(focus, 1)` (`.defaultFocus($focus, 1)`, `veka_default_focus`) met le focus sur un champ quand la vue apparaît, et chaque fois que sa feuille s'ouvre. Il ne le prend jamais à une vue qui l'a déjà. Sans état, `prefers_default_focus(true)` sur la vue elle-même fait pareil.
+
+`focus_section()` laisse les flèches déplacer le focus entre les vues à l'intérieur, comme dans une grille de cartes, puis vers la section voisine la plus proche. Un champ de texte ou un curseur garde les flèches qu'il utilise. `focus_scope()` forme un groupe où Tab entre par sa vue avec `prefers_default_focus`, et non par la première.
+
+## Ajoutez un raccourci
+
 Un **raccourci** active un bouton depuis la fenêtre. Le modificateur Command correspond à Ctrl sous Windows et à Cmd sous macOS. Gardez le bouton visible pour que l'action reste trouvable à la souris.
 
 La navigation au clavier est disponible. La prise en charge de Narrator et VoiceOver reste à faire. Préparez-la dès maintenant : `.accessibilityLabel("Supprimer")` nomme un bouton qui n'a qu'une icône, et `.accessibilityHint("Place le fichier dans la corbeille")` dit ce qu'il fait quand son nom ne suffit pas. En Rust, ce sont `accessibility_label` et `accessibility_hint`. Pour vérifier votre interface, suivez les [conseils d'accessibilité](@/design/accessibility.md).

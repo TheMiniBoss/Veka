@@ -75,6 +75,14 @@ The **focus** says which view receives the keys. These fields can already take i
 
 To make a custom view reachable with Tab, add `.focusable()` in Rust or `.vk`, or wrap it in `veka_focusable` in C. Its focus ring shows while the keyboard is in use, not after a click. To handle a key when that view has the focus, use `on_key_press`, `onKeyPress` or `veka_on_key_press`. The `cargo run --example vk -- keyboard` example shows tiles that react to Enter.
 
+## Choose where it starts, and how it moves
+
+`default_focus(focus, 1)` (`.defaultFocus($focus, 1)`, `veka_default_focus`) puts the focus on a field when the view appears, and each time its sheet opens. It never takes the focus from a view that already has it. Without a state, `prefers_default_focus(true)` on the view itself does the same.
+
+`focus_section()` lets the arrow keys move the focus between the views inside, as in a grid of cards, then to the nearest other section. A text field or a slider keeps the arrows it uses. `focus_scope()` makes a group that Tab enters by its view with `prefers_default_focus`, rather than by the first one.
+
+## Add a shortcut
+
 A **shortcut** triggers a button from anywhere in the window. The Command modifier is Ctrl on Windows and Cmd on macOS. Keep the button visible so that the action stays findable with the mouse.
 
 Keyboard navigation is available. Narrator and VoiceOver support is still to be done. Prepare for it now: `.accessibilityLabel("Delete")` names an icon-only button, and `.accessibilityHint("Moves the file to the Trash")` says what it does when its name is not enough. In Rust, these are `accessibility_label` and `accessibility_hint`. To check your interface, follow the [accessibility advice](@/design/accessibility.md).

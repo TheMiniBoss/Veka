@@ -40,8 +40,8 @@ pub(crate) struct Gestures {
     /// The views `.on_hover` under the pointer, and where it was.
     hovering: Vec<NodeId>,
     hover_at: Option<Point>,
-    /// The view taking the pinch in progress.
-    magnify_latch: Option<NodeId>,
+    /// The views taking the pinch and the turn in progress (the same fingers may do both).
+    pinch_latch: [Option<NodeId>; 2],
     /// The last rectangle given to each `.on_geometry_change`; `watching`: there are some.
     geometry: std::collections::HashMap<NodeId, Rect>,
     /// The last rectangle given to each `SourcePicker::on_frame`.
@@ -266,7 +266,7 @@ impl Surface {
 
     /// `winner` recognized the press: the others stop following it, except simultaneous gestures (and
     /// all of them when the winner is one).
-    fn cancel_others(&mut self, winner: NodeId) {
+    pub(super) fn cancel_others(&mut self, winner: NodeId) {
         if self.priority(winner) == Some(GesturePriority::Simultaneous) {
             return;
         }
@@ -394,27 +394,29 @@ impl Surface {
         None
     }
 
-    /// A pinch at `position`: the `MagnifyGesture` under it (or the one already pinched).
-    pub(super) fn magnify(
+    /// A pinch at `position`, or a turn (`rotate`): the `MagnifyGesture` or `RotateGesture` under it (or the one
+    /// already followed).
+    pub(super) fn pinch(
         &mut self,
         position: Point,
         delta: f32,
         phase: ScrollPhase,
+        rotate: bool,
         actions: &mut Vec<crate::Action>,
     ) {
-        let latched = self
-            .gestures
-            .magnify_latch
+        let latched = self.gestures.pinch_latch[usize::from(rotate)]
             .filter(|&n| self.alive(n) && phase != ScrollPhase::Began);
         let target = latched.or_else(|| {
             let start = self
                 .through_content_shape(self.hit_test(position), position)
                 .or_else(|| self.deepest_at(position))?;
-            std::iter::successors(Some(start), |&n| self.tree.nodes[n].parent)
-                .find(|&n| downcast::<GesturePrim>(&self.tree, n).is_some_and(GesturePrim::is_magnify))
+            std::iter::successors(Some(start), |&n| self.tree.nodes[n].parent).find(|&n| {
+                downcast::<GesturePrim>(&self.tree, n)
+                    .is_some_and(|g| if rotate { g.is_rotate() } else { g.is_magnify() })
+            })
         });
         let Some(id) = target else {
-            self.gestures.magnify_latch = None;
+            self.gestures.pinch_latch[usize::from(rotate)] = None;
             return;
         };
         let position = self.tree.local_point(id, position);
@@ -424,13 +426,17 @@ impl Surface {
         let prim = node.prim.clone();
         let g = (prim.as_ref() as &dyn std::any::Any)
             .downcast_ref::<GesturePrim>()
-            .expect("a magnify gesture");
+            .expect("a pinch or a turn");
         let st = node
             .state
             .downcast_mut::<GestureState>()
             .expect("the state of a gesture");
-        actions.extend(g.magnify(st, local, delta, phase));
-        self.gestures.magnify_latch =
+        actions.extend(if rotate {
+            g.rotate(st, local, delta, phase)
+        } else {
+            g.magnify(st, local, delta, phase)
+        });
+        self.gestures.pinch_latch[usize::from(rotate)] =
             (!matches!(phase, ScrollPhase::Ended | ScrollPhase::Wheel)).then_some(id);
     }
 

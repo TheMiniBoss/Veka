@@ -120,6 +120,10 @@ VekaElement *review_view(void) {
 - `accessibility_adjustable_action` makes the view adjustable like a slider: the closure receives `.increment` or `.decrement`.
 - `accessibility_focused($binding)` follows the screen reader's focus, and moves it when the value changes.
 
+## Say what changes
+
+`announce("3 results")` (the same in `.vk`, `veka_announce` in C) makes the screen reader say what changed elsewhere than where the person is: a search that ended, a file saved. Nothing shows on the screen. `announce_with("Not saved", AnnouncementPriority::High)`, or `announce("Not saved", priority: .high)` in `.vk`, cuts what it is saying: keep it for errors.
+
 ## Display settings
 
 `Environment` gives `increase_contrast` ("Increase contrast" on Mac, high contrast on Windows) and `differentiate_without_color`. Veka updates them when the user changes them.

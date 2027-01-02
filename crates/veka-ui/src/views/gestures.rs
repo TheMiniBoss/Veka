@@ -1,5 +1,5 @@
-//! Pointer gestures, as in SwiftUI: `DragGesture`, `SpatialTapGesture`, `MagnifyGesture`, hover, the
-//! scroll wheel on any view, geometry changes and the area that takes the pointer.
+//! Pointer gestures, as in SwiftUI: `DragGesture`, `SpatialTapGesture`, `LongPressGesture`, `MagnifyGesture`,
+//! `RotateGesture`, hover, the scroll wheel on any view, geometry changes and the area that takes the pointer.
 //!
 //! ```
 //! # use veka_ui::prelude::*;
@@ -26,7 +26,7 @@ use veka_foundation::{Modifiers, Point, Rect, ScrollPhase, Vector};
 use veka_graphics::Shape;
 
 use crate::element::{Action, Element};
-use crate::primitive::{EventCx, EventResult, PointerEvent, Primitive};
+use crate::primitive::{EventCx, EventResult, PointerEvent, Primitive, TickResult};
 
 type Callback<T> = Rc<RefCell<dyn FnMut(T)>>;
 
@@ -97,6 +97,23 @@ pub struct MagnifyValue {
     pub magnification: f32,
     /// Where the pinch started.
     pub start_location: Point,
+}
+
+/// Two fingers turning on the trackpad, given to `RotateGesture`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RotateValue {
+    /// The turn since the start, in degrees, clockwise (as `.rotation_effect` takes it).
+    pub rotation: f32,
+    /// Where the turn started.
+    pub start_location: Point,
+}
+
+/// A press held long enough, given to `LongPressGesture`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LongPressValue {
+    pub location: Point,
+    /// The modifier keys held (⇧, ⌘…).
+    pub modifiers: Modifiers,
 }
 
 /// The pointer over a view, given to `.on_continuous_hover`.
@@ -247,12 +264,89 @@ impl MagnifyGesture {
     }
 }
 
+/// A turn of two fingers: `on_changed` while they move, `on_ended` when they lift.
+#[derive(Clone, Default)]
+pub struct RotateGesture {
+    on_changed: Option<Callback<RotateValue>>,
+    on_ended: Option<Callback<RotateValue>>,
+}
+
+impl RotateGesture {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn on_changed(mut self, f: impl FnMut(RotateValue) + 'static) -> Self {
+        self.on_changed = Some(callback(f));
+        self
+    }
+
+    pub fn on_ended(mut self, f: impl FnMut(RotateValue) + 'static) -> Self {
+        self.on_ended = Some(callback(f));
+        self
+    }
+}
+
+/// A press held without moving: `on_ended` after `minimum_duration`, while the button is still down.
+#[derive(Clone)]
+pub struct LongPressGesture {
+    minimum_duration: f64,
+    maximum_distance: f32,
+    on_changed: Option<Callback<bool>>,
+    on_ended: Option<Callback<LongPressValue>>,
+}
+
+impl Default for LongPressGesture {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl LongPressGesture {
+    /// Half a second, moving 10 points at most (SwiftUI's defaults).
+    pub fn new() -> Self {
+        Self {
+            minimum_duration: 0.5,
+            maximum_distance: 10.0,
+            on_changed: None,
+            on_ended: None,
+        }
+    }
+
+    /// How long the press lasts before it is recognized, in seconds.
+    pub fn minimum_duration(mut self, seconds: f64) -> Self {
+        self.minimum_duration = seconds.max(0.0);
+        self
+    }
+
+    /// How far the pointer may move meanwhile, in points.
+    pub fn maximum_distance(mut self, d: f32) -> Self {
+        self.maximum_distance = d.max(0.0);
+        self
+    }
+
+    /// `f(true)` at the press, `f(false)` when it ends: recognized, released too early, moved too far or
+    /// taken by another gesture. To show that the view is being held.
+    pub fn on_changed(mut self, f: impl FnMut(bool) + 'static) -> Self {
+        self.on_changed = Some(callback(f));
+        self
+    }
+
+    /// The press lasted long enough.
+    pub fn on_ended(mut self, f: impl FnMut(LongPressValue) + 'static) -> Self {
+        self.on_ended = Some(callback(f));
+        self
+    }
+}
+
 /// A gesture for [`Element::gesture`].
 #[derive(Clone)]
 pub enum Gesture {
     Drag(DragGesture),
     SpatialTap(SpatialTapGesture),
     Magnify(MagnifyGesture),
+    Rotate(RotateGesture),
+    LongPress(LongPressGesture),
 }
 
 impl std::fmt::Debug for Gesture {
@@ -261,6 +355,8 @@ impl std::fmt::Debug for Gesture {
             Gesture::Drag(_) => "DragGesture",
             Gesture::SpatialTap(_) => "SpatialTapGesture",
             Gesture::Magnify(_) => "MagnifyGesture",
+            Gesture::Rotate(_) => "RotateGesture",
+            Gesture::LongPress(_) => "LongPressGesture",
         })
     }
 }
@@ -280,6 +376,18 @@ impl From<SpatialTapGesture> for Gesture {
 impl From<MagnifyGesture> for Gesture {
     fn from(g: MagnifyGesture) -> Self {
         Gesture::Magnify(g)
+    }
+}
+
+impl From<RotateGesture> for Gesture {
+    fn from(g: RotateGesture) -> Self {
+        Gesture::Rotate(g)
+    }
+}
+
+impl From<LongPressGesture> for Gesture {
+    fn from(g: LongPressGesture) -> Self {
+        Gesture::LongPress(g)
     }
 }
 
@@ -327,6 +435,10 @@ pub struct GestureState {
     clicks: (u32, Point, f64),
     /// The pinch: its magnification so far and its start.
     magnify: Option<(f32, Point)>,
+    /// The turn: its degrees so far and its start.
+    rotate: Option<(f32, Point)>,
+    /// A long press told it began, and not yet that it ended.
+    holding: bool,
 }
 
 fn local(cx: &EventCx<'_>, p: Point) -> Point {
@@ -407,8 +519,44 @@ impl GesturePrim {
         }
     }
 
+    /// A turn on this view; `delta` in degrees, clockwise.
+    pub(crate) fn rotate(
+        &self,
+        st: &mut GestureState,
+        location: Point,
+        delta: f32,
+        phase: ScrollPhase,
+    ) -> Option<Action> {
+        let Gesture::Rotate(g) = &self.gesture else {
+            return None;
+        };
+        let (r, start) = st.rotate.get_or_insert((0.0, location));
+        if phase != ScrollPhase::Began {
+            *r += delta;
+        }
+        let value = RotateValue {
+            rotation: *r,
+            start_location: *start,
+        };
+        match phase {
+            ScrollPhase::Ended => {
+                st.rotate = None;
+                call(&g.on_ended, value)
+            }
+            ScrollPhase::Wheel => {
+                st.rotate = None;
+                both(call(&g.on_changed, value), call(&g.on_ended, value))
+            }
+            _ => call(&g.on_changed, value),
+        }
+    }
+
     pub(crate) fn is_magnify(&self) -> bool {
         matches!(self.gesture, Gesture::Magnify(_))
+    }
+
+    pub(crate) fn is_rotate(&self) -> bool {
+        matches!(self.gesture, Gesture::Rotate(_))
     }
 
     /// Another gesture won: forget the press.
@@ -433,7 +581,7 @@ impl Primitive for GesturePrim {
     }
 
     fn gesture_priority(&self) -> Option<GesturePriority> {
-        (!self.is_magnify()).then_some(self.priority)
+        (!self.is_magnify() && !self.is_rotate()).then_some(self.priority)
     }
 
     fn cancel_pointer(&self, cx: &mut EventCx<'_>) {
@@ -477,7 +625,18 @@ impl Primitive for GesturePrim {
             ..Default::default()
         };
         match &self.gesture {
-            Gesture::Magnify(_) => r.handled = false,
+            Gesture::Magnify(_) | Gesture::Rotate(_) => r.handled = false,
+            Gesture::LongPress(g) => {
+                if down {
+                    st.down = Some((p, now));
+                    st.holding = true;
+                    r.animate = true;
+                    r.action = call(&g.on_changed, true);
+                } else if up || st.down.is_some_and(|(s, _)| distance(s, p) > g.maximum_distance) {
+                    // The next tick tells that it ended.
+                    st.down = None;
+                }
+            }
             Gesture::Drag(g) => {
                 if down {
                     st.down = Some((p, now));
@@ -547,6 +706,34 @@ impl Primitive for GesturePrim {
             }
         }
         r
+    }
+
+    /// A long press waits for its duration, and tells its end whatever ended it.
+    fn tick(&self, cx: &mut EventCx<'_>) -> TickResult {
+        let Gesture::LongPress(g) = &self.gesture else {
+            return TickResult::default();
+        };
+        let (now, modifiers) = (cx.now(), cx.modifiers());
+        let st = cx.state::<GestureState>();
+        if !st.holding {
+            return TickResult::default();
+        }
+        let recognized = st.down.filter(|(_, t)| now - t >= g.minimum_duration);
+        if st.down.is_some() && recognized.is_none() {
+            return TickResult {
+                active: true,
+                ..Default::default()
+            };
+        }
+        st.down = None;
+        st.holding = false;
+        let ended =
+            recognized.and_then(|(location, _)| call(&g.on_ended, LongPressValue { location, modifiers }));
+        TickResult {
+            action: both(call(&g.on_changed, false), ended),
+            claim: recognized.is_some(),
+            ..Default::default()
+        }
     }
 }
 
@@ -746,6 +933,12 @@ impl Element {
             gesture: gesture.into(),
             priority: GesturePriority::Simultaneous,
         })
+    }
+
+    /// `f` when the view is pressed for half a second without moving, as `.onLongPressGesture` of SwiftUI. An
+    /// `.on_tap` on the same view does not run then. [`LongPressGesture`] changes the duration.
+    pub fn on_long_press(self, mut f: impl FnMut() + 'static) -> Element {
+        self.gesture(LongPressGesture::new().on_ended(move |_| f()))
     }
 
     /// `f(true)` when the pointer enters the view, `f(false)` when it leaves.

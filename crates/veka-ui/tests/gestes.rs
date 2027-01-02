@@ -416,3 +416,98 @@ fn hover_goes_through_what_takes_no_pointer() {
     moved(&mut s, 120.0, 150.0);
     assert_eq!(*l.borrow(), ["true", "false"]);
 }
+
+fn hold(s: &mut Surface, t: f64) {
+    at(s, t);
+    s.frame();
+}
+
+fn long_press(l: &Log) -> Element {
+    let (a, b, c) = (l.clone(), l.clone(), l.clone());
+    Rectangle()
+        .on_tap(move || c.borrow_mut().push("tap".into()))
+        .gesture(
+            LongPressGesture::new()
+                .on_changed(move |held| a.borrow_mut().push(format!("held {held}")))
+                .on_ended(move |v| {
+                    b.borrow_mut()
+                        .push(format!("long {} {}", v.location.x, v.location.y))
+                }),
+        )
+}
+
+#[test]
+fn a_long_press_is_recognized_while_held_and_cancels_the_tap() {
+    let l = log();
+    let mut s = surface(square(long_press(&l)));
+    at(&mut s, 1.0);
+    down(&mut s, 20.0, 30.0);
+    hold(&mut s, 1.3);
+    assert_eq!(*l.borrow(), ["held true"]);
+    hold(&mut s, 1.55);
+    assert_eq!(*l.borrow(), ["held true", "held false", "long 20 30"]);
+    up(&mut s, 20.0, 30.0);
+    hold(&mut s, 2.0);
+    assert_eq!(l.borrow().len(), 3, "{:?}", l.borrow());
+    assert!(!s.needs_frame_now(), "nothing left to wait for");
+}
+
+#[test]
+fn a_short_or_moved_press_is_not_long() {
+    let l = log();
+    let mut s = surface(square(long_press(&l)));
+    at(&mut s, 1.0);
+    down(&mut s, 20.0, 30.0);
+    hold(&mut s, 1.2);
+    up(&mut s, 20.0, 30.0);
+    hold(&mut s, 2.0);
+    assert_eq!(*l.borrow(), ["held true", "tap", "held false"]);
+    l.borrow_mut().clear();
+    down(&mut s, 20.0, 30.0);
+    hold(&mut s, 2.2);
+    moved(&mut s, 60.0, 30.0);
+    hold(&mut s, 3.0);
+    assert_eq!(*l.borrow(), ["held true", "held false"]);
+}
+
+#[test]
+fn a_turn_and_a_pinch_share_the_same_fingers() {
+    let l = log();
+    let (a, b, c) = (l.clone(), l.clone(), l.clone());
+    let mut s = surface(square(
+        Rectangle()
+            .gesture(
+                RotateGesture::new()
+                    .on_changed(move |v| a.borrow_mut().push(format!("turn {}", v.rotation)))
+                    .on_ended(move |v| b.borrow_mut().push(format!("turned {}", v.rotation))),
+            )
+            .gesture(
+                MagnifyGesture::new()
+                    .on_changed(move |v| c.borrow_mut().push(format!("zoom {}", v.magnification))),
+            ),
+    ));
+    let position = Point::new(50.0, 50.0);
+    for (turn, pinch, phase) in [
+        (0.0, 0.0, ScrollPhase::Began),
+        (30.0, 0.5, ScrollPhase::Changed),
+        (-10.0, 0.0, ScrollPhase::Changed),
+        (0.0, 0.0, ScrollPhase::Ended),
+    ] {
+        s.handle(InputEvent::Rotate {
+            position,
+            delta: turn,
+            phase,
+        });
+        if pinch != 0.0 {
+            s.handle(InputEvent::Magnify {
+                position,
+                delta: pinch,
+                phase,
+            });
+        }
+    }
+    assert_eq!(
+        *l.borrow(),
+        ["turn 0", "turn 30", "zoom 1.5", "turn 20", "turned 20"]
+    );
+}

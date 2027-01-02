@@ -898,4 +898,6 @@ pub struct TickResult {
     pub active: bool,
     /// The action to run after the frame.
     pub action: Option<Action>,
+    /// A gesture recognized the press with time alone (a long press), as [`EventResult::claim`].
+    pub claim: bool,
 }

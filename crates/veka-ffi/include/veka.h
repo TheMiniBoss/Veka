@@ -664,6 +664,8 @@ typedef enum VekaHostEventKind {
   VEKA_HOST_EVENT_KIND_FOCUS_GAINED,
   // A pinch: `x`, `y`, `dx` (the change of scale: 0.1 is 10 % bigger), `phase`.
   VEKA_HOST_EVENT_KIND_MAGNIFY,
+  // Two fingers turning: `x`, `y`, `dx` (degrees, clockwise), `phase`.
+  VEKA_HOST_EVENT_KIND_ROTATE,
 } VekaHostEventKind;
 
 // A command on the host's main window, asked by the views (the buttons of `veka_window_controls` or
@@ -1641,6 +1643,12 @@ typedef void (*VekaMagnifyFn)(struct VekaContext *cx,
                               float y,
                               void *user);
 
+// A turn of two fingers: the degrees since it started, clockwise, and where it started.
+typedef void (*VekaRotateFn)(struct VekaContext *cx, float degrees, float x, float y, void *user);
+
+// A press held at (`x`, `y`).
+typedef void (*VekaLongPressFn)(struct VekaContext *cx, float x, float y, void *user);
+
 // The pointer entered (`inside` true) or left the view.
 typedef void (*VekaHoverFn)(struct VekaContext *cx, bool inside, void *user);
 
@@ -2232,6 +2240,11 @@ bool veka_host_handle_wm_getobject(struct VekaHost *host,
 size_t veka_host_accessibility_nodes(struct VekaHost *host,
                                      struct VekaAccessNode *out,
                                      size_t capacity);
+
+// The screen reader says `text`: for what changes without the focus moving there ("Saved", "3 results").
+// `urgent`: at once, for an error that stops the task; otherwise after what it is saying.
+void veka_announce(const char *text,
+                   bool urgent);
 
 // Gives a role to `element` (consumed), usually a `veka_button` for `veka_alert`: a destructive button
 // is drawn in red.
@@ -3688,6 +3701,24 @@ struct VekaElement *veka_magnify_gesture(struct VekaElement *element,
                                          VekaMagnifyFn ended,
                                          void *user);
 
+// Two fingers turning on `element` (trackpad): `changed` while they move, `ended` when they lift. Either
+// may be NULL.
+struct VekaElement *veka_rotate_gesture(struct VekaElement *element,
+                                        VekaRotateFn changed,
+                                        VekaRotateFn ended,
+                                        void *user);
+
+// `pressed(cx, x, y, user)` when `element` is held for `minimum_duration` seconds (0.5 is usual) without moving
+// more than `maximum_distance` points (10 is usual). `holding(cx, true, user)` at the press and
+// `holding(cx, false, user)` when it ends, to show it. Either may be NULL.
+struct VekaElement *veka_long_press_gesture(struct VekaElement *element,
+                                            double minimum_duration,
+                                            float maximum_distance,
+                                            VekaLongPressFn pressed,
+                                            VekaHoverFn holding,
+                                            enum VekaGesturePriority priority,
+                                            void *user);
+
 // `hover(cx, true, user)` when the pointer enters `element`, `hover(cx, false, user)` when it leaves.
 struct VekaElement *veka_on_hover(struct VekaElement *element,
                                   VekaHoverFn hover,
@@ -4128,6 +4159,23 @@ struct VekaElement *veka_focusable(struct VekaElement *element);
 struct VekaElement *veka_focused(struct VekaElement *element,
                                  struct VekaState *focus,
                                  int64_t value);
+
+// Where the focus starts: when the view appears or its sheet opens, the integer state `focus` of `veka_focused`
+// takes `value`, unless a view already has the focus.
+struct VekaElement *veka_default_focus(struct VekaElement *element,
+                                       struct VekaState *focus,
+                                       int64_t value);
+
+// The focus starts on this view when it appears, when its sheet opens or when Tab enters its
+// `veka_focus_scope`.
+struct VekaElement *veka_prefers_default_focus(struct VekaElement *element, bool prefers);
+
+// A group that Tab enters by its view with `veka_prefers_default_focus`.
+struct VekaElement *veka_focus_scope(struct VekaElement *element);
+
+// The arrow keys move the focus between the views inside (a grid of cards), then to the nearest other
+// section.
+struct VekaElement *veka_focus_section(struct VekaElement *element);
 
 // Action when a key is pressed (`"return"`, `"escape"`, `"r"`…), when this subtree has the focus or nothing
 // has it. The key is taken: it does not go further up.

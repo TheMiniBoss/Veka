@@ -110,3 +110,65 @@ fn un_geste_inconnu_est_signale() {
     s.frame();
     assert!(s.texts()[0].contains("has no `.onChanged`"), "{:?}", s.texts());
 }
+
+#[test]
+fn a_long_press_a_turn_and_the_default_focus_in_vk() {
+    let (_p, mut s) = surface(
+        "view Vue {
+    @State var held = false
+    @State var long = 0
+    @State var turn = 0.0
+    @State var focus = \"\"
+    VStack {
+        Text(\"held \\(held) long \\(long) turn \\(Int(turn)) focus \\(focus)\")
+        Rectangle()
+            .frame(width: 60, height: 60)
+            .gesture(LongPressGesture(minimumDuration: 0.2)
+                .onChanged { h in held = h }
+                .onEnded { v in long += 1 })
+            .gesture(RotateGesture().onChanged { v in turn = v.rotation })
+        Circle()
+            .frame(width: 40, height: 40)
+            .onLongPressGesture(minimumDuration: 0) {
+                long += 10
+                announce(\"Held\", priority: .high)
+            }
+        HStack {
+            Rectangle().focusable().focused($focus, equals: \"a\")
+            Rectangle().focusable().focused($focus, equals: \"b\")
+        }
+        .focusSection()
+        .focusScope()
+        .defaultFocus($focus, \"b\")
+    }
+}
+",
+    );
+    s.frame();
+    assert_eq!(s.texts()[0], "held false long 0 turn 0 focus b");
+    let now = |s: &mut Surface, t: u64| {
+        s.frame_at(veka_foundation::Instant::from_nanos(t * 1_000_000));
+        s.frame();
+    };
+    let r = s.rects_of("gesture")[0];
+    now(&mut s, 1000);
+    pointer(&mut s, "down", r.x() + 5.0, r.y() + 5.0);
+    now(&mut s, 1100);
+    assert!(s.texts()[0].starts_with("held true long 0"), "{:?}", s.texts());
+    now(&mut s, 1300);
+    assert!(s.texts()[0].starts_with("held false long 1"), "{:?}", s.texts());
+    pointer(&mut s, "up", r.x() + 5.0, r.y() + 5.0);
+    for (delta, phase) in [(0.0, ScrollPhase::Began), (45.0, ScrollPhase::Changed)] {
+        s.handle(InputEvent::Rotate {
+            position: r.center(),
+            delta,
+            phase,
+        });
+    }
+    s.frame();
+    assert!(s.texts()[0].contains("turn 45"), "{:?}", s.texts());
+    let c = *s.rects_of("gesture").last().unwrap();
+    pointer(&mut s, "down", c.center().x, c.center().y);
+    now(&mut s, 1400);
+    assert!(s.texts()[0].contains("long 11"), "{:?}", s.texts());
+}

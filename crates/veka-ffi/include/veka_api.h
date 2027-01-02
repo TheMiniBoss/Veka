@@ -724,6 +724,13 @@ typedef struct VekaApi {
     void (*video_add_subtitles)(struct VekaVideo *video, const char *name, const char *text);
     void (*video_show_subtitles)(struct VekaVideo *video, int32_t index);
     void (*video_on_ended)(struct VekaVideo *video, void (*f)(void *user), void *user);
+    void (*announce)(const char *text, bool urgent);
+    struct VekaElement *(*rotate_gesture)(struct VekaElement *element, VekaRotateFn changed, VekaRotateFn ended, void *user);
+    struct VekaElement *(*long_press_gesture)(struct VekaElement *element, double minimum_duration, float maximum_distance, VekaLongPressFn pressed, VekaHoverFn holding, enum VekaGesturePriority priority, void *user);
+    struct VekaElement *(*default_focus)(struct VekaElement *element, struct VekaState *focus, int64_t value);
+    struct VekaElement *(*prefers_default_focus)(struct VekaElement *element, bool prefers);
+    struct VekaElement *(*focus_scope)(struct VekaElement *element);
+    struct VekaElement *(*focus_section)(struct VekaElement *element);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

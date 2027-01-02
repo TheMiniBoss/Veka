@@ -2938,6 +2938,20 @@ impl Host {
                     phase,
                 },
             ),
+            PlatformEvent::Rotate {
+                window,
+                position,
+                delta,
+                phase,
+            } => self.input(
+                ctx,
+                window,
+                InputEvent::Rotate {
+                    position,
+                    delta,
+                    phase,
+                },
+            ),
             PlatformEvent::DragOver {
                 window,
                 position,

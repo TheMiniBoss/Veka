@@ -199,6 +199,7 @@ fn is_system(n: &str) -> bool {
 /// with constant arguments (never computed once and kept).
 const EFFECT_FNS: &[&str] = &[
     "openURL",
+    "announce",
     "postNotification",
     "requestNotificationAuthorization",
     "setClipboard",
@@ -4127,6 +4128,7 @@ impl Cx {
                         | "cancelDrag"
                         | "openContextMenu"
                         | "openURL"
+                        | "announce"
                         | "donateTipEvent"
                         | "invalidateTip"
                         | "resetTips"
@@ -4731,6 +4733,7 @@ fn compare(a: &Val, b: &Val) -> std::cmp::Ordering {
 const BUILTINS: &[&str] = &[
     "screens",
     "openURL",
+    "announce",
     "donateTipEvent",
     "invalidateTip",
     "resetTips",
@@ -5712,6 +5715,23 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                 _ => return Err("`openURL(\"https://…\")`: an address is expected".into()),
             };
             Val::Bool(open_url_checked(&url)?)
+        }
+        // `announce("3 results")`, `announce("Not saved", priority: .high)`: the screen reader says it.
+        "announce" => {
+            let priority = match args.get(1) {
+                None => veka_ui::AnnouncementPriority::Default,
+                Some((Some(l), Val::Sym(s))) if l == "priority" && &*s.name == "high" => {
+                    veka_ui::AnnouncementPriority::High
+                }
+                Some((Some(l), Val::Sym(s))) if l == "priority" && &*s.name == "default" => {
+                    veka_ui::AnnouncementPriority::Default
+                }
+                Some(_) => {
+                    return Err("`announce(text, priority:)`: `.default` or `.high` is expected".into());
+                }
+            };
+            veka_ui::announce_with(text_arg(0)?, priority);
+            Val::Unit
         }
         // Tips (TipKit): `donateTipEvent("opened")`, `invalidateTip("fav")`, `resetTips()`,
         // `setTipFrequency(.daily)`.

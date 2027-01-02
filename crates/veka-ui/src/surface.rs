@@ -78,6 +78,12 @@ pub enum InputEvent {
         delta: f32,
         phase: veka_foundation::ScrollPhase,
     },
+    /// Two fingers turning on the trackpad: `delta` in degrees, clockwise.
+    Rotate {
+        position: Point,
+        delta: f32,
+        phase: veka_foundation::ScrollPhase,
+    },
 }
 
 /// How long after a frame a host asks for the next one, for waves at rest. The display shows it at its next refresh:
@@ -174,6 +180,8 @@ pub struct Surface {
     painted_at: f64,
     /// The time (seconds) of the last frame, for waves at rest ([`FLOW_STEP`]).
     drawn_at: f64,
+    /// What the screen reader says now ([`crate::announce`]), since when, and how many were said before.
+    pub(crate) announced: (Vec<crate::access::Announcement>, f64, u64),
     hovered: Option<NodeId>,
     captured: Option<NodeId>,
     regions: Vec<WindowRegion>,
@@ -410,6 +418,7 @@ impl Surface {
             needs_paint: true,
             painted_at: f64::NEG_INFINITY,
             drawn_at: f64::NEG_INFINITY,
+            announced: (Vec::new(), 0.0, 0),
             hovered: None,
             outside: Vec::new(),
             screen_behind: None,
@@ -691,6 +700,7 @@ impl Surface {
             || self.moves()
             || crate::views::has_scroll_requests()
             || self.reveal_cursor.is_some()
+            || (self.env.window.active && crate::access::announcing())
     }
 
     /// When [`needs_frame_now`](Self::needs_frame_now) is false but something moves slowly (waves at rest, the
@@ -825,6 +835,14 @@ impl Surface {
         // A view of a sheet just opened has no size before the layout: it takes its focus now.
         if tree_changed && std::mem::take(&mut self.focus_waiting) {
             self.apply_focus_requests();
+        }
+        // Left in the tree for a while: a screen reader reads it after the event.
+        if self.env.window.active && crate::access::announcing() {
+            let seen = self.announced.2 + self.announced.0.len() as u64;
+            self.announced = (crate::access::take_announcements(), now, seen);
+        } else if !self.announced.0.is_empty() && now - self.announced.1 > 5.0 {
+            self.announced.2 += self.announced.0.len() as u64;
+            self.announced.0.clear();
         }
         for id in std::mem::take(&mut self.tree.tick_requests) {
             self.start_moving(id);
@@ -1444,7 +1462,12 @@ impl Surface {
                 position,
                 delta,
                 phase,
-            } => self.magnify(position, delta, phase, &mut actions),
+            } => self.pinch(position, delta, phase, false, &mut actions),
+            InputEvent::Rotate {
+                position,
+                delta,
+                phase,
+            } => self.pinch(position, delta, phase, true, &mut actions),
             _ => {}
         }
         if matches!(
@@ -2248,7 +2271,9 @@ impl Surface {
                 _ => {}
             }
         }
-        self.focus_waiting = waiting;
+        let (default, later) = self.default_focus(want.is_none() && self.tree.focused.is_none());
+        want = want.or(default);
+        self.focus_waiting = waiting || later;
         let before = self.tree.focused;
         if let Some(w) = want {
             self.set_focus(Some(w));
@@ -2256,6 +2281,120 @@ impl Surface {
             self.set_focus(None);
         }
         self.tree.focused != before
+    }
+
+    /// The `.default_focus` and `.prefers_default_focus` shown since the last call: the view that takes the
+    /// focus, when it is `free`, and whether some wait in a closed sheet.
+    fn default_focus(&mut self, free: bool) -> (Option<NodeId>, bool) {
+        let (mut want, mut later, mut asked) = (None, false, false);
+        for id in self.tree.marked(self.root, marks::FOCUS) {
+            let prim = self.tree.nodes[id].prim.clone();
+            let Some(d) = (prim.as_ref() as &dyn std::any::Any).downcast_ref::<crate::views::DefaultFocus>()
+            else {
+                continue;
+            };
+            let shown = !self.in_closed_layer(id) && !self.behind_modal(id);
+            let given = self.tree.nodes[id]
+                .state
+                .downcast_mut::<crate::views::DefaultFocusState>()
+                .is_some_and(|st| std::mem::replace(&mut st.given, shown && d.active));
+            later |= !shown && d.active;
+            if given || !shown || !d.active || !free || asked {
+                continue;
+            }
+            match &d.request {
+                Some(ask) => {
+                    ask();
+                    asked = true;
+                }
+                None => {
+                    want = self.live_nodes(id).into_iter().find(|&n| self.can_focus(n));
+                    asked = want.is_some();
+                }
+            }
+        }
+        (want, later)
+    }
+
+    fn is_prim<T: 'static>(&self, id: NodeId) -> bool {
+        (self.tree.nodes[id].prim.as_ref() as &dyn std::any::Any).is::<T>()
+    }
+
+    /// Where Tab really lands when it goes to `next`: entering a `.focus_scope`, on its default view.
+    fn through_focus_scope(&self, next: NodeId) -> NodeId {
+        let scope = std::iter::successors(Some(next), |&n| self.tree.nodes[n].parent)
+            .take_while(|&n| !self.tree.focused.is_some_and(|f| self.is_within(f, n)))
+            .filter(|&n| self.is_prim::<crate::views::FocusScope>(n))
+            .last();
+        let preferred = scope.and_then(|s| {
+            self.live_nodes(s).into_iter().find(|&n| {
+                (self.tree.nodes[n].prim.as_ref() as &dyn std::any::Any)
+                    .downcast_ref::<crate::views::DefaultFocus>()
+                    .is_some_and(|d| d.active && d.request.is_none())
+            })
+        });
+        preferred
+            .and_then(|p| self.live_nodes(p).into_iter().find(|&n| self.can_focus(n)))
+            .unwrap_or(next)
+    }
+
+    /// An arrow key that the view with the focus left: the nearest view in that direction takes it, in its
+    /// `.focus_section` first, then in the others. `false`: not in a section, or nothing there.
+    fn move_focus(&mut self, key: veka_foundation::Key) -> bool {
+        use veka_foundation::Key as K;
+        let (dx, dy) = match key {
+            K::ArrowLeft => (-1.0, 0.0),
+            K::ArrowRight => (1.0, 0.0),
+            K::ArrowUp => (0.0, -1.0),
+            K::ArrowDown => (0.0, 1.0),
+            _ => return false,
+        };
+        let Some(from) = self.tree.focused else {
+            return false;
+        };
+        let section = |id: NodeId| {
+            std::iter::successors(Some(id), |&n| self.tree.nodes[n].parent)
+                .find(|&n| self.is_prim::<crate::views::FocusSection>(n))
+        };
+        let Some(own) = section(from) else {
+            return false;
+        };
+        let r = self.tree.window_rect(from);
+        let c = r.center();
+        let mut best: Option<(bool, f32, NodeId)> = None;
+        for n in self.live_nodes(self.root) {
+            if n == from || !self.can_focus(n) || self.is_within(n, from) || self.is_within(from, n) {
+                continue;
+            }
+            let Some(s) = section(n) else { continue };
+            let t = self.tree.window_rect(n);
+            let to = t.center();
+            // How far ahead it is, and how far aside: nothing aside when they face each other.
+            let (ahead, aside) = if dx != 0.0 {
+                let aside = (t.y() - r.max_y()).max(r.y() - t.max_y()).max(0.0);
+                ((to.x - c.x) * dx, aside)
+            } else {
+                let aside = (t.x() - r.max_x()).max(r.x() - t.max_x()).max(0.0);
+                ((to.y - c.y) * dy, aside)
+            };
+            if ahead <= 1.0 {
+                continue;
+            }
+            let off = if dx != 0.0 {
+                (to.y - c.y).abs()
+            } else {
+                (to.x - c.x).abs()
+            };
+            let score = (s != own, ahead + 4.0 * aside + 0.1 * off, n);
+            if best.is_none_or(|b| (score.0, score.1) < (b.0, b.1)) {
+                best = Some(score);
+            }
+        }
+        let Some((_, _, to)) = best else {
+            return false;
+        };
+        self.set_focus(Some(to));
+        true
     }
 
     /// A key pressed: the view that has the focus and its parents, then Tab, then the shortcuts.
@@ -2310,7 +2449,18 @@ impl Surface {
         chain.retain(|&n| {
             !self.tree.nodes[n].env.disabled && (overlays.contains(&n) || !self.behind_modal(n))
         });
+        let mut moved = !event.modifiers.is_empty();
         for id in chain {
+            // The arrows move the focus before they scroll what is around it.
+            if !moved
+                && (self.is_prim::<crate::views::FocusSection>(id)
+                    || self.is_prim::<crate::views::ScrollViewPrim>(id))
+            {
+                moved = true;
+                if self.move_focus(event.key) {
+                    return;
+                }
+            }
             let focused = self.tree.focused == Some(id);
             let node = &mut self.tree.nodes[id];
             let prim = node.prim.clone();
@@ -2364,7 +2514,7 @@ impl Surface {
                 (Some(i), false) => (i + 1) % order.len(),
                 (Some(i), true) => (i + order.len() - 1) % order.len(),
             };
-            self.set_focus(Some(order[next]));
+            self.set_focus(Some(self.through_focus_scope(order[next])));
             return;
         }
         if event.repeat {
@@ -2958,6 +3108,9 @@ impl Surface {
             }
             if r.moved || r.repaint {
                 self.needs_paint = true;
+            }
+            if r.claim {
+                self.cancel_others(id);
             }
             actions.extend(r.action);
             if r.active {

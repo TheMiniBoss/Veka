@@ -387,7 +387,9 @@ impl Host {
                 }
                 Taken::NONE
             }
-            InputEvent::Scroll { position, .. } | InputEvent::Magnify { position, .. } => {
+            InputEvent::Scroll { position, .. }
+            | InputEvent::Magnify { position, .. }
+            | InputEvent::Rotate { position, .. } => {
                 if self.drag == Some(Owner::Host) || !self.surface.pointer_taken(position) {
                     return Taken::NONE;
                 }

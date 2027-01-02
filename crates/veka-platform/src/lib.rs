@@ -461,6 +461,13 @@ pub enum PlatformEvent {
         delta: f32,
         phase: ScrollPhase,
     },
+    /// Two fingers turning on the trackpad (macOS). `delta` in degrees, clockwise.
+    Rotate {
+        window: WindowId,
+        position: Point,
+        delta: f32,
+        phase: ScrollPhase,
+    },
     /// A drag from another app came over the window, or moved on it. The app says whether it takes it
     /// there, and what a drop would do, with [`PlatformContext::set_drop_operation`].
     DragOver {
