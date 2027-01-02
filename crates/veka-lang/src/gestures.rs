@@ -5,7 +5,7 @@
 //!     .gesture(DragGesture(minimumDistance: 0)
 //!         .onChanged { v in offset = v.translation }
 //!         .onEnded { v in offset = { width: 0, height: 0 } })
-//!     .onHover { inside in hovered = inside }
+//!     .onHover { inside in survol = inside }
 //! ```
 //!
 //! Values are records: a drag `{ location, startLocation, translation, velocity, predictedEndLocation,

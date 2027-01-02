@@ -1938,6 +1938,13 @@ typedef bool (*VekaContextAcceptsFn)(float x, float y, void *user);
 // consumed by Veka; NULL: not a value of this destination.
 typedef struct VekaElement *(*VekaPageFn)(struct VekaContext *cx, const char *value, void *user);
 
+// Told the new shares of a split view's panels (`count`, valid during the call) when the person releases
+// a handle.
+typedef void (*VekaFractionsFn)(struct VekaContext *cx,
+                                const float *fractions,
+                                size_t count,
+                                void *user);
+
 // The view came into its scroll view (`visible` true) or went out.
 typedef void (*VekaVisibilityFn)(struct VekaContext *cx, bool visible, void *user);
 
@@ -1978,13 +1985,6 @@ typedef void (*VekaVisualEffectFn)(const struct VekaViewFrame *frame,
 
 // The number of a preference, once it is known and each time it changes.
 typedef void (*VekaPreferenceFn)(struct VekaContext *cx, double value, void *user);
-
-// Told the new shares of a split view's panels (`count`, valid during the call) when the person releases
-// a handle.
-typedef void (*VekaFractionsFn)(struct VekaContext *cx,
-                                const float *fractions,
-                                size_t count,
-                                void *user);
 
 // Gives the stored settings (a JSON text) that the host kept last time, or NULL the first time. The text
 // is copied before the function returns.
@@ -4593,6 +4593,53 @@ struct VekaElement *veka_search_suggestions(struct VekaElement *element,
 // The text a search suggestion (`element`, consumed) puts in the field when it is chosen.
 struct VekaElement *veka_search_completion(struct VekaElement *element, const char *text);
 
+// Panels side by side, separated by handles that can be dragged. The `count` elements are consumed.
+// `.frame(minWidth:…)` (through `veka_modifier`) sets each panel.
+struct VekaElement *veka_hsplit_view(struct VekaElement *const *items, size_t count);
+
+// Panels one under the other, separated by handles. The `count` elements are consumed.
+struct VekaElement *veka_vsplit_view(struct VekaElement *const *items, size_t count);
+
+// A split view whose shares are kept by the app (to save a layout): side by side, or one under the other
+// when `vertical`. `fractions` (NULL: their ideal sizes) gives the share of each of the `count` panels
+// (consumed), applied each time it changes; `changed` (may be NULL) gets the new shares when the person
+// releases a handle.
+struct VekaElement *veka_split_view_fractions(bool vertical,
+                                              struct VekaElement *const *items,
+                                              size_t count,
+                                              const float *fractions,
+                                              VekaFractionsFn changed,
+                                              void *user);
+
+// A title that shows or hides `content` (consumed). `is_expanded`: a boolean state that keeps the opening;
+// NULL: the group keeps it itself, folded at the start.
+struct VekaElement *veka_disclosure_group(const char *title,
+                                          struct VekaState *is_expanded,
+                                          struct VekaElement *content);
+
+// A tree whose every node unfolds. `parents` gives, for each of the `count` nodes, the number of its parent,
+// or -1 for a node of the first level. `row(cx, i, user)` builds the row of the node `i` (only unfolded
+// nodes are built). `user` must stay valid as long as the view exists.
+struct VekaElement *veka_outline_group(const int32_t *parents,
+                                       size_t count,
+                                       VekaRowFn row,
+                                       void *user);
+
+// `veka_outline_group` with more: `selection`, an integer state holding the chosen node (its number, -1:
+// none), shows the tree in a list whose rows are chosen with a click or the arrows; `expanded`, `count`
+// booleans that say which nodes are open, read and written by the view (`NULL`: the view keeps them,
+// closed at first); `reveal`, an integer state: when the code puts a node's number in it, its parents
+// open and the list scrolls to it, then it goes back to -1. Each may be NULL. `expanded` and `user`
+// must stay valid as long as the view exists; a change made to `expanded` by the C code shows at the next
+// change of a state.
+struct VekaElement *veka_outline_group_ex(const int32_t *parents,
+                                          size_t count,
+                                          VekaRowFn row,
+                                          void *user,
+                                          struct VekaState *selection,
+                                          bool *expanded,
+                                          struct VekaState *reveal);
+
 // Loads the plugin whose package is the folder `dir` (its `plugin.vk` and its library), with the checks of
 // Veka's own apps: its interface (`abi`), the version of Veka it needs, and the safe mode (a plugin that
 // crashed Veka while loading is skipped once; `VEKA_SAFE_MODE=1` loads none). Its `.vk` functions and views
@@ -4811,53 +4858,6 @@ struct VekaElement *veka_on_preference_change(struct VekaElement *element,
                                               double fallback,
                                               VekaPreferenceFn changed,
                                               void *user);
-
-// Panels side by side, separated by handles that can be dragged. The `count` elements are consumed.
-// `.frame(minWidth:…)` (through `veka_modifier`) sets each panel.
-struct VekaElement *veka_hsplit_view(struct VekaElement *const *items, size_t count);
-
-// Panels one under the other, separated by handles. The `count` elements are consumed.
-struct VekaElement *veka_vsplit_view(struct VekaElement *const *items, size_t count);
-
-// A split view whose shares are kept by the app (to save a layout): side by side, or one under the other
-// when `vertical`. `fractions` (NULL: their ideal sizes) gives the share of each of the `count` panels
-// (consumed), applied each time it changes; `changed` (may be NULL) gets the new shares when the person
-// releases a handle.
-struct VekaElement *veka_split_view_fractions(bool vertical,
-                                              struct VekaElement *const *items,
-                                              size_t count,
-                                              const float *fractions,
-                                              VekaFractionsFn changed,
-                                              void *user);
-
-// A title that shows or hides `content` (consumed). `is_expanded`: a boolean state that keeps the opening;
-// NULL: the group keeps it itself, folded at the start.
-struct VekaElement *veka_disclosure_group(const char *title,
-                                          struct VekaState *is_expanded,
-                                          struct VekaElement *content);
-
-// A tree whose every node unfolds. `parents` gives, for each of the `count` nodes, the number of its parent,
-// or -1 for a node of the first level. `row(cx, i, user)` builds the row of the node `i` (only unfolded
-// nodes are built). `user` must stay valid as long as the view exists.
-struct VekaElement *veka_outline_group(const int32_t *parents,
-                                       size_t count,
-                                       VekaRowFn row,
-                                       void *user);
-
-// `veka_outline_group` with more: `selection`, an integer state holding the chosen node (its number, -1:
-// none), shows the tree in a list whose rows are chosen with a click or the arrows; `expanded`, `count`
-// booleans that say which nodes are open, read and written by the view (`NULL`: the view keeps them,
-// closed at first); `reveal`, an integer state: when the code puts a node's number in it, its parents
-// open and the list scrolls to it, then it goes back to -1. Each may be NULL. `expanded` and `user`
-// must stay valid as long as the view exists; a change made to `expanded` by the C code shows at the next
-// change of a state.
-struct VekaElement *veka_outline_group_ex(const int32_t *parents,
-                                          size_t count,
-                                          VekaRowFn row,
-                                          void *user,
-                                          struct VekaState *selection,
-                                          bool *expanded,
-                                          struct VekaState *reveal);
 
 // Creates an integer state (the first time) or finds the same one again (the next times).
 struct VekaState *veka_state_new_int(struct VekaContext *_cx, int64_t initial);

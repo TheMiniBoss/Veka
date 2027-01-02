@@ -50,7 +50,7 @@ fn square(content: Element) -> Element {
 }
 
 #[test]
-fn a_drag_follows_the_pointer_until_the_release() {
+fn un_glisser_suit_le_pointeur_jusqu_au_relachement() {
     let l = log();
     let (a, b) = (l.clone(), l.clone());
     let mut s = surface(square(
@@ -82,7 +82,7 @@ fn a_drag_follows_the_pointer_until_the_release() {
 }
 
 #[test]
-fn the_velocity_and_the_predicted_end() {
+fn la_vitesse_et_la_fin_prevue() {
     let v = Rc::new(RefCell::new(None));
     let w = v.clone();
     let mut s = surface(square(
@@ -104,7 +104,7 @@ fn the_velocity_and_the_predicted_end() {
 }
 
 #[test]
-fn a_still_click_stays_a_click_and_a_drag_cancels_it() {
+fn un_clic_sans_bouger_reste_un_clic_et_un_glisser_l_annule() {
     let l = log();
     let (a, b) = (l.clone(), l.clone());
     let mut s = surface(square(
@@ -123,7 +123,7 @@ fn a_still_click_stays_a_click_and_a_drag_cancels_it() {
 }
 
 #[test]
-fn the_double_click_and_its_position() {
+fn le_double_clic_et_sa_position() {
     let l = log();
     let a = l.clone();
     let mut s = surface(square(Rectangle().gesture(
@@ -151,7 +151,7 @@ fn the_double_click_and_its_position() {
 }
 
 #[test]
-fn a_button_keeps_its_click() {
+fn un_bouton_garde_son_clic() {
     let l = log();
     let (a, b) = (l.clone(), l.clone());
     let mut s = surface(square(
@@ -174,7 +174,7 @@ fn a_button_keeps_its_click() {
 }
 
 #[test]
-fn the_gesture_of_the_parent_comes_first() {
+fn le_geste_du_parent_en_priorite() {
     let l = log();
     let (a, b) = (l.clone(), l.clone());
     let child =
@@ -189,7 +189,7 @@ fn the_gesture_of_the_parent_comes_first() {
 }
 
 #[test]
-fn a_simultaneous_gesture_follows_too() {
+fn un_geste_simultane_suit_aussi() {
     let l = log();
     let (a, b) = (l.clone(), l.clone());
     let mut s = surface(square(
@@ -204,7 +204,7 @@ fn a_simultaneous_gesture_follows_too() {
 }
 
 #[test]
-fn hovering() {
+fn le_survol() {
     let l = log();
     let (a, b) = (l.clone(), l.clone());
     let mut s = surface(square(
@@ -229,7 +229,7 @@ fn hovering() {
 }
 
 #[test]
-fn the_wheel_on_a_view() {
+fn la_molette_sur_une_vue() {
     let l = log();
     let a = l.clone();
     let mut s = surface(square(Rectangle().on_scroll_wheel(move |w| {
@@ -244,7 +244,7 @@ fn the_wheel_on_a_view() {
 }
 
 #[test]
-fn the_pinch() {
+fn le_pincement() {
     let l = log();
     let (a, b) = (l.clone(), l.clone());
     let mut s = surface(square(
@@ -269,7 +269,7 @@ fn the_pinch() {
 }
 
 #[test]
-fn the_rectangle_of_a_view_when_it_changes() {
+fn le_rectangle_d_une_vue_quand_il_change() {
     let l = log();
     let a = l.clone();
     let mut s = surface(
@@ -282,7 +282,7 @@ fn the_rectangle_of_a_view_when_it_changes() {
 }
 
 #[test]
-fn the_click_area() {
+fn la_zone_de_clic() {
     let l = log();
     let (a, b) = (l.clone(), l.clone());
     // `allows_hit_testing(false)`: the click goes through to the view behind.

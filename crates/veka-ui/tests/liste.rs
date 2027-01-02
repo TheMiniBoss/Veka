@@ -51,13 +51,13 @@ fn row(s: &Surface, i: usize) -> Point {
     s.rects_of("ListRow")[i].center()
 }
 
-fn numbers() -> ForEach {
+fn nombres() -> ForEach {
     ForEach(0..10_000, |&i| Text(format!("Ligne {i}")).id(i as i64))
 }
 
 #[test]
-fn only_the_visible_rows_are_built() {
-    let s = surface(component(|| List![numbers()]));
+fn seules_les_lignes_visibles_sont_construites() {
+    let s = surface(component(|| List![nombres()]));
     let rows = s.rects_of("ListRow");
     assert!(!rows.is_empty() && rows.len() < 60, "{} lignes", rows.len());
     // Minimum height of a row: 32.
@@ -66,13 +66,13 @@ fn only_the_visible_rows_are_built() {
 }
 
 #[test]
-fn a_click_chooses_a_row_and_the_arrows_move() {
+fn un_clic_choisit_une_ligne_et_les_fleches_bougent() {
     let cell = Rc::new(Cell::new(None));
     let c = cell.clone();
     let mut s = surface(component(move || {
         let choix = State::new(None::<Key>);
         c.set(Some(choix));
-        List![selection: choix; numbers()]
+        List![selection: choix; nombres()]
     }));
     let choix = cell.get().unwrap();
     let p = row(&s, 3);
@@ -88,13 +88,13 @@ fn a_click_chooses_a_row_and_the_arrows_move() {
 }
 
 #[test]
-fn shift_extends_and_command_adds() {
+fn maj_etend_et_commande_ajoute() {
     let cell = Rc::new(Cell::new(None));
     let c = cell.clone();
     let mut s = surface(component(move || {
         let choix = State::new(HashSet::<Key>::new());
         c.set(Some(choix));
-        List![selection: choix; numbers()]
+        List![selection: choix; nombres()]
     }));
     let choix = cell.get().unwrap();
     let p = row(&s, 1);
@@ -122,7 +122,7 @@ fn shift_extends_and_command_adds() {
 }
 
 #[test]
-fn delete_erases_the_chosen_rows() {
+fn suppr_efface_les_lignes_choisies() {
     let cell = Rc::new(Cell::new(None));
     let effaces = Rc::new(RefCell::new(Vec::new()));
     let (c, e) = (cell.clone(), effaces.clone());
@@ -154,7 +154,7 @@ fn delete_erases_the_chosen_rows() {
 }
 
 #[test]
-fn sections_with_headers_and_footers() {
+fn sections_avec_titres_et_pieds() {
     let cell = Rc::new(Cell::new(None));
     let c = cell.clone();
     let mut s = surface(component(move || {
@@ -185,9 +185,9 @@ fn sections_with_headers_and_footers() {
 }
 
 #[test]
-fn the_inset_style_adds_margins() {
+fn le_style_inset_met_des_marges() {
     let s = surface(component(|| {
-        List![Section!["A"; numbers()]].list_style(ListStyle::Inset)
+        List![Section!["A"; nombres()]].list_style(ListStyle::Inset)
     }));
     let r = s.rects_of("ListRow")[0];
     // The row takes the whole width; its text is moved by the margin of the group (16) and of the row (12).
@@ -200,7 +200,7 @@ fn the_inset_style_adds_margins() {
 }
 
 #[test]
-fn an_empty_list_does_not_crash() {
+fn une_liste_vide_ne_plante_pas() {
     // No section (a search without a result), an empty section, then empty pieces between others.
     let mut s = surface(component(|| List![Vec::<Section>::new()]));
     assert!(s.rects_of("ListRow").is_empty());
@@ -225,14 +225,14 @@ fn an_empty_list_does_not_crash() {
 }
 
 #[test]
-fn the_keys_held_come_with_the_click() {
+fn les_touches_tenues_viennent_avec_le_clic() {
     // The host sends the keys held down before the click (Shift and Ctrl have no key event of their own).
     let cell = Rc::new(Cell::new(None));
     let c = cell.clone();
     let mut s = surface(component(move || {
         let choix = State::new(HashSet::<Key>::new());
         c.set(Some(choix));
-        List![selection: choix; numbers()]
+        List![selection: choix; nombres()]
     }));
     let choix = cell.get().unwrap();
     let p = row(&s, 1);

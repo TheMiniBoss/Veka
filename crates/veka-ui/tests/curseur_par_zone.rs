@@ -25,7 +25,7 @@ fn gizmo() -> Element {
 }
 
 #[test]
-fn the_cursor_follows_the_area_even_under_a_gesture() {
+fn le_curseur_suit_la_zone_meme_sous_un_geste() {
     let mut s = Surface::new(VStack![gizmo().gesture(DragGesture::new()), Spacer()].padding(20));
     s.resize(Size::new(400.0, 300.0), 1.0);
     s.frame();
@@ -49,7 +49,7 @@ fn the_cursor_follows_the_area_even_under_a_gesture() {
 }
 
 #[test]
-fn a_cursor_on_a_view_without_a_pointer() {
+fn un_curseur_sur_une_vue_sans_pointeur() {
     let mut s =
         Surface::new(VStack![Rectangle().frame(100, 100).cursor(Cursor::Crosshair), Spacer()].padding(20));
     s.resize(Size::new(300.0, 300.0), 1.0);

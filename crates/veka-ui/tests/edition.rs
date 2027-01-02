@@ -54,7 +54,7 @@ fn glyphs(s: &Surface) -> usize {
 }
 
 #[test]
-fn a_disabled_view_takes_nothing_but_keeps_its_tooltip() {
+fn une_vue_desactivee_ne_prend_rien_mais_garde_son_infobulle() {
     let n = Rc::new(Cell::new(0));
     let cell = Rc::new(Cell::new(None));
     let (n2, c2) = (n.clone(), cell.clone());
@@ -96,7 +96,7 @@ fn a_disabled_view_takes_nothing_but_keeps_its_tooltip() {
 }
 
 #[test]
-fn a_disabled_field_loses_the_focus_and_receives_no_more_text() {
+fn un_champ_desactive_perd_le_focus_et_ne_recoit_plus_de_texte() {
     let (c_off, c_texte) = (Rc::new(Cell::new(None)), Rc::new(Cell::new(None)));
     let (a, b) = (c_off.clone(), c_texte.clone());
     let mut s = surface(component(move || {
@@ -137,7 +137,7 @@ fn type_text(s: &mut Surface, t: &str) {
 }
 
 #[test]
-fn a_number_field_writes_at_the_end_of_editing() {
+fn un_champ_nombre_ecrit_a_la_fin_de_l_edition() {
     let log = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
     let (c_x, c_p) = (Rc::new(Cell::new(None)), Rc::new(Cell::new(None)));
     let (a, b, l) = (c_x.clone(), c_p.clone(), log.clone());
@@ -186,7 +186,7 @@ fn a_number_field_writes_at_the_end_of_editing() {
 }
 
 #[test]
-fn number_formats() {
+fn les_formats_de_nombre() {
     assert_eq!(NumberFormat::number().format(0.1 + 0.2), "0.3");
     assert_eq!(NumberFormat::number().precision(2).format(1.0), "1.00");
     assert_eq!(NumberFormat::percent().format(0.5), "50%");
@@ -197,7 +197,7 @@ fn number_formats() {
 }
 
 #[test]
-fn the_selection_of_a_field_is_read_and_changed_by_the_code() {
+fn la_selection_d_un_champ_se_lit_et_se_change_par_le_code() {
     let (c_t, c_s) = (Rc::new(Cell::new(None)), Rc::new(Cell::new(None)));
     let (a, b) = (c_t.clone(), c_s.clone());
     let mut s = surface(component(move || {
@@ -221,7 +221,7 @@ fn the_selection_of_a_field_is_read_and_changed_by_the_code() {
 }
 
 #[test]
-fn a_sheet_or_a_popover_that_refuses_to_close() {
+fn une_feuille_ou_une_bulle_qui_refuse_de_se_fermer() {
     for kind in ["sheet", "popover"] {
         let cell = Rc::new(Cell::new(None));
         let c = cell.clone();

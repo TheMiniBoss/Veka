@@ -25,7 +25,7 @@ fn pointer(s: &mut Surface, kind: &str, x: f32, y: f32) {
 }
 
 #[test]
-fn drag_and_drop_in_vk() {
+fn glisser_deposer_en_vk() {
     let (_p, mut s) = surface(
         "view Vue {
     @State var recu = \"rien\"
@@ -65,7 +65,7 @@ fn drag_and_drop_in_vk() {
 }
 
 #[test]
-fn moving_rows_in_vk() {
+fn deplacer_des_lignes_en_vk() {
     let (_p, mut s) = surface(
         "view Vue {
     @State var noms = [\"a\", \"b\", \"c\"]
@@ -90,7 +90,7 @@ fn moving_rows_in_vk() {
 }
 
 #[test]
-fn refusing_a_drop_by_its_data_in_vk() {
+fn refuser_un_depot_selon_les_donnees_en_vk() {
     let (_p, mut s) = surface(
         "view Vue {
     @State var recu = \"rien\"
@@ -124,7 +124,7 @@ fn refusing_a_drop_by_its_data_in_vk() {
 }
 
 #[test]
-fn right_click_view_tooltip_and_chart_in_vk() {
+fn clic_droit_infobulle_vue_et_graphique_en_vk() {
     let (_p, mut s) = surface(
         "view Vue {
     @State var log = \"\"
@@ -160,7 +160,7 @@ fn right_click_view_tooltip_and_chart_in_vk() {
 }
 
 #[test]
-fn a_drop_label_in_vk() {
+fn une_etiquette_de_depot_en_vk() {
     use veka_ui::views::DropHint;
     let (_p, mut s) = surface(
         "view Vue {
@@ -196,7 +196,7 @@ fn a_drop_label_in_vk() {
 }
 
 #[test]
-fn a_lazy_grid_in_vk() {
+fn une_grille_paresseuse_en_vk() {
     let (_p, s) = surface(
         "view Vue {
     ScrollView {
@@ -219,7 +219,7 @@ fn a_lazy_grid_in_vk() {
 }
 
 #[test]
-fn a_theme_by_states_in_vk() {
+fn un_theme_par_etats_en_vk() {
     let p = Program::new(
         "theme Etats {
     ButtonAccent.Hovered: #FF0000
@@ -251,7 +251,7 @@ view Vue {
 }
 
 #[test]
-fn a_draggable_number_field_in_vk() {
+fn un_champ_nombre_glissable_en_vk() {
     let (_p, mut s) = surface(
         "view Vue {
     @State var x = 10
@@ -273,7 +273,7 @@ fn a_draggable_number_field_in_vk() {
 /// #8, #19, #16 of the KrampusEngine audit in `.vk`: the destination reads the dragged items at each move,
 /// `cancelDrag()` and Escape stop the drag, a right click selects before the menu opens.
 #[test]
-fn preview_cancel_and_right_click_in_vk() {
+fn apercu_annulation_et_clic_droit_en_vk() {
     let (_p, mut s) = surface(
         "view Vue {
     @State var apercu = \"rien\"

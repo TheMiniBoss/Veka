@@ -1699,6 +1699,11 @@ pub enum VekaSearchFieldPlacement {
 pub type VekaPageFn = Option<
     unsafe extern "C" fn(cx: *mut VekaContext, value: *const c_char, user: *mut c_void) -> *mut VekaElement,
 >;
+#[doc = " Told the new shares of a split view's panels (`count`, valid during the call) when the person releases"]
+#[doc = " a handle."]
+pub type VekaFractionsFn = Option<
+    unsafe extern "C" fn(cx: *mut VekaContext, fractions: *const f32, count: usize, user: *mut c_void),
+>;
 #[doc = " Scrolls vertically."]
 pub const VEKA_SCROLL_VERTICAL: u32 = 1;
 #[doc = " Scrolls horizontally."]
@@ -1820,11 +1825,6 @@ pub enum VekaPreferenceReduce {
 }
 #[doc = " The number of a preference, once it is known and each time it changes."]
 pub type VekaPreferenceFn = Option<unsafe extern "C" fn(cx: *mut VekaContext, value: f64, user: *mut c_void)>;
-#[doc = " Told the new shares of a split view's panels (`count`, valid during the call) when the person releases"]
-#[doc = " a handle."]
-pub type VekaFractionsFn = Option<
-    unsafe extern "C" fn(cx: *mut VekaContext, fractions: *const f32, count: usize, user: *mut c_void),
->;
 #[doc = " A state. Opaque: it is a handle, not a pointer to free."]
 pub struct VekaState {
     _private: [u8; 0],

@@ -13,11 +13,11 @@ fn px(img: &[u8], x: u32, y: u32) -> [u8; 4] {
     [img[i], img[i + 1], img[i + 2], img[i + 3]]
 }
 
-fn close_to(a: [u8; 4], b: [u8; 4], tol: u8) -> bool {
+fn proche(a: [u8; 4], b: [u8; 4], tol: u8) -> bool {
     a.iter().zip(b).all(|(x, y)| x.abs_diff(y) <= tol)
 }
 
-fn render(gpu: &Gpu, list: &DrawList) -> Vec<u8> {
+fn rendre(gpu: &Gpu, list: &DrawList) -> Vec<u8> {
     render_to_rgba(
         gpu,
         list,
@@ -30,7 +30,7 @@ fn render(gpu: &Gpu, list: &DrawList) -> Vec<u8> {
 }
 
 #[test]
-fn an_image_is_placed_and_cropped() {
+fn une_image_se_pose_et_se_recadre() {
     let Ok(gpu) = Gpu::headless() else {
         eprintln!("pas de GPU, test ignoré");
         return;
@@ -40,14 +40,14 @@ fn an_image_is_placed_and_cropped() {
     let toute = Rect::new(0.0, 0.0, 1.0, 1.0);
     let mut list = DrawList::new();
     list.image(&image, Rect::new(0.0, 0.0, 64.0, 64.0), toute, 1.0);
-    let img = render(&gpu, &list);
+    let img = rendre(&gpu, &list);
     assert!(
-        close_to(px(&img, 8, 32), [255, 0, 0, 255], 3),
+        proche(px(&img, 8, 32), [255, 0, 0, 255], 3),
         "{:?}",
         px(&img, 8, 32)
     );
     assert!(
-        close_to(px(&img, 56, 32), [0, 0, 255, 255], 3),
+        proche(px(&img, 56, 32), [0, 0, 255, 255], 3),
         "{:?}",
         px(&img, 56, 32)
     );
@@ -60,20 +60,20 @@ fn an_image_is_placed_and_cropped() {
         Rect::new(0.5, 0.0, 0.5, 1.0),
         1.0,
     );
-    let img = render(&gpu, &list);
-    assert!(close_to(px(&img, 44, 44), [0, 0, 255, 255], 3));
+    let img = rendre(&gpu, &list);
+    assert!(proche(px(&img, 44, 44), [0, 0, 255, 255], 3));
     assert_eq!(px(&img, 4, 4)[3], 0);
 
     // Half opaque: the alpha follows the opacity.
     let mut list = DrawList::new();
     list.image(&image, Rect::new(0.0, 0.0, 64.0, 64.0), toute, 0.5);
-    let img = render(&gpu, &list);
+    let img = rendre(&gpu, &list);
     let p = px(&img, 8, 32);
     assert!((i32::from(p[3]) - 128).abs() <= 3, "{p:?}");
 }
 
 #[test]
-fn the_alpha_of_the_image_is_respected() {
+fn l_alpha_de_l_image_est_respecte() {
     let Ok(gpu) = Gpu::headless() else { return };
     // A half transparent green pixel over a white background.
     let image = Image::from_rgba(1, 1, vec![0, 255, 0, 128]).unwrap();
@@ -89,7 +89,7 @@ fn the_alpha_of_the_image_is_respected() {
         Rect::new(0.0, 0.0, 1.0, 1.0),
         1.0,
     );
-    let img = render(&gpu, &list);
+    let img = rendre(&gpu, &list);
     let p = px(&img, 32, 32);
     // Blended in linear: red and blue stay well above half.
     assert!(
@@ -99,7 +99,7 @@ fn the_alpha_of_the_image_is_respected() {
 }
 
 #[test]
-fn filtering_is_chosen_per_image() {
+fn le_filtrage_se_choisit_par_image() {
     use veka_graphics::ImageFilter;
     let Ok(gpu) = Gpu::headless() else { return };
     let toute = Rect::new(0.0, 0.0, 1.0, 1.0);
@@ -107,16 +107,16 @@ fn filtering_is_chosen_per_image() {
     let draw = |image: &Image, rect: Rect, filter: ImageFilter| {
         let mut list = DrawList::new();
         list.image_filtered(image, rect, toute, 1.0, filter);
-        render(&gpu, &list)
+        rendre(&gpu, &list)
     };
     // Enlarged (2×1 → 64×64): smoothed between red and blue in the middle, except with sharp pixels.
     let image = Image::from_rgba(2, 1, vec![255, 0, 0, 255, 0, 0, 255, 255]).unwrap();
     let grande = Rect::new(0.0, 0.0, 64.0, 64.0);
     let lisse = px(&draw(&image, grande, ImageFilter::Linear), 28, 32);
-    assert!(!close_to(lisse, rouge, 10), "{lisse:?}");
+    assert!(!proche(lisse, rouge, 10), "{lisse:?}");
     for filter in [ImageFilter::Nearest, ImageFilter::Auto] {
         let p = px(&draw(&image, grande, filter), 28, 32);
-        assert!(close_to(p, rouge, 3), "{filter:?}: {p:?}");
+        assert!(proche(p, rouge, 3), "{filter:?}: {p:?}");
     }
     // Reduced by half (64 red / blue columns → 32 pixels): each pixel falls between two columns; smoothed
     // (Linear, Auto) it mixes both, sharp it takes one.
@@ -131,7 +131,7 @@ fn filtering_is_chosen_per_image() {
         .collect();
     let image = Image::from_rgba(64, 1, colonnes).unwrap();
     let petite = Rect::new(0.0, 0.0, 32.0, 32.0);
-    let pur = |p: [u8; 4]| close_to(p, rouge, 3) || close_to(p, [0, 0, 255, 255], 3);
+    let pur = |p: [u8; 4]| proche(p, rouge, 3) || proche(p, [0, 0, 255, 255], 3);
     let p = px(&draw(&image, petite, ImageFilter::Nearest), 10, 10);
     assert!(pur(p), "{p:?}");
     for filter in [ImageFilter::Linear, ImageFilter::Auto] {

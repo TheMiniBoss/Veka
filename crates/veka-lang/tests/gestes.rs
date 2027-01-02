@@ -25,7 +25,7 @@ fn pointer(s: &mut Surface, kind: &str, x: f32, y: f32) {
 }
 
 #[test]
-fn drag_hover_and_click_in_vk() {
+fn glisser_survoler_et_cliquer_en_vk() {
     let (_p, mut s) = surface(
         "view Vue {
     @State var dx = 0.0
@@ -67,7 +67,7 @@ fn drag_hover_and_click_in_vk() {
 }
 
 #[test]
-fn the_wheel_the_geometry_and_the_click_area_in_vk() {
+fn la_molette_la_geometrie_et_la_zone_de_clic_en_vk() {
     let (_p, mut s) = surface(
         "view Vue {
     @State var zoom = 1.0
@@ -96,7 +96,7 @@ fn the_wheel_the_geometry_and_the_click_area_in_vk() {
 }
 
 #[test]
-fn an_unknown_gesture_is_reported() {
+fn un_geste_inconnu_est_signale() {
     let p = Program::new(
         "view Vue {
     Rectangle()

@@ -1136,7 +1136,7 @@ impl Surface {
         out
     }
 
-    /// The last list made by [`frame`](Self::frame).
+    /// La dernière liste produite par [`frame`](Self::frame).
     /// The size the content takes for `proposal` (`Proposal::IDEAL`: its ideal size), as
     /// SwiftUI's `sizeThatFits`, after a frame: what `ImageRenderer` sizes its image by.
     pub fn size_that_fits(&mut self, proposal: Proposal) -> Size {
