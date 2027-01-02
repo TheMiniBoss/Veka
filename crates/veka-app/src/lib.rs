@@ -48,6 +48,8 @@ mod output;
 mod popups;
 mod status;
 mod system_fonts;
+#[cfg(any(windows, target_os = "macos"))]
+mod video;
 mod web;
 pub use documents::BytesDocument;
 use documents::{DocKind, DocRequest};
@@ -1122,6 +1124,7 @@ pub fn install_open_url() {
     veka_ui::set_open_url(Some(Rc::new(veka_platform_macos::open_url)));
     install_share();
     install_image_fetcher();
+    install_video_engine();
     install_spell_checker();
     install_monospace_font();
     install_system_fonts();
@@ -1179,6 +1182,12 @@ pub fn install_image_fetcher() {
             }),
         );
     })));
+}
+
+/// `VideoPlayer` and `VideoView` play with the system: AVFoundation on macOS, Media Foundation on Windows.
+pub fn install_video_engine() {
+    #[cfg(any(windows, target_os = "macos"))]
+    veka_ui::set_video_engine(Some(Rc::new(video::SystemEngine)));
 }
 
 /// `ShareLink` opens the system's share sheet, pointing at the button.

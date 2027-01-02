@@ -2105,6 +2105,50 @@ pub struct VekaOwnedAction {
 }
 #[doc = " Frees the `user` of an owned action."]
 pub type VekaFreeFn = Option<unsafe extern "C" fn(user: *mut c_void)>;
+#[doc = " A video being played. Free it with `veka_video_free`: it closes once no view shows it either."]
+pub struct VekaVideo {
+    _private: [u8; 0],
+}
+#[doc = " How the picture of a video is projected."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaVideoProjection {
+    #[doc = " What the name of the file says (`dive_360_TB.mp4`, `talk_180_SBS.mp4`)."]
+    Automatic = 0,
+    #[doc = " An ordinary video."]
+    Flat = 1,
+    #[doc = " Half a sphere in front, equirectangular: the usual VR180."]
+    Vr180 = 2,
+    #[doc = " The whole sphere, equirectangular."]
+    Vr360 = 3,
+    #[doc = " A round lens that sees 180 degrees."]
+    Fisheye180 = 4,
+    Fisheye190 = 5,
+    Fisheye200 = 6,
+    Fisheye220 = 7,
+}
+#[doc = " Where the pictures of the two eyes are. On a screen, the left one is shown."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaVideoStereo {
+    #[doc = " What the name of the file and the shape of its frames say."]
+    Automatic = 0,
+    #[doc = " One picture."]
+    Mono = 1,
+    SideBySide = 2,
+    TopBottom = 3,
+}
+#[doc = " Where a video is."]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VekaVideoStatus {
+    #[doc = " Not shown nor played yet."]
+    Idle = 0,
+    Loading = 1,
+    Ready = 2,
+    #[doc = " It cannot be played."]
+    Failed = 3,
+}
 #[doc = " A loaded `.vk` file. Opaque; to free with `veka_vk_free`."]
 pub struct VekaVk {
     _private: [u8; 0],
@@ -5039,4 +5083,52 @@ pub struct VekaApi {
         effect: *const VekaBackdropShader,
         tint: *mut VekaPaint,
     ) -> *mut VekaElement,
+    #[doc = " The video at `url` (UTF-8): a path, `file://`, `http://` or `https://`. It opens when a view shows it, or when"]
+    #[doc = " it plays. Keep it as long as the view: made in a body, it would start again at each evaluation."]
+    pub video_new: unsafe extern "C" fn(url: *const c_char) -> *mut VekaVideo,
+    pub video_free: unsafe extern "C" fn(video: *mut VekaVideo),
+    #[doc = " The video with its controls. Dragging looks around a VR one, the wheel or a pinch zooms."]
+    pub video_player: unsafe extern "C" fn(video: *const VekaVideo) -> *mut VekaElement,
+    #[doc = " The picture of the video alone, to make one's own player."]
+    pub video_view: unsafe extern "C" fn(video: *const VekaVideo) -> *mut VekaElement,
+    #[doc = " Plays, from the start again once it reached its end."]
+    pub video_play: unsafe extern "C" fn(video: *mut VekaVideo),
+    pub video_pause: unsafe extern "C" fn(video: *mut VekaVideo),
+    #[doc = " Opens it again after a failure."]
+    pub video_reload: unsafe extern "C" fn(video: *mut VekaVideo),
+    #[doc = " Whether it plays. A body that reads it, or any other value of the video, is evaluated again when it changes."]
+    pub video_is_playing: unsafe extern "C" fn(video: *const VekaVideo) -> bool,
+    pub video_status: unsafe extern "C" fn(video: *const VekaVideo) -> VekaVideoStatus,
+    #[doc = " Where it is, in seconds."]
+    pub video_time: unsafe extern "C" fn(video: *const VekaVideo) -> f64,
+    #[doc = " How long it lasts, in seconds; 0 when it is not known (it loads, or it is a live stream)."]
+    pub video_duration: unsafe extern "C" fn(video: *const VekaVideo) -> f64,
+    #[doc = " Goes to `seconds`, within its length."]
+    pub video_seek: unsafe extern "C" fn(video: *mut VekaVideo, seconds: f64),
+    #[doc = " From 0 to 1."]
+    pub video_volume: unsafe extern "C" fn(video: *const VekaVideo) -> f64,
+    pub video_set_volume: unsafe extern "C" fn(video: *mut VekaVideo, volume: f64),
+    pub video_set_muted: unsafe extern "C" fn(video: *mut VekaVideo, muted: bool),
+    #[doc = " Its speed, from 0.25 to 4; 1 is normal."]
+    pub video_set_rate: unsafe extern "C" fn(video: *mut VekaVideo, rate: f64),
+    #[doc = " Starts again at its end."]
+    pub video_set_loops: unsafe extern "C" fn(video: *mut VekaVideo, loops: bool),
+    #[doc = " How its frames are read, when its name does not say it."]
+    pub video_set_mode:
+        unsafe extern "C" fn(video: *mut VekaVideo, projection: VekaVideoProjection, stereo: VekaVideoStereo),
+    #[doc = " Looks elsewhere in a VR video: `yaw` to the right and `pitch` up, in degrees. `zoom`: 1 is the usual angle. In a"]
+    #[doc = " flat one, only `zoom` counts. 0, 0, 1 looks straight ahead again."]
+    pub video_look: unsafe extern "C" fn(video: *mut VekaVideo, yaw: f32, pitch: f32, zoom: f32),
+    #[doc = " Adds subtitles to those found beside the file: their name in the menu, and the text of a `.srt` or `.vtt`."]
+    pub video_add_subtitles:
+        unsafe extern "C" fn(video: *mut VekaVideo, name: *const c_char, text: *const c_char),
+    #[doc = " The subtitles shown, by their place among those of the video; -1: none."]
+    pub video_show_subtitles: unsafe extern "C" fn(video: *mut VekaVideo, index: i32),
+    #[doc = " Calls `f` each time the video reaches its end and stops there, instead of the one given before. NULL: nothing."]
+    #[doc = " `user` must stay valid as long as the video."]
+    pub video_on_ended: unsafe extern "C" fn(
+        video: *mut VekaVideo,
+        f: Option<unsafe extern "C" fn(user: *mut c_void)>,
+        user: *mut c_void,
+    ),
 }

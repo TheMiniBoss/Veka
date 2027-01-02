@@ -2,7 +2,7 @@
 
 Newest first.
 
-## 0.132.4: The mouse cursor follows the views
+## 0.133.1: The mouse cursor follows the views
 ### Added
 - `.cursor(.crosshair)` in `.vk`, as `.cursor` in Rust: the cursor over a view.
 - `cargo xtask drive windows` says the cursor of each window.
@@ -14,6 +14,28 @@ Newest first.
 ### Known issues
 - macOS has no cursor with four arrows: `ResizeAll` shows the open hand. Before macOS 15, the diagonals show a crosshair.
 - On macOS, it has not been tried on a real Mac yet.
+
+## 0.133.0: Videos, flat and VR
+### Added
+- `VideoPlayer` plays a file or an address with its controls: play, time, volume, speed, subtitles, loop and full screen.
+  They hide while it plays. `VideoView` is the picture alone, to make one's own player. In Rust, `.vk` and C
+  (`veka_video_…`).
+- VR videos: 180°, 360° and fisheye (180, 190, 200 and 220°), in 2D, side by side or top and bottom. The name of the file
+  tells which (`dive_360_TB.mp4`), and the options of the player correct it. The left eye is shown.
+- Dragging looks around a VR video, and moves a flat one that is zoomed in. The wheel, a pinch, + and − zoom, and a button
+  recenters.
+- The system plays: Media Foundation on Windows, AVFoundation on macOS. The frames stay on the graphics card.
+- Subtitles: the `.srt` and `.vtt` files beside the video.
+- Veka Guidelines: VG-VIDEO-01 to VG-VIDEO-03.
+### Changed
+- The living add-ons of the Library ask for Veka 0.133.
+### Known issues
+- On macOS, videos have not been tried on a real Mac yet, and 8K ones have not been measured anywhere.
+- The formats are those of the system. On Windows, HEVC and AV1 may need an extension from the Microsoft Store. On macOS,
+  MKV and WebM do not play, and AV1 needs an M3 or later.
+- The subtitles and the audio tracks inside a file cannot be chosen yet.
+- The MKX200 and VRCA220 lenses are read as ordinary fisheyes: straight lines bend a little near the edges.
+- Protected videos and the pages of streaming sites do not play, nor do videos in Unreal and Unity.
 
 ## 0.132.3: Smoother merging views
 ### Changed
