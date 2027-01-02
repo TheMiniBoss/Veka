@@ -79,7 +79,3 @@ view Main {
 ## Selection
 
 `.chart_x_selection(&state)` (`xSelection: $month` in `.vk`) gives the value under the pointer, highlights its bar and shows the values in a bubble.
-
-## The simple curve
-
-`Chart([16.1, 16.9, 33.0]).area(true)` and `Chart(values: times)` work as before, for a quick curve.

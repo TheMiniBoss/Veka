@@ -121,12 +121,11 @@ pub fn carte() -> impl View {
     )
 }
 
-/// A drop of water: the background ripples inside.
+/// A drop of clear glass.
 pub fn goutte() -> impl View {
     Text("Eau")
         .font(Font::Headline)
         .frame(110, 110)
-        .liquid_distortion(10.0, 90.0, 1.0, Shape::Circle)
         .glass_with(Glass::clear().shape(Shape::Circle))
 }
 

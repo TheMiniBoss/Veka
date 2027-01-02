@@ -1,6 +1,6 @@
 //! Le schéma : chaque primitive et chaque modifier de Veka y est déclaré, avec ses paramètres typés.
 //!
-//! C'est la règle « rien n'est réservé au Rust » (`Docs/VEKA_ETAPE1.md` §5.7) : tout ce que le Rust
+//! C'est la règle « rien n'est réservé au Rust » : tout ce que le Rust
 //! construit peut aussi être construit **à partir de données** (nom + paramètres), le chemin que
 //! prendront les fichiers `.vk`, l'interface C et les autres langages.
 
@@ -2939,118 +2939,6 @@ fn builtin_entries() -> Vec<Entry> {
             },
         },
         Entry {
-            name: "Chart",
-            kind: Primitive,
-            params: const {
-                &[
-                    p(
-                        "values",
-                        ValueType::Any,
-                        true,
-                        "the values, from left to right (`[16.1, 16.9, 33.0]`)",
-                    ),
-                    p("color", ValueType::Paint, false, "color of the line (blue)"),
-                    p("area", ValueType::Bool, false, "fills the area under the line"),
-                    p(
-                        "rule",
-                        ValueType::Number,
-                        false,
-                        "a horizontal reference line at this value",
-                    ),
-                    p(
-                        "ruleColor",
-                        ValueType::Paint,
-                        false,
-                        "color of the reference line (green)",
-                    ),
-                    p(
-                        "min",
-                        ValueType::Number,
-                        false,
-                        "value at the bottom (0 by default)",
-                    ),
-                    p(
-                        "max",
-                        ValueType::Number,
-                        false,
-                        "value at the top (a little above the maximum)",
-                    ),
-                    p(
-                        "grid",
-                        ValueType::Number,
-                        false,
-                        "intervals of the grid (4; 0 for none)",
-                    ),
-                    p(
-                        "labels",
-                        ValueType::Bool,
-                        false,
-                        "the values of the grid on the left (yes)",
-                    ),
-                    p("lineWidth", ValueType::Number, false, "thickness of the line (2)"),
-                    p(
-                        "selection",
-                        ValueType::Binding,
-                        false,
-                        "the sample under the pointer (`$hovered`, a whole number, -1 for none)",
-                    ),
-                    p(
-                        "tooltip",
-                        ValueType::Bool,
-                        false,
-                        "marks the hovered sample with its values (yes)",
-                    ),
-                ]
-            },
-            children: None,
-            doc: "a curve of values, with its grid and the tooltip of the hovered point (`Chart(values: times, rule: 16.7, area: true)`)",
-            build: |p, _| {
-                let values: Vec<f32> = match p.get("values") {
-                    Some(Value::Array(a)) => a
-                        .iter()
-                        .map(|v| value_number(v).map_or(f32::NAN, |n| n as f32))
-                        .collect(),
-                    _ => Vec::new(),
-                };
-                let mut c = views::Chart(values);
-                if let Some(paint) = p.paint("color") {
-                    c = c.color(paint);
-                }
-                if let Some(y) = p.number("rule") {
-                    c = c.rule(
-                        y,
-                        p.paint("ruleColor")
-                            .unwrap_or_else(|| veka_colora::Token::Green.into()),
-                    );
-                }
-                if p.number("min").is_some() || p.number("max").is_some() {
-                    let (lo, hi) = c.range();
-                    c = c.y_range(p.number("min").unwrap_or(lo), p.number("max").unwrap_or(hi));
-                }
-                if let Some(g) = p.number("grid") {
-                    c = c.grid(g.max(0.0) as u32);
-                }
-                if let Some(w) = p.number("lineWidth") {
-                    c = c.line_width(w);
-                }
-                if let Some(b) = p.binding("selection") {
-                    let n = number_bind(b);
-                    c = c.x_selection(views::Bind::new(
-                        move || {
-                            let v = (n.get)();
-                            (v >= 0.0).then_some(v as usize)
-                        },
-                        move |i: Option<usize>| (n.set)(i.map_or(-1.0, |i| i as f64)),
-                    ));
-                }
-                let c = c
-                    .area(p.bool("area").unwrap_or(false))
-                    .labels(p.bool("labels").unwrap_or(true))
-                    .hover_tooltip(p.bool("tooltip").unwrap_or(true));
-                crate::View::into_element(c)
-            },
-        },
-        Entry {
             name: "resizable",
             kind: Modifier,
             children: One,
@@ -3623,21 +3511,6 @@ fn builtin_entries() -> Vec<Entry> {
                     p.number("lineWidth").unwrap_or(1.0),
                 )
             },
-        },
-        Entry {
-            name: "foregroundColor",
-            kind: Modifier,
-            children: One,
-            doc: "color of the text and shapes",
-            params: const {
-                &[p(
-                    "paint",
-                    ValueType::Paint,
-                    true,
-                    "a color, a token or a gradient",
-                )]
-            },
-            build: |p, c| one(c).foreground(p.paint("paint").unwrap_or_default()),
         },
         Entry {
             name: "foregroundStyle",
@@ -4753,39 +4626,6 @@ fn builtin_entries() -> Vec<Entry> {
             build: |_, c| one(c).compositing_group(),
         },
         Entry {
-            name: "liquidDistortion",
-            kind: Modifier,
-            children: One,
-            doc: "the background ripples in the shape (water, heat)",
-            params: const {
-                &[
-                    p(
-                        "strength",
-                        ValueType::Number,
-                        false,
-                        "displacement of the background, in points (8)",
-                    ),
-                    p(
-                        "scale",
-                        ValueType::Number,
-                        false,
-                        "size of the waves, in points (120)",
-                    ),
-                    p("speed", ValueType::Number, false, "1 = normal, 0 = still"),
-                    p("shape", ValueType::Enum(BACKDROP_SHAPES), false, "shape"),
-                    p("cornerRadius", ValueType::Number, false, "corner radius"),
-                ]
-            },
-            build: |p, c| {
-                one(c).liquid_distortion(
-                    p.number("strength").unwrap_or(8.0),
-                    p.number("scale").unwrap_or(120.0),
-                    p.number("speed").unwrap_or(1.0),
-                    shape_param(p).unwrap_or(Shape::Rectangle),
-                )
-            },
-        },
-        Entry {
             name: "ignoreReduceMotion",
             kind: Modifier,
             children: One,
@@ -4812,27 +4652,6 @@ fn builtin_entries() -> Vec<Entry> {
                     .and_then(crate::env::BackdropQuality::from_name)
                     .unwrap_or_default();
                 one(c).backdrop_quality(q)
-            },
-        },
-        Entry {
-            name: "controlStyle",
-            kind: Modifier,
-            children: One,
-            doc: "how the controls of the subtree are drawn: Abstract Waves (the default) or the classic look",
-            params: const {
-                &[p(
-                    "style",
-                    ValueType::Enum(&crate::env::ControlStyle::NAMES),
-                    true,
-                    "`.abstractWaves` (controls made of Veka's matter) or `.classic` (flat fills)",
-                )]
-            },
-            build: |p, c| {
-                let s = p
-                    .enumeration("style")
-                    .and_then(crate::env::ControlStyle::from_name)
-                    .unwrap_or_default();
-                one(c).control_style(s)
             },
         },
         Entry {

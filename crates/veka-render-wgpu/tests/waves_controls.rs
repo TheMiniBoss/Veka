@@ -1,4 +1,4 @@
-//! The controls in Abstract Waves (`ControlStyle::AbstractWaves`, the default) and in the classic look.
+//! The controls in Abstract Waves.
 //!
 //! `VEKA_DUMP_DIR=dir` writes the pictures (`dir/*.rgba`, 760 × 420).
 //!
@@ -56,10 +56,9 @@ fn gallery() -> impl View {
     ]
 }
 
-fn surface(style: ControlStyle, scheme: ColorScheme) -> Surface {
+fn surface(scheme: ColorScheme) -> Surface {
     let mut s = Surface::new(component(gallery));
     s.set_system_appearance(scheme, None);
-    s.set_control_style(style);
     s.resize(Size::new(W as f32, H as f32), 1.0);
     s.frame();
     s
@@ -107,12 +106,10 @@ fn press(s: &mut Surface, p: Point) {
 
 #[test]
 fn at_rest_only_the_buttons_and_pickers_are_matter() {
-    let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
+    let mut s = surface(ColorScheme::Dark);
     // Cancel, Save, the picker's menu button, the segmented picker's bar and its selection: the plain button
     // has no background; toggles, slider and stepper are flat until touched.
     assert_eq!(materials(s.draw_list()), 5);
-    let classic = surface(ControlStyle::Classic, ColorScheme::Dark);
-    assert_eq!(materials(classic.draw_list()), 0);
     // Reduced transparency: flat tones only.
     s.set_reduce_transparency(true);
     let list = s.frame().clone();
@@ -121,7 +118,7 @@ fn at_rest_only_the_buttons_and_pickers_are_matter() {
 
 #[test]
 fn a_held_knob_turns_into_matter_then_back() {
-    let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
+    let mut s = surface(ColorScheme::Dark);
     let slider = s.rects_of("Slider")[0];
     let knob = Point::new(
         slider.x() + 10.0 + (slider.width() - 20.0) * 0.6,
@@ -147,14 +144,13 @@ fn a_held_knob_turns_into_matter_then_back() {
 }
 
 #[test]
-fn the_controls_render_in_both_looks() {
+fn the_controls_render_in_light_and_dark() {
     let Some(gpu) = gpu() else { return };
-    for (style, scheme, name) in [
-        (ControlStyle::AbstractWaves, ColorScheme::Dark, "waves-dark"),
-        (ControlStyle::AbstractWaves, ColorScheme::Light, "waves-light"),
-        (ControlStyle::Classic, ColorScheme::Light, "classic-light"),
+    for (scheme, name) in [
+        (ColorScheme::Dark, "waves-dark"),
+        (ColorScheme::Light, "waves-light"),
     ] {
-        let mut s = surface(style, scheme);
+        let mut s = surface(scheme);
         let img = render(&gpu, &mut s, name);
         assert_eq!(img.len(), (W * H * 4) as usize);
         // The prominent button is colored: blue dominates somewhere inside it.
@@ -171,7 +167,7 @@ fn the_controls_render_in_both_looks() {
         assert!(blue > 20, "{name}: {blue}");
     }
     // Held: the slider's knob as matter, for the picture.
-    let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
+    let mut s = surface(ColorScheme::Dark);
     let slider = s.rects_of("Slider")[0];
     press(
         &mut s,
@@ -186,13 +182,13 @@ fn the_controls_render_in_both_looks() {
     render(&gpu, &mut s, "waves-dark-held");
     // A segment pressed (« Capsule »), light: the selection takes its colors as it leaves (its neutral matter
     // fades into the colored one).
-    let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Light);
+    let mut s = surface(ColorScheme::Light);
     let picker = s.rects_of("Picker")[0];
     press(&mut s, Point::new(picker.max_x() - 30.0, picker.center().y));
     assert_eq!(materials(s.frame()), 6, "the selection takes its colors");
     render(&gpu, &mut s, "waves-light-segment");
     // Light, the slider's knob held: it stays visible.
-    let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Light);
+    let mut s = surface(ColorScheme::Light);
     let slider = s.rects_of("Slider")[0];
     press(
         &mut s,
@@ -258,7 +254,7 @@ fn click_at(s: &mut Surface, p: Point, frame: u64) {
 
 #[test]
 fn the_menu_button_morphs_into_its_menu_and_back() {
-    let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
+    let mut s = surface(ColorScheme::Dark);
     let picker = s.rects_of("Picker")[1];
     let button = Point::new(picker.max_x() - 20.0, picker.center().y);
     at(&mut s, 1);
@@ -296,7 +292,7 @@ fn the_menu_button_morphs_into_its_menu_and_back() {
         matter_rects(&list)
     );
     let Some(gpu) = gpu() else { return };
-    let mut s2 = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
+    let mut s2 = surface(ColorScheme::Dark);
     let p2 = s2.rects_of("Picker")[1];
     at(&mut s2, 1);
     click_at(&mut s2, Point::new(p2.max_x() - 20.0, p2.center().y), 2);
@@ -326,19 +322,6 @@ fn the_menu_button_morphs_into_its_menu_and_back() {
         matter_rects(&closing)
     );
     render(&gpu, &mut s, "morph-closing");
-}
-
-#[test]
-fn the_classic_menu_opens_with_its_choice_over_its_button() {
-    let mut s = surface(ControlStyle::Classic, ColorScheme::Light);
-    let picker = s.rects_of("Picker")[1];
-    click_at(&mut s, Point::new(picker.max_x() - 20.0, picker.center().y), 2);
-    let line = chosen_line(&s);
-    assert!(
-        (line.center().y - picker.center().y).abs() < 0.5,
-        "{line:?} {picker:?}"
-    );
-    assert!(matter_rects(s.draw_list()).is_empty());
 }
 
 #[test]
@@ -449,7 +432,7 @@ fn a_submenu_grows_out_of_its_line() {
 
 #[test]
 fn the_menu_button_is_the_surface_that_grows() {
-    let mut s = surface(ControlStyle::AbstractWaves, ColorScheme::Dark);
+    let mut s = surface(ColorScheme::Dark);
     let picker = s.rects_of("Picker")[1];
     let button = Point::new(picker.max_x() - 20.0, picker.center().y);
     let before = matter_rects(&at(&mut s, 1));

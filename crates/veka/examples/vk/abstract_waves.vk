@@ -43,7 +43,7 @@ view AbstractWaves {
                         if open {
                             Text("SPECTRAL MATERIAL")
                                 .font(.caption)
-                                .foregroundColor(.Gray)
+                                .foregroundStyle(.Gray)
                             Text("Amplitude \(Int(amplitude))%")
                             // A slider made of matter: a track and a magnifying thumb over the panel.
                             ZStack {
@@ -107,7 +107,7 @@ view Header {
         Spacer()
         Text("OPTICAL GPU")
             .font(.caption)
-            .foregroundColor(.Gray)
+            .foregroundStyle(.Gray)
         Text("!")
             .frame(37, 37)
             .material(.abstractWaves(intensity: 0.83, cornerRadius: 15))
@@ -121,7 +121,7 @@ view Sidebar {
     VStack(alignment: .leading, spacing: 6) {
         Text("WORKSPACE")
             .font(.caption)
-            .foregroundColor(.Gray)
+            .foregroundStyle(.Gray)
         ForEach(0..<4) { i in
             Text(i == 0 ? "Home" : i == 1 ? "Projects" : i == 2 ? "Materials" : "Settings")
                 .padding(horizontal: 12)
@@ -147,7 +147,7 @@ view Workspace {
             .font(.largeTitle)
         Text("Your creative space.")
             .font(.footnote)
-            .foregroundColor(.Gray)
+            .foregroundStyle(.Gray)
         ZStack {
             RoundedRectangle(12)
                 .fill(.Gray)
@@ -163,7 +163,7 @@ view Workspace {
         .frame(height: 101)
         Text("RECENT")
             .font(.caption)
-            .foregroundColor(.Gray)
+            .foregroundStyle(.Gray)
         ForEach(0..<4) { i in
             ZStack {
                 RoundedRectangle(9)

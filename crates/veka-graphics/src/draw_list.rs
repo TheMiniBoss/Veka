@@ -170,12 +170,6 @@ pub struct BlurEffect {
     pub noise: f32,
     /// Reduced quality: a single level of blur, without blending nor grain.
     pub low_quality: bool,
-    /// Ripple of the background (`liquid_distortion`): displacement in points (0: none).
-    pub distortion: f32,
-    /// Size of the waves, in points.
-    pub wave: f32,
-    /// Time of the ripple, in seconds.
-    pub time: f32,
 }
 
 impl Default for BlurEffect {
@@ -187,9 +181,6 @@ impl Default for BlurEffect {
             saturation: 1.4,
             noise: 0.0,
             low_quality: false,
-            distortion: 0.0,
-            wave: 120.0,
-            time: 0.0,
         }
     }
 }
@@ -199,7 +190,7 @@ impl BackdropEffect {
     pub fn reach(&self) -> f32 {
         match self {
             BackdropEffect::None | BackdropEffect::GlassMember => 0.0,
-            BackdropEffect::Blur(b) => b.radius.max(0.0) * 2.0 + b.distortion.max(0.0) * 1.5,
+            BackdropEffect::Blur(b) => b.radius.max(0.0) * 2.0,
             BackdropEffect::Glass(g) => {
                 g.blur.max(0.0) * 2.0
                     + g.refraction.abs() * (1.0 + g.aberration.abs())

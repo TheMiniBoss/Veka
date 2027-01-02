@@ -1,8 +1,4 @@
-// L'atelier : le code d'un exemple, modifiable, et son aperçu qui suit chaque frappe.
-// `cargo run --example vk -- atelier`, ou `cargo run -p veka-run -- crates/veka/examples/vk/atelier.vk`.
-//
-// Un code faux affiche ses erreurs en bandeau, par-dessus le dernier aperçu valide. Le fichier
-// `compteur.vk` n'est jamais écrit : « Rétablir » le relit.
+// The source of an example, editable, with its preview, beside the same file imported.
 
 import "compteur.vk" as Exemple
 

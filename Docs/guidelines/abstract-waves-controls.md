@@ -31,4 +31,4 @@ A focused text field has a visible ring that closes in on it and stays neutral: 
 
 ## Compare states
 
-Run `cargo run --example abstract_waves_studio` from the repository root. Compare the same task with Abstract Waves and classic controls using `.controlStyle(.classic)` in .vk or `.control_style(ControlStyle::Classic)` in Rust. Review the [light and dark specimens](../../site/content/fr/design/abstract-waves-controls.md) and repeat the task with [reduced effects](accessibility.md).
+Review the [light and dark specimens](../../site/content/fr/design/abstract-waves-controls.md) and repeat the task with [reduced effects](accessibility.md).

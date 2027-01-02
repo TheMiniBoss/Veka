@@ -62,10 +62,10 @@ view Fond {
         HStack(spacing: 18) {
             Text("Veka")
                 .font(.title)
-                .foregroundColor(.white)
+                .foregroundStyle(.white)
             Text("verre")
                 .font(.title)
-                .foregroundColor(.black)
+                .foregroundStyle(.black)
         }
         .offset(-300, 230)
     }
@@ -116,7 +116,6 @@ view Goutte {
     Text("Eau")
         .font(.headline)
         .frame(110, 110)
-        .liquidDistortion(strength: 10, scale: 90, shape: .circle)
         .glass(style: .clear, shape: .circle)
 }
 

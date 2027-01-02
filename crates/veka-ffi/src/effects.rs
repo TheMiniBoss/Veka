@@ -248,30 +248,6 @@ pub unsafe extern "C" fn veka_glass_group(
     )
 }
 
-/// The background ripples in the shape of `element` (consumed): `strength` points of displacement, waves of
-/// `scale` points, `speed` 1 = normal, 0 = frozen.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn veka_liquid_distortion(
-    element: *mut VekaElement,
-    strength: f32,
-    scale: f32,
-    speed: f32,
-    shape: VekaBackdropShape,
-    corner_radius: f32,
-) -> *mut VekaElement {
-    guard(std::ptr::null_mut(), || {
-        // SAFETY: contract of the API.
-        let child = unsafe { take(element) }?;
-        let params = Params::new()
-            .with("strength", num(strength))
-            .with("scale", num(scale))
-            .with("speed", num(speed))
-            .with("shape", Value::Enum(shape_name(shape).into()))
-            .with("cornerRadius", num(corner_radius));
-        build_boxed("liquidDistortion", params, vec![child])
-    })
-}
-
 /// Quality of the backdrop effects.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

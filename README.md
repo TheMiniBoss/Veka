@@ -103,7 +103,6 @@ screen, start from one of its complete screens, and look at the result in light 
 | The editor, the hub and the tools | [`Docs/VEKA_EDITOR_REDESIGN.md`](Docs/VEKA_EDITOR_REDESIGN.md), [`Docs/VEKA_HUB.md`](Docs/VEKA_HUB.md), [`Docs/VEKA_ICON_CREATOR.md`](Docs/VEKA_ICON_CREATOR.md) |
 | Releases | [`Docs/VERSIONING.md`](Docs/VERSIONING.md), [`Docs/VEKA_UPDATES.md`](Docs/VEKA_UPDATES.md), [`Docs/VEKA_INSTALLER.md`](Docs/VEKA_INSTALLER.md) |
 | Testing an app by commands | [`Docs/TEST_DRIVER.md`](Docs/TEST_DRIVER.md) |
-| The first design of the architecture (French) | [`Docs/VEKA_ETAPE1.md`](Docs/VEKA_ETAPE1.md) |
 
 ## Crates
 

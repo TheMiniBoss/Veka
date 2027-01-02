@@ -113,7 +113,6 @@ fn reduire_la_transparence_donne_des_teintes_unies() {
             barre(2.0),
             Text("D").glass(),
             Text("E").frosted_glass(),
-            Text("F").liquid_distortion(6.0, 90.0, 1.0, Shape::Circle),
         ]
         .into_element(),
     );

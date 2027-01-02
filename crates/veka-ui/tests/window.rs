@@ -366,16 +366,6 @@ fn groupe_desactive() {
 }
 
 #[test]
-fn feux_classiques_et_abstract_waves() {
-    fn classique() -> Element {
-        feux().control_style(ControlStyle::Classic)
-    }
-    let mut a = surface(feux);
-    let mut b = surface(classique);
-    assert_ne!(a.frame().to_string(), b.frame().to_string());
-}
-
-#[test]
 fn appui_qui_glisse_sur_un_autre_bouton() {
     fn vue() -> Element {
         VStack![spacing: 0;

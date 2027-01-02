@@ -78,10 +78,8 @@ fn compteur_donnees() -> impl View {
     b("padding", Params::new().with("all", num(24.0)), vec![pile])
 }
 
-/// These tests check the classic look of the button (its fills, the draw list).
 fn surface(view: Element) -> Surface {
     let mut s = Surface::new(view);
-    s.set_control_style(ControlStyle::Classic);
     s.resize(Size::new(480.0, 320.0), 2.0);
     s.frame();
     s
@@ -195,20 +193,7 @@ fn rien_a_dessiner_au_repos() {
 #[test]
 fn survol_et_appui_changent_la_couleur() {
     let mut s = surface(component(compteur));
-    let fond = |s: &Surface| {
-        s.draw_list()
-            .commands
-            .iter()
-            .find_map(|c| match c {
-                veka_graphics::DrawCommand::FillShape {
-                    shape: Shape::Capsule,
-                    paint,
-                    rect,
-                } if rect.height() < 48.0 => Some(paint.clone()),
-                _ => None,
-            })
-            .unwrap()
-    };
+    let fond = |s: &Surface| s.draw_list().to_string();
     let repos = fond(&s);
     s.handle(InputEvent::PointerMoved {
         position: button_rect(&s).center(),

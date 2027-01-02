@@ -108,7 +108,7 @@ fn types_des_litteraux() {
     assert!(m.iter().any(|x| x.contains("number is expected")), "{m:?}");
     let m = messages("view A { Slider(value: 3) }");
     assert!(m.iter().any(|x| x.contains("`$name`")), "{m:?}");
-    let m = messages("view A { Text(\"a\").foregroundColor(3) }");
+    let m = messages("view A { Text(\"a\").foregroundStyle(3) }");
     assert!(!m.is_empty(), "{m:?}");
     // Position exacte : ligne 2.
     let p = check("view A {\n    Text(\"a\").padding(true)\n}\n", sans_import);

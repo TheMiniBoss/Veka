@@ -180,7 +180,7 @@ pub static VEKA_API: VekaApiTable = VekaApiTable {
         crate::effects::veka_glass_clear as *const (),
         crate::effects::veka_glass as *const (),
         crate::effects::veka_glass_group as *const (),
-        crate::effects::veka_liquid_distortion as *const (),
+        std::ptr::null(),
         crate::effects::veka_app_set_backdrop_quality as *const (),
         crate::effects::veka_blend_mode as *const (),
         crate::effects::veka_compositing_group as *const (),

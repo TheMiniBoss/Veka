@@ -109,8 +109,12 @@ fn the_selection_shows_the_values_of_its_place() {
 }
 
 #[test]
-fn numbers_give_the_simple_curve() {
-    let data = vec![1.0f32, 2.0];
-    let _ = Chart(data).area(true);
-    let _ = Chart([16.1, 16.9, 33.0]).rule(16.7, veka_ui::Token::Green);
+fn a_missing_value_cuts_the_line() {
+    let line = |middle: f64| {
+        let values = [1.0, 2.0, middle, 3.0, 4.0];
+        let marks = values.iter().enumerate().map(|(i, v)| LineMark(i as i64, *v));
+        let drawn = frame(Chart(marks).chart_grid(false));
+        drawn.matches("stroke path").count()
+    };
+    assert_eq!(line(f64::NAN), line(2.5) + 1);
 }

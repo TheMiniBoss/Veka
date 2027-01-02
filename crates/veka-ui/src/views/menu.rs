@@ -26,8 +26,8 @@ use crate::primitive::{DismissOverlay, EventCx, EventResult, LayoutCx, PaintCx, 
 use crate::tree::{NodeId, Tree};
 use crate::views::controls::{hide, menu_layer, menu_size, menu_y};
 use crate::views::{
-    Bind, ButtonPrim, Divider, DividerPrim, MenuItemPrim, MenuMessage, PickerPrim, PickerStyle, Rectangle,
-    Spacer, TextPrim, stack,
+    Bind, ButtonPrim, Divider, DividerPrim, MenuItemPrim, MenuMessage, PickerPrim, PickerStyle, Spacer,
+    TextPrim, stack,
 };
 
 /// Les actions des lignes d'un menu : `None` pour un filet ou un texte.
@@ -468,14 +468,12 @@ impl Primitive for SubmenuPrim {
             hide(cx, menu, rect.origin);
         }
         // Abstract Waves: the submenu grows out of its line.
-        if cx.env().waves_controls() {
-            let start = cx.state_and_text::<SubmenuState, _>(|st, _, _| {
-                st.row = rect;
-                st.morph.set_open(open)
-            });
-            if start {
-                cx.request_tick();
-            }
+        let start = cx.state_and_text::<SubmenuState, _>(|st, _, _| {
+            st.row = rect;
+            st.morph.set_open(open)
+        });
+        if start {
+            cx.request_tick();
         }
     }
 
@@ -487,7 +485,7 @@ impl Primitive for SubmenuPrim {
         cx.paint_children();
         let st = cx.state::<SubmenuState>();
         let (morph, row) = (st.morph, st.row);
-        if !cx.env().waves_controls() || !morph.visible() {
+        if !morph.visible() {
             return;
         }
         if let Some(&menu) = cx.children().get(1) {
@@ -711,7 +709,6 @@ impl Primitive for ContextMenuPrim {
     }
 
     fn message(&self, cx: &mut EventCx<'_>, message: &dyn Any) -> EventResult {
-        let waves = cx.env().waves_controls();
         let st = cx.state::<ContextMenuState>();
         let mut r = EventResult {
             handled: true,
@@ -734,10 +731,8 @@ impl Primitive for ContextMenuPrim {
         } else {
             return EventResult::default();
         }
-        if waves {
-            let open = st.open;
-            r.animate = st.morph.set_open(open);
-        }
+        let open = st.open;
+        r.animate = st.morph.set_open(open);
         r
     }
 
@@ -745,7 +740,7 @@ impl Primitive for ContextMenuPrim {
         cx.paint_children();
         let st = cx.state::<ContextMenuState>();
         let (morph, anchor, open, menu_rect) = (st.morph, st.anchor, st.open, st.menu_rect);
-        if !cx.env().waves_controls() || !morph.visible() {
+        if !morph.visible() {
             return;
         }
         // A drop of matter at the point of the click grows into the menu, and back.
@@ -983,44 +978,26 @@ pub fn TabView<T: Clone + PartialEq + 'static>(
 /// Un `TabView` à partir des titres, des vues et de la place de l'onglet choisi (le `.vk`, le C).
 pub fn tab_view_element(titles: Vec<String>, contents: Vec<Element>, index: Bind<Option<usize>>) -> Element {
     let current = (index.get)().filter(|&i| i < contents.len());
-    // Abstract Waves: the tabs are a segmented capsule over the content, centered; the selection is a
+    // The tabs are a segmented capsule over the content, centered; the selection is a
     // knob that slides and turns into matter as it moves.
-    let waves_bar = stack(
+    let bar = stack(
         Axis::Horizontal,
         Some(0.0),
         vec![
             Spacer(),
-            super::controls::picker_element(String::new(), titles.clone(), index.clone()),
+            super::controls::picker_element(String::new(), titles, index),
             Spacer(),
         ],
     )
     .padding_hv(12, 8);
-    let mut tabs = Vec::with_capacity(titles.len());
-    for (i, title) in titles.into_iter().enumerate() {
-        let on = current == Some(i);
-        let set = index.set.clone();
-        let label = crate::views::Text(title)
-            .foreground(if on { Token::Foreground } else { Token::Placeholder })
-            .padding_hv(12, 6);
-        let line = Rectangle()
-            .fill(if on { Token::Accent } else { Token::Clear })
-            .frame_height(2);
-        tabs.push(stack(Axis::Vertical, Some(0.0), vec![label, line]).on_tap(move || set(Some(i))));
-    }
-    tabs.push(Spacer());
-    let all = Flex::new().max(f32::INFINITY);
-    let bar = stack(Axis::Horizontal, Some(0.0), tabs).frame_flex(all, Flex::new());
     let body = current
         .and_then(|i| contents.into_iter().nth(i))
         .unwrap_or_else(|| crate::views::Text(""));
-    let classic_bar = stack(Axis::Vertical, Some(0.0), vec![bar, Divider()]);
+    let all = Flex::new().max(f32::INFINITY);
     stack(
         Axis::Vertical,
         Some(0.0),
-        vec![
-            super::waves_controls::by_control_style(waves_bar.frame_flex(all, Flex::new()), classic_bar),
-            body.frame_flex(all, all),
-        ],
+        vec![bar.frame_flex(all, Flex::new()), body.frame_flex(all, all)],
     )
 }
 

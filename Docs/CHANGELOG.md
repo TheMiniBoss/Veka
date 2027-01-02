@@ -2,6 +2,25 @@
 
 Le plus récent en premier.
 
+## 0.130.0: One look and fewer old features
+### Added
+- The tokens of a theme now color the controls in Abstract Waves: `ToggleBackground`, `ToggleAccent`, `SliderBackground`,
+  `SliderAccent`, `SliderKnob`, `ButtonBackground` and `PickerBackground`, with their colors per state.
+- `Chart` in `.vk` takes `min`, `max` and `grid`, and `chart_selection_marker(false)` in Rust hides the mark of the selected
+  place.
+### Changed
+- A missing value in a `LineMark` or an `AreaMark` cuts the line there.
+- In `.vk`, `xSelection` of a `Chart` now receives the value under the pointer when the axis has numbers.
+- `veka_chart` and `veka_chart_ex` of the C API draw with the same charts as Rust and `.vk`.
+### Removed
+- The classic look: `.controlStyle(.classic)` in `.vk`, `ControlStyle`, `.control_style()`, `App::control_style` and
+  `Surface::set_control_style` in Rust. The controls are always in Abstract Waves.
+- The simple curve `Chart([…])` and `Chart(values: …)`: use `Chart { LineMark(x: …, y: …) }`.
+- `.foregroundColor`: use `.foregroundStyle`, which takes the same colors.
+- `.liquidDistortion`, and `veka_liquid_distortion` in C: use `.material(.abstractWaves())`.
+- The Figma kit and its rule VG-FIGMA-01, Abstract Waves Studio, the examples `liste`, `milliers` and `atelier`, and the
+  documents of the first step and of the old editors.
+
 ## 0.128.4: Every message in English
 ### Changed
 - Errors of a `.vk`, of a project, of the C API, of `veka` on the command line, of the MCP server and of completion are in

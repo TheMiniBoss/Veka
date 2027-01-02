@@ -33,7 +33,7 @@ view Boutique {
                 if a.nouveau {
                     Text("NOUVEAU")
                         .font(.caption)
-                        .foregroundColor(.Orange)
+                        .foregroundStyle(.Orange)
                 }
             }
             .on(acheter) { prix in

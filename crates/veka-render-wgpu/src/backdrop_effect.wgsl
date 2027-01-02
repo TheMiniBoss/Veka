@@ -31,7 +31,6 @@ struct EffectIn {
     @location(4) params: vec4f,   // blur level (log2 of the radius in pixels), saturation, grain, reduced quality
     @location(5) tint: vec4f,     // linear, a = share of the tint
     @location(6) region: vec4f,   // captured area, pixels: min.xy, max.xy
-    @location(7) flow: vec4f,     // ripple: strength (pixels), 1 / size of the waves (pixels), time
 };
 
 struct EffectOut {
@@ -43,7 +42,6 @@ struct EffectOut {
     @location(4) @interpolate(flat) params: vec4f,
     @location(5) @interpolate(flat) tint: vec4f,
     @location(6) @interpolate(flat) region: vec4f,
-    @location(7) @interpolate(flat) flow: vec4f,
 };
 
 fn corner(vi: u32) -> vec2f {
@@ -73,7 +71,6 @@ fn effect_vs(@builtin(vertex_index) vi: u32, i: EffectIn) -> EffectOut {
     o.params = i.params;
     o.tint = i.tint;
     o.region = i.region;
-    o.flow = i.flow;
     return o;
 }
 
@@ -149,20 +146,9 @@ fn effect_fs(i: EffectOut) -> @location(0) vec4f {
         k = i32(round(lf));
         mixv = 0.0;
     }
-    // Ripple (two layers of crossed sines), which fades at the edge of the shape.
-    var flow = vec2f(0.0);
-    if (i.flow.x > 0.0) {
-        let q = px * i.flow.y;
-        let t = i.flow.z * 2.2;
-        flow.x = sin(q.y * 6.2832 + t * 1.3) + 0.5 * sin((q.x + q.y) * 9.1 - t * 2.1);
-        flow.y = cos(q.x * 6.2832 - t * 1.7) + 0.5 * cos((q.x - q.y) * 8.3 + t * 1.9);
-        let d_px = d / w;
-        flow *= i.flow.x * 0.66 * clamp(-d_px / max(i.flow.x * 2.0, 1.0), 0.0, 1.0);
-    }
-    let sp = px + flow;
-    var b = level(k, sp, i.region);
+    var b = level(k, px, i.region);
     if (mixv > 0.001) {
-        b = mix(b, level(k + 1, sp, i.region), mixv);
+        b = mix(b, level(k + 1, px, i.region), mixv);
     }
     // Color not premultiplied, saturated, tinted, then the grain.
     var c = b.rgb / max(b.a, 1e-4);

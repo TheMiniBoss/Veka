@@ -22,4 +22,4 @@ pub use mark::{
 };
 pub use scale::{Scale, nice_step};
 pub use value::{IntoPlottable, Plottable, Value};
-pub use view::{Chart, ChartItem, ChartView};
+pub use view::{Chart, ChartView};

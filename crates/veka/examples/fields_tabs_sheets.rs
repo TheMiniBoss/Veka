@@ -1,5 +1,5 @@
 //! The third set of controls in Abstract Waves: text fields, a color picker, tabs, a long list with its scroll
-//! bar and a sheet that grows out of its button. A toggle switches to the classic look.
+//! bar and a sheet that grows out of its button.
 //! `cargo run --example fields_tabs_sheets`.
 
 use veka::prelude::*;
@@ -11,11 +11,10 @@ pub fn view() -> impl View {
     let color = State::new(Color::hex(0x12b4ff));
     let tab = State::new(0i64);
     let sheet = State::new(false);
-    let classic = State::new(false);
     let rows: Vec<Element> = (1..=40)
         .map(|i| Text(format!("Row {i}")).padding_hv(8, 4))
         .collect();
-    let content = HStack![spacing: 24;
+    HStack![spacing: 24;
         VStack![spacing: 12;
             Text("Fields").font(Font::Headline),
             TextField("Name", name).frame_width(240),
@@ -31,7 +30,6 @@ pub fn view() -> impl View {
                 ]
                 .padding(32),
             ),
-            Toggle("Classic look", classic),
             Spacer(),
         ],
         VStack![spacing: 12;
@@ -45,12 +43,7 @@ pub fn view() -> impl View {
         ]
         .frame_width(320),
     ]
-    .padding(24);
-    content.control_style(if classic.get() {
-        ControlStyle::Classic
-    } else {
-        ControlStyle::AbstractWaves
-    })
+    .padding(24)
 }
 
 #[allow(dead_code)]

@@ -188,7 +188,7 @@ typedef struct VekaApi {
     struct VekaGlass (*glass_clear)(void);
     struct VekaElement *(*glass)(struct VekaElement *element, const struct VekaGlass *glass, struct VekaPaint *tint);
     struct VekaElement *(*glass_group)(struct VekaElement *element, float smoothness, const struct VekaGlass *glass, struct VekaPaint *tint);
-    struct VekaElement *(*liquid_distortion)(struct VekaElement *element, float strength, float scale, float speed, enum VekaBackdropShape shape, float corner_radius);
+    void (*removed_168)(void); /* veka_liquid_distortion */
     int32_t (*app_set_backdrop_quality)(struct VekaApp *app, enum VekaBackdropQuality quality);
     struct VekaElement *(*blend_mode)(struct VekaElement *element, enum VekaBlendMode mode);
     struct VekaElement *(*compositing_group)(struct VekaElement *element);

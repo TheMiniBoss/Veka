@@ -153,16 +153,18 @@ fn le_bouton_du_curseur_prend_la_couleur_de_son_etat() {
         .state_color(Token::SliderKnob, ControlState::Pressed, ROUGE, ROUGE);
     let mut s = surface(component(move || {
         let v = State::new(0.5);
-        Slider(v, 0.0..=1.0)
-            .frame_width(200)
-            .theme(theme.clone())
-            .control_style(ControlStyle::Classic)
+        Slider(v, 0.0..=1.0).frame_width(200).theme(theme.clone())
     }));
     assert!(!fills(&mut s).contains(&ROUGE));
     let r = s.rects_of("Slider")[0];
     moved(&mut s, r.center());
     assert!(fills(&mut s).contains(&VERT));
     button(&mut s, true, PointerButton::Primary, r.center());
+    assert!(fills(&mut s).contains(&ROUGE));
+    // Held for long, the knob is matter: the color stays under it.
+    for i in 1..=60 {
+        s.frame_at(veka_foundation::Instant::from_nanos(i * 16_000_000));
+    }
     assert!(fills(&mut s).contains(&ROUGE));
 }
 

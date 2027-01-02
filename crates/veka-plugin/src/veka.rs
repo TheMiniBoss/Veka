@@ -339,7 +339,7 @@ pub struct VekaChartStyle {
     pub has_range: bool,
     pub min: f32,
     pub max: f32,
-    #[doc = " Grid intervals (4; 0 for none)."]
+    #[doc = " The grid lines of the values (0 for none)."]
     pub grid: u32,
     #[doc = " The grid's values on the left."]
     pub labels: bool,
@@ -2506,7 +2506,7 @@ pub struct VekaApi {
     pub canvas_begin_layer: unsafe extern "C" fn(ctx: *mut VekaCanvasCtx, opacity: f32),
     #[doc = " Closes the layer of the last `veka_canvas_begin_layer`."]
     pub canvas_end_layer: unsafe extern "C" fn(ctx: *mut VekaCanvasCtx),
-    #[doc = " The default style: no area, no rule, automatic range, 4 grid intervals with labels, lines of 2."]
+    #[doc = " The default style: no area, no rule, automatic range, a grid with labels, lines of 2."]
     pub chart_style: unsafe extern "C" fn() -> VekaChartStyle,
     #[doc = " A line chart of `count` series (copied; at least one), drawn with `style` (NULL: the default)."]
     #[doc = ""]
@@ -2832,16 +2832,8 @@ pub struct VekaApi {
         glass: *const VekaGlass,
         tint: *mut VekaPaint,
     ) -> *mut VekaElement,
-    #[doc = " The background ripples in the shape of `element` (consumed): `strength` points of displacement, waves of"]
-    #[doc = " `scale` points, `speed` 1 = normal, 0 = frozen."]
-    pub liquid_distortion: unsafe extern "C" fn(
-        element: *mut VekaElement,
-        strength: f32,
-        scale: f32,
-        speed: f32,
-        shape: VekaBackdropShape,
-        corner_radius: f32,
-    ) -> *mut VekaElement,
+    #[doc = " `veka_liquid_distortion`, removed: an empty slot."]
+    pub removed_168: Option<unsafe extern "C" fn()>,
     #[doc = " Sets the quality of the backdrop effects of all windows (by default: `HIGH`)."]
     pub app_set_backdrop_quality:
         unsafe extern "C" fn(app: *mut VekaApp, quality: VekaBackdropQuality) -> i32,
@@ -3494,7 +3486,7 @@ pub struct VekaApi {
     #[doc = " Enum value by its name: `veka_enum(\"title\")`."]
     pub enum_: unsafe extern "C" fn(name: *const c_char) -> VekaValue,
     pub action: unsafe extern "C" fn(callback: VekaActionFn, user: *mut c_void) -> VekaValue,
-    #[doc = " A paint as a parameter value (`fill`, `foregroundColor`…). It is copied when the element is built: the C"]
+    #[doc = " A paint as a parameter value (`fill`, `foregroundStyle`…). It is copied when the element is built: the C"]
     #[doc = " side keeps it and frees it."]
     pub paint_value: unsafe extern "C" fn(paint: *const VekaPaint) -> VekaValue,
     #[doc = " A theme as a parameter value (`theme` modifier). The C side keeps it."]

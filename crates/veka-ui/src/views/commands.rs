@@ -758,14 +758,13 @@ impl Primitive for MenuBarPrim {
                 _ => hide(cx, menu, rect.origin),
             }
         }
-        let waves = cx.env().waves_controls();
         let start = cx.state_and_text::<MenuBarState, _>(|st, _, _| {
             st.titles = titles;
             if let Some(r) = menu_rect {
                 st.menu = open;
                 st.menu_rect = r;
             }
-            waves && st.morph.set_open(open.is_some())
+            st.morph.set_open(open.is_some())
         });
         if start {
             cx.request_tick();
@@ -812,7 +811,7 @@ impl Primitive for MenuBarPrim {
         let (Some(layer), Some(title)) = (layer, title) else {
             return;
         };
-        if !cx.env().waves_controls() || !morph.visible() {
+        if !morph.visible() {
             return;
         }
         let (radius, fade) = (title.height() * 0.5, cx.env().reduces_motion());

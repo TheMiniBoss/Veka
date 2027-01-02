@@ -10,7 +10,6 @@ mod anima;
 mod async_image;
 mod button;
 mod canvas;
-mod chart;
 mod code;
 mod color_picker;
 mod commands;
@@ -93,7 +92,6 @@ pub use anima::{
 pub use async_image::{AsyncImage, AsyncImagePhase, AsyncImageView};
 pub use button::{ButtonPrim, ButtonState, ButtonStyle};
 pub use canvas::{Canvas, CanvasDraw, CanvasPrim, CanvasState, GraphicsContext};
-pub use chart::{Chart, ChartSeries, ChartView};
 pub use code::{CodeKind, CodeSyntax, code_color, highlight, highlight_colors};
 pub use color_picker::{
     ChannelRange, ColorPicker, ColorPickerView, from_hsb, hex, hex_with_alpha, parse_hex, to_hsb,
@@ -134,7 +132,7 @@ pub use drag::{
     DropOperationPrim, DropProposal, FILE_KIND, HELP_DELAY, HelpContent, HelpPrim, Payload, TEXT_KIND,
     cancel_drag, drop_operation, help_rect,
 };
-pub use effects::{BackdropBlur, CompositingGroup, Glass, GlassGroup, GlassPrim, LiquidDistortion};
+pub use effects::{BackdropBlur, CompositingGroup, Glass, GlassGroup, GlassPrim};
 pub use form::{
     Form, FormPrim, FormSection, FormSectionPrim, FormSectionWith, FormState, LabeledContent,
     LabeledContentPrim, LabeledContentWith, form_rows_from_children,

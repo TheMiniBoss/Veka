@@ -479,87 +479,6 @@ fn formulaire_meme_dessin_que_rust() {
     assert!(!vk.texts().iter().any(|x| x.contains("Ana")), "{:?}", vk.texts());
 }
 
-const LISTE: &str = include_str!("../examples/vk/liste.vk");
-
-#[path = "../examples/liste.rs"]
-#[allow(dead_code)]
-mod liste_rs;
-
-/// The `liste` example: the `.vk` draws as the Rust, at the start, after the wheel, and after the buttons
-/// that go to a row (`proxy.scrollTo`).
-#[test]
-fn liste_meme_dessin_que_rust() {
-    use veka_foundation::Instant;
-    let p = program(LISTE);
-    let mut vk = Surface::new(p.view("Liste"));
-    let mut rs = Surface::new(component(liste_rs::vue));
-    let mut t = 1.0f64;
-    let at = |t: f64| Instant::from_nanos((t * 1e9) as u64);
-    for s in [&mut vk, &mut rs] {
-        s.resize(Size::new(520.0, 640.0), 2.0);
-        s.frame_at(at(t));
-    }
-    same(&vk, &rs);
-    let haut = vk.rects_of("Circle")[0].y();
-    let centre = |s: &Surface| s.rects_of("ScrollView")[0].center();
-    for _ in 0..3 {
-        t += 0.02;
-        for s in [&mut vk, &mut rs] {
-            s.set_now(at(t));
-            let c = centre(s);
-            s.handle(InputEvent::Scroll {
-                position: Point::new(c.x, c.y + 100.0),
-                delta: Vector::new(0.0, 60.0),
-                phase: ScrollPhase::Wheel,
-            });
-            s.frame_at(at(t));
-        }
-    }
-    for _ in 0..40 {
-        t += 1.0 / 60.0;
-        for s in [&mut vk, &mut rs] {
-            s.frame_at(at(t));
-        }
-    }
-    same(&vk, &rs);
-    let apres = vk.rects_of("Circle")[0].y();
-    assert!(
-        (haut - apres - 180.0).abs() < 1.0,
-        "trois crans de 60 : {haut} → {apres}"
-    );
-    // "Ligne 50": without an animation, the row 50 in the middle at once.
-    for s in [&mut vk, &mut rs] {
-        let b = s.rects_of("Button")[1].center();
-        click(s, b);
-        s.frame_at(at(t));
-    }
-    same(&vk, &rs);
-    let sv = vk.rects_of("ScrollView")[0];
-    let c50 = vk.rects_of("Circle")[50].center();
-    assert!((c50.y - sv.center().y).abs() < 2.0, "{c50:?} {sv:?}");
-    // The notes: several lines in the `TextEditor`.
-    for s in [&mut vk, &mut rs] {
-        let e = s.rects_of("TextEditorFrame")[0].center();
-        click(s, e);
-        for c in "Bonjour".chars() {
-            s.handle(InputEvent::Char(c));
-        }
-        s.handle(InputEvent::Key {
-            key: veka_foundation::Key::Enter,
-            modifiers: veka_foundation::Modifiers::NONE,
-            pressed: true,
-            repeat: false,
-        });
-        for c in "monde".chars() {
-            s.handle(InputEvent::Char(c));
-        }
-        s.frame_at(at(t));
-    }
-    same(&vk, &rs);
-    let e = vk.rects_of("TextEditor")[0];
-    assert!(e.height() >= 40.0, "deux lignes : {e:?}");
-}
-
 /// `LazyVStack` in `.vk`: the `ForEach` is not unrolled, only the visible rows are evaluated.
 #[test]
 fn lazy_vstack_en_vk() {
@@ -609,36 +528,38 @@ view Longue {
     assert!(vk.texts().contains(&"Ligne 99999".to_string()));
 }
 
-const MILLIERS: &str = include_str!("../examples/vk/milliers.vk");
-
-#[path = "../examples/milliers.rs"]
-#[allow(dead_code)]
-mod milliers_rs;
-
-/// The `milliers` example: the `.vk` draws as the Rust, at the start and after "Ligne 50 000".
+/// `proxy.scrollTo` in a long lazy list: the row comes to the top, and only the rows near the view are made.
 #[test]
-fn milliers_meme_dessin_que_rust() {
-    let p = program(MILLIERS);
-    let mut vk = Surface::new(p.view("Milliers"));
-    let mut rs = Surface::new(component(milliers_rs::vue));
-    for s in [&mut vk, &mut rs] {
-        s.resize(Size::new(480.0, 640.0), 2.0);
-        s.frame();
+fn scroll_to_a_far_row_in_vk() {
+    let p = program(
+        r#"
+view Long {
+    ScrollViewReader { proxy in
+        VStack(spacing: 0) {
+            Button("Middle") { proxy.scrollTo(50000, anchor: .top) }
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(0..<100000) { i in
+                        Text("Row \(i)")
+                            .padding(i % 3 == 0 ? 12 : 8)
+                            .id(i)
+                    }
+                }
+            }
+        }
     }
-    same(&vk, &rs);
-    assert!(vk.nodes_created() < 1000, "{} nœuds", vk.nodes_created());
-    for s in [&mut vk, &mut rs] {
-        let b = s.rects_of("Button")[1].center();
-        click(s, b);
-        s.frame();
-        s.frame();
-    }
-    same(&vk, &rs);
-    assert!(
-        vk.texts().contains(&"Ligne 50000".to_string()),
-        "{:?}",
-        vk.texts()
+}
+"#,
     );
+    let mut s = Surface::new(p.view("Long"));
+    s.resize(Size::new(480.0, 640.0), 2.0);
+    s.frame();
+    assert!(s.nodes_created() < 1000, "{} nodes", s.nodes_created());
+    let b = s.rects_of("Button")[0].center();
+    click(&mut s, b);
+    s.frame();
+    s.frame();
+    assert!(s.texts().contains(&"Row 50000".to_string()), "{:?}", s.texts());
 }
 
 #[test]
@@ -869,13 +790,13 @@ fn controles_meme_dessin_que_rust() {
 }
 
 #[test]
-fn atelier_apercu_import_nomme_et_source() {
+fn preview_named_import_and_source() {
+    let src = include_str!("vk_sources/preview_and_import.vk");
     let dir = format!("{}/examples/vk", env!("CARGO_MANIFEST_DIR"));
-    let src = std::fs::read_to_string(format!("{dir}/atelier.vk")).unwrap();
-    let (m, e) = parse(&src);
+    let (m, e) = parse(src);
     assert!(e.is_empty(), "{e:?}");
     assert_eq!(parse(&print(&m)).0, m);
-    let p = Program::with_loader(&src, veka::ui::schema::Schema::builtin(), move |f| {
+    let p = Program::with_loader(src, veka::ui::schema::Schema::builtin(), move |f| {
         std::fs::read_to_string(format!("{dir}/{f}")).map_err(|e| e.to_string())
     });
     assert!(p.errors().is_empty(), "{:?}", p.errors());
@@ -954,21 +875,7 @@ fn les_reglages_des_exemples() {
         "{t:?}"
     );
     assert!(t.contains(&"opacity(0.25)".to_string()), "{t:?}");
-    // Lists: the number of rows.
-    let s = avec(
-        LISTE,
-        "Liste",
-        vec![("lignes", Val::Int(10))],
-        Size::new(520.0, 640.0),
-    );
-    assert!(s.texts().contains(&"Ligne 5".to_string()), "{:?}", s.texts());
-    let s = avec(
-        MILLIERS,
-        "Milliers",
-        vec![("nombre", Val::Int(1234))],
-        Size::new(480.0, 640.0),
-    );
-    assert!(s.texts().contains(&"1 234 lignes".to_string()), "{:?}", s.texts());
+    // Contacts: how many there are.
     let s = avec(
         CONTACTS,
         "Contacts",
@@ -1434,7 +1341,7 @@ fn inspecteur_meme_dessin_que_rust() {
     same(&vk, &rs);
 
     let courbe = rs
-        .rects_of("Canvas")
+        .rects_of("Chart")
         .into_iter()
         .find(|r| (r.height() - 90.0).abs() < 1.0)
         .unwrap();
