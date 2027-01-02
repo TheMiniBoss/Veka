@@ -3062,7 +3062,8 @@ pub struct VekaApi {
     #[doc = " texture made after the host, a list of the game). Returns 0, or -1 on error."]
     pub host_refresh: unsafe extern "C" fn(host: *mut VekaHost) -> i32,
     #[doc = " Veka in the host's OpenGL context (OpenGL 3.3 or OpenGL ES 3.0), which is current on this thread now"]
-    #[doc = " and at each Veka call, and outlives the `VekaGpu`. Windows and Linux; on macOS use Metal, or the pixel"]
+    #[doc = " and at each Veka call, and outlives the `VekaGpu`. Windows and Linux, in the library of the `veka/opengl`"]
+    #[doc = " plugin only (`plugins/opengl`); on macOS use Metal, or the pixel"]
     #[doc = " fallback (`veka_host_render_rgba`). Veka changes the OpenGL state: the host restores its own after"]
     #[doc = " each call (SFML: `resetGLStates()`). Textures are OpenGL texture names (`GL_TEXTURE_2D`); rows go from"]
     #[doc = " the top of the picture. NULL on error."]

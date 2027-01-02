@@ -1,0 +1,12 @@
+// The manifest of the `veka/opengl` plugin. A host program links it itself: Veka never loads it.
+{
+    id: "veka/opengl",
+    name: "OpenGL and SFML",
+    version: "1.0.0",
+    abi: "1.0",
+    kind: "host",
+    description: "Veka inside an OpenGL window of your program, with an adapter for SFML 3.",
+    author: "Veka",
+    license: "MIT",
+    category: "other",
+}

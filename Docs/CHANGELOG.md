@@ -2,6 +2,17 @@
 
 Le plus récent en premier.
 
+## 0.132.0: OpenGL and SFML become a plugin
+### Added
+- The `veka/opengl` plugin: Veka inside an OpenGL window (Windows, Linux), with the SFML 3 adapter. Each Release has it for
+  Windows, as `VekaOpenGL-…-opengl.zip`.
+### Changed
+- A program that uses SFML links the plugin's library instead of `veka`, and finds `veka_sfml.hpp` in `plugins/opengl/include`.
+  Its code stays the same.
+- Veka in an OpenGL window works again: since 0.71.1, opening it stopped the program.
+### Removed
+- OpenGL in the library of Veka, which is 0.8 MB smaller: `veka_gpu_from_opengl` returns NULL there and names the plugin.
+
 ## 0.131.0: Glass becomes a plugin
 ### Added
 - The `veka/glass` plugin, which ships with Veka: `glass.Glass`, `glass.GlassGroup` and `glass.FrostedGlass`, drawn as before.

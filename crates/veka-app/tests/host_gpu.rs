@@ -457,7 +457,7 @@ fn veka_draws_into_a_texture_the_d3d12_host_shared() {
 
 /// Veka in the host's OpenGL context (as SFML would give it), drawing into the host's OpenGL texture.
 /// The "host" here is a desktop OpenGL 3.3 context made with EGL, without window.
-#[cfg(target_os = "linux")]
+#[cfg(all(feature = "opengl", target_os = "linux"))]
 #[test]
 fn veka_draws_into_the_host_opengl_texture() {
     use glow::HasContext;

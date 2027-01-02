@@ -9,6 +9,8 @@
 //!   command) and `VekaSDK-…-cpp.zip` (`veka.h`, `veka_plugin.h`, the dynamic and static libraries,
 //!   `VekaConfig.cmake`, an example).
 //!
+//! - Windows: `VekaOpenGL-…-opengl.zip`, the `veka/opengl` plugin.
+//!
 //! The editor and the command come with the plugins shipped with Veka (`veka/dock` and `veka/glass`, built here, and
 //! `veka/lyoka`, from its published release: `published.rs`), in `plugins/` (Windows)
 //! or `Contents/Resources/plugins` (in `VekaEditor.app`: `Contents/PlugIns` may only hold code). The editor
@@ -345,7 +347,38 @@ fn windows_setup() -> Result<PathBuf, String> {
         .env("VEKA_SETUP_ENGINE", engine.join(&filename)))?;
     let setup = out.join(filename);
     copy(&products.join("VekaSetup.exe"), &setup)?;
+    opengl_plugin(&out, &products)?;
     Ok(setup)
+}
+
+/// The `veka/opengl` plugin, that a host program links instead of the SDK's library. Built last: it writes
+/// `veka.dll` again, with OpenGL.
+fn opengl_plugin(out: &Path, products: &Path) -> Result<(), String> {
+    run(cargo().args(["build", "--release", "-p", "veka-ffi", "--features", "opengl"]))?;
+    let package = out.join("opengl");
+    fresh_dir(&package)?;
+    opengl_package(&package, products)?;
+    let name = format!("VekaOpenGL-{}-windows-x64-opengl.zip", file_version());
+    zip_dir(&package, &out.join(name), "")
+}
+
+fn opengl_package(package: &Path, products: &Path) -> Result<(), String> {
+    let source = root().join("plugins/opengl");
+    for folder in ["include", "cmake"] {
+        copy_dir(&source.join(folder), &package.join(folder))?;
+    }
+    for file in ["plugin.vk", "README.md"] {
+        copy(&source.join(file), &package.join(file))?;
+    }
+    copy(
+        &root().join("crates/veka-ffi/include/veka.h"),
+        &package.join("include/veka.h"),
+    )?;
+    std::fs::create_dir_all(package.join("lib")).map_err(|e| e.to_string())?;
+    for lib in ["veka.dll", "veka.dll.lib"] {
+        copy(&products.join(lib), &package.join("lib").join(lib))?;
+    }
+    Ok(())
 }
 
 /// `ISCC.exe`: in the `PATH`, otherwise at the usual places of Inno Setup 6.
@@ -600,6 +633,20 @@ mod tests {
             "examples/compteur/compteur.c",
         ] {
             assert!(installed.join(file).is_file(), "{file}");
+        }
+
+        for lib in ["veka.dll", "veka.dll.lib"] {
+            std::fs::write(products.join(lib), lib).unwrap();
+        }
+        let opengl = root.join("opengl");
+        opengl_package(&opengl, &products).unwrap();
+        for file in [
+            "plugin.vk",
+            "include/veka.h",
+            "include/veka_sfml.hpp",
+            "lib/veka.dll",
+        ] {
+            assert!(opengl.join(file).is_file(), "{file}");
         }
         let _ = std::fs::remove_dir_all(root);
     }

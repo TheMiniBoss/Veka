@@ -1,8 +1,8 @@
 {
     id: "veka/flip-board",
     name: "Flip Board",
-    version: "1.0.4",
-    veka: "^0.131",
+    version: "1.0.5",
+    veka: "^0.132",
     description: "A text that changes letter by letter, on the flaps of a station board.",
     author: "Veka",
     license: "MIT",

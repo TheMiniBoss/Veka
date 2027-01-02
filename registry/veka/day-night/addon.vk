@@ -1,8 +1,8 @@
 {
     id: "veka/day-night",
     name: "Day & Night",
-    version: "1.0.5",
-    veka: "^0.131",
+    version: "1.0.6",
+    veka: "^0.132",
     description: "A light and dark switch where the sun sets and the moon rises over a small landscape.",
     author: "Veka",
     license: "MIT",

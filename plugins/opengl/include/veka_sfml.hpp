@@ -1,7 +1,7 @@
 // veka_sfml.hpp: Veka inside an SFML 3 window (host mode, OpenGL). Header only.
 //
-// Future plugin `veka/sfml` (kind `host`): linked by the host, versioned with the library. Nothing in it is
-// specific to one engine. See Docs/HOST_MODE.md and examples/c/hote_sfml.
+// Part of the `veka/opengl` plugin (kind `host`). Nothing in it is specific to one engine. See
+// plugins/opengl/README.md and its example.
 //
 //     sf::RenderWindow window(sf::VideoMode({1280, 720}), "Game");
 //     VekaGpu *gpu = veka::sfml::gpu(window);               // NULL on macOS: Veka's own GPU

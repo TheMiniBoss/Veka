@@ -1,7 +1,7 @@
 {
     id: "veka/fireworks",
     name: "Fireworks",
-    version: "1.0.1",
+    version: "1.0.2",
     description: "Animated fireworks written in .vk: rockets rise, burst into sparks and fade.",
     author: "Veka",
     license: "MIT",

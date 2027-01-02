@@ -4,6 +4,8 @@
 //!
 //! Without an OpenGL driver (EGL), the test stops without failing.
 
+#![cfg(feature = "opengl")]
+
 use veka::prelude::*;
 use veka_render_wgpu::{FrameInfo, Gpu, render_to_rgba};
 
