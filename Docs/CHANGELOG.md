@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 0.134.0: Loops, dictionaries and functions in .vk
+### Added
+- Actions and functions in `.vk`: `for x in list`, `while`, `break`, `continue`, `switch`, `return` and local `var`s. `switch`
+  also goes among views. A loop that still runs after 5 seconds is stopped with an error, in the app and in the editor.
+- Dictionaries: `["Ana": 31]`, `[:]`, the type `[String: Int]`, `.keys`, `.values` and `.removeValue(forKey:)`.
+- `nil`, `a ?? b` and optional types (`String?`). `Int("12")` and `Float("1.5")` read a number in a text.
+- `func` in a view or an `@Observable class`: it reads and changes their states and fields.
+- An assignment changes a part of a value: `people[0].name = "Ana"`, `ages["Bo"] += 1`.
+- The editor completes and colors them, and the site has a guide: Write actions and functions.
+### Changed
+- `.first` and `.last` of an empty list, and a field that is not there read with `["name"]`, give `nil` instead of an error.
+
 ## 0.133.0: Videos, flat and VR
 ### Added
 - `VideoPlayer` plays a file or an address with its controls: play, time, volume, speed, subtitles, loop and full screen.
