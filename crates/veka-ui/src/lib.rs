@@ -125,7 +125,9 @@ pub use storage::{
 };
 #[doc(hidden)]
 pub use storage::{read_current as storage_read_current, writer_current as storage_writer_current};
-pub use surface::{DRIFT_STEP, ExternalDrag, FLOW_STEP, InputEvent, PointerButton, Surface, WebPlace};
+pub use surface::{
+    DRIFT_STEP, ExternalDrag, FLOW_STEP, InputEvent, Outside, PointerButton, Surface, WebPlace,
+};
 pub use timeline::TimelineState;
 pub use undo::{UndoManager, UndoManagerKey, break_typing_coalescing};
 pub use veka_anima as anima;

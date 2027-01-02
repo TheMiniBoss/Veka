@@ -65,14 +65,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
     TranslateMessage, WA_INACTIVE, WINDOW_EX_STYLE, WINDOW_STYLE, WINDOWPLACEMENT, WINDOWPOS, WM_ACTIVATE,
     WM_APP, WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED,
     WM_DWMCOLORIZATIONCOLORCHANGED, WM_ERASEBKGND, WM_GETMINMAXINFO, WM_GETOBJECT, WM_IME_COMPOSITION,
-    WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS,
-    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEHWHEEL,
-    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCHITTEST, WM_NCLBUTTONDBLCLK,
-    WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WM_PAINT, WM_RBUTTONDOWN,
-    WM_RBUTTONUP, WM_SETCURSOR, WM_SETFOCUS, WM_SETTINGCHANGE, WM_SIZE, WM_SYSKEYDOWN, WM_SYSKEYUP,
-    WM_WINDOWPOSCHANGING, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSEXW, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
-    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_MAXIMIZEBOX, WS_OVERLAPPEDWINDOW,
-    WS_THICKFRAME, WS_VISIBLE,
+    WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_INPUT, WM_KEYDOWN, WM_KEYUP,
+    WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE,
+    WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCHITTEST,
+    WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WM_PAINT,
+    WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SETFOCUS, WM_SETTINGCHANGE, WM_SIZE, WM_SYSKEYDOWN,
+    WM_SYSKEYUP, WM_WINDOWPOSCHANGING, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSEXW, WS_EX_APPWINDOW,
+    WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_MAXIMIZEBOX,
+    WS_OVERLAPPEDWINDOW, WS_THICKFRAME, WS_VISIBLE,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -495,6 +495,7 @@ struct Ctx {
     next_id: u64,
     frequency: i64,
     thread: u32,
+    presses: Option<crate::presses::Watch>,
 }
 
 impl Win32Window {
@@ -531,6 +532,16 @@ impl Win32Window {
 impl PlatformContext for Ctx {
     fn screens(&self) -> Vec<Screen> {
         crate::screens()
+    }
+
+    fn watch_presses(&mut self, watch: bool) {
+        if !watch {
+            self.presses = None;
+        } else if self.presses.is_none() {
+            self.presses = crate::presses::Watch::start()
+                .inspect_err(|e| eprintln!("Veka: the clicks in other apps are unknown: {e}"))
+                .ok();
+        }
     }
 
     fn create_window(&mut self, desc: WindowDesc) -> Result<WindowId> {
@@ -1133,6 +1144,7 @@ impl Platform for WindowsPlatform {
                 next_id: 1,
                 frequency: frequency.max(1),
                 thread: GetCurrentThreadId(),
+                presses: None,
             };
             APPEARANCE.with(|a| a.set(read_appearance()));
             RUNNER.with(|r| *r.borrow_mut() = Some(Runner { app, ctx }));
@@ -1156,6 +1168,9 @@ impl Platform for WindowsPlatform {
                         push(PlatformEvent::AccessibilityAction { window, request });
                     }
                 } else {
+                    if msg.message == WM_INPUT && crate::presses::pressed_elsewhere(msg.lParam) {
+                        push(PlatformEvent::PressedElsewhere);
+                    }
                     let _ = TranslateMessage(&msg);
                     DispatchMessageW(&msg);
                 }

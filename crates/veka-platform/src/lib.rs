@@ -518,6 +518,9 @@ pub enum PlatformEvent {
     ScreensChanged {
         screens: Vec<Screen>,
     },
+    /// The mouse was pressed in a window of another app, or on the desktop: see
+    /// [`PlatformContext::watch_presses`].
+    PressedElsewhere,
     /// Un autre fil a appelé le [`Waker`] de la boucle (fichier relu, travail fini…).
     Wake,
     /// A line of the menu bar given by [`PlatformContext::set_menu_bar`] was chosen: its `id`.
@@ -663,6 +666,11 @@ pub trait PlatformContext {
     /// De quoi réveiller la boucle depuis un autre fil, si la plateforme le sait.
     fn waker(&self) -> Option<Waker> {
         None
+    }
+    /// Whether the app wants to know that the mouse is pressed out of its windows
+    /// ([`PlatformEvent::PressedElsewhere`]): to close a menu of a window that never has the keyboard.
+    fn watch_presses(&mut self, watch: bool) {
+        let _ = watch;
     }
     /// Puts `event` after the ones waiting, as if the system had sent it: the whole chain of the app sees it.
     /// Used by the test driver of development builds (`cargo xtask drive`).

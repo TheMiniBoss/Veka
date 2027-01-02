@@ -115,6 +115,8 @@ struct Ctx {
     start: std::time::Instant,
     events: mpsc::Sender<PlatformEvent>,
     exit: bool,
+    /// `watch_presses`.
+    watching: bool,
 }
 
 /// One screen, whose bottom is taken by a bar.
@@ -157,6 +159,9 @@ impl PlatformContext for Ctx {
     fn now(&self) -> Instant {
         Instant::from_nanos(self.start.elapsed().as_nanos() as u64)
     }
+    fn watch_presses(&mut self, watch: bool) {
+        self.watching = watch;
+    }
     fn exit(&mut self) {
         self.exit = true;
     }
@@ -180,6 +185,7 @@ impl Platform for Headless {
             start: std::time::Instant::now(),
             events,
             exit: false,
+            watching: false,
         };
         app.event(&mut ctx, PlatformEvent::Resumed);
         while !ctx.exit {
@@ -204,6 +210,91 @@ impl Platform for Headless {
                 app.event(&mut ctx, PlatformEvent::RedrawRequested { window });
             }
         }
+        Ok(())
+    }
+}
+
+/// What a test does to the windows of an app.
+#[cfg(test)]
+type Steps = Box<dyn FnOnce(&mut Driven<'_>)>;
+
+/// Runs a test instead of the loop.
+#[cfg(test)]
+pub(crate) struct Script(pub Steps);
+
+#[cfg(test)]
+pub(crate) struct Driven<'a> {
+    app: &'a mut dyn PlatformApp,
+    ctx: Ctx,
+    received: mpsc::Receiver<PlatformEvent>,
+}
+
+#[cfg(test)]
+impl Driven<'_> {
+    /// Gives `event`, then what it causes, and draws the windows that asked for it.
+    pub(crate) fn event(&mut self, event: PlatformEvent) {
+        self.app.event(&mut self.ctx, event);
+        for _ in 0..3 {
+            while let Ok(event) = self.received.try_recv() {
+                self.app.event(&mut self.ctx, event);
+            }
+            let ids: Vec<WindowId> = self.ctx.windows.keys().copied().collect();
+            for window in ids {
+                if self
+                    .ctx
+                    .windows
+                    .get(&window)
+                    .is_some_and(|w| w.redraw.replace(false))
+                {
+                    self.app
+                        .event(&mut self.ctx, PlatformEvent::RedrawRequested { window });
+                }
+            }
+        }
+    }
+    /// The windows open and where their content is, in the order they opened.
+    pub(crate) fn windows(&self) -> Vec<(WindowId, Rect)> {
+        let all = self.ctx.windows.iter();
+        all.map(|(&id, w)| {
+            (
+                id,
+                Rect {
+                    origin: w.at.get(),
+                    size: w.size.get(),
+                },
+            )
+        })
+        .collect()
+    }
+    /// Whether the app asked to know about the presses out of its windows.
+    pub(crate) fn watches_presses(&self) -> bool {
+        self.ctx.watching
+    }
+    pub(crate) fn move_window(&mut self, window: WindowId, position: Point) {
+        self.ctx.windows[&window].at.set(position);
+        self.event(PlatformEvent::WindowMoved { window, position });
+    }
+}
+
+#[cfg(test)]
+impl Platform for Script {
+    fn run(self, mut app: Box<dyn PlatformApp>) -> Result<()> {
+        let (events, received) = mpsc::channel();
+        let ctx = Ctx {
+            windows: BTreeMap::new(),
+            next: 0,
+            start: std::time::Instant::now(),
+            events,
+            exit: false,
+            watching: false,
+        };
+        let mut driven = Driven {
+            app: &mut *app,
+            ctx,
+            received,
+        };
+        driven.event(PlatformEvent::Resumed);
+        (self.0)(&mut driven);
         Ok(())
     }
 }

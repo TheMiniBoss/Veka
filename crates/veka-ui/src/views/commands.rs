@@ -746,7 +746,10 @@ impl Primitive for MenuBarPrim {
             match (open == Some(i), titles.get(i)) {
                 (true, Some(t)) => {
                     // Under its title, inside the window.
-                    let win = cx.window_rect();
+                    // Out of the window when what is under the bar is too short.
+                    let natural = cx.measure(menu, Proposal::new(None, None));
+                    let above = rect.max_y() - cx.window_rect().y();
+                    let win = cx.overlay_room(Size::new(natural.width, natural.height + above), *t);
                     let s = menu_size(cx, menu, (win.max_y() - rect.max_y()).max(80.0));
                     let w = s.width.max(160.0);
                     let x = t.x().min(win.max_x() - w).max(win.x());
@@ -815,11 +818,12 @@ impl Primitive for MenuBarPrim {
         if !cx.env().waves_controls() || !morph.visible() {
             return;
         }
-        let (radius, fade) = (title.height() * 0.5, cx.env().reduces_motion());
+        let out = cx.leaves(menu_rect);
+        let (radius, fade) = (title.height() * 0.5, out || cx.env().reduces_motion());
         if open.is_some() {
             let time = cx.list().waves.time;
             super::morph::announce(layer, title, radius, morph.progress, fade, time);
-        } else {
+        } else if !out {
             let m = super::morph::MorphFrame::new(title, radius, morph.progress, fade);
             crate::tree::paint_above(cx, |cx| {
                 super::waves_controls::menu_ghost(cx, &m, layer, menu_rect);

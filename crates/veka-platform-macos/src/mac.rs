@@ -20,12 +20,12 @@ use objc2_app_kit::{
     NSApplicationActivationPolicy, NSApplicationDelegate, NSApplicationDidChangeScreenParametersNotification,
     NSApplicationTerminateReply, NSBackingStoreType, NSColor, NSColorSpace, NSDragOperation,
     NSDraggingContext, NSDraggingDestination, NSDraggingInfo, NSDraggingItem, NSDraggingSession,
-    NSDraggingSource, NSEvent, NSEventModifierFlags, NSEventPhase, NSEventType, NSFloatingWindowLevel,
-    NSMenu, NSMenuItem, NSNormalWindowLevel, NSPanel, NSPasteboard, NSPasteboardTypeFileURL,
-    NSPasteboardTypeRTF, NSPasteboardTypeString, NSPasteboardWriting, NSResponder, NSRunningApplication,
-    NSScreen, NSSystemColorsDidChangeNotification, NSTextInputClient, NSTrackingArea, NSTrackingAreaOptions,
-    NSView, NSWindow, NSWindowButton, NSWindowCollectionBehavior, NSWindowDelegate, NSWindowStyleMask,
-    NSWindowTabbingMode, NSWindowTitleVisibility, NSWorkspace,
+    NSDraggingSource, NSEvent, NSEventMask, NSEventModifierFlags, NSEventPhase, NSEventType,
+    NSFloatingWindowLevel, NSMenu, NSMenuItem, NSNormalWindowLevel, NSPanel, NSPasteboard,
+    NSPasteboardTypeFileURL, NSPasteboardTypeRTF, NSPasteboardTypeString, NSPasteboardWriting, NSResponder,
+    NSRunningApplication, NSScreen, NSSystemColorsDidChangeNotification, NSTextInputClient, NSTrackingArea,
+    NSTrackingAreaOptions, NSView, NSWindow, NSWindowButton, NSWindowCollectionBehavior, NSWindowDelegate,
+    NSWindowStyleMask, NSWindowTabbingMode, NSWindowTitleVisibility, NSWorkspace,
     NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
 };
 use objc2_foundation::{
@@ -1915,11 +1915,29 @@ struct Ctx {
     windows: HashMap<WindowId, MacWindow>,
     next_id: u64,
     start: std::time::Instant,
+    /// The monitor of `watch_presses`.
+    presses: Option<Retained<AnyObject>>,
 }
 
 impl PlatformContext for Ctx {
     fn screens(&self) -> Vec<Screen> {
         screens()
+    }
+
+    fn watch_presses(&mut self, watch: bool) {
+        if !watch {
+            if let Some(monitor) = self.presses.take() {
+                // SAFETY: the object `addGlobalMonitorForEventsMatchingMask` gave, removed once.
+                unsafe { NSEvent::removeMonitor(&monitor) };
+            }
+        } else if self.presses.is_none() {
+            // Only the events sent to the other apps come here. The mouse needs no permission.
+            let mask = NSEventMask::LeftMouseDown | NSEventMask::RightMouseDown | NSEventMask::OtherMouseDown;
+            let handler = block2::RcBlock::new(|_: std::ptr::NonNull<NSEvent>| {
+                push_and_pump(PlatformEvent::PressedElsewhere);
+            });
+            self.presses = NSEvent::addGlobalMonitorForEventsMatchingMask_handler(mask, &handler);
+        }
     }
 
     fn create_window(&mut self, desc: WindowDesc) -> Result<WindowId> {
@@ -2389,6 +2407,7 @@ impl Platform for MacPlatform {
             windows: HashMap::new(),
             next_id: 1,
             start: std::time::Instant::now(),
+            presses: None,
         };
         APPEARANCE.with(|a| a.set(read_appearance(mtm)));
         RUNNER.with(|r| *r.borrow_mut() = Some(Runner { app, ctx }));

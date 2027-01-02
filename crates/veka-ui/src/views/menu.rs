@@ -24,7 +24,7 @@ use crate::env::Font;
 use crate::layout::{Axis, Flex};
 use crate::primitive::{DismissOverlay, EventCx, EventResult, LayoutCx, PaintCx, Primitive, Proposal};
 use crate::tree::{NodeId, Tree};
-use crate::views::controls::{hide, menu_layer, menu_size, menu_y};
+use crate::views::controls::{beside, hide, menu_layer, menu_room, menu_size, menu_y};
 use crate::views::{
     Bind, ButtonPrim, Divider, DividerPrim, MenuItemPrim, MenuMessage, PickerPrim, PickerStyle, Rectangle,
     Spacer, TextPrim, stack,
@@ -454,8 +454,15 @@ impl Primitive for SubmenuPrim {
             !self.disabled && shown && rect.width() > 0.0 && line_highlighted(cx.tree, cx.node, self.index);
         if open {
             // On the trailing side of the line, or the leading side if the window ends first.
-            let win = cx.window_rect();
-            let m = menu_size(cx, menu, win.height());
+            let (mut win, mut m) = menu_room(cx, menu, rect);
+            // Without room on either side, it would hide the menu it comes from.
+            if rect.max_x() + 2.0 + m.width > win.max_x()
+                && rect.x() - m.width - 2.0 < win.x()
+                && let Some(area) = cx.tree.overlay_area
+            {
+                win = area;
+                m = menu_size(cx, menu, win.height());
+            }
             let mut x = rect.max_x() + 2.0;
             if x + m.width > win.max_x() {
                 x = (rect.x() - m.width - 2.0).max(win.x());
@@ -491,7 +498,7 @@ impl Primitive for SubmenuPrim {
             return;
         }
         if let Some(&menu) = cx.children().get(1) {
-            let fade = cx.env().reduces_motion();
+            let fade = cx.leaves(cx.rect_of(menu)) || cx.env().reduces_motion();
             let time = cx.list().waves.time;
             // The line's highlight is a capsule: the surface leaves it with its shape.
             let radius = row.height() * 0.5;
@@ -697,10 +704,15 @@ impl Primitive for ContextMenuPrim {
         let (open, anchor) = cx.state_and_text::<ContextMenuState, _>(|st, _, _| (st.open, st.anchor));
         if open {
             // Au point du clic, sans sortir de la fenêtre.
-            let win = cx.window_rect();
-            let s = menu_size(cx, menu, win.height());
+            let at = Rect::new(anchor.x, anchor.y, 0.0, 0.0);
+            let (win, s) = menu_room(cx, menu, rect);
             let x = anchor.x.min(win.max_x() - s.width).max(win.x());
-            let y = menu_y(win, anchor.y, s.height);
+            // Out of the window: above the point without room under it, as the menus of the system.
+            let y = if win == cx.window_rect() {
+                menu_y(win, anchor.y, s.height)
+            } else {
+                beside(win, at, 0.0, s.height)
+            };
             let r = Rect::new(x, y, s.width, s.height);
             cx.measure(menu, Proposal::exact(r.size));
             cx.place(menu, r);
@@ -750,11 +762,14 @@ impl Primitive for ContextMenuPrim {
         }
         // A drop of matter at the point of the click grows into the menu, and back.
         let from = Rect::new(anchor.x - 8.0, anchor.y - 8.0, 16.0, 16.0);
-        let fade = cx.env().reduces_motion();
+        let out = cx.leaves(menu_rect);
+        let fade = out || cx.env().reduces_motion();
         let Some(&menu) = cx.children().get(1) else {
             return;
         };
-        if !open {
+        if !open && out {
+            // Gone at once, with the window it was in.
+        } else if !open {
             let m = super::morph::MorphFrame::new(from, 8.0, morph.progress, fade);
             crate::tree::paint_above(cx, |cx| {
                 super::waves_controls::menu_ghost(cx, &m, menu, menu_rect);

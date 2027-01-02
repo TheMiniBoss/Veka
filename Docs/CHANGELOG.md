@@ -2,6 +2,15 @@
 
 Le plus récent en premier.
 
+## 0.128.1: Menus leave a window too small for them
+### Changed
+- A menu, a context menu, a submenu or a popover that does not fit in its window opens out of it, on the screen: the
+  menu of a dock is no longer cut. One that fits stays in its window, as before.
+- A click anywhere else closes it, in another app too, even when its window never takes the keyboard.
+- Veka Guidelines: VG-PLATFORM-06, a small window keeps its real size and its menus leave it.
+### Known issues
+- The hints of `.help`, and the menus of an interface shown by a game engine, stay in their window.
+
 ## 0.128.0: Web pages and a browser
 ### Added
 - `WebView(&page)` shows a web page, and `WebBrowser(&page)` adds Back, Forward, Reload, an address bar that also searches,
