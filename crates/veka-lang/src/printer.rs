@@ -317,14 +317,14 @@ impl Printer {
                 let _ = write!(self.out, " {} in", c.params.join(", "));
             }
             self.out.push('\n');
-            for s in &c.body {
+            for s in c.body.iter() {
                 self.stmt(s, indent + 1);
             }
             self.out.push_str(&pad(indent));
             self.out.push('}');
             if let Some(label) = &c.label {
                 self.out.push_str(" label: {\n");
-                for s in label {
+                for s in label.iter() {
                     self.stmt(s, indent + 1);
                 }
                 self.out.push_str(&pad(indent));

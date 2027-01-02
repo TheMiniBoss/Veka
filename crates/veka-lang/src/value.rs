@@ -159,6 +159,15 @@ impl Val {
         }
     }
 
+    /// How many elements an array or a range has.
+    pub fn count(&self) -> Option<usize> {
+        match self {
+            Val::Array(a) => Some(a.len()),
+            Val::Range(lo, hi) => Some(hi.saturating_sub(*lo).max(0) as usize),
+            _ => None,
+        }
+    }
+
     /// L'élément `i` d'un tableau.
     pub fn index(&self, i: usize) -> Option<Val> {
         match self {
@@ -237,6 +246,61 @@ pub struct Sym {
     pub args: Option<Vec<(Option<String>, Val)>>,
     /// `.combined(…)`, `.delay(…)`, `.secondary`…
     pub chain: Vec<(String, Option<ArgList>)>,
+}
+
+impl Val {
+    /// A view given `other` in place of `self` shows the same. Stricter than `==`: `1` and `1.0` are not
+    /// written the same way, and what a view reads through its value (a binding, a timeline) may have
+    /// changed since.
+    pub(crate) fn shows_same(&self, other: &Val) -> bool {
+        use Val::*;
+        let same_args = |a: &ArgList, b: &ArgList| {
+            a.len() == b.len()
+                && a.iter()
+                    .zip(b)
+                    .all(|((la, a), (lb, b))| la == lb && a.shows_same(b))
+        };
+        let same_opt = |a: &Option<ArgList>, b: &Option<ArgList>| match (a, b) {
+            (Some(a), Some(b)) => same_args(a, b),
+            (None, None) => true,
+            _ => false,
+        };
+        match (self, other) {
+            (Int(a), Int(b)) => a == b,
+            (Float(a), Float(b)) => a.to_bits() == b.to_bits(),
+            (Int(_) | Float(_), _) | (Timeline(_) | Binding(_) | Gesture(_), _) => false,
+            (Array(a), Array(b)) => {
+                Rc::ptr_eq(a, b) || (a.len() == b.len() && a.iter().zip(&**b).all(|(a, b)| a.shows_same(b)))
+            }
+            (Record(a), Record(b)) => {
+                Rc::ptr_eq(a, b)
+                    || (a.len() == b.len()
+                        && a.iter()
+                            .zip(&**b)
+                            .all(|((ka, a), (kb, b))| ka == kb && a.shows_same(b)))
+            }
+            (Sym(a), Sym(b)) => {
+                Rc::ptr_eq(a, b)
+                    || (a.name == b.name
+                        && same_opt(&a.args, &b.args)
+                        && a.chain.len() == b.chain.len()
+                        && a.chain
+                            .iter()
+                            .zip(&b.chain)
+                            .all(|((na, a), (nb, b))| na == nb && same_opt(a, b)))
+            }
+            _ => self == other,
+        }
+    }
+}
+
+/// Puts `obj` in the environment of `view`, under `key`.
+pub(crate) fn give_object(view: veka_ui::Element, key: &str, obj: Obj) -> veka_ui::Element {
+    view.environment_named_with(
+        key,
+        Rc::new(Val::Object(obj)),
+        |a, b| matches!((a.downcast_ref::<Val>(), b.downcast_ref::<Val>()), (Some(a), Some(b)) if a == b),
+    )
 }
 
 impl PartialEq for Val {

@@ -138,7 +138,9 @@ pub(crate) fn after_layout(tree: &mut Tree, root: NodeId, spec: Option<Animation
         twins: Vec::new(),
     };
     collect_sources(tree, root, &mut cx.sources);
-    collect_twins(tree, root, now, &mut cx.twins);
+    if !tree.anims.is_empty() {
+        collect_twins(tree, root, now, &mut cx.twins);
+    }
     walk(tree, root, spec, false, &mut cx);
     // Les vues liées qui ne sont pas réapparues sortent normalement.
     for (id, spec) in std::mem::take(&mut cx.deferred) {
@@ -151,6 +153,7 @@ pub(crate) fn after_layout(tree: &mut Tree, root: NodeId, spec: Option<Animation
     for id in cx.gone {
         tree.detach(id);
     }
+    tree.update_reach(root);
 }
 
 struct Walk {
@@ -308,13 +311,17 @@ fn collect_sources(tree: &Tree, id: NodeId, out: &mut HashMap<u64, (Rect, NodeId
             if !started {
                 inside(tree, c, c, out);
             }
-        } else if node.last_layout.is_some() {
+        } else if node.last_layout.is_some() && node.stale {
             collect_sources(tree, c, out);
         }
     }
 }
 
 fn walk(tree: &mut Tree, id: NodeId, mut spec: Option<Animation>, fresh: bool, cx: &mut Walk) {
+    // Nothing came, left, moved or changed there.
+    if !std::mem::replace(&mut tree.nodes[id].stale, false) && !fresh {
+        return;
+    }
     let now = cx.now;
     // `.animation(spec, valeur)` : si la valeur a changé, ce sous-arbre prend sa spec.
     {
@@ -342,6 +349,7 @@ fn walk(tree: &mut Tree, id: NodeId, mut spec: Option<Animation>, fresh: bool, c
             node.shown = None;
             node.layout_rect
         };
+        tree.mark_reach(id);
         let reduce = tree.nodes[id].env.reduces_motion();
         let mut matched = false;
         if let Some(s) = spec.filter(|_| !reduce)
@@ -478,6 +486,7 @@ fn start_removal(tree: &mut Tree, id: NodeId, spec: Option<Animation>, now: f64,
         return;
     };
     let zoom = zoom_key(&effects).map(|k| Zoom::find(tree, id, k));
+    tree.mark_reach(id);
     let a = tree.anims.entry(id).or_default();
     // Une vue qui sort pendant son entrée repart d'où elle en est, et à sa vitesse.
     let from = a.transition.as_ref().map_or(1.0, |t| t.progress);
@@ -519,7 +528,9 @@ fn animate_values(tree: &mut Tree, id: NodeId, spec: Option<Animation>, now: f64
     // Sans animation demandée ni en cours, la valeur affichée est la cible : rien à comparer (une vue
     // `.vk` réévaluée à chaque image passe ici pour chaque nœud).
     if spec.is_none() && tree.anims.get(&id).is_none_or(|a| a.values.is_none()) {
-        tree.nodes[id].shown = None;
+        if tree.nodes[id].shown.take().is_some() {
+            tree.touch_env(id);
+        }
         return;
     }
     let node = &tree.nodes[id];
@@ -549,12 +560,15 @@ fn animate_values(tree: &mut Tree, id: NodeId, spec: Option<Animation>, now: f64
             a.values = Some(Animator::new(s, now, f.values, t.values, velocity));
             a.values_sig = t.signature;
             tree.nodes[id].shown = shown;
+            tree.touch_env(id);
         }
         _ => {
             if let Some(a) = tree.anims.get_mut(&id) {
                 a.values = None;
             }
-            tree.nodes[id].shown = None;
+            if tree.nodes[id].shown.take().is_some() {
+                tree.touch_env(id);
+            }
         }
     }
 }
@@ -564,6 +578,9 @@ fn animate_rect(tree: &mut Tree, id: NodeId, spec: Option<Animation>, now: f64) 
     let target = node.layout_rect;
     let last = node.last_layout.unwrap_or(target);
     node.last_layout = Some(target);
+    if tree.nodes[id].rect != target {
+        tree.mark_reach(id);
+    }
     let running = tree.anims.get(&id).and_then(|a| a.rect.as_ref());
     if target == last {
         if running.is_none() {
@@ -610,11 +627,13 @@ pub(crate) fn tick(tree: &mut Tree, now: f64) -> Ticked {
     out.paint = true;
     let ids: Vec<NodeId> = tree.anims.keys().copied().collect();
     let mut gone = Vec::new();
+    let mut recolored = Vec::new();
     for id in ids {
         if !tree.nodes.contains_key(id) {
             tree.anims.remove(&id);
             continue;
         }
+        tree.mark_reach(id);
         let a = tree.anims.get_mut(&id).expect("présent");
         if let Some(r) = &a.rect {
             let s = r.sample(now);
@@ -639,6 +658,7 @@ pub(crate) fn tick(tree: &mut Tree, now: f64) -> Ticked {
             let mut env = crate::env::EnvironmentEdit::new(&node.env);
             if node.prim.update_env(&mut env) {
                 out.layout = true;
+                recolored.push(id);
             }
         }
         if let Some(g) = &a.geometry {
@@ -663,6 +683,9 @@ pub(crate) fn tick(tree: &mut Tree, now: f64) -> Ticked {
         if a.is_empty() {
             tree.anims.remove(&id);
         }
+    }
+    for id in recolored {
+        tree.touch_env(id);
     }
     for id in gone {
         tree.detach(id);

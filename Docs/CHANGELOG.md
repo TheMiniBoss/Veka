@@ -2,6 +2,21 @@
 
 Le plus récent en premier.
 
+## 0.128.3: Large apps stay fast
+### Added
+- `component_with(props, render)` in Rust: a view evaluated again only when its `props` change. `EnvironmentKey::same` says
+  when a value of the environment did not change. Example `large_bench`: what a large app costs, in milliseconds.
+- Site: the Large apps guide. Veka Guidelines: VG-LAYOUT-03, keep long lists and large windows fast.
+### Changed
+- A change only lays out again what it may have moved, and only what shows is drawn. Before, any change did the whole window
+  again. In a `.vk` window of 1000 rows that are not lazy, a click or a key takes 1 ms instead of 150, and a scroll 2 ms
+  instead of 30.
+- In `.vk`, a view that receives the same values is no longer evaluated again with the view around it, and actions and rows
+  no longer copy their code each time.
+- A text asks its layout once per change, and is no longer copied to be drawn.
+### Known issues
+- In a `TextEditor`, each key lays out the whole text again: about 30 ms for a document of 3000 lines.
+
 ## 0.128.1: Materials bend the web page under them
 ### Added
 - Glass, Abstract Waves and the blurred materials over a web page bend it and take its colors, as over the views of Veka,

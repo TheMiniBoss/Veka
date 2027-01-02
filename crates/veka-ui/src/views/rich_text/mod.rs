@@ -569,6 +569,14 @@ impl TextModifier {
 }
 
 impl Primitive for TextModifier {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         match self {
             TextModifier::Italic(_) => "italic",

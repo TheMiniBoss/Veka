@@ -47,6 +47,27 @@ pub trait Primitive: Any {
         false
     }
 
+    /// Its size and the places it gives its children depend only on itself, its environment, its children,
+    /// what it is proposed and its rectangle: not on the views around it, on the time, nor on a state that an
+    /// event or a tick changes without asking for a layout. Veka then keeps its layout until one of these
+    /// changes. Nor does it keep, at layout, a point of the window in its state: it may be moved since.
+    fn local_layout(&self) -> bool {
+        false
+    }
+
+    /// `new`, which takes the place of this primitive, has the same layout and gives its children the same
+    /// environment (it may have another action, or another color of its own).
+    fn same_layout(&self, _new: &dyn Primitive) -> bool {
+        false
+    }
+
+    /// What it draws stays within a few points of its rectangle (a focus ring, a small shadow), and it draws
+    /// its children where they are laid out, moved at most by [`content_transform`](Self::content_transform):
+    /// out of the visible part of a scroll view, it is not drawn at all.
+    fn paints_near(&self) -> bool {
+        self.local_layout()
+    }
+
     /// Taille voulue pour cette proposition.
     fn size_that_fits(&self, cx: &mut LayoutCx<'_>, proposal: Proposal) -> Size {
         let mut size = Size::ZERO;
@@ -391,6 +412,11 @@ pub trait Primitive: Any {
     }
 }
 
+/// For [`Primitive::same_layout`]: `new` is of the same type and equal.
+pub(crate) fn same<P: Primitive + PartialEq>(old: &P, new: &dyn Primitive) -> bool {
+    (new as &dyn Any).downcast_ref::<P>() == Some(old)
+}
+
 /// Contexte de mesure et de placement.
 pub struct LayoutCx<'a> {
     pub(crate) tree: &'a mut Tree,
@@ -490,6 +516,7 @@ impl LayoutCx<'_> {
         let id = self.tree.insert(element, Some(self.node));
         let env = self.tree.nodes[self.node].env.clone();
         self.tree.resolve_env(id, &env);
+        self.tree.add_marks(id, self.node);
         id
     }
 
@@ -500,6 +527,7 @@ impl LayoutCx<'_> {
             self.tree.update_node(child, element);
             let env = self.tree.nodes[self.node].env.clone();
             self.tree.resolve_env(child, &env);
+            self.tree.add_marks(child, self.node);
             child
         } else {
             // Out of this node's list too: what reads the children next must not find it.

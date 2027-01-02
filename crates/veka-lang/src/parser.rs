@@ -1,6 +1,8 @@
 //! Le parseur : jetons → [`Module`]. Descente récursive écrite à la main ; une erreur dans une ligne
 //! n'empêche pas de lire les suivantes.
 
+use std::rc::Rc;
+
 use veka_foundation::Color;
 
 use crate::ast::*;
@@ -1095,7 +1097,7 @@ impl Parser {
             self.bump();
             self.bump();
             self.bump();
-            c.label = Some(self.block_rest()?);
+            c.label = Some(Rc::new(self.block_rest()?));
         }
         Ok(c)
     }
@@ -1123,8 +1125,8 @@ impl Parser {
         }
         let body = self.block_rest()?;
         Ok(Closure {
-            params,
-            body,
+            params: params.into(),
+            body: Rc::new(body),
             label: None,
         })
     }
