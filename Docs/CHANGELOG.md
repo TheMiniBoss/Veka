@@ -2,6 +2,14 @@
 
 Le plus récent en premier.
 
+## 0.132.3: Smoother merging views
+### Changed
+- In a `.materialGroup`, a view with a `.materialID` grows out of the near end of a wide neighbour, such as a bar, and not
+  from its middle.
+- A view that hands its shape over to another with the same `.materialID` changes its corners on the way, from a circle to a
+  card for instance, instead of at once.
+- A `.materialGroup` or a `.backdropEffectGroup` of more than eight shapes draws them all: past eight, they had no matter.
+
 ## 0.132.2: Long documents in a text editor
 ### Changed
 - In a `TextEditor`, a key lays out the paragraph it changes, not the whole document: 1 ms instead of 26 in a document of 3000

@@ -3,8 +3,8 @@
 use veka_colora::{Paint, Token};
 use veka_foundation::{Color, Rect};
 use veka_graphics::{
-    BackdropEffect, BackdropShaderEffect, BlendMode, BlurEffect, DrawCommand, MAX_SURFACE_SHAPES, Shader,
-    ShaderArg, Shape, SurfaceShape,
+    BackdropEffect, BackdropShaderEffect, BlendMode, BlurEffect, DrawCommand, Shader, ShaderArg, Shape,
+    SurfaceShape,
 };
 
 use crate::element::Element;
@@ -361,7 +361,7 @@ impl Primitive for BackdropShaderGroup {
         let env: &Environment = cx.env();
         let plain = no_transparency(env).then(|| self.effect.fallback(env));
         let mut effect = self.effect.effect(env);
-        let mut shapes = collect_members(cx.list(), start);
+        let shapes = collect_members(cx.list(), start);
         let commands = &mut cx.list().commands;
         if let Some(fill) = plain {
             let fills = shapes.into_iter().map(|s| DrawCommand::FillShape {
@@ -372,20 +372,17 @@ impl Primitive for BackdropShaderGroup {
             commands.splice(start..start, fills);
             return;
         }
-        shapes.truncate(MAX_SURFACE_SHAPES);
-        let Some(bounds) = shapes.iter().map(|s| s.rect).reduce(|a, b| a.union(&b)) else {
-            return;
-        };
-        effect.shapes = shapes;
         effect.smoothness = self.smoothness.max(0.0);
-        commands.insert(
-            start,
-            DrawCommand::Backdrop {
-                shape: Shape::Rectangle,
-                rect: bounds,
-                effect: BackdropEffect::Shader(Box::new(effect)),
-            },
-        );
+        let surfaces = super::material_motion::surfaces(shapes, effect.smoothness);
+        let surfaces = surfaces.into_iter().map(|shapes| DrawCommand::Backdrop {
+            shape: Shape::Rectangle,
+            rect: shapes[1..].iter().fold(shapes[0].rect, |b, s| b.union(&s.rect)),
+            effect: BackdropEffect::Shader(Box::new(BackdropShaderEffect {
+                shapes,
+                ..effect.clone()
+            })),
+        });
+        commands.splice(start..start, surfaces);
     }
 
     fn animatable(&self, env: &Environment) -> Option<veka_anima::AnimatableData> {

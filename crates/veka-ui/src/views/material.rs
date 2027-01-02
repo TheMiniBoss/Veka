@@ -991,22 +991,23 @@ impl Primitive for MaterialGroup {
             }
         };
         let alone = effect.clone();
-        if !shapes.is_empty() {
-            let n = shapes.len().min(MAX_SURFACE_SHAPES);
+        if let Some(first) = shapes.first() {
+            effect.smoothness = self.smoothness.max(0.0);
+            with_strain(&mut effect, resize_strain(cx, first.rect.height()));
+        }
+        for shapes in material_motion::surfaces(shapes, effect.smoothness) {
             let mut bounds = shapes[0].rect;
-            for (i, s) in shapes.iter().take(n).enumerate() {
+            for (i, s) in shapes.iter().enumerate() {
                 effect.shapes[i] = *s;
                 bounds = bounds.union(&s.rect);
             }
-            effect.count = n as u8;
-            effect.smoothness = self.smoothness.max(0.0);
-            with_strain(&mut effect, resize_strain(cx, shapes[0].rect.height()));
+            effect.count = shapes.len() as u8;
             surface(
                 alpha,
                 DrawCommand::Backdrop {
                     shape: Shape::Rectangle,
                     rect: grown(bounds, bulge),
-                    effect: BackdropEffect::Material(Box::new(effect)),
+                    effect: BackdropEffect::Material(Box::new(effect.clone())),
                 },
             );
         }

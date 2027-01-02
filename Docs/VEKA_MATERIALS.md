@@ -176,12 +176,14 @@ three rows are **experimental**: their API may change, and a view that does not 
 - A union is one shape, the bounding box of its views, with the shape of the first one (circles make a
   capsule).
 - With `.materialID`, a view that appears or disappears under an animation (`withAnimation`) has its shape
-  grow out of the nearest one closer than the group's `smoothness`, and go back into it, content included.
+  grow out of the nearest one closer than the group's `smoothness`, from the end near it when that one is long,
+  and go back into it, content included.
   Farther, or with `.materialize`, it condenses in place with its matter fading in. Brought back while its
   shape is still leaving, a view grows again from where it was. A view leaving while
-  another with the same id enters hands it its shape. `.identity` leaves only the content's transition.
+  another with the same id enters hands it its shape, whose corners change on the way. `.identity` leaves only the content's transition.
 - With « Reduce motion », shapes do not move: they fade in place, and nothing stretches.
-- These modifiers go after `.material`, inside the `material_group`. A group fuses at most eight shapes.
+- These modifiers go after `.material`, inside the `material_group`. Up to eight shapes fuse together: a
+  group of more is drawn in several surfaces, and keeps in the same one the shapes close enough to fuse.
   In C: `veka_material_union`, `veka_material_id` and `veka_material_transition`.
 
 `cargo run --example vk -- abstract_waves_custom` shows them all

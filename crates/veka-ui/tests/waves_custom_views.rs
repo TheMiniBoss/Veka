@@ -325,6 +325,77 @@ fn a_view_that_changes_branch_keeps_its_shape_through_its_id() {
 }
 
 #[test]
+fn a_view_grows_out_of_the_near_end_of_a_wide_neighbour() {
+    let mut s = open(component(|| {
+        let open = State::new(false);
+        SHOWN.with(|c| c.set(Some(open)));
+        let bar = Text("")
+            .frame(300, 80)
+            .material(still().shape(Shape::Capsule))
+            .material_id("bar");
+        let mut items = vec![bar];
+        if open.get() {
+            items.push(dot().material_id("eraser"));
+        }
+        row(20.0, items).material_group(40.0, still())
+    }));
+    toggle(&mut s, true, 10.0);
+    at(&mut s, 10.02);
+    let got = shapes(&s);
+    let (bar, drop) = (got[0], got[1]);
+    assert!(bar.contains(drop.center()), "{got:?}");
+    // From the middle of the bar, it would cross half of it before it shows.
+    assert!(bar.max_x() - drop.center().x < 45.0, "{got:?}");
+}
+
+#[test]
+fn a_shape_handed_over_changes_its_corners_on_the_way() {
+    let mut s = open(component(|| {
+        let other = State::new(false);
+        SHOWN.with(|c| c.set(Some(other)));
+        let card = |r: f32| {
+            Text("")
+                .frame(80, 80)
+                .material(still().shape(Shape::RoundedRectangle(veka_graphics::CornerRadii::all(r))))
+        };
+        let tool = if other.get() {
+            card(10.0).material_id("tool").opacity(1.0)
+        } else {
+            dot().material_id("tool")
+        };
+        row(40.0, vec![tool]).material_group(40.0, still())
+    }));
+    toggle(&mut s, true, 10.0);
+    at(&mut s, 10.5);
+    let [Shape::RoundedRectangle(r)] = kinds(&s)[..] else {
+        panic!("{:?}", kinds(&s));
+    };
+    // Half way from the circle (40) to the card (10).
+    assert!((r.top_left - 25.0).abs() < 1.0, "{r:?}");
+    at(&mut s, 11.1);
+    assert_eq!(
+        kinds(&s),
+        [Shape::RoundedRectangle(veka_graphics::CornerRadii::all(10.0))]
+    );
+}
+
+#[test]
+fn a_group_draws_all_its_views_however_many() {
+    let small = || Text("").frame(30, 30).material(still().shape(Shape::Circle));
+    let s = open(component(move || {
+        // Five pairs: the views of a pair fuse, the pairs are apart.
+        let pairs = (0..5)
+            .map(|_| row(4.0, vec![small(), small()]))
+            .collect::<Vec<_>>();
+        row(30.0, pairs).material_group(8.0, still())
+    }));
+    let got = matter(&s);
+    assert_eq!(got.iter().map(|(r, _)| r.len()).sum::<usize>(), 10, "{got:?}");
+    // No pair is cut in two surfaces, which would not fuse.
+    assert!(got.iter().all(|(r, _)| r.len() % 2 == 0), "{got:?}");
+}
+
+#[test]
 fn a_view_replaced_in_place_keeps_its_shape() {
     // Another view with the same id, in the same place: its content changes, not its shape.
     let mut s = open(component(|| {
