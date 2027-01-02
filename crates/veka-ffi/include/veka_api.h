@@ -702,6 +702,13 @@ typedef struct VekaApi {
     struct VekaBackdropShader (*backdrop_shader_default)(void);
     struct VekaElement *(*backdrop_effect)(struct VekaElement *element, const struct VekaBackdropShader *effect, struct VekaPaint *tint);
     struct VekaElement *(*backdrop_effect_group)(struct VekaElement *element, float smoothness, const struct VekaBackdropShader *effect, struct VekaPaint *tint);
+    void (*announce)(const char *text, bool urgent);
+    struct VekaElement *(*rotate_gesture)(struct VekaElement *element, VekaRotateFn changed, VekaRotateFn ended, void *user);
+    struct VekaElement *(*long_press_gesture)(struct VekaElement *element, double minimum_duration, float maximum_distance, VekaLongPressFn pressed, VekaHoverFn holding, enum VekaGesturePriority priority, void *user);
+    struct VekaElement *(*default_focus)(struct VekaElement *element, struct VekaState *focus, int64_t value);
+    struct VekaElement *(*prefers_default_focus)(struct VekaElement *element, bool prefers);
+    struct VekaElement *(*focus_scope)(struct VekaElement *element);
+    struct VekaElement *(*focus_section)(struct VekaElement *element);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

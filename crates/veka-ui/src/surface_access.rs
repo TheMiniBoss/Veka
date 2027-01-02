@@ -52,7 +52,21 @@ impl Surface {
             self.size.width,
             self.size.height,
         )));
-        root.set_children(sorted(children));
+        let mut children = sorted(children);
+        // Each announcement is a new element that speaks by itself, even with the text of the last one.
+        let (said, _, before) = &self.announced;
+        for (i, a) in said.iter().enumerate() {
+            let id = AkId(u64::MAX - (before + i as u64) % 1_000_000);
+            let mut n = Node::new(Role::Status);
+            n.set_label(a.text.clone());
+            n.set_live(match a.priority {
+                crate::access::AnnouncementPriority::Default => accesskit::Live::Polite,
+                crate::access::AnnouncementPriority::High => accesskit::Live::Assertive,
+            });
+            b.nodes.push((id, n));
+            children.push(id);
+        }
+        root.set_children(children);
         let root_id = ak_id(self.root);
         b.nodes.push((root_id, root));
         let focus = self

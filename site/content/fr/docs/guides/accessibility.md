@@ -120,6 +120,10 @@ VekaElement *vue_avis(void) {
 - `accessibility_adjustable_action` rend la vue réglable comme un curseur : la fermeture reçoit `.increment` ou `.decrement`.
 - `accessibility_focused($binding)` suit le focus du lecteur d'écran, et le déplace quand on change la valeur.
 
+## Dire ce qui change
+
+`announce("3 résultats")` (pareil en `.vk`, `veka_announce` en C) fait dire au lecteur d'écran ce qui a changé ailleurs que là où se trouve la personne : une recherche finie, un fichier enregistré. Rien ne s'affiche. `announce_with("Non enregistré", AnnouncementPriority::High)`, ou `announce("Non enregistré", priority: .high)` en `.vk`, coupe ce qu'il est en train de dire : gardez-le pour les erreurs.
+
 ## Les réglages d'affichage
 
 `Environment` donne `increase_contrast` (« Augmenter le contraste » sur Mac, le contraste élevé de Windows) et `differentiate_without_color`. Veka les met à jour quand l'utilisateur les change.

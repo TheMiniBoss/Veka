@@ -62,6 +62,7 @@ mod waves_field;
 pub mod web;
 pub mod window;
 
+pub use access::{AnnouncementPriority, announce, announce_with};
 pub use clipboard::{
     Clipboard, ClipboardContent, clipboard_data, clipboard_has, clipboard_text, set_clipboard,
     set_clipboard_text, write_clipboard,
@@ -166,15 +167,15 @@ pub mod prelude {
         set_window_frame_on, show_window,
     };
     pub use crate::{
-        Alignment, AngularGradient, AppStorage, Axis, BackdropQuality, BlendMode, Color, ColorScheme,
-        ColorSpace, ControlKind, ControlLook, ControlTuning, CornerRadii, Date, DateStyle, DateTime,
-        Document, DurationToken, Element, EllipticalGradient, Environment, FillRule, Flex, Font, Formatted,
-        Gradient, Hierarchy, ImageData, Ink, Insets, Key, LayoutDirection, LineCap, LineJoin, LinearGradient,
-        Locale, LocalizedStringKey, MeshGradient, Notification, Notifications, Paint, Path, Point,
-        RadialGradient, Radius, Rect, SceneStorage, Screen, Shader, Shape, ShareItem, Shared, Size, Spacing,
-        State, Stop, StrokeStyle, Surface, Theme, Thickness, Time, Token, UndoManager, UnitPoint,
-        UserDefaults, Verbatim, View, Weekday, Weight, WindowAction, WindowControl, WindowInfo, WindowLevel,
-        component, component_with,
+        Alignment, AngularGradient, AnnouncementPriority, AppStorage, Axis, BackdropQuality, BlendMode,
+        Color, ColorScheme, ColorSpace, ControlKind, ControlLook, ControlTuning, CornerRadii, Date,
+        DateStyle, DateTime, Document, DurationToken, Element, EllipticalGradient, Environment, FillRule,
+        Flex, Font, Formatted, Gradient, Hierarchy, ImageData, Ink, Insets, Key, LayoutDirection, LineCap,
+        LineJoin, LinearGradient, Locale, LocalizedStringKey, MeshGradient, Notification, Notifications,
+        Paint, Path, Point, RadialGradient, Radius, Rect, SceneStorage, Screen, Shader, Shape, ShareItem,
+        Shared, Size, Spacing, State, Stop, StrokeStyle, Surface, Theme, Thickness, Time, Token, UndoManager,
+        UnitPoint, UserDefaults, Verbatim, View, Weekday, Weight, WindowAction, WindowControl, WindowInfo,
+        WindowLevel, announce, announce_with, component, component_with,
     };
     pub use crate::{Animation, Curve, Edge, Keyframe, Timeline, TimelineState, Transition, with_animation};
     pub use crate::{

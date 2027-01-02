@@ -96,6 +96,7 @@ impl Host {
             | E::PointerButton { window, position, .. }
             | E::Scroll { window, position, .. }
             | E::Magnify { window, position, .. }
+            | E::Rotate { window, position, .. }
             | E::DragOver { window, position, .. }
             | E::Dropped { window, position, .. } => to_parent(self, window, Some(position)),
             E::PointerLeft { window }

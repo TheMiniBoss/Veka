@@ -122,6 +122,58 @@ impl Primitive for FocusBinding {
     }
 }
 
+/// The primitive of `.default_focus` and `.prefers_default_focus`.
+#[derive(Clone)]
+pub struct DefaultFocus {
+    /// Gives the `.focused` state its value (`.default_focus`). `None`: the subtree itself takes the focus
+    /// (`.prefers_default_focus`).
+    pub request: Option<Rc<dyn Fn()>>,
+    /// `.prefers_default_focus(false)`: nothing to give.
+    pub active: bool,
+}
+
+/// Whether its window, sheet or popover has already given the default focus since it opened.
+#[derive(Default)]
+pub(crate) struct DefaultFocusState {
+    pub(crate) given: bool,
+}
+
+impl std::fmt::Debug for DefaultFocus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("DefaultFocus")
+    }
+}
+
+impl Primitive for DefaultFocus {
+    fn name(&self) -> &'static str {
+        "defaultFocus"
+    }
+
+    fn create_state(&self) -> Box<dyn std::any::Any> {
+        Box::<DefaultFocusState>::default()
+    }
+}
+
+/// The primitive of `.focus_scope()`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FocusScope;
+
+impl Primitive for FocusScope {
+    fn name(&self) -> &'static str {
+        "focusScope"
+    }
+}
+
+/// The primitive of `.focus_section()`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FocusSection;
+
+impl Primitive for FocusSection {
+    fn name(&self) -> &'static str {
+        "focusSection"
+    }
+}
+
 /// The primitive of `.on_key_press`.
 #[derive(Clone)]
 pub struct KeyPressPrim {
@@ -220,6 +272,42 @@ impl Element {
                 }
             }),
         })
+    }
+
+    /// Where the focus starts, as SwiftUI's `.defaultFocus($focus, .name)`: when the view appears in its window,
+    /// or its sheet or popover opens, `state` takes `value` unless a view already has the focus.
+    pub fn default_focus<T: Clone + 'static>(self, state: State<Option<T>>, value: T) -> Element {
+        self.wrap(DefaultFocus {
+            request: Some(Rc::new(move || {
+                if state.is_alive() {
+                    state.set(Some(value.clone()));
+                }
+            })),
+            active: true,
+        })
+    }
+
+    /// The focus starts on this view (the first one in it that can take it), without a state: when it
+    /// appears in its window, when its sheet or popover opens, and when Tab enters its
+    /// [`focus_scope`](Self::focus_scope). `false`: as if it was not there.
+    pub fn prefers_default_focus(self, prefers: bool) -> Element {
+        self.wrap(DefaultFocus {
+            request: None,
+            active: prefers,
+        })
+    }
+
+    /// A group with its own default focus, as SwiftUI's `.focusScope`: Tab and ⇧Tab enter it by its view with
+    /// `.prefers_default_focus`, rather than by its first or last one.
+    pub fn focus_scope(self) -> Element {
+        self.wrap(FocusScope)
+    }
+
+    /// The arrow keys move the focus between the views inside (a grid of cards, a row of buttons), then to
+    /// the nearest other section, as SwiftUI's `.focusSection`. A view that uses the arrows itself (a text
+    /// field, a slider) keeps them.
+    pub fn focus_section(self) -> Element {
+        self.wrap(FocusSection)
     }
 
     /// Reacts to a key, as SwiftUI's `.onKeyPress(.return) { … }`. The key comes from the view that has the

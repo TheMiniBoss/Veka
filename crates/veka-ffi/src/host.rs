@@ -112,6 +112,8 @@ pub enum VekaHostEventKind {
     FocusGained,
     /// A pinch: `x`, `y`, `dx` (the change of scale: 0.1 is 10 % bigger), `phase`.
     Magnify,
+    /// Two fingers turning: `x`, `y`, `dx` (degrees, clockwise), `phase`.
+    Rotate,
 }
 
 /// An event of the host. Fill `kind` and the fields it names; the others are ignored.
@@ -345,6 +347,11 @@ pub(crate) fn input_event(e: &VekaHostEvent) -> Option<InputEvent> {
                 phase: phase_of(e.phase),
             },
             VekaHostEventKind::Magnify => InputEvent::Magnify {
+                position,
+                delta: e.dx,
+                phase: phase_of(e.phase),
+            },
+            VekaHostEventKind::Rotate => InputEvent::Rotate {
                 position,
                 delta: e.dx,
                 phase: phase_of(e.phase),

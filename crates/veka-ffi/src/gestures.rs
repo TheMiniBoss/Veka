@@ -9,7 +9,9 @@ use std::ffi::c_void;
 use veka_foundation::ScrollPhase;
 use veka_ui::Element;
 use veka_ui::Shape;
-use veka_ui::views::{DragGesture, DragValue, Gesture, MagnifyGesture, SpatialTapGesture};
+use veka_ui::views::{
+    DragGesture, DragValue, Gesture, LongPressGesture, MagnifyGesture, RotateGesture, SpatialTapGesture,
+};
 
 use crate::{VekaContext, VekaElement, boxed, context, guard, take};
 
@@ -326,6 +328,75 @@ pub unsafe extern "C" fn veka_magnify_gesture(
     }
     // SAFETY: contract of the API.
     unsafe { with(element, |e| e.gesture(g)) }
+}
+
+/// A turn of two fingers: the degrees since it started, clockwise, and where it started.
+pub type VekaRotateFn =
+    Option<unsafe extern "C" fn(cx: *mut VekaContext, degrees: f32, x: f32, y: f32, user: *mut c_void)>;
+
+/// Two fingers turning on `element` (trackpad): `changed` while they move, `ended` when they lift. Either
+/// may be NULL.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_rotate_gesture(
+    element: *mut VekaElement,
+    changed: VekaRotateFn,
+    ended: VekaRotateFn,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    let user = user as usize;
+    let calls = |f: VekaRotateFn| {
+        f.map(|f| {
+            move |v: veka_ui::views::RotateValue| {
+                let at = v.start_location;
+                // SAFETY: function and `user` given by the C (contract of the API).
+                unsafe { f(context(), v.rotation, at.x, at.y, user as *mut c_void) }
+            }
+        })
+    };
+    let mut g = RotateGesture::new();
+    if let Some(f) = calls(changed) {
+        g = g.on_changed(f);
+    }
+    if let Some(f) = calls(ended) {
+        g = g.on_ended(f);
+    }
+    // SAFETY: contract of the API.
+    unsafe { with(element, |e| e.gesture(g)) }
+}
+
+/// A press held at (`x`, `y`).
+pub type VekaLongPressFn =
+    Option<unsafe extern "C" fn(cx: *mut VekaContext, x: f32, y: f32, user: *mut c_void)>;
+
+/// `pressed(cx, x, y, user)` when `element` is held for `minimum_duration` seconds (0.5 is usual) without moving
+/// more than `maximum_distance` points (10 is usual). `holding(cx, true, user)` at the press and
+/// `holding(cx, false, user)` when it ends, to show it. Either may be NULL.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_long_press_gesture(
+    element: *mut VekaElement,
+    minimum_duration: f64,
+    maximum_distance: f32,
+    pressed: VekaLongPressFn,
+    holding: VekaHoverFn,
+    priority: VekaGesturePriority,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    let user = user as usize;
+    let mut g = LongPressGesture::new()
+        .minimum_duration(minimum_duration)
+        .maximum_distance(maximum_distance);
+    if let Some(f) = pressed {
+        g = g.on_ended(move |v| {
+            // SAFETY: function and `user` given by the C (contract of the API).
+            unsafe { f(context(), v.location.x, v.location.y, user as *mut c_void) }
+        });
+    }
+    if let Some(f) = holding {
+        // SAFETY: as above.
+        g = g.on_changed(move |held| unsafe { f(context(), held, user as *mut c_void) });
+    }
+    // SAFETY: contract of the API.
+    unsafe { with(element, |e| attach(e, g.into(), priority)) }
 }
 
 /// `hover(cx, true, user)` when the pointer enters `element`, `hover(cx, false, user)` when it leaves.

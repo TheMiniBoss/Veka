@@ -453,6 +453,24 @@ impl Driver {
                 }
                 done
             }
+            ("rotate", [target, delta]) => {
+                let delta: f32 = number(delta)?;
+                let window = self.window()?;
+                let position = self.locate(window, target)?;
+                for (delta, phase) in [
+                    (0.0, ScrollPhase::Began),
+                    (delta, ScrollPhase::Changed),
+                    (0.0, ScrollPhase::Ended),
+                ] {
+                    self.post(PlatformEvent::Rotate {
+                        window,
+                        position,
+                        delta,
+                        phase,
+                    })?;
+                }
+                done
+            }
             ("drop", [target, files @ ..]) if !files.is_empty() => {
                 let window = self.window()?;
                 let position = self.locate(window, target)?;

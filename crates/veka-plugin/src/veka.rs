@@ -1001,6 +1001,12 @@ pub const VEKA_BUTTON_PRIMARY: u32 = 1;
 pub const VEKA_BUTTON_SECONDARY: u32 = 2;
 #[doc = " The middle mouse button."]
 pub const VEKA_BUTTON_MIDDLE: u32 = 4;
+#[doc = " A turn of two fingers: the degrees since it started, clockwise, and where it started."]
+pub type VekaRotateFn =
+    Option<unsafe extern "C" fn(cx: *mut VekaContext, degrees: f32, x: f32, y: f32, user: *mut c_void)>;
+#[doc = " A press held at (`x`, `y`)."]
+pub type VekaLongPressFn =
+    Option<unsafe extern "C" fn(cx: *mut VekaContext, x: f32, y: f32, user: *mut c_void)>;
 #[doc = " A vertical alignment: the cross axis of a `HStack` or of a grid row, with the text baselines."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1116,6 +1122,8 @@ pub enum VekaHostEventKind {
     FocusGained,
     #[doc = " A pinch: `x`, `y`, `dx` (the change of scale: 0.1 is 10 % bigger), `phase`."]
     Magnify,
+    #[doc = " Two fingers turning: `x`, `y`, `dx` (degrees, clockwise), `phase`."]
+    Rotate,
 }
 #[doc = " An event of the host. Fill `kind` and the fields it names; the others are ignored."]
 #[repr(C)]
@@ -5039,4 +5047,43 @@ pub struct VekaApi {
         effect: *const VekaBackdropShader,
         tint: *mut VekaPaint,
     ) -> *mut VekaElement,
+    #[doc = " The screen reader says `text`: for what changes without the focus moving there (\"Saved\", \"3 results\")."]
+    #[doc = " `urgent`: at once, for an error that stops the task; otherwise after what it is saying."]
+    pub announce: unsafe extern "C" fn(text: *const c_char, urgent: bool),
+    #[doc = " Two fingers turning on `element` (trackpad): `changed` while they move, `ended` when they lift. Either"]
+    #[doc = " may be NULL."]
+    pub rotate_gesture: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        changed: VekaRotateFn,
+        ended: VekaRotateFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " `pressed(cx, x, y, user)` when `element` is held for `minimum_duration` seconds (0.5 is usual) without moving"]
+    #[doc = " more than `maximum_distance` points (10 is usual). `holding(cx, true, user)` at the press and"]
+    #[doc = " `holding(cx, false, user)` when it ends, to show it. Either may be NULL."]
+    pub long_press_gesture: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        minimum_duration: f64,
+        maximum_distance: f32,
+        pressed: VekaLongPressFn,
+        holding: VekaHoverFn,
+        priority: VekaGesturePriority,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " Where the focus starts: when the view appears or its sheet opens, the integer state `focus` of `veka_focused`"]
+    #[doc = " takes `value`, unless a view already has the focus."]
+    pub default_focus: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        focus: *mut VekaState,
+        value: i64,
+    ) -> *mut VekaElement,
+    #[doc = " The focus starts on this view when it appears, when its sheet opens or when Tab enters its"]
+    #[doc = " `veka_focus_scope`."]
+    pub prefers_default_focus:
+        unsafe extern "C" fn(element: *mut VekaElement, prefers: bool) -> *mut VekaElement,
+    #[doc = " A group that Tab enters by its view with `veka_prefers_default_focus`."]
+    pub focus_scope: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
+    #[doc = " The arrow keys move the focus between the views inside (a grid of cards), then to the nearest other"]
+    #[doc = " section."]
+    pub focus_section: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
 }

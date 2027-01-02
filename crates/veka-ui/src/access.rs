@@ -75,6 +75,55 @@ pub enum AccessRequest {
     SetNumber(f64),
 }
 
+/// How a screen reader says an [`announce`]ment.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AnnouncementPriority {
+    /// After what it is saying.
+    #[default]
+    Default,
+    /// At once: an error that stops the task.
+    High,
+}
+
+/// What the screen reader has to say.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Announcement {
+    pub(crate) text: String,
+    pub(crate) priority: AnnouncementPriority,
+}
+
+thread_local! {
+    static ANNOUNCEMENTS: std::cell::RefCell<Vec<Announcement>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The screen reader says `text`, as `AccessibilityNotification.Announcement` of SwiftUI: for what changes
+/// without the focus moving there ("Saved", "3 results"). Nothing is shown, and nothing happens without a
+/// screen reader.
+///
+/// ```
+/// veka_ui::announce("3 results");
+/// ```
+pub fn announce(text: impl Into<String>) {
+    announce_with(text, AnnouncementPriority::Default);
+}
+
+/// As [`announce`], with a priority.
+pub fn announce_with(text: impl Into<String>, priority: AnnouncementPriority) {
+    let text = text.into();
+    if !text.trim().is_empty() {
+        ANNOUNCEMENTS.with(|a| a.borrow_mut().push(Announcement { text, priority }));
+    }
+}
+
+/// Announcements wait for the window in front.
+pub(crate) fn announcing() -> bool {
+    ANNOUNCEMENTS.with(|a| !a.borrow().is_empty())
+}
+
+pub(crate) fn take_announcements() -> Vec<Announcement> {
+    ANNOUNCEMENTS.with(|a| std::mem::take(&mut *a.borrow_mut()))
+}
+
 /// The step of a slider without one: a tenth of its range.
 pub(crate) fn default_step(lo: f64, hi: f64, step: Option<f64>) -> f64 {
     step.filter(|s| *s > 0.0).unwrap_or((hi - lo) / 10.0)

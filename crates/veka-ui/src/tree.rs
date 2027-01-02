@@ -855,7 +855,7 @@ pub(crate) mod marks {
     pub const REGION: u16 = 1 << 1;
     /// `.preferred_color_scheme`.
     pub const SCHEME: u16 = 1 << 2;
-    /// `.focused`.
+    /// `.focused`, `.default_focus`.
     pub const FOCUS: u16 = 1 << 3;
     /// `.on_appear`, `.on_change`.
     pub const LIFE: u16 = 1 << 4;
@@ -890,7 +890,10 @@ pub(crate) mod marks {
         add(prim.is_overlay(), OVERLAY);
         add(prim.window_region().is_some(), REGION);
         add(prim.preferred_color_scheme().is_some(), SCHEME);
-        add(any.is::<views::FocusBinding>(), FOCUS);
+        add(
+            any.is::<views::FocusBinding>() || any.is::<views::DefaultFocus>(),
+            FOCUS,
+        );
         add(
             any.is::<views::OnAppearPrim>() || any.is::<views::OnChangePrim>(),
             LIFE,

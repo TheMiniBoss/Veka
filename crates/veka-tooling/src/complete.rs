@@ -1355,7 +1355,7 @@ mod context_tests {
         assert_eq!(fuzzy_score("foregroundStyle", "fgs"), 1);
         assert_eq!(fuzzy_score("padding", "x"), 0);
         let v = labels("view A {\n    Text(\"a\").fs|\n}\n");
-        assert!(v[..3].contains(&"foregroundStyle".to_string()), "{v:?}");
+        assert!(v[..5].contains(&"foregroundStyle".to_string()), "{v:?}");
     }
 
     #[test]

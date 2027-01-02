@@ -249,6 +249,11 @@ define_class!(
             self.magnify(event);
         }
 
+        #[unsafe(method(rotateWithEvent:))]
+        fn rotate_with_event(&self, event: &NSEvent) {
+            self.rotate(event);
+        }
+
         #[unsafe(method(mouseMoved:))]
         fn mouse_moved(&self, event: &NSEvent) {
             self.hold_still_over(self.position(event));
@@ -901,19 +906,23 @@ impl VekaView {
 
     /// A pinch on the trackpad.
     fn magnify(&self, event: &NSEvent) {
-        let phase = event.phase();
-        let phase = if phase.intersects(NSEventPhase::Began | NSEventPhase::MayBegin) {
-            ScrollPhase::Began
-        } else if phase.intersects(NSEventPhase::Ended | NSEventPhase::Cancelled) {
-            ScrollPhase::Ended
-        } else {
-            ScrollPhase::Changed
-        };
+        let phase = pinch_phase(event);
         push(PlatformEvent::Magnify {
             window: self.id(),
             position: self.position(event),
             delta: event.magnification() as f32,
             phase,
+        });
+        pump();
+    }
+
+    /// Two fingers turning on the trackpad. AppKit counts the degrees counterclockwise.
+    fn rotate(&self, event: &NSEvent) {
+        push(PlatformEvent::Rotate {
+            window: self.id(),
+            position: self.position(event),
+            delta: -event.rotation(),
+            phase: pinch_phase(event),
         });
         pump();
     }
@@ -2507,5 +2516,17 @@ pub unsafe fn set_page_shortcuts(view: *mut c_void, shortcuts: Vec<(Key, Modifie
     // SAFETY: guaranteed by the caller.
     if let Some(veka) = unsafe { veka_view(view) } {
         *veka.ivars().data.page_shortcuts.borrow_mut() = shortcuts;
+    }
+}
+
+/// The phase of a pinch or a turn on the trackpad.
+fn pinch_phase(event: &NSEvent) -> ScrollPhase {
+    let phase = event.phase();
+    if phase.intersects(NSEventPhase::Began | NSEventPhase::MayBegin) {
+        ScrollPhase::Began
+    } else if phase.intersects(NSEventPhase::Ended | NSEventPhase::Cancelled) {
+        ScrollPhase::Ended
+    } else {
+        ScrollPhase::Changed
     }
 }

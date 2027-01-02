@@ -4807,6 +4807,44 @@ fn builtin_entries() -> Vec<Entry> {
             },
         },
         Entry {
+            name: "onLongPressGesture",
+            kind: Modifier,
+            children: One,
+            doc: "action when the view is pressed for a while without moving",
+            params: const {
+                &[
+                    p(
+                        "minimumDuration",
+                        ValueType::Number,
+                        false,
+                        "how long, in seconds (0.5 by default)",
+                    ),
+                    p(
+                        "maximumDistance",
+                        ValueType::Number,
+                        false,
+                        "how far the pointer may move, in points (10 by default)",
+                    ),
+                    p("action", ValueType::Action, true, "action"),
+                ]
+            },
+            build: |p, c| {
+                let mut g = views::LongPressGesture::new();
+                if let Some(s) = p.number("minimumDuration") {
+                    g = g.minimum_duration(s.into());
+                }
+                if let Some(d) = p.number("maximumDistance") {
+                    g = g.maximum_distance(d);
+                }
+                let action = p.action("action");
+                one(c).gesture(g.on_ended(move |_| {
+                    if let Some(a) = &action {
+                        a.call();
+                    }
+                }))
+            },
+        },
+        Entry {
             name: "onTapGesture",
             kind: Modifier,
             children: One,
@@ -4893,6 +4931,67 @@ fn builtin_entries() -> Vec<Entry> {
                 let b = p.binding("binding").expect("checked by the schema");
                 one(c).wrap(focus_binding(b, p.get("equals").cloned()))
             },
+        },
+        Entry {
+            name: "defaultFocus",
+            kind: Modifier,
+            children: One,
+            doc: "where the focus starts: when the view appears or its sheet opens, the state of `.focused` takes this value",
+            params: const {
+                &[
+                    p(
+                        "binding",
+                        ValueType::Binding,
+                        true,
+                        "the state of `.focused` (`$focus`)",
+                    ),
+                    p(
+                        "value",
+                        ValueType::Any,
+                        false,
+                        "the value it takes (`true` for a boolean state)",
+                    ),
+                ]
+            },
+            build: |p, c| {
+                let b = p.binding("binding").expect("checked by the schema");
+                let value = p.get("value").cloned().unwrap_or(Value::Bool(true));
+                one(c).wrap(views::DefaultFocus {
+                    request: Some(Rc::new(move || (b.set)(value.clone()))),
+                    active: true,
+                })
+            },
+        },
+        Entry {
+            name: "prefersDefaultFocus",
+            kind: Modifier,
+            children: One,
+            doc: "the focus starts on this view when it appears, when its sheet opens or when Tab enters its `.focusScope()`",
+            params: const {
+                &[p(
+                    "prefers",
+                    ValueType::Bool,
+                    false,
+                    "false: as if it was not there",
+                )]
+            },
+            build: |p, c| one(c).prefers_default_focus(p.bool("prefers").unwrap_or(true)),
+        },
+        Entry {
+            name: "focusScope",
+            kind: Modifier,
+            children: One,
+            doc: "a group that Tab enters by its view with `.prefersDefaultFocus()`",
+            params: NO_PARAMS,
+            build: |_, c| one(c).focus_scope(),
+        },
+        Entry {
+            name: "focusSection",
+            kind: Modifier,
+            children: One,
+            doc: "the arrow keys move the focus between the views inside (a grid of cards), then to the nearest other section",
+            params: NO_PARAMS,
+            build: |_, c| one(c).focus_section(),
         },
         Entry {
             name: "scrollIndicators",

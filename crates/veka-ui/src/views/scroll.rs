@@ -1520,6 +1520,7 @@ impl Primitive for ScrollViewPrim {
             repaint: fading || moved || wobbling,
             active: moving || fading || wobbling,
             action,
+            claim: false,
         }
     }
 }

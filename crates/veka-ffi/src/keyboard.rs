@@ -271,6 +271,50 @@ pub unsafe extern "C" fn veka_focused(
     unsafe { modify(element, "focused", params) }
 }
 
+/// Where the focus starts: when the view appears or its sheet opens, the integer state `focus` of `veka_focused`
+/// takes `value`, unless a view already has the focus.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_default_focus(
+    element: *mut VekaElement,
+    focus: *mut VekaState,
+    value: i64,
+) -> *mut VekaElement {
+    let params = int_binding(focus).map(|b| {
+        Params::new()
+            .with("binding", Value::Binding(b))
+            .with("value", Value::Int(value))
+    });
+    // SAFETY: contract of the API.
+    unsafe { modify(element, "defaultFocus", params) }
+}
+
+/// The focus starts on this view when it appears, when its sheet opens or when Tab enters its
+/// `veka_focus_scope`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_prefers_default_focus(
+    element: *mut VekaElement,
+    prefers: bool,
+) -> *mut VekaElement {
+    let params = Params::new().with("prefers", Value::Bool(prefers));
+    // SAFETY: contract of the API.
+    unsafe { modify(element, "prefersDefaultFocus", Ok(params)) }
+}
+
+/// A group that Tab enters by its view with `veka_prefers_default_focus`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_focus_scope(element: *mut VekaElement) -> *mut VekaElement {
+    // SAFETY: contract of the API.
+    unsafe { modify(element, "focusScope", Ok(Params::new())) }
+}
+
+/// The arrow keys move the focus between the views inside (a grid of cards), then to the nearest other
+/// section.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_focus_section(element: *mut VekaElement) -> *mut VekaElement {
+    // SAFETY: contract of the API.
+    unsafe { modify(element, "focusSection", Ok(Params::new())) }
+}
+
 fn key_params(key: *const c_char) -> Result<Params, String> {
     // SAFETY: contract of the API.
     let key = unsafe { string(key, "key") }?;

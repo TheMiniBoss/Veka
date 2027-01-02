@@ -142,8 +142,9 @@ pub use geometry_reader::{
 };
 pub use gestures::{
     ContentShapePrim, DragGesture, DragValue, GeometryChangePrim, Gesture, GesturePrim, GesturePriority,
-    GestureState, HitTestingPrim, HoverPhase, HoverPrim, MagnifyGesture, MagnifyValue, ScrollWheelPrim,
-    ScrollWheelValue, SpatialTapGesture, SpatialTapValue,
+    GestureState, HitTestingPrim, HoverPhase, HoverPrim, LongPressGesture, LongPressValue, MagnifyGesture,
+    MagnifyValue, RotateGesture, RotateValue, ScrollWheelPrim, ScrollWheelValue, SpatialTapGesture,
+    SpatialTapValue,
 };
 pub use grid::{
     Grid, GridCell, GridCellModifier, GridPrim, GridRow, GridRowPrim, GridRowWith, GridWith, UnsizedAxes,
@@ -152,10 +153,11 @@ pub(crate) use group_box::group_box;
 pub use group_box::{GroupBox, GroupBoxPrim, GroupBoxWith};
 pub use host::{FloatingWindow, FloatingWindowBuilder, FloatingWindowPrim, HostPassthroughPrim, ZoneHandler};
 pub use image::{ContentMode, Image, ImageFilter, ImagePrim, ImageScaled};
-pub(crate) use keyboard::handled as key_handled;
 pub use keyboard::{
-    FocusBinding, Focusable, KeyPress, KeyPressPrim, KeyPressResult, KeyboardShortcut, paint_focus_ring,
+    DefaultFocus, FocusBinding, FocusScope, FocusSection, Focusable, KeyPress, KeyPressPrim, KeyPressResult,
+    KeyboardShortcut, paint_focus_ring,
 };
+pub(crate) use keyboard::{DefaultFocusState, handled as key_handled};
 pub use layout_modifiers::{
     Alignment2D, Decoration, DecorationKind, FixedSize, LayoutPriority, Position, ZIndex,
 };

@@ -23,6 +23,7 @@ cargo xtask drive [--session NAME] <command>
   drag FROM TO [MS]      in 300 ms
   scroll VIEW DX DY      in points, DY > 0 towards the bottom
   pinch VIEW DELTA       0.1: 10 % bigger
+  rotate VIEW DEGREES    two fingers turning, clockwise
   drop VIEW FILE…        files dropped from another app
   key KEY…               return, escape, cmd+s, shift+tab, leftArrow…
   type TEXT              in the field that has the focus
