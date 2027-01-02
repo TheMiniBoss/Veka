@@ -1,4 +1,4 @@
-//! Le langage `.vk` de Veka : une interface décrite dans un fichier texte, relue à chaud.
+//! Veka's `.vk` language: an interface described in a text file, hot reloaded.
 //!
 //! ```text
 //! view Compteur {
@@ -15,9 +15,9 @@
 //! }
 //! ```
 //!
-//! [`Program`] charge un fichier et donne ses vues comme des [`Element`](veka_ui::Element) ;
-//! [`Program::reload`] remplace le fichier sans perdre les états. Le parseur ([`parse`]) et
-//! l'imprimeur ([`print`]) sont publics : relire le texte imprimé redonne le même arbre.
+//! [`Program`] loads a file and gives its views as [`Element`](veka_ui::Element)s; [`Program::reload`]
+//! replaces the file without losing the states. The parser ([`parse`]) and the printer ([`print`]) are
+//! public: reading the printed text again gives the same tree.
 
 pub mod ast;
 mod canvas;
@@ -92,8 +92,8 @@ pub fn is_plugin_prefix(name: &str) -> bool {
     PLUGIN_PREFIXES.read().is_ok_and(|p| p.contains(name))
 }
 
-/// Les fonctions système d'un `.vk` (`readFile`, `listDir`, dialogues…) : le cœur n'a aucun appel système, c'est
-/// l'hôte (une app native) qui les fournit. `call` rend `None` pour une fonction qu'il ne connaît pas.
+/// The system functions of a `.vk` (`readFile`, `listDir`, dialogs…): the core has no system call, the host
+/// (a native app) gives them. `call` returns `None` for a function that it does not know.
 pub trait System {
     fn call(&self, name: &str, args: &[Val]) -> Option<Result<Val, String>>;
 
@@ -123,14 +123,14 @@ pub trait System {
     }
 }
 
-/// Gravité d'un [`Diagnostic`].
+/// Severity of a [`Diagnostic`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Severity {
     Error,
     Warning,
 }
 
-/// Une erreur (ou un avertissement) à une position du fichier.
+/// An error (or a warning) at a position of the file.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Diagnostic {
     pub span: Span,
@@ -162,7 +162,7 @@ impl Diagnostic {
 
 impl std::fmt::Display for Diagnostic {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{} : {}", self.span, self.message)
+        write!(f, "{}: {}", self.span, self.message)
     }
 }
 

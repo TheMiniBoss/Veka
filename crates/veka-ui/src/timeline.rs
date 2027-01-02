@@ -1,6 +1,6 @@
-//! Les timelines dans une vue : [`TimelineState`] garde une [`Playback`] comme un état ; pendant la
-//! lecture, la surface la fait avancer à chaque image et ré-évalue la vue, qui lit la valeur de ses
-//! pistes avec [`TimelineState::value`].
+//! Timelines in a view: [`TimelineState`] keeps a [`Playback`] as a state; during playback, the surface moves
+//! it forward at each frame and evaluates the view again, which reads the value of its tracks with
+//! [`TimelineState::value`].
 //!
 //! ```
 //! # use veka_ui::prelude::*;
@@ -32,7 +32,7 @@ pub struct TimelineSlot {
 struct Entry {
     surface: u32,
     state: State<TimelineSlot>,
-    /// L'heure à laquelle la timeline a avancé pour la dernière fois (aucune : elle vient d'être lancée).
+    /// The time at which the timeline last moved forward (none: it was just started).
     last: Option<f64>,
 }
 
@@ -40,8 +40,8 @@ thread_local! {
     static PLAYING: RefCell<Vec<Entry>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Une timeline lue par une vue. Une poignée `Copy`, comme [`State`] : à créer pendant l'évaluation
-/// de la vue, toujours dans le même ordre.
+/// A timeline read by a view. A `Copy` handle, as [`State`]: to create while the view is evaluated, always in
+/// the same order.
 #[derive(Clone, Copy, Debug)]
 pub struct TimelineState {
     state: State<TimelineSlot>,
@@ -54,12 +54,12 @@ impl std::fmt::Debug for TimelineSlot {
 }
 
 impl TimelineState {
-    /// Crée la timeline, en pause au début (la première fois ; ensuite `timeline` est ignorée).
+    /// Creates the timeline, paused at the start (the first time; `timeline` is ignored afterwards).
     pub fn new(timeline: Timeline) -> Self {
         Self::create(timeline, false)
     }
 
-    /// Comme [`new`](Self::new), lancée dès sa création.
+    /// As [`new`](Self::new), started as soon as it is created.
     pub fn playing(timeline: Timeline) -> Self {
         Self::create(timeline, true)
     }
@@ -84,12 +84,12 @@ impl TimelineState {
         t
     }
 
-    /// La valeur d'une piste à l'instant présent (0 si elle n'existe pas).
+    /// The value of a track at the present moment (0 if it does not exist).
     pub fn value(&self, track: &str) -> f32 {
         self.state.with(|s| s.playback.value(track))
     }
 
-    /// L'instant présent, en secondes.
+    /// The present moment, in seconds.
     pub fn time(&self) -> f32 {
         self.state.with(|s| s.playback.time)
     }
@@ -102,12 +102,12 @@ impl TimelineState {
         self.state.with(|s| s.playback.playing)
     }
 
-    /// Vrai si la lecture va vers le début.
+    /// True if the playback goes towards the start.
     pub fn is_reversed(&self) -> bool {
         self.state.with(|s| s.playback.direction < 0.0)
     }
 
-    /// Lance (ou reprend) la lecture ; arrivée au bout, elle repart du début.
+    /// Starts (or resumes) the playback; at the end, it starts again from the beginning.
     pub fn play(&self) {
         self.state.update(|s| s.playback.play());
         self.register();
@@ -117,23 +117,23 @@ impl TimelineState {
         self.state.update(|s| s.playback.pause());
     }
 
-    /// Met en pause et revient au début.
+    /// Pauses and goes back to the beginning.
     pub fn stop(&self) {
         self.state.update(|s| s.playback.stop());
     }
 
-    /// Va à l'instant `time` (secondes).
+    /// Goes to the moment `time` (seconds).
     pub fn seek(&self, time: f32) {
         self.state.update(|s| s.playback.seek(time));
     }
 
-    /// Change de sens depuis l'instant présent.
+    /// Changes direction from the present moment.
     pub fn reverse(&self) {
         self.state.update(|s| s.playback.reverse());
     }
 
-    /// Appelé pour chaque événement franchi pendant la lecture, avec son nom. Peut être appelé à
-    /// chaque évaluation de la vue (le dernier rappel donné est gardé).
+    /// Called for each event crossed during playback, with its name. May be called at each evaluation of the
+    /// view (the last callback given is kept).
     pub fn on_event(&self, f: impl FnMut(&str) + 'static) {
         let h: Handler = Rc::new(RefCell::new(f));
         self.state.update_silent(|s| s.on_event = Some(h));
@@ -156,7 +156,7 @@ impl TimelineState {
         });
     }
 
-    /// La poignée sous forme d'entier, pour l'interface C.
+    /// The handle as an integer, for the C interface.
     #[doc(hidden)]
     pub fn to_bits(self) -> u64 {
         self.state.to_bits()
@@ -170,7 +170,7 @@ impl TimelineState {
     }
 }
 
-/// Fait avancer les timelines de `surface` jusqu'à `now` et lance leurs rappels d'événements.
+/// Moves the timelines of `surface` forward to `now` and runs their event callbacks.
 ///
 /// Veka Guidelines (VG-MOTION-01, VG-MOTION-03): with `reduce_motion`, a timeline that ends goes straight
 /// to its end (its events still fire), and a looping one holds still; a looping one also holds while the
@@ -216,7 +216,7 @@ pub(crate) fn advance(surface: u32, now: f64, reduce_motion: bool, active: bool)
                     (h.borrow_mut())(name);
                 }
             }
-            // Un rappel a pu mettre la timeline en pause.
+            // A callback may have paused the timeline.
             playing && e.state.try_with(|s| s.playback.playing).unwrap_or(false)
         } else {
             e.state.try_with(|s| s.playback.playing).unwrap_or(false)
@@ -236,8 +236,7 @@ pub(crate) fn advance(surface: u32, now: f64, reduce_motion: bool, active: bool)
     });
 }
 
-/// Vrai si une timeline de `surface` avance : une boucle tenue immobile (voir [`advance`]) ne demande
-/// pas d'image.
+/// True if a timeline of `surface` moves: a loop held still (see [`advance`]) asks for no frame.
 pub(crate) fn has_playing(surface: u32, reduce_motion: bool, active: bool) -> bool {
     PLAYING.with(|p| {
         p.borrow().iter().any(|e| {

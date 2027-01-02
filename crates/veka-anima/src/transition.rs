@@ -1,6 +1,6 @@
-//! Transitions : comment une vue entre dans l'arbre et en sort.
+//! Transitions: how a view enters the tree and leaves it.
 
-/// Un bord du rectangle.
+/// An edge of the rectangle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Edge {
     Leading,
@@ -20,17 +20,17 @@ impl Edge {
     }
 }
 
-/// Un effet, décrit à l'état « absent » (progression 0) ; la progression 1 est la vue normale.
+/// An effect, described in its "absent" state (progress 0); progress 1 is the normal view.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TransitionEffect {
     Opacity,
-    /// Échelle de départ (0 = depuis rien), autour du centre.
+    /// Starting scale (0 = from nothing), around the center.
     Scale(f32),
-    /// Décalé de toute sa taille vers ce bord.
+    /// Moved by its whole size towards this edge.
     Move(Edge),
-    /// Décalé de (x, y) points.
+    /// Moved by (x, y) points.
     Offset(f32, f32),
-    /// Flou de départ en points : rendu par un fondu tant que les effets n'existent pas.
+    /// Starting blur in points: rendered as a fade as long as effects do not exist.
     Blur(f32),
     /// Out of the control marked with this key, and back into it: drawn by the view tree. Alone, a fade.
     Zoom(u64),
@@ -44,7 +44,7 @@ pub fn zoom_source(id: &str) -> u64 {
     h.finish()
 }
 
-/// L'entrée et la sortie d'une vue. Les effets d'une liste se combinent.
+/// The way a view comes in and goes out. The effects of a list combine.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Transition {
     pub insertion: Vec<TransitionEffect>,
@@ -77,14 +77,14 @@ impl Transition {
     pub fn scale(from: f32) -> Self {
         Self::both(vec![TransitionEffect::Scale(from)])
     }
-    /// Entre par le bord de début, sort par le bord de fin.
+    /// Comes in by the leading edge, goes out by the trailing edge.
     pub fn slide() -> Self {
         Self::asymmetric(Self::move_edge(Edge::Leading), Self::move_edge(Edge::Trailing))
     }
     pub fn move_edge(edge: Edge) -> Self {
         Self::both(vec![TransitionEffect::Move(edge)])
     }
-    /// Entre par `from`, sort par le bord opposé, avec un fondu.
+    /// Comes in by `from`, goes out by the opposite edge, with a fade.
     pub fn push(from: Edge) -> Self {
         Self {
             insertion: vec![TransitionEffect::Move(from), TransitionEffect::Opacity],
@@ -109,14 +109,14 @@ impl Transition {
         Self::both(vec![TransitionEffect::Zoom(key)])
     }
 
-    /// Les deux à la fois.
+    /// Both at once.
     pub fn combined(mut self, other: Transition) -> Self {
         self.insertion.extend(other.insertion);
         self.removal.extend(other.removal);
         self
     }
 
-    /// L'entrée de l'une, la sortie de l'autre.
+    /// The entrance of one, the exit of the other.
     pub fn asymmetric(insertion: Transition, removal: Transition) -> Self {
         Self {
             insertion: insertion.insertion,
@@ -125,7 +125,7 @@ impl Transition {
     }
 }
 
-/// Ce que donnent des effets à une progression : opacité, échelle (autour du centre), décalage.
+/// What effects give at a progress: opacity, scale (around the center), offset.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TransitionFrame {
     pub opacity: f32,
@@ -140,7 +140,7 @@ impl TransitionFrame {
         offset: (0.0, 0.0),
     };
 
-    /// `effects` à la progression `p` (1 = vue normale), pour une vue de taille `size`.
+    /// `effects` at progress `p` (1 = normal view), for a view of size `size`.
     pub fn evaluate(effects: &[TransitionEffect], p: f32, size: (f32, f32)) -> Self {
         let mut f = Self::IDENTITY;
         let away = 1.0 - p;

@@ -41,7 +41,7 @@ fn spacer_pousse_aux_extremites() {
     let r = s.rects_of("Rectangle");
     assert_eq!(r[0].x(), 0.0);
     assert_eq!(r[1].max_x(), 100.0);
-    // Le Spacer ne grandit pas la pile sur l'axe croisé.
+    // The Spacer does not grow the stack on the cross axis.
     assert_eq!(s.rects_of("HStack")[0].height(), 10.0);
 }
 
@@ -92,7 +92,7 @@ fn zstack_superpose() {
 
 #[test]
 fn spacer_laisse_la_place_au_texte() {
-    // Le Spacer passe après le texte : le texte tient sur une ligne s'il y a la place.
+    // The Spacer comes after the text: the text fits on one line if there is room.
     let titre = "Veka — fenêtre transparente";
     let seul = layout(Text(titre), 2000.0, 400.0).rects_of("Text")[0];
     let s = layout(
@@ -107,7 +107,7 @@ fn spacer_laisse_la_place_au_texte() {
 
 #[test]
 fn bouton_dans_une_pile_reste_sur_une_ligne() {
-    // Arrondis de calcul : la place exacte donnée au bouton ne doit pas le faire passer à la ligne.
+    // Rounding: the exact room given to the button must not make it wrap.
     let seul = layout(Button("Clics : 0", || {}), 2000.0, 400.0).rects_of("Text")[0];
     for largeur in [300.0, 333.3, 360.0, 401.7] {
         let s = layout(

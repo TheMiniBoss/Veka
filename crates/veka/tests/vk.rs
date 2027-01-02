@@ -1,4 +1,4 @@
-//! Le langage `.vk` : un fichier donne le même dessin que la même vue écrite en Rust.
+//! The `.vk` language: a file gives the same drawing as the same view written in Rust.
 
 use veka::lang::{Program, parse, print};
 use veka::prelude::*;
@@ -101,11 +101,11 @@ fn colora_meme_dessin_que_rust() {
     let mut rs = surface(component(colora_rs::vue));
     same(&vk, &rs);
     let mut t = 0.0;
-    // Les deux boutons du bas : mode, puis gris.
+    // The two buttons at the bottom: mode, then gray.
     for i in [1, 1, 2, 2, 1] {
         let b = rs.rects_of("Button")[i].center();
-        // Rust recrée le contenu quand `grayscale` apparaît (le survol est perdu) ; le .vk garde
-        // le même arbre : on compare pointeur sorti.
+        // Rust creates the content again when `grayscale` appears (the hover is lost); the .vk keeps the same
+        // tree: compared with the pointer out.
         for s in [&mut vk, &mut rs] {
             click(s, b);
             s.handle(InputEvent::PointerMoved {
@@ -141,7 +141,7 @@ fn anima_meme_dessin_que_rust() {
         at(s, 0.0);
     }
     same(&vk, &rs);
-    // Chaque bouton, puis la carte ; on compare pendant et après l'animation.
+    // Each button, then the card; compared during and after the animation.
     let mut t = 0.0;
     let boutons = rs.rects_of("Button").len();
     let mut cibles: Vec<Point> = (0..boutons).map(|i| rs.rects_of("Button")[i].center()).collect();
@@ -202,16 +202,16 @@ fn feux_d_artifice() {
         listes
     };
     let a = images(&[0.0, 0.5, 2.0, 2.9]);
-    // Au début, des fusées (traînées) ; ensuite, des gerbes de 180 étincelles.
+    // At the start, rockets (trails); then, bursts of 180 sparks.
     assert!(a.iter().any(|(_, _, fusees)| *fusees > 0));
     assert!(
         a.iter().any(|(_, cercles, _)| *cercles >= 180),
         "{:?}",
         a.iter().map(|x| x.1).collect::<Vec<_>>()
     );
-    // Déterministe : mêmes instants, même dessin.
+    // Deterministic: same moments, same drawing.
     assert_eq!(a, images(&[0.0, 0.5, 2.0, 2.9]));
-    // Une image ne prend pas trop de temps (évaluation de ~1000 étincelles).
+    // A frame does not take too long (evaluation of ~1000 sparks).
     let p = program(source);
     let mut s = Surface::new(p.view("Feux"));
     s.resize(Size::new(640.0, 200.0), 1.0);
@@ -308,7 +308,7 @@ fn verre_meme_dessin_que_rust() {
 
 #[test]
 fn les_caches_suivent_model_et_le_rechargement() {
-    // `double` est pure (mémorisée) ; `prix` lit `model` : elle ne l'est pas.
+    // `double` is pure (memoized); `prix` reads `model`: it is not.
     let source = r#"
 func double(x: Int) -> Int {
     x * 2
@@ -343,7 +343,7 @@ view Caches {
     let bouton = s.rects_of("Button")[0].center();
     click(&mut s, bouton);
     assert_eq!(s.texts()[0], "4 21 6");
-    // Rechargé : nouvel arbre, caches vides (la constante change).
+    // Reloaded: new tree, empty caches (the constant changes).
     p.reload(&source.replace("2 * 3", "2 * 4")).expect("rechargement");
     s.frame();
     assert_eq!(s.texts()[0], "4 21 8");
@@ -366,9 +366,9 @@ fn fusion_meme_dessin_que_rust() {
     }
     same(&vk, &rs);
     let d = rs.draw_list().to_string();
-    // 21 cases : un groupe pour la case, et son mode sur chacun des deux cercles (`normal` : un seul
-    // groupe), et un groupe pour l'opacité. Every blend stays in the group of its cell: the content needs no
-    // layer over the background of the window.
+    // 21 cells: a group for the cell, and its mode on each of the two circles (`normal`: a single group), and
+    // a group for the opacity. Every blend stays in the group of its cell: the content needs no layer over
+    // the background of the window.
     assert_eq!(d.matches("group ").count(), 21 + 20 * 2 + 1 + 1, "{d}");
     assert!(d.contains("group multiply"), "{d}");
     assert!(d.contains("group plusLighter"), "{d}");
@@ -390,8 +390,8 @@ fn touche(s: &mut Surface, key: KeyEquivalent, modifiers: Modifiers) {
     s.frame();
 }
 
-/// L'exemple `clavier` : le `.vk` dessine comme le Rust, au départ et après les mêmes touches (Tab,
-/// Entrée sur la case, ⌘R / Ctrl+R, Échap), et `$focus` suit le focus.
+/// The `clavier` example: the `.vk` draws as the Rust, at the start and after the same keys (Tab, Return on
+/// the cell, ⌘R / Ctrl+R, Escape), and `$focus` follows the focus.
 #[test]
 fn clavier_meme_dessin_que_rust() {
     let p = program(CLAVIER);
@@ -434,8 +434,8 @@ fn taper(s: &mut Surface, texte: &str) {
     s.frame();
 }
 
-/// L'exemple `formulaire` : le `.vk` dessine comme le Rust, au départ, après la frappe dans les champs (Tab
-/// pour passer de l'un à l'autre), à la validation par Entrée et après Échap.
+/// The `formulaire` example: the `.vk` draws as the Rust, at the start, after typing in the fields (Tab to go
+/// from one to the other), when submitted with Return and after Escape.
 #[test]
 fn formulaire_meme_dessin_que_rust() {
     let p = program(FORMULAIRE);
@@ -485,8 +485,8 @@ const LISTE: &str = include_str!("../examples/vk/liste.vk");
 #[allow(dead_code)]
 mod liste_rs;
 
-/// L'exemple `liste` : le `.vk` dessine comme le Rust, au départ, après la molette, et après les boutons
-/// qui vont à une ligne (`proxy.scrollTo`).
+/// The `liste` example: the `.vk` draws as the Rust, at the start, after the wheel, and after the buttons
+/// that go to a row (`proxy.scrollTo`).
 #[test]
 fn liste_meme_dessin_que_rust() {
     use veka_foundation::Instant;
@@ -527,7 +527,7 @@ fn liste_meme_dessin_que_rust() {
         (haut - apres - 180.0).abs() < 1.0,
         "trois crans de 60 : {haut} → {apres}"
     );
-    // « Ligne 50 » : sans animation, la ligne 50 au milieu tout de suite.
+    // "Ligne 50": without an animation, the row 50 in the middle at once.
     for s in [&mut vk, &mut rs] {
         let b = s.rects_of("Button")[1].center();
         click(s, b);
@@ -537,7 +537,7 @@ fn liste_meme_dessin_que_rust() {
     let sv = vk.rects_of("ScrollView")[0];
     let c50 = vk.rects_of("Circle")[50].center();
     assert!((c50.y - sv.center().y).abs() < 2.0, "{c50:?} {sv:?}");
-    // Les notes : plusieurs lignes dans le `TextEditor`.
+    // The notes: several lines in the `TextEditor`.
     for s in [&mut vk, &mut rs] {
         let e = s.rects_of("TextEditorFrame")[0].center();
         click(s, e);
@@ -560,7 +560,7 @@ fn liste_meme_dessin_que_rust() {
     assert!(e.height() >= 40.0, "deux lignes : {e:?}");
 }
 
-/// `LazyVStack` en `.vk` : le `ForEach` n'est pas déroulé, seules les lignes visibles sont évaluées.
+/// `LazyVStack` in `.vk`: the `ForEach` is not unrolled, only the visible rows are evaluated.
 #[test]
 fn lazy_vstack_en_vk() {
     let p = program(
@@ -615,7 +615,7 @@ const MILLIERS: &str = include_str!("../examples/vk/milliers.vk");
 #[allow(dead_code)]
 mod milliers_rs;
 
-/// L'exemple `milliers` : le `.vk` dessine comme le Rust, au départ et après « Ligne 50 000 ».
+/// The `milliers` example: the `.vk` draws as the Rust, at the start and after "Ligne 50 000".
 #[test]
 fn milliers_meme_dessin_que_rust() {
     let p = program(MILLIERS);
@@ -679,7 +679,7 @@ view Fruits {
         s.frame();
     }
     same(&vk, &rs);
-    // Clic sur Poire, puis Maj + clic sur Kiwi : deux choisis.
+    // Click on Poire, then Shift + click on Kiwi: two chosen.
     let rows = vk.rects_of("ListRow");
     click(&mut vk, rows[1].center());
     vk.handle(InputEvent::Key {
@@ -690,7 +690,7 @@ view Fruits {
     });
     click(&mut vk, rows[2].center());
     assert!(vk.texts().contains(&"2 choisis".to_string()), "{:?}", vk.texts());
-    // Suppr les efface.
+    // Delete removes them.
     vk.handle(InputEvent::Key {
         key: veka_foundation::Key::Delete,
         modifiers: veka_foundation::Modifiers::NONE,
@@ -715,8 +715,7 @@ const CONTACTS: &str = include_str!("../examples/vk/contacts.vk");
 #[allow(dead_code)]
 mod contacts_rs;
 
-/// L'exemple `contacts` : le `.vk` dessine comme le Rust, au départ, après une sélection, Suppr et une
-/// recherche.
+/// The `contacts` example: the `.vk` draws as the Rust, at the start, after a selection, Delete and a search.
 #[test]
 fn contacts_meme_dessin_que_rust() {
     let p = program(CONTACTS);
@@ -782,13 +781,13 @@ fn contacts_meme_dessin_que_rust() {
     }
     same(&vk, &rs);
     let t = vk.texts();
-    // Marchand, Martin (et rien d'autre) : 2 000 contacts.
+    // Marchand, Martin (and nothing else): 2,000 contacts.
     assert!(t.contains(&"2000 contacts, 0 choisis".to_string()), "{t:?}");
     assert!(
         t.contains(&"M".to_string()) && !t.contains(&"A".to_string()),
         "{t:?}"
     );
-    // Une recherche sans résultat : plus aucune section, sans planter.
+    // A search without a result: no section any more, without crashing.
     for s in [&mut vk, &mut rs] {
         for c in "zz".chars() {
             s.handle(InputEvent::Char(c));
@@ -810,7 +809,7 @@ const CONTROLES: &str = include_str!("../examples/vk/controles.vk");
 #[allow(dead_code)]
 mod controles_rs;
 
-/// L'exemple `controles` : le `.vk` dessine comme le Rust, au départ et après avoir touché chaque contrôle.
+/// The `controles` example: the `.vk` draws as the Rust, at the start and after touching each control.
 #[test]
 fn controles_meme_dessin_que_rust() {
     let p = program(CONTROLES);
@@ -822,7 +821,7 @@ fn controles_meme_dessin_que_rust() {
     }
     same(&vk, &rs);
     for s in [&mut vk, &mut rs] {
-        // Stepper + (4 formes), segment « Capsule », menu « Vert », glissière au bout, interrupteur.
+        // Stepper + (4 shapes), segment "Capsule", menu "Vert", slider at the end, switch.
         let st = s.rects_of("Stepper")[0];
         click(s, Point::new(st.max_x() - 14.0, st.center().y));
         let pk = s.rects_of("Picker")[0];
@@ -849,8 +848,8 @@ fn controles_meme_dessin_que_rust() {
     }
     same(&vk, &rs);
     assert_eq!(vk.rects_of("Capsule").len(), 0);
-    // Au plus grand (4 capsules au bout de la glissière, « + » ne va pas plus loin) : la rangée tient
-    // dans la fenêtre, et les contrôles ne bougent pas.
+    // At the largest (4 capsules at the end of the slider, "+" goes no further): the row fits in the window,
+    // and the controls do not move.
     let avant = vk.rects_of("Toggle")[0];
     for s in [&mut vk, &mut rs] {
         let tg = s.rects_of("Toggle")[0];
@@ -884,10 +883,10 @@ fn atelier_apercu_import_nomme_et_source() {
     s.resize(Size::new(980.0, 640.0), 1.0);
     s.frame();
     let t = s.texts();
-    // L'aperçu et l'import : deux compteurs.
+    // The preview and the import: two counters.
     assert_eq!(t.iter().filter(|x| *x == "Bonjour Veka").count(), 2, "{t:?}");
     assert_eq!(p.imports(), ["compteur.vk"]);
-    // Le bouton de l'aperçu compte, celui de l'import aussi, chacun pour soi.
+    // The button of the preview counts, so does that of the import, each on its own.
     let boutons = s.rects_of("Button");
     click(&mut s, boutons[1].center());
     let t = s.texts();
@@ -897,7 +896,7 @@ fn atelier_apercu_import_nomme_et_source() {
     );
 }
 
-/// Une vue d'exemple avec des réglages (`@Param`), comme le hub la montre.
+/// An example view with settings (`@Param`), as the hub shows it.
 fn avec(source: &str, vue: &str, params: Vec<(&str, veka::lang::Val)>, taille: Size) -> Surface {
     let p = program(source);
     let mut s = Surface::new(p.view_with_params(vue, params));
@@ -909,7 +908,7 @@ fn avec(source: &str, vue: &str, params: Vec<(&str, veka::lang::Val)>, taille: S
 #[test]
 fn les_reglages_des_exemples() {
     use veka::lang::Val;
-    // Compteur : le titre, et le pas de chaque clic.
+    // Counter: the title, and the step of each click.
     let mut s = avec(
         COMPTEUR,
         "Compteur",
@@ -923,7 +922,7 @@ fn les_reglages_des_exemples() {
         t.contains(&"Salut".to_string()) && t.contains(&"Clics : 5".to_string()),
         "{t:?}"
     );
-    // Colora : le mode sombre et les gris d'emblée ; le bouton reprend la main.
+    // Colora: dark mode and grays from the start; the button takes over again.
     let mut s = avec(
         COLORA,
         "Colora",
@@ -942,7 +941,7 @@ fn les_reglages_des_exemples() {
         "{:?}",
         s.texts()
     );
-    // Fusion : un seul mode ; l'opacité du bas.
+    // Fusion: a single mode; the opacity at the bottom.
     let s = avec(
         FUSION,
         "Fusion",
@@ -955,7 +954,7 @@ fn les_reglages_des_exemples() {
         "{t:?}"
     );
     assert!(t.contains(&"opacity(0.25)".to_string()), "{t:?}");
-    // Listes : le nombre de lignes.
+    // Lists: the number of rows.
     let s = avec(
         LISTE,
         "Liste",
@@ -981,7 +980,7 @@ fn les_reglages_des_exemples() {
         "{:?}",
         s.texts()
     );
-    // Formulaire : la largeur des champs.
+    // Form: the width of the fields.
     let s = avec(
         FORMULAIRE,
         "Formulaire",
@@ -989,7 +988,7 @@ fn les_reglages_des_exemples() {
         Size::new(420.0, 520.0),
     );
     assert_eq!(s.rects_of("TextField")[0].width(), 200.0);
-    // Anima et verre : les réglages sont acceptés et la vue se dessine.
+    // Anima and glass: the settings are accepted and the view draws.
     for (src, vue, params, taille) in [
         (
             ANIMA,
@@ -1010,13 +1009,7 @@ fn les_reglages_des_exemples() {
         ),
     ] {
         let s = avec(src, vue, params, taille);
-        assert!(
-            !s.texts()
-                .iter()
-                .any(|t| t.contains(" : ") && t.contains("attendu")),
-            "{:?}",
-            s.texts()
-        );
+        assert!(!s.texts().iter().any(|t| is_error_text(t)), "{:?}", s.texts());
         assert!(!s.texts().is_empty());
     }
     let s = avec(
@@ -1034,7 +1027,7 @@ fn l_exemple_panneaux_se_charge_et_se_glisse() {
     let mut s = Surface::new(program(src).view("Panneaux"));
     s.resize(Size::new(980.0, 600.0), 1.0);
     s.frame();
-    // Trois panneaux : l'arbre de fichiers, l'éditeur au milieu et les détails.
+    // Three panels: the file tree, the editor in the middle and the details.
     let w: Vec<f32> = s.rects_of("frame").iter().map(|r| r.width()).take(3).collect();
     assert_eq!(s.rects_of("HSplitView").len(), 1);
     assert_eq!(s.rects_of("VSplitView").len(), 1);
@@ -1043,9 +1036,9 @@ fn l_exemple_panneaux_se_charge_et_se_glisse() {
         t.contains(&"src".to_string()) && !t.contains(&"main.vk".to_string()),
         "{t:?}"
     );
-    // Le premier panneau garde sa taille idéale ; l'éditeur prend le surplus.
+    // The first panel keeps its ideal size; the editor takes the surplus.
     assert!((w[0] - 220.0).abs() < 1.0, "{w:?}");
-    // Déplier `src` montre ses fichiers ; en choisir un met à jour la console.
+    // Unfolding `src` shows its files; choosing one updates the console.
     let chevron = s.rects_of("SystemImage")[0].center();
     click(&mut s, chevron);
     assert!(s.texts().contains(&"main.vk".to_string()));
@@ -1062,7 +1055,7 @@ fn l_exemple_menus_se_charge_et_se_manipule() {
         t.contains(&"Aucune action".to_string()) && t.contains(&"main.vk".to_string()),
         "{t:?}"
     );
-    // Le menu « Fichier » de la barre d'outils.
+    // The "Fichier" menu of the toolbar.
     let bouton = s.rects_of("Picker")[0].center();
     click(&mut s, bouton);
     let lignes: Vec<_> = s
@@ -1073,7 +1066,7 @@ fn l_exemple_menus_se_charge_et_se_manipule() {
     assert_eq!(lignes.len(), 3);
     click(&mut s, lignes[1].center());
     assert!(s.texts().contains(&"Ouvrir".to_string()), "{:?}", s.texts());
-    // Le clic sur l'onglet « Réglages » change le contenu.
+    // The click on the "Réglages" tab changes the content.
     let i = s.texts().iter().position(|t| t == "Réglages").unwrap();
     let onglet = s.rects_of("Text")[i].center();
     click(&mut s, onglet);
@@ -1099,7 +1092,7 @@ fn l_exemple_feuilles_se_charge_et_se_manipule() {
     let ok = s.rects_of("Text")[i].center();
     click(&mut s, ok);
     assert_eq!(s.rects_of("Sheet")[0].width(), 0.0);
-    // Un clic dans l'éditeur donne la position du curseur.
+    // A click in the editor gives the position of the cursor.
     let zone = s.rects_of("TextEditor")[0];
     click(&mut s, Point::new(zone.x() + 8.0, zone.y() + 40.0));
     assert!(
@@ -1115,7 +1108,7 @@ fn l_exemple_images_se_charge() {
     use veka::lang::Val;
     let src = include_str!("../examples/vk/images.vk");
     let p = program(src);
-    // Les chemins de l'exemple partent de la racine du dépôt.
+    // The paths of the example start from the root of the repository.
     let racine = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
     let png = std::fs::read(format!("{racine}/crates/veka/examples/vk/logo.png")).unwrap();
     struct Disque(ImageData);
@@ -1159,7 +1152,7 @@ fn the_abstract_waves_example_loads_and_draws_its_materials() {
     };
     s.frame();
     // No error banner: every setting is accepted.
-    assert!(!s.texts().iter().any(|t| t.contains(" : ")), "{:?}", s.texts());
+    assert!(!s.texts().iter().any(|t| is_error_text(t)), "{:?}", s.texts());
     // The bell, the active sidebar item, and one surface for the panel fused with its orb.
     assert_eq!(materials(&mut s), 3);
     // The field moves: the host keeps drawing frames.
@@ -1181,7 +1174,7 @@ view Waves {
 }
 "#;
     let mut s = surface(program(src).view("Waves"));
-    assert!(!s.texts().iter().any(|t| t.contains(" : ")), "{:?}", s.texts());
+    assert!(!s.texts().iter().any(|t| is_error_text(t)), "{:?}", s.texts());
     let waves: Vec<_> = s
         .frame()
         .commands
@@ -1426,8 +1419,8 @@ fn glisser(s: &mut Surface, from: Point, to: Point) {
     s.frame();
 }
 
-/// L'exemple `inspecteur` : le `.vk` dessine comme le Rust, au départ, avec le point survolé de la
-/// courbe, pendant un dépôt (étiquette et refus), après le dépôt et après ⌘D.
+/// The `inspecteur` example: the `.vk` draws as the Rust, at the start, with the hovered point of the curve,
+/// during a drop (hint and refusal), after the drop and after ⌘D.
 #[test]
 fn inspecteur_meme_dessin_que_rust() {
     use veka::ui::views::DropHint;
@@ -1588,7 +1581,7 @@ fn the_custom_views_example_fuses_unites_and_morphs() {
     at(&mut s, 1.0);
     at(&mut s, 1.0);
     // No error banner: every setting and modifier is accepted.
-    assert!(!s.texts().iter().any(|t| t.contains(" : ")), "{:?}", s.texts());
+    assert!(!s.texts().iter().any(|t| is_error_text(t)), "{:?}", s.texts());
     // The container's two shapes, the two unions (two views each), the pencil.
     let rest = groups(&s);
     assert_eq!(
@@ -1619,4 +1612,11 @@ fn the_custom_views_example_fuses_unites_and_morphs() {
     }
     let end = groups(&s);
     assert!(end[2].len() == 2 && (end[2][1] - 80.0).abs() < 0.5, "{end:?}");
+}
+
+/// An error of a view, written in its place: `12:3: …`.
+fn is_error_text(t: &str) -> bool {
+    let mut parts = t.splitn(3, ':');
+    let number = |p: Option<&str>| p.is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
+    number(parts.next()) && number(parts.next()) && parts.next().is_some_and(|m| m.starts_with(' '))
 }

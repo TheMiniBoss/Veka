@@ -1,16 +1,16 @@
 //! # Veka
 //!
-//! Bibliothèque d'interface utilisateur pour Windows et macOS, utilisable depuis Rust, C, C++, C#,
-//! Unreal et Unity. Organisée en modules, à la manière des frameworks d'Apple :
+//! User interface library for Windows and macOS, usable from Rust, C, C++, C#, Unreal and Unity. Organized in
+//! modules, as Apple's frameworks:
 //!
 //! | Module | Contenu |
 //! |---|---|
-//! | [`foundation`] | géométrie, couleurs, temps |
-//! | [`graphics`] | formes, liste de dessin |
-//! | [`text`] | polices, mise en page du texte |
-//! | [`ui`] | vues, état, layout, contrôles |
-//! | [`lang`] | le langage `.vk` : des vues dans un fichier, relues à chaud |
-//! | [`app`] | fenêtres natives : `App::new().window(titre, vue).run()` |
+//! | [`foundation`] | geometry, colors, time |
+//! | [`graphics`] | shapes, draw list |
+//! | [`text`] | fonts, text layout |
+//! | [`ui`] | views, state, layout, controls |
+//! | [`lang`] | the `.vk` language: views in a file, hot reloaded |
+//! | [`app`] | native windows: `App::new().window(title, view).run()` |
 //!
 //! ```
 //! use veka::prelude::*;
@@ -45,7 +45,7 @@ pub use veka_ui::{HStack, VStack, ZStack};
 
 pub mod version;
 
-/// `use veka::prelude::*;` : tout ce qu'il faut pour écrire des vues.
+/// `use veka::prelude::*;`: all it takes to write views.
 pub mod prelude {
     #[cfg(feature = "app")]
     pub use veka_app::{

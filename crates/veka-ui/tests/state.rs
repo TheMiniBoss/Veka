@@ -31,7 +31,7 @@ fn etat_conserve_et_vues_imbriquees() {
     };
     tap(&mut s, l);
     assert_eq!(s.texts(), vec!["parent 0", "ligne 15"]);
-    // Ré-évaluer le parent garde l'état de la vue enfant.
+    // Evaluating the parent again keeps the state of the child view.
     tap(&mut s, p);
     assert_eq!(s.texts(), vec!["parent 1", "ligne 15"]);
 }
@@ -75,13 +75,13 @@ fn etats_supprimes_avec_la_surface() {
 }
 
 #[test]
-#[should_panic(expected = "pendant l'évaluation d'une vue")]
+#[should_panic(expected = "while a view is evaluated")]
 fn state_hors_vue() {
     let _ = State::new(0);
 }
 
 #[test]
-#[should_panic(expected = "même ordre")]
+#[should_panic(expected = "same order")]
 fn ordre_des_etats_verifie() {
     thread_local!(static FLAG: Cell<bool> = const { Cell::new(false) });
     fn vue() -> impl View {

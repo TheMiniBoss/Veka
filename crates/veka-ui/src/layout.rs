@@ -1,20 +1,20 @@
-//! Conteneurs de layout : `Stack` (H / V / Depth), `Spacer`, et les modifiers `padding` et `frame`.
+//! Layout containers: `Stack` (H / V / Depth), `Spacer`, and the `padding` and `frame` modifiers.
 
 use veka_foundation::{Insets, Rect, Size};
 
 use crate::primitive::{LayoutCx, Primitive, Proposal};
 use crate::tree::NodeId;
 
-/// Axe d'une pile.
+/// Axis of a stack.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Axis {
     Horizontal,
     Vertical,
-    /// Les enfants sont superposés (ZStack).
+    /// The children are on top of one another (ZStack).
     Depth,
 }
 
-/// Alignement sur un axe.
+/// Alignment on an axis.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Alignment {
     Leading,
@@ -28,7 +28,7 @@ pub enum Alignment {
 }
 
 impl Alignment {
-    /// Position d'un objet de longueur `inner` dans `outer`, à partir de `start`.
+    /// Position of an object of length `inner` in `outer`, from `start`.
     pub fn offset(self, start: f32, outer: f32, inner: f32) -> f32 {
         match self {
             Alignment::Leading | Alignment::FirstTextBaseline => start,
@@ -43,7 +43,7 @@ impl Alignment {
     }
 }
 
-/// Espacement par défaut entre les enfants d'une pile.
+/// Default spacing between the children of a stack.
 pub const DEFAULT_SPACING: Gap = Gap::Token(crate::Spacing::Small);
 
 /// A stack gap or a padding axis. Explicit numbers stay fixed even when equal to a default.
@@ -95,7 +95,7 @@ fn is_veka_source(file: &str) -> bool {
         .any(|w| w[0].starts_with("veka-") && w[1] == "src")
 }
 
-/// Longueur minimale par défaut d'un `Spacer`.
+/// Default minimum length of a `Spacer`.
 pub const DEFAULT_SPACER_MIN: f32 = 8.0;
 
 fn main_of(axis: Axis, s: Size) -> f32 {
@@ -141,19 +141,19 @@ fn make_proposal(axis: Axis, main: Option<f32>, cross: Option<f32>) -> Proposal 
     }
 }
 
-/// Une pile : enfants les uns après les autres sur un axe, ou superposés.
+/// A stack: children one after the other on an axis, or on top of one another.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stack {
     pub axis: Axis,
     pub spacing: Gap,
-    /// Alignement sur l'axe croisé (pour `Depth` : sur les deux axes).
+    /// Alignment on the cross axis (for `Depth`: on both axes).
     pub alignment: Alignment,
 }
 
 impl Stack {
-    /// Répartit la place sur l'axe principal, comme SwiftUI : les enfants les moins flexibles
-    /// d'abord, chacun recevant une part égale de ce qui reste.
-    /// Mesure un enfant ; un `Divider` fait 1 point sur l'axe de la pile et toute la place sur l'autre.
+    /// Shares the room on the main axis, as SwiftUI: the least flexible children first, each receiving an
+    /// equal share of what remains. Measures a child; a `Divider` takes 1 point on the axis of the stack and
+    /// all the room on the other.
     pub(crate) fn measure(&self, cx: &mut LayoutCx<'_>, c: NodeId, p: Proposal) -> Size {
         if cx.child_name(c) == "Divider" {
             let cross = proposal_cross(self.axis, p)
@@ -239,8 +239,8 @@ impl Stack {
                 })
                 .collect();
         };
-        // Comme SwiftUI, les Spacers passent après les autres enfants : on leur réserve leur longueur
-        // minimale, puis ils se partagent ce qui reste.
+        // As in SwiftUI, Spacers come after the other children: their minimum length is set aside for them,
+        // then they share what remains.
         let spacer: Vec<bool> = children.iter().map(|&c| cx.child_name(c) == "Spacer").collect();
         let spacer_min: Vec<f32> = children
             .iter()
@@ -254,7 +254,7 @@ impl Stack {
             })
             .collect();
         let mut reserved: f32 = spacer_min.iter().sum();
-        // Flexibilité = taille maximale - taille minimale sur l'axe principal.
+        // Flexibility = maximum size - minimum size on the main axis.
         let mut order: Vec<(usize, f32)> = children
             .iter()
             .enumerate()
@@ -272,8 +272,8 @@ impl Stack {
         order.extend((0..n).filter(|&i| spacer[i]).map(|i| (i, f32::INFINITY)));
         let others = n - spacer.iter().filter(|&&b| b).count();
         let mut remaining = (main - spacing).max(0.0);
-        // Taille idéale de chaque enfant. Si toutes tiennent, chacun la reçoit d'abord et seul le surplus
-        // est partagé : un texte ne passe pas à la ligne quand la pile a la place de l'écrire.
+        // Ideal size of each child. If all fit, each one receives it first and only the surplus is shared: a
+        // text does not wrap when the stack has the room to write it.
         let ideal: Vec<f32> = (0..n)
             .map(|i| {
                 if spacer[i] {
@@ -302,7 +302,7 @@ impl Stack {
             };
             let mut s = self.measure(cx, children[i], make_proposal(axis, Some(share), cross));
             if spacer[i] {
-                // Un Spacer ne prend aucune place sur l'axe croisé d'une pile.
+                // A Spacer takes no room on the cross axis of a stack.
                 s = make_size(axis, main_of(axis, s), 0.0);
             }
             remaining = (remaining - main_of(axis, s)).max(0.0);
@@ -464,7 +464,7 @@ impl Stack {
     }
 }
 
-/// Espace flexible qui pousse ses voisins dans une pile.
+/// Flexible space that pushes its neighbors in a stack.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Spacer {
     pub min_length: f32,
@@ -484,9 +484,9 @@ impl Primitive for Spacer {
     }
 
     fn size_that_fits(&self, _cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
-        // Sans connaître l'axe de la pile, un Spacer s'étend sur les deux axes proposés et vaut 0 sur
-        // l'axe croisé d'une pile (la pile prend le maximum de ses enfants, et l'axe croisé n'est
-        // pas proposé à l'infini).
+        // Without knowing the axis of the stack, a Spacer stretches on both axes proposed and is 0 on the
+        // cross axis of a stack (the stack takes the maximum of its children, and the cross axis is not
+        // proposed as infinite).
         let w = p
             .width
             .map(|w| if w.is_finite() { w.max(self.min_length) } else { w })
@@ -499,7 +499,7 @@ impl Primitive for Spacer {
     }
 }
 
-/// Marges autour du contenu.
+/// Margins around the content.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Padding {
     Fixed(Insets),
@@ -553,8 +553,8 @@ impl Primitive for Padding {
     }
 }
 
-/// Les bornes d'un axe d'un [`FlexFrame`] : `minWidth`, `idealWidth` et `maxWidth` de SwiftUI.
-/// `f32::INFINITY` pour `max` : `.infinity`.
+/// The bounds of an axis of a [`FlexFrame`]: SwiftUI's `minWidth`, `idealWidth` and `maxWidth`.
+/// `f32::INFINITY` for `max`: `.infinity`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Flex {
     pub min: Option<f32>,
@@ -594,7 +594,7 @@ impl Flex {
         (self.min.unwrap_or(0.0), self.max.unwrap_or(f32::INFINITY))
     }
 
-    /// Ce qui est proposé à l'enfant : la proposition, bornée ; sans proposition, la taille idéale.
+    /// What is proposed to the child: the proposal, clamped; without a proposal, the ideal size.
     fn propose(&self, p: Option<f32>) -> Option<f32> {
         if !self.is_set() {
             return p;
@@ -606,8 +606,8 @@ impl Flex {
         }
     }
 
-    /// La taille de la vue, sachant la proposition et la taille de l'enfant. Avec un `max`, la vue
-    /// prend toute la place proposée (jusqu'à ce `max`), comme `.frame(maxWidth: .infinity)`.
+    /// The size of the view, knowing the proposal and the size of the child. With a `max`, the view takes all
+    /// the room proposed (up to this `max`), as `.frame(maxWidth: .infinity)`.
     fn resolve(&self, p: Option<f32>, child: f32) -> f32 {
         if !self.is_set() {
             return child;
@@ -621,9 +621,9 @@ impl Flex {
     }
 }
 
-/// Une taille souple, comme `.frame(minWidth:idealWidth:maxWidth:minHeight:idealHeight:maxHeight:)` :
-/// la vue reste entre un minimum et un maximum, et prend toute la place proposée quand elle a un
-/// maximum. Le contenu est aligné dedans.
+/// A flexible size, as `.frame(minWidth:idealWidth:maxWidth:minHeight:idealHeight:maxHeight:)`: the view
+/// stays between a minimum and a maximum, and takes all the room proposed when it has a maximum. The content
+/// is aligned in it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FlexFrame {
     pub width: Flex,
@@ -665,7 +665,7 @@ impl Primitive for FlexFrame {
     }
 }
 
-/// Taille imposée (sur un axe ou les deux) ; le contenu est aligné dedans (centré par défaut).
+/// Imposed size (on one axis or both); the content is aligned in it (centered by default).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Frame {
     pub width: Option<f32>,

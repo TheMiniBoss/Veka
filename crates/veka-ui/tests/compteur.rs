@@ -1,4 +1,4 @@
-//! L'exemple de l'étape 1, sans fenêtre : layout, état, clics, liste de dessin.
+//! The step 1 example, without a window: layout, state, clicks, draw list.
 
 use veka_ui::prelude::*;
 use veka_ui::schema::{Params, Schema, Value};
@@ -19,7 +19,7 @@ fn compteur() -> impl View {
     .padding(24)
 }
 
-/// Le même compteur, construit par le chemin « données » du schéma (celui de `.vk` et de l'API C).
+/// The same counter, built through the "data" way of the schema (that of `.vk` and of the C API).
 fn compteur_donnees() -> impl View {
     let s = Schema::builtin();
     let mut clics = State::new(0);
@@ -107,7 +107,7 @@ fn button_rect(s: &Surface) -> Rect {
 #[test]
 fn layout_du_compteur() {
     let s = surface(component(compteur));
-    // Formes : 80 + 12 + 96 + 12 + 48 = 248 de large, centrées dans la fenêtre.
+    // Shapes: 80 + 12 + 96 + 12 + 48 = 248 wide, centered in the window.
     let r = s.rects_of("RoundedRectangle")[0];
     let c = s.rects_of("Capsule")[0];
     let o = s.rects_of("Circle")[0];
@@ -118,12 +118,12 @@ fn layout_du_compteur() {
         ((r.x() + o.max_x()) / 2.0 - 240.0).abs() < 0.01,
         "pile centrée horizontalement"
     );
-    // Pile verticale : titre, formes, bouton, espacés de 16.
+    // Vertical stack: title, shapes, button, spaced by 16.
     let titre = s.rects_of("Text")[0];
     let b = button_rect(&s);
     assert!((r.y() - titre.max_y() - 16.0).abs() < 0.01);
     assert!((b.y() - r.max_y() - 16.0).abs() < 0.01);
-    // Le tout est centré verticalement.
+    // The whole is vertically centered.
     assert!(((titre.y() + b.max_y()) / 2.0 - 160.0).abs() < 0.01);
 }
 
@@ -175,11 +175,11 @@ fn appui_dedans_relache_dehors_ne_compte_pas() {
 fn rien_a_dessiner_au_repos() {
     let mut s = surface(component(compteur));
     assert!(!s.needs_frame());
-    // Bouger hors de tout ne demande rien.
+    // Moving outside everything asks for nothing.
     assert!(!s.handle(InputEvent::PointerMoved {
         position: Point::new(2.0, 2.0)
     }));
-    // Survoler le bouton demande des images (sa couleur change en douceur), puis plus rien.
+    // Hovering the button asks for frames (its color changes smoothly), then nothing more.
     assert!(s.handle(InputEvent::PointerMoved {
         position: button_rect(&s).center()
     }));
@@ -249,7 +249,7 @@ fn rust_et_donnees_donnent_la_meme_liste() {
 #[test]
 fn tout_est_dans_le_schema() {
     let schema = Schema::builtin();
-    // Le contenu de la vue, sans la vue composée elle-même.
+    // The content of the view, without the composed view itself.
     let clics_free = VStack![spacing: 16;
         Text("Bonjour Veka").font(Font::Title).font_weight(Weight::Bold),
         HStack![

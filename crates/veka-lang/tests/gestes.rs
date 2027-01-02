@@ -108,9 +108,5 @@ fn un_geste_inconnu_est_signale() {
     let mut s = Surface::new(p.view("Vue"));
     s.resize(Size::new(100.0, 100.0), 1.0);
     s.frame();
-    assert!(
-        s.texts()[0].contains("n'a pas de `.onChanged`"),
-        "{:?}",
-        s.texts()
-    );
+    assert!(s.texts()[0].contains("has no `.onChanged`"), "{:?}", s.texts());
 }

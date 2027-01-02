@@ -1,10 +1,10 @@
-//! L'animateur : fait aller une liste de valeurs de `from` à `to` selon une [`Animation`].
+//! The animator: takes a list of values from `from` to `to` along an [`Animation`].
 
 use crate::animation::{Animation, Repeat};
 use crate::curve::ease;
 use crate::spring::spring_at;
 
-/// Les valeurs et vitesses à un instant, et si l'animation est finie.
+/// The values and velocities at a moment, and whether the animation is over.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sample {
     pub value: Vec<f32>,
@@ -12,20 +12,20 @@ pub struct Sample {
     pub done: bool,
 }
 
-/// Une animation en cours.
+/// An animation under way.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Animator {
     pub spec: Animation,
-    /// Secondes (l'horloge de l'appelant).
+    /// Seconds (the caller's clock).
     pub start: f64,
     pub from: Vec<f32>,
     pub to: Vec<f32>,
-    /// Vitesse au départ (unités par seconde), pour un ressort repris en vol.
+    /// Velocity at the start (units per second), for a spring caught in flight.
     pub velocity: Vec<f32>,
 }
 
 impl Animator {
-    /// `velocity` : vitesse de la valeur au départ (une animation interrompue), sinon nulle.
+    /// `velocity`: velocity of the value at the start (an interrupted animation), zero otherwise.
     pub fn new(
         spec: Animation,
         start: f64,
@@ -45,12 +45,12 @@ impl Animator {
         }
     }
 
-    /// Temps local en secondes (délai déduit, vitesse appliquée) ; négatif pendant le délai.
+    /// Local time in seconds (delay taken off, speed applied); negative during the delay.
     fn local(&self, now: f64) -> f64 {
         ((now - self.start) - self.spec.delay as f64) * self.spec.speed.max(0.01) as f64
     }
 
-    /// La valeur en `now`.
+    /// The value at `now`.
     pub fn sample(&self, now: f64) -> Sample {
         let t = self.local(now);
         if t <= 0.0 {
@@ -128,7 +128,7 @@ impl Animator {
             let x0 = (self.from[i] - self.to[i]) as f64;
             let v0 = self.velocity[i] as f64;
             let (x, v) = spring_at(p, x0, v0, t);
-            // Au repos quand l'écart et la vitesse sont minimes devant l'amplitude du mouvement.
+            // At rest when the distance and the velocity are tiny next to the amplitude of the motion.
             let range = x0.abs().max(v0.abs() * 0.1).max(1e-3);
             if x.abs() > range * 1e-3 || v.abs() > range * 1e-2 {
                 done = false;
@@ -195,7 +195,7 @@ mod tests {
         let a = Animator::new(Animation::bouncy(), 0.0, vec![0.0], vec![100.0], None);
         let mid = a.sample(0.1);
         assert!(!mid.done && mid.velocity[0] > 0.0);
-        // Nouvelle cible au milieu : on repart de la valeur et de la vitesse affichées.
+        // A new target midway: starts again from the value and velocity shown.
         let b = Animator::new(
             Animation::bouncy(),
             0.1,
@@ -206,9 +206,9 @@ mod tests {
         let s = b.sample(0.1);
         assert_eq!(s.value, mid.value);
         assert_eq!(s.velocity, mid.velocity);
-        // Juste après : la valeur continue encore dans le même sens (pas d'à-coup).
+        // Just after: the value still goes the same way (no jolt).
         assert!(b.sample(0.11).value[0] > mid.value[0]);
-        // Il finit par s'arrêter sur la cible.
+        // It ends up stopping on the target.
         let fin = b.sample(5.0);
         assert!(fin.done && fin.value == vec![0.0]);
     }

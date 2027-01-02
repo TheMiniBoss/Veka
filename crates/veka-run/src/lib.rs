@@ -1,4 +1,4 @@
-//! La commande `veka` (crate `veka-run`) : lue depuis la ligne de commande, testée sans fenêtre.
+//! The `veka` command (crate `veka-run`): read from the command line, tested without a window.
 //!
 //! ```text
 //! veka app.vk [--view Nom] [--size 800x600] [--title "Titre"]   ouvre un .vk dans une fenêtre
@@ -12,33 +12,33 @@ use std::path::PathBuf;
 
 use veka::lang::ast::Item;
 
-/// Ce que demande la ligne de commande.
+/// What the command line asks for.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Options {
     pub path: PathBuf,
-    /// `--view Nom` ; sinon `App`, sinon la dernière vue du fichier.
+    /// `--view Name`; otherwise `App`, otherwise the last view of the file.
     pub view: Option<String>,
     /// `--size 800x600`.
     pub size: (f32, f32),
-    /// `--title "…"` ; sinon le nom de la vue.
+    /// `--title "…"`; otherwise the name of the view.
     pub title: Option<String>,
 }
 
-pub const USAGE: &str = "usage : veka run fichier.vk [--view Nom] [--size 800x600] [--title \"Titre\"]";
+pub const USAGE: &str = "usage: veka run file.vk [--view Name] [--size 800x600] [--title \"Title\"]";
 
-/// L'aide de `veka`.
-pub const HELP: &str = "veka : Veka en ligne de commande
+/// The help of `veka`.
+pub const HELP: &str = "veka: Veka on the command line
 
-  veka fichier.vk [options]     ouvre un .vk dans une fenêtre (comme `veka run`)
-  veka run fichier.vk [options] options : --view Nom, --size 800x600, --title \"Titre\"
-  veka editor [MonApp.veka]     ouvre Veka Editor (et le projet donné)
-  veka mcp [--root DOSSIER]     serveur MCP pour Claude et les autres agents
+  veka file.vk [options]        opens a .vk in a window (as `veka run`)
+  veka run file.vk [options]    options: --view Name, --size 800x600, --title \"Title\"
+  veka editor [MyApp.veka]      opens Veka Editor (and the given project)
+  veka mcp [--root FOLDER]      the MCP server, for Claude and other agents
   veka check [path] [--design] [--deny-design]   check a .vk file or project (default .)
   veka guide [folder]           write or update AGENTS.md, so that an AI builds a modern app (default .)
   veka strings [path] [--languages fr,de] [--import F.xcstrings] [--export F.xcstrings]
                                 fill the project's .vktrad with the texts of its code
   veka --version                version
-  veka help                     cette aide";
+  veka help                     this help";
 
 /// Ce que demande `veka`.
 #[derive(Clone, Debug, PartialEq)]
@@ -53,7 +53,7 @@ pub enum Command {
     /// `veka guide [folder]`.
     Guide(PathBuf),
     Strings(StringsOptions),
-    /// Les arguments après `mcp`, lus par `veka_mcp::parse_args`.
+    /// The arguments after `mcp`, read by `veka_mcp::parse_args`.
     Mcp(Vec<String>),
     Help,
     Version,
@@ -68,7 +68,7 @@ pub struct StringsOptions {
     pub export: Option<PathBuf>,
 }
 
-/// Lit la ligne de commande de `veka` (sans le nom du programme).
+/// Reads the command line of `veka` (without the name of the program).
 pub fn parse_command(args: impl IntoIterator<Item = String>) -> Result<Command, String> {
     let mut args: Vec<String> = args.into_iter().collect();
     if args.is_empty() {
@@ -142,18 +142,18 @@ pub fn parse_command(args: impl IntoIterator<Item = String>) -> Result<Command, 
         "mcp" => Ok(Command::Mcp(args)),
         "help" | "-h" | "--help" => Ok(Command::Help),
         "--version" | "-V" | "version" => Ok(Command::Version),
-        // `veka app.vk …` : comme `veka run app.vk …`.
+        // `veka app.vk …`: as `veka run app.vk …`.
         _ if !first.starts_with('-')
             && (first.contains('.') || first.contains('/') || first.contains('\\')) =>
         {
             args.insert(0, first);
             parse_args(args).map(Command::Run)
         }
-        _ => Err(format!("commande `{first}` inconnue\n\n{HELP}")),
+        _ => Err(format!("unknown command `{first}`\n\n{HELP}")),
     }
 }
 
-/// Lit les arguments (sans le nom du programme).
+/// Reads the arguments (without the name of the program).
 pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Options, String> {
     let mut path = None;
     let mut view = None;
@@ -161,7 +161,7 @@ pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Options, Str
     let mut title = None;
     let mut it = args.into_iter();
     while let Some(a) = it.next() {
-        let mut value = |name: &str| it.next().ok_or_else(|| format!("`{name}` : une valeur attendue"));
+        let mut value = |name: &str| it.next().ok_or_else(|| format!("`{name}`: a value is expected"));
         match a.as_str() {
             "--view" => view = Some(value("--view")?),
             "--title" => title = Some(value("--title")?),
@@ -171,11 +171,11 @@ pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Options, Str
                     .split_once(['x', 'X', '×'])
                     .and_then(|(w, h)| Some((w.trim().parse().ok()?, h.trim().parse().ok()?)))
                     .filter(|&(w, h): &(f32, f32)| w > 0.0 && h > 0.0)
-                    .ok_or_else(|| format!("`--size {v}` : une taille comme 800x600 attendue"))?;
+                    .ok_or_else(|| format!("`--size {v}`: a size like 800x600 is expected"))?;
             }
             "-h" | "--help" => return Err(USAGE.to_string()),
-            s if s.starts_with("--") => return Err(format!("option `{s}` inconnue\n{USAGE}")),
-            _ if path.is_some() => return Err(format!("un seul fichier à la fois\n{USAGE}")),
+            s if s.starts_with("--") => return Err(format!("unknown option `{s}`\n{USAGE}")),
+            _ if path.is_some() => return Err(format!("only one file at a time\n{USAGE}")),
             _ => path = Some(PathBuf::from(a)),
         }
     }
@@ -188,8 +188,8 @@ pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Options, Str
     })
 }
 
-/// La vue à ouvrir : celle demandée, sinon `App`, sinon la dernière vue écrite dans le fichier. Une app à
-/// documents (`documentGroup`) sans vue `App` n'ouvre que ses documents.
+/// The view to open: the one asked for, otherwise `App`, otherwise the last view written in the file. A
+/// document app (`documentGroup`) without an `App` view only opens its documents.
 pub fn main_view(source: &str, asked: Option<&str>) -> Option<String> {
     if let Some(v) = asked {
         return Some(v.to_string());

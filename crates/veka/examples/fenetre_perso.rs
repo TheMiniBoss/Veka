@@ -1,6 +1,5 @@
-//! Une fenêtre entièrement dessinée par Veka : barre de titre, boutons, contenu.
-//! Elle se déplace, se redimensionne et garde les Snap Layouts de Windows 11.
-//! `cargo run --example fenetre_perso`
+//! A window entirely drawn by Veka: title bar, buttons, content. It moves, resizes and keeps the Snap Layouts
+//! of Windows 11. `cargo run --example fenetre_perso`
 
 use veka::prelude::*;
 

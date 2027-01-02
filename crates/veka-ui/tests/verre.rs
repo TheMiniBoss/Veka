@@ -1,4 +1,4 @@
-//! Verre liquide : groupes qui fusionnent, lumière du pointeur, replis.
+//! Liquid glass: groups that merge, light of the pointer, fallbacks.
 
 use veka_graphics::{BackdropEffect, DrawCommand};
 use veka_ui::prelude::*;
@@ -48,7 +48,7 @@ fn un_groupe_donne_un_seul_verre() {
             ..
         }
     )));
-    // Le verre est dessiné avant le contenu des boutons (le texte reste au-dessus).
+    // The glass is drawn before the content of the buttons (the text stays on top).
     let first_glass = s
         .draw_list()
         .commands
@@ -62,7 +62,7 @@ fn un_groupe_donne_un_seul_verre() {
         .position(|c| matches!(c, DrawCommand::Glyphs(_)))
         .unwrap();
     assert!(first_glass < first_text);
-    // Les formes suivent les boutons, y compris l'`offset` de B (repère du groupe).
+    // The shapes follow the buttons, the `offset` of B included (space of the group).
     let (a, b) = (v[0].shapes[0].rect, v[0].shapes[1].rect);
     assert!(b.x() > a.max_x());
     assert!((b.y() - a.y() - 4.0).abs() < 0.01, "{a:?} {b:?}");
@@ -80,7 +80,7 @@ fn sans_groupe_chaque_verre_est_seul() {
     let v = verres(&s);
     assert_eq!(v.len(), 2);
     assert!(v.iter().all(|g| g.count == 0));
-    // Clair : moins teinté et moins flou que le réglage par défaut.
+    // Clear: less tinted and less blurred than the default setting.
     assert!(v[1].tint_amount < v[0].tint_amount);
     assert!(v[1].blur < v[0].blur);
 }
@@ -122,7 +122,7 @@ fn reduire_la_transparence_donne_des_teintes_unies() {
     s.frame();
     let cmds = &s.draw_list().commands;
     assert!(!cmds.iter().any(|c| matches!(c, DrawCommand::Backdrop { .. })));
-    // Les trois formes du groupe, le verre seul et le dépoli : cinq teintes unies (plus le texte).
+    // The three shapes of the group, the lone glass and the frosted one: five plain tints (plus the text).
     let fills = cmds
         .iter()
         .filter(|c| matches!(c, DrawCommand::FillShape { .. }))

@@ -1,8 +1,8 @@
 //! # Veka Text
 //!
-//! Polices et mise en page du texte (avec [Parley]). Le résultat, [`TextLayout`], donne la taille du
-//! texte et ses glyphes placés ; il s'ajoute à une [`DrawList`] sans rien rastériser : chaque renderer
-//! dessine les glyphes à sa façon.
+//! Fonts and text layout (with [Parley]). The result, [`TextLayout`], gives the size of the text and its
+//! placed glyphs; it is added to a [`DrawList`] without rasterizing anything: each renderer draws the glyphs
+//! in its own way.
 //!
 //! Les polices sont fournies en octets (par défaut, LT Flode Neue est embarquée) et restent les
 //! principales. The host can also give a way to read the system's fonts
@@ -26,10 +26,10 @@ use parley::{FontContext, FontFamily, FontFamilyName, FontWeight, Language, Layo
 use veka_foundation::{Color, Point, Rect, Size};
 use veka_graphics::{DrawList, FontRef, Glyph};
 
-/// Nom de la famille embarquée par défaut.
+/// Name of the family embedded by default.
 pub const DEFAULT_FAMILY: &str = "LT Flode Neue";
 
-/// Graisse, de 1 à 1000 (400 = normal, 700 = gras).
+/// Weight, from 1 to 1000 (400 = normal, 700 = bold).
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
 pub struct Weight(pub f32);
 
@@ -52,12 +52,12 @@ impl Default for Weight {
     }
 }
 
-/// Style d'un texte.
+/// Style of a text.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextStyle {
-    /// Famille ; `None` = famille par défaut du [`TextSystem`].
+    /// Family; `None` = default family of the [`TextSystem`].
     pub family: Option<Arc<str>>,
-    /// Taille en points logiques.
+    /// Size in logical points.
     pub size: f32,
     pub weight: Weight,
     pub color: Color,
@@ -90,7 +90,7 @@ impl Default for TextStyle {
     }
 }
 
-/// Une suite de glyphes d'une police, placés par rapport au coin haut-gauche du texte.
+/// A run of glyphs of a font, placed relative to the top left corner of the text.
 #[derive(Clone, Debug)]
 pub struct TextRun {
     pub font: FontRef,
@@ -103,12 +103,12 @@ pub struct TextRun {
     pub baseline: f32,
 }
 
-/// Un texte mis en page.
+/// A text laid out.
 #[derive(Clone, Debug, Default)]
 pub struct TextLayout {
-    /// Taille occupée (largeur de la ligne la plus longue × hauteur des lignes).
+    /// Size taken (width of the longest line × height of the lines).
     pub size: Size,
-    /// Ligne de base de la première ligne, depuis le haut.
+    /// Baseline of the first line, from the top.
     pub first_baseline: f32,
     /// The baseline of the last line, from the top.
     pub last_baseline: f32,
@@ -127,7 +127,7 @@ pub struct TextLayout {
 }
 
 impl TextLayout {
-    /// Ajoute les glyphes à la liste, le coin haut-gauche du texte en `origin`.
+    /// Adds the glyphs to the list, the top left corner of the text at `origin`.
     pub fn draw(&self, list: &mut DrawList, origin: Point) {
         for run in &self.runs {
             let font = list.font(run.font.clone());
@@ -170,7 +170,7 @@ impl TextLayout {
 /// the core, which does not look at the system.
 pub type SystemFonts = fn() -> Collection;
 
-/// Polices chargées + contextes de mise en page. Un par thread d'interface.
+/// Loaded fonts + layout contexts. One per interface thread.
 pub struct TextSystem {
     fonts: FontContext,
     layout: LayoutContext<Color>,
@@ -202,7 +202,7 @@ impl Default for TextSystem {
 }
 
 impl TextSystem {
-    /// Avec les polices embarquées si la fonctionnalité `default-fonts` est active, sinon vide.
+    /// With the embedded fonts if the `default-fonts` feature is on, otherwise empty.
     pub fn new() -> Self {
         let mut system = Self::empty();
         #[cfg(feature = "default-fonts")]
@@ -235,12 +235,12 @@ impl TextSystem {
         }
     }
 
-    /// Ajoute une police (OpenType / TrueType, collections comprises) ; renvoie les familles trouvées.
+    /// Adds a font (OpenType / TrueType, collections included); returns the families found.
     pub fn register_font(&mut self, data: &'static [u8]) -> Vec<String> {
         self.register_font_data(Arc::new(data))
     }
 
-    /// Comme [`register_font`](Self::register_font), pour des octets chargés à l'exécution.
+    /// As [`register_font`](Self::register_font), for bytes loaded at run time.
     pub fn register_font_data(&mut self, data: Arc<dyn AsRef<[u8]> + Send + Sync>) -> Vec<String> {
         let data = Blob::new(data);
         let families = self.fonts.collection.register_fonts(data.clone(), None);
@@ -329,7 +329,7 @@ impl TextSystem {
             .all(|c| c.is_ascii() || is_invisible(c) || charmap.map(c).is_some_and(|g| g != 0))
     }
 
-    /// Met en page `text`. Avec `max_width`, le texte revient à la ligne pour tenir dans la largeur.
+    /// Lays out `text`. With `max_width`, the text wraps to fit in the width.
     pub fn layout(&mut self, text: &str, style: &TextStyle, max_width: Option<f32>) -> TextLayout {
         self.layout_rich(text, style, &[], &Paragraph::default(), max_width)
     }
@@ -339,8 +339,8 @@ impl TextSystem {
         self.monospace_family = Some(family.into());
     }
 
-    /// Comme [`layout`](Self::layout), avec des couleurs par plage d'octets (la coloration du code) ; les
-    /// mots trop longs se coupent n'importe où, comme dans l'éditeur.
+    /// As [`layout`](Self::layout), with colors per byte range (code highlighting); words that are too long
+    /// are cut anywhere, as in the editor.
     pub fn layout_colored(
         &mut self,
         text: &str,
@@ -369,7 +369,7 @@ impl TextSystem {
         convert(&layout)
     }
 
-    /// Les contextes de Parley (pour l'éditeur).
+    /// Parley's contexts (for the editor).
     pub(crate) fn contexts(&mut self) -> (&mut FontContext, &mut LayoutContext<Color>) {
         (&mut self.fonts, &mut self.layout)
     }
@@ -399,7 +399,7 @@ pub(crate) fn language_of(text: &str) -> Option<Language> {
     kana.then(|| Language::parse("ja").ok()).flatten()
 }
 
-/// Les glyphes d'une mise en page de Parley.
+/// The glyphs of a Parley layout.
 pub(crate) fn convert(layout: &parley::Layout<Color>) -> TextLayout {
     rich::convert(layout, 0.0)
 }
@@ -417,7 +417,7 @@ mod default_fonts {
         };
     }
 
-    /// Les graisses de LT Flode Neue, droites puis italiques (licence SIL Open Font License).
+    /// The weights of LT Flode Neue, upright then italic (SIL Open Font License).
     pub const ALL: &[&[u8]] = &[
         font!("Hairline"),
         font!("Thin"),

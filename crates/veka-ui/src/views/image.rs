@@ -1,4 +1,4 @@
-//! `Image`, avec les noms de SwiftUI : une image PNG ou JPEG (ou des pixels RGBA) dans la vue.
+//! `Image`, with SwiftUI's names: a PNG or JPEG image (or RGBA pixels) in the view.
 //!
 //! ```
 //! # use veka_ui::prelude::*;
@@ -8,8 +8,8 @@
 //! # }
 //! ```
 //!
-//! Sans `.resizable()`, l'image garde sa taille (un pixel = un point). Avec, elle prend la place
-//! proposée : étirée, ou (`.scaled_to_fit()`, `.scaled_to_fill()`, `.aspect_ratio(…)`) en gardant ses
+//! Without `.resizable()`, the image keeps its size (one pixel = one point). With it, it takes the room
+//! proposed: stretched, or (`.scaled_to_fit()`, `.scaled_to_fill()`, `.aspect_ratio(…)`) keeping its
 //! proportions.
 
 use veka_foundation::{Rect, Size};
@@ -19,17 +19,17 @@ pub use veka_graphics::ImageFilter;
 use crate::element::Element;
 use crate::primitive::{LayoutCx, PaintCx, Primitive, Proposal};
 
-/// Comment une image redimensionnée remplit sa place, comme `ContentMode` de SwiftUI.
+/// How a resized image fills its place, as SwiftUI's `ContentMode`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ContentMode {
-    /// Toute l'image, dans la place (des marges de côté si les proportions diffèrent).
+    /// The whole image, in the place (margins on the sides if the proportions differ).
     #[default]
     Fit,
-    /// Toute la place, remplie (l'image est coupée si les proportions diffèrent).
+    /// The whole place, filled (the image is cut if the proportions differ).
     Fill,
 }
 
-/// Une image dans une vue.
+/// An image in a view.
 #[allow(non_snake_case)]
 pub fn Image(image: ImageData) -> Element {
     ImageScaled(image, 1.0)
@@ -57,15 +57,15 @@ pub fn ImageScaled(image: ImageData, scale: f32) -> Element {
     )
 }
 
-/// Le primitive de `Image`.
+/// The primitive of `Image`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImagePrim {
     pub image: ImageData,
     /// Pixels to a point (`ImageScaled`): its size without `.resizable()` is its pixels over it.
     pub scale: f32,
-    /// `.resizable()` : l'image prend la place proposée.
+    /// `.resizable()`: the image takes the room proposed.
     pub resizable: bool,
-    /// Les proportions : `None` étire l'image.
+    /// The proportions: `None` stretches the image.
     pub mode: Option<ContentMode>,
     /// The part of the image shown, in texture coordinates (0 to 1). A negative width or height flips
     /// the image (`.region(u0, v0, u1, v1)` with `u0 > u1` or `v0 > v1`).
@@ -87,7 +87,7 @@ impl ImagePrim {
         if i.height > 0.0 { i.width / i.height } else { 1.0 }
     }
 
-    /// La taille d'une image qui garde ses proportions dans `p`.
+    /// The size of an image that keeps its proportions in `p`.
     fn proportional(&self, p: Proposal, mode: ContentMode) -> Size {
         let i = self.intrinsic();
         let (w, h) = (
@@ -160,7 +160,7 @@ impl Primitive for ImagePrim {
                 (rect.centered(Size::new(i.width * k, i.height * k)), whole)
             }
             (true, Some(ContentMode::Fill)) => {
-                // La partie de l'image qui remplit le rectangle, au centre.
+                // The part of the image that fills the rectangle, in the center.
                 let i = self.intrinsic();
                 let k = (rect.width() / i.width).max(rect.height() / i.height);
                 let (vw, vh) = (rect.width() / k / i.width, rect.height() / k / i.height);
@@ -181,8 +181,8 @@ impl Primitive for ImagePrim {
 }
 
 impl Element {
-    /// L'image prend la place proposée, comme `.resizable()` de SwiftUI (étirée, tant qu'on ne demande pas
-    /// de garder ses proportions).
+    /// The image takes the room proposed, as SwiftUI's `.resizable()` (stretched, as long as it is not asked
+    /// to keep its proportions).
     pub fn resizable(self) -> Element {
         self.map_primitive(|p: ImagePrim| ImagePrim { resizable: true, ..p })
             .or_else(|e| {
@@ -222,7 +222,7 @@ impl Element {
         image
     }
 
-    /// Garde les proportions de l'image dans la place proposée, comme `.aspectRatio(contentMode:)`.
+    /// Keeps the proportions of the image in the room proposed, as `.aspectRatio(contentMode:)`.
     pub fn aspect_ratio(self, mode: ContentMode) -> Element {
         self.map_primitive(move |p: ImagePrim| ImagePrim {
             mode: Some(mode),
@@ -231,12 +231,12 @@ impl Element {
         .unwrap_or_else(|e| e)
     }
 
-    /// `.resizable()` puis toute l'image dans la place, comme `.scaledToFit()`.
+    /// `.resizable()` then the whole image in the place, as `.scaledToFit()`.
     pub fn scaled_to_fit(self) -> Element {
         self.resizable().aspect_ratio(ContentMode::Fit)
     }
 
-    /// `.resizable()` puis la place remplie, comme `.scaledToFill()`.
+    /// `.resizable()` then the place filled, as `.scaledToFill()`.
     pub fn scaled_to_fill(self) -> Element {
         self.resizable().aspect_ratio(ContentMode::Fill)
     }

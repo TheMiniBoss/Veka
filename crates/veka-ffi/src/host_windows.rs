@@ -132,8 +132,8 @@ pub unsafe extern "C" fn veka_floating_window(
         let content = unsafe { take(content) };
         let element = unsafe { take(element) }?;
         let content = content?;
-        let id = unsafe { string(id, "id de fenêtre") }?;
-        let title = unsafe { string(title, "titre") }?;
+        let id = unsafe { string(id, "id of the window") }?;
+        let title = unsafe { string(title, "title") }?;
         let user = user as usize;
         let mut w = element.floating_window(id, title, Rect::new(x, y, width, height), content);
         if let Some(f) = on_move {
@@ -158,7 +158,7 @@ pub unsafe extern "C" fn veka_floating_window(
 
 fn id_of<'a>(id: *const c_char) -> Result<&'a str, String> {
     // SAFETY: contract of the API.
-    unsafe { string(id, "id de fenêtre") }
+    unsafe { string(id, "id of the window") }
 }
 
 /// The size of the floating window `id` in points and its display scale (at first, its frame and the

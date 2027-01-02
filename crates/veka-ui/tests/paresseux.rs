@@ -1,5 +1,5 @@
-//! Piles paresseuses (étape 11), sans fenêtre : seules les lignes proches de la vue sont construites,
-//! défilement loin, hauteurs variables, `scroll_to` vers une ligne jamais vue, données qui changent.
+//! Lazy stacks (step 11), without a window: only the rows near the view are built, scrolling far, variable
+//! heights, `scroll_to` to a row never seen, data that changes.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -54,7 +54,7 @@ impl T {
         self.run(1.0);
     }
 
-    /// Les lignes construites (rectangles de 280 de large).
+    /// The rows built (rectangles 280 wide).
     fn rows(&self) -> Vec<Rect> {
         self.s
             .rects_of("frame")
@@ -63,12 +63,12 @@ impl T {
             .collect()
     }
 
-    /// Le texte de la première ligne visible (en haut de la vue).
+    /// The text of the first visible row (at the top of the view).
     fn first_visible(&self) -> String {
         self.first_below(0.0)
     }
 
-    /// Le texte de la première ligne visible sous `top`.
+    /// The text of the first visible row under `top`.
     fn first_below(&self, top: f32) -> String {
         let rows = self.rows();
         let k = rows
@@ -96,7 +96,7 @@ fn longue() -> impl View {
 fn seules_les_lignes_proches_sont_construites() {
     let t = T::new(component(longue));
     let rows = t.rows();
-    // 200 de vue, une vue de marge de chaque côté : une quinzaine de lignes, pas 100 000.
+    // 200 of view, one view of margin on each side: about fifteen rows, not 100,000.
     assert!(!rows.is_empty() && rows.len() <= 20, "{} lignes", rows.len());
     assert!(t.s.nodes_created() < 200, "{} nœuds", t.s.nodes_created());
     assert_eq!(t.first_visible(), "Ligne 0");
@@ -111,7 +111,7 @@ fn defiler_loin_construit_les_nouvelles_et_detruit_les_anciennes() {
     assert_eq!(t.first_visible(), "Ligne 100");
     let rows = t.rows();
     assert!(rows.len() <= 20, "{} lignes", rows.len());
-    // Les lignes se suivent sans trou.
+    // The rows follow one another without a gap.
     for w in rows.windows(2) {
         assert!((w[1].y() - w[0].max_y()).abs() < 0.01, "{w:?}");
     }
@@ -160,13 +160,13 @@ fn scroll_to_une_ligne_jamais_construite() {
 fn hauteurs_variables_sans_saut() {
     let vue = || {
         ScrollView![LazyVStack![spacing: 0; ForEach(0..10_000, |&i| {
-            // Des hauteurs sans régularité (de 20 à 99) : l'estimation se trompe toujours un peu.
+            // Irregular heights (from 20 to 99): the estimate is always a little wrong.
             let h = 20 + ((i as u64).wrapping_mul(2_654_435_761) >> 9) % 80;
             Text(format!("Ligne {i}")).frame(280, h as i32)
         })]]
     };
     let mut t = T::new(component(vue));
-    // Au bout, puis on remonte : les lignes du dessus, jamais mesurées, ne font pas sauter la vue.
+    // To the end, then back up: the rows above, never measured, do not make the view jump.
     t.key(KeyEquivalent::End);
     let last = *t.rows().last().unwrap();
     assert!((last.max_y() - 200.0).abs() < 0.5, "{last:?}");
@@ -175,8 +175,7 @@ fn hauteurs_variables_sans_saut() {
         let avant = t.first_visible();
         let y = t.rows()[t.rows().iter().position(|r| r.max_y() > 0.5).unwrap()].y();
         t.wheel(-150.0);
-        // 150 points plus haut : la même ligne descend de 150, même si des lignes jamais mesurées sont
-        // arrivées au-dessus.
+        // 150 points higher: the same row goes down by 150, even if rows never measured came above.
         let rows = t.rows();
         let texts: Vec<String> =
             t.s.texts()

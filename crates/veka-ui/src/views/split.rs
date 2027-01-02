@@ -1,5 +1,5 @@
-//! `HSplitView` et `VSplitView` : des panneaux côte à côte (ou l'un sous l'autre) séparés par une
-//! poignée que l'on glisse, comme dans SwiftUI.
+//! `HSplitView` and `VSplitView`: panels side by side (or one under the other) separated by a handle that can
+//! be dragged, as in SwiftUI.
 //!
 //! ```
 //! # use veka_ui::prelude::*;
@@ -9,10 +9,9 @@
 //! ];
 //! ```
 //!
-//! La taille de départ de chaque panneau est sa taille idéale ; ce qui reste va aux panneaux qui
-//! peuvent grandir. Ensuite, chaque panneau garde sa **part** de la place : quand la fenêtre change de
-//! taille, les panneaux suivent en proportion. Un panneau ne passe jamais sous son minimum
-//! (`.frame_flex(Flex::new().min(…))`) ni au-dessus de son maximum.
+//! The starting size of each panel is its ideal size; what remains goes to the panels that can grow. Then
+//! each panel keeps its **share** of the room: when the window changes size, the panels follow in proportion.
+//! A panel never goes under its minimum (`.frame_flex(Flex::new().min(…))`) nor above its maximum.
 //!
 //! A panel that takes no room (a maximum of 0) is hidden with its handle, and keeps the states of its views:
 //! it comes back with the size it had.
@@ -29,29 +28,28 @@ use crate::layout::Axis;
 use crate::primitive::{EventCx, EventResult, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal};
 use crate::tree::NodeId;
 
-/// L'épaisseur du filet, et de l'espace entre deux panneaux.
+/// The thickness of the thin line, and of the space between two panels.
 pub const SPLIT_HANDLE: f32 = 1.0;
-/// La largeur de la zone où l'on saisit la poignée, centrée sur le filet.
+/// The width of the area where the handle is grabbed, centered on the thin line.
 const GRAB: f32 = 8.0;
-/// Les écarts plus petits que ça ne comptent pas (en points).
+/// Differences smaller than this do not count (in points).
 const EPS: f32 = 0.01;
-/// Au-delà, un panneau n'a pas de maximum.
+/// Beyond, a panel has no maximum.
 const UNBOUNDED: f32 = 1.0e6;
 
-/// Des panneaux côte à côte : `HSplitView![a, b, c]`.
+/// Panels side by side: `HSplitView![a, b, c]`.
 #[allow(non_snake_case)]
 pub fn HSplitView(children: Vec<Element>) -> Element {
     split_view(Axis::Horizontal, children)
 }
 
-/// Des panneaux l'un sous l'autre : `VSplitView![a, b]`.
+/// Panels one under the other: `VSplitView![a, b]`.
 #[allow(non_snake_case)]
 pub fn VSplitView(children: Vec<Element>) -> Element {
     split_view(Axis::Vertical, children)
 }
 
-/// Des panneaux séparés par des poignées, sur l'axe `axis` (utilisé par les macros `HSplitView!` et
-/// `VSplitView!`).
+/// Panels separated by handles, on the axis `axis` (used by the macros `HSplitView!` and `VSplitView!`).
 pub fn split_view(axis: Axis, children: Vec<Element>) -> Element {
     Element::new(
         SplitViewPrim {
@@ -81,7 +79,7 @@ pub fn split_view_fractions(
     )
 }
 
-/// Le primitive de `HSplitView` et de `VSplitView`.
+/// The primitive of `HSplitView` and `VSplitView`.
 #[derive(Clone)]
 pub struct SplitViewPrim {
     pub axis: Axis,
@@ -112,39 +110,39 @@ impl std::fmt::Debug for SplitViewPrim {
     }
 }
 
-/// L'état d'une `SplitView` : la part de chaque panneau, et ce qu'il faut pour glisser les poignées.
+/// The state of a `SplitView`: the share of each panel, and what it takes to drag the handles.
 #[derive(Default)]
 pub struct SplitState {
-    /// La part de chaque panneau dans la place disponible (la somme fait 1). Vide : pas encore de layout.
+    /// The share of each panel in the room available (the sum is 1). Empty: no layout yet.
     fractions: Vec<f32>,
-    /// Depuis le dernier layout : début et taille de chaque panneau sur l'axe, avec ses bornes.
+    /// Since the last layout: start and size of each panel on the axis, with its bounds.
     starts: Vec<f32>,
     sizes: Vec<f32>,
     lo: Vec<f32>,
     hi: Vec<f32>,
-    /// La place disponible pour les panneaux (sans les filets).
+    /// The room available for the panels (without the thin lines).
     avail: f32,
-    /// La place pour laquelle `fractions` a été calculée : elle ne change pas tant que la fenêtre est
-    /// trop petite pour les minimums, et les panneaux retrouvent leur taille quand elle regrandit.
+    /// The room that `fractions` was computed for: it does not change as long as the window is too small for
+    /// the minimums, and the panels get their size back when it grows again.
     basis: f32,
-    /// Le filet qui suit chaque panneau (sauf le dernier).
+    /// The thin line that follows each panel (except the last one).
     handles: Vec<Rect>,
     hover: Option<usize>,
-    /// La poignée tenue, et l'écart entre le pointeur et le début du filet.
+    /// The handle held, and the distance between the pointer and the start of the thin line.
     drag: Option<(usize, f32)>,
     /// The shares given by the app, last applied (`split_view_fractions`).
     given: Option<Vec<f32>>,
 }
 
 impl SplitState {
-    /// La poignée sous `p`.
+    /// The handle under `p`.
     fn hit(&self, axis: Axis, p: Point) -> Option<usize> {
         self.handles
             .iter()
             .position(|h| *h != Rect::ZERO && grab_area(axis, *h).contains(p))
     }
 
-    /// Les parts : celles d'avant, ou, au premier layout, calculées d'après les tailles idéales.
+    /// The shares: those from before, or, at the first layout, computed from the ideal sizes.
     fn fit(&mut self, avail: f32, lo: &[f32], hi: &[f32], ideal: &[f32], grows: &[u8]) -> Vec<f32> {
         let n = lo.len();
         let valid = self.fractions.len() == n
@@ -159,10 +157,10 @@ impl SplitState {
             && avail > EPS
             && lo.iter().sum::<f32>() <= avail
         {
-            // Les tailles d'avant, sans les bornes qui les ont peut-être écrasées.
+            // The sizes from before, without the bounds that may have squashed them.
             let before: Vec<f32> = self.fractions.iter().map(|f| f * self.basis).collect();
-            // La place a changé : ce sont les panneaux sans limite qui l'absorbent (la barre latérale
-            // garde sa largeur quand la fenêtre grandit) ; sans eux, tous en proportion.
+            // The room changed: the panels without a limit absorb it (the sidebar keeps its width when the
+            // window grows); without them, all in proportion.
             let delta = avail - self.basis;
             let any = grows.contains(&2);
             let takes = |i: usize| !any || grows[i] == 2;
@@ -185,7 +183,7 @@ impl SplitState {
         fit_sizes(avail, &self.fractions, lo, hi)
     }
 
-    /// Glisse la poignée `i` pour que le filet commence en `line` (sur l'axe).
+    /// Drags the handle `i` so that the thin line starts at `line` (on the axis).
     fn drag_to(&mut self, i: usize, line: f32) {
         // The next panel, past the hidden ones.
         let Some(next) = (i + 1..self.sizes.len()).find(|&k| self.hi[k] > 0.0) else {
@@ -201,7 +199,7 @@ impl SplitState {
             return;
         }
         let left = (line - self.starts[i]).max(lo).min(hi);
-        // Les autres panneaux gardent leur taille d'à présent (même si elle était bornée).
+        // The other panels keep their present size (even if it was clamped).
         let mut sizes = self.sizes.clone();
         sizes[i] = left;
         sizes[next] = total - left;
@@ -210,7 +208,7 @@ impl SplitState {
     }
 }
 
-/// La zone où l'on saisit un filet.
+/// The area where a thin line is grabbed.
 fn grab_area(axis: Axis, line: Rect) -> Rect {
     let m = (GRAB - SPLIT_HANDLE) * 0.5;
     match axis {
@@ -235,12 +233,12 @@ fn proposal(axis: Axis, main: Option<f32>, cross: Option<f32>) -> Proposal {
     }
 }
 
-/// Les parts de départ : chaque panneau a sa taille idéale, sauf ceux qui n'ont pas de limite (ils
-/// partent de leur minimum) ; le surplus va aux panneaux qui peuvent grandir (voir `grows` : 2 sans limite,
-/// 1 jusqu'à un maximum, 0 jamais) ; le manque est pris sur ce que les panneaux peuvent perdre.
+/// The starting shares: each panel has its ideal size, except those without a limit (they start from their
+/// minimum); the surplus goes to the panels that can grow (see `grows`: 2 without a limit, 1 up to a maximum,
+/// 0 never); what is missing is taken from what the panels can lose.
 fn initial_fractions(avail: f32, lo: &[f32], hi: &[f32], ideal: &[f32], grows: &[u8]) -> Vec<f32> {
     let n = ideal.len();
-    // Un panneau sans limite n'a pas de taille de départ : il prend ce que les autres laissent.
+    // A panel without a limit has no starting size: it takes what the others leave.
     let mut size: Vec<f32> = (0..n)
         .map(|i| {
             if grows[i] == 2 {
@@ -253,8 +251,8 @@ fn initial_fractions(avail: f32, lo: &[f32], hi: &[f32], ideal: &[f32], grows: &
     let sum: f32 = size.iter().sum();
     if sum < avail {
         let mut extra = avail - sum;
-        // Le surplus va d'abord aux panneaux sans limite, puis à ceux qui peuvent grandir jusqu'à un
-        // maximum, puis (s'il n'y en a pas) à tous.
+        // The surplus first goes to the panels without a limit, then to those that can grow up to a maximum,
+        // then (if there are none) to all.
         let best = grows.iter().copied().max().unwrap_or(0);
         let can: Vec<bool> = grows.iter().map(|&g| g == best).collect();
         for _ in 0..=n {
@@ -291,8 +289,8 @@ fn initial_fractions(avail: f32, lo: &[f32], hi: &[f32], ideal: &[f32], grows: &
     }
 }
 
-/// Les tailles qui suivent les parts, bornées par `lo` et `hi` : ce qu'un panneau borné ne prend pas
-/// est rendu aux autres.
+/// The sizes that follow the shares, clamped by `lo` and `hi`: what a clamped panel does not take is given
+/// back to the others.
 fn fit_sizes(avail: f32, fractions: &[f32], lo: &[f32], hi: &[f32]) -> Vec<f32> {
     let n = fractions.len();
     let mut size: Vec<f32> = fractions.iter().map(|f| f * avail).collect();
@@ -318,7 +316,7 @@ fn fit_sizes(avail: f32, fractions: &[f32], lo: &[f32], hi: &[f32]) -> Vec<f32> 
             size[i] *= k;
         }
     }
-    // Un dernier passage : jamais sous le minimum.
+    // A last pass: never under the minimum.
     for i in 0..n {
         size[i] = size[i].max(lo[i]).min(hi[i]);
     }
@@ -355,7 +353,7 @@ impl Primitive for SplitViewPrim {
             main += main_of(axis, s);
             cross = cross.max(if axis == Axis::Vertical { s.width } else { s.height });
         }
-        // Comme dans SwiftUI, la vue prend toute la place qu'on lui propose.
+        // As in SwiftUI, the view takes all the room proposed to it.
         let main = main_p.unwrap_or(main);
         let cross = cross_p.filter(|c| c.is_finite()).unwrap_or(cross);
         if axis == Axis::Vertical {
@@ -377,7 +375,7 @@ impl Primitive for SplitViewPrim {
         } else {
             (rect.width(), rect.height(), rect.x(), rect.y())
         };
-        // Ce que chaque panneau accepte : son minimum, sa taille idéale, et jusqu'où il peut grandir.
+        // What each panel accepts: its minimum, its ideal size, and how far it can grow.
         let (mut lo, mut hi, mut ideal, mut grows) = (vec![], vec![], vec![], vec![]);
         for &c in &children {
             let measure = |cx: &mut LayoutCx<'_>, m: Option<f32>| {
@@ -390,8 +388,8 @@ impl Primitive for SplitViewPrim {
             );
             lo.push(l.min(i));
             ideal.push(i);
-            // Un panneau qui ne grandit pas de lui-même (un texte) se laisse tout de même élargir à la
-            // poignée ; seul un maximum posé avec `.frame_flex` le retient.
+            // A panel that does not grow by itself (a text) can still be widened with the handle; only a
+            // maximum set with `.frame_flex` holds it back.
             let g = h > i + 0.5;
             grows.push(match (g, h >= UNBOUNDED) {
                 (true, true) => 2,
@@ -502,7 +500,7 @@ impl Primitive for SplitViewPrim {
             if !docked(before) && !docked(after) {
                 cx.list().fill(Shape::Rectangle, h, separator);
             }
-            // Survolée ou tenue : un trait plus épais, couleur d'accent.
+            // Hovered or held: a thicker line, in the accent color.
             if hover == Some(i) || drag == Some(i) {
                 let alpha = if drag == Some(i) { 0.7 } else { 0.4 };
                 let (w, c) = (3.0, h.center());
@@ -527,7 +525,7 @@ impl Primitive for SplitViewPrim {
         })
     }
 
-    /// Les poignées prennent le pointeur avant les panneaux : le reste de la vue le laisse à ses enfants.
+    /// The handles take the pointer before the panels: the rest of the view leaves it to its children.
     fn hits_before_children(&self, state: &dyn Any, rect: Rect, p: Point) -> bool {
         let Some(st) = state.downcast_ref::<SplitState>() else {
             return false;
@@ -572,7 +570,7 @@ impl Primitive for SplitViewPrim {
             }
             PointerEvent::Up { position, .. } => {
                 let held = st.drag.take().is_some();
-                // Relâchée ailleurs que sur le filet : il n'est plus survolé.
+                // Released elsewhere than on the thin line: it is no longer hovered.
                 st.hover = st.hit(axis, position);
                 if held && let Some(f) = &self.on_change {
                     f(st.fractions.clone());

@@ -494,7 +494,7 @@ impl veka_lang::System for PluginSystem {
             Some(declared),
             move || {
                 build_view(f, bridge, &name, &args, &children, source_dir.as_deref())
-                    .unwrap_or_else(|m| error_view(&format!("`{name}` : {m}")))
+                    .unwrap_or_else(|m| error_view(&format!("`{name}`: {m}")))
             },
         )))
     }
@@ -631,11 +631,6 @@ static BRIDGE: OnceLock<ViewBridge> = OnceLock::new();
 /// (`veka::install_plugin_views` in Rust); later calls are ignored.
 pub fn set_view_bridge(bridge: ViewBridge) {
     let _ = BRIDGE.set(bridge);
-}
-
-/// Whether plugins can build views in this process.
-pub fn has_view_bridge() -> bool {
-    BRIDGE.get().is_some()
 }
 
 /// One call (`VekaPluginCall*`): every value read or made through it lives until it ends.

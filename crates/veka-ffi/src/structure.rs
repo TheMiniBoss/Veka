@@ -53,7 +53,7 @@ pub unsafe extern "C" fn veka_table(
     selection: *mut VekaState,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        let cell = cell.ok_or("veka_table: cell function NULL")?;
+        let cell = cell.ok_or("veka_table: NULL cell function")?;
         if columns.is_null() || count == 0 {
             return Err("veka_table: no columns".into());
         }
@@ -174,7 +174,7 @@ pub unsafe extern "C" fn veka_table_on_column_resize(
     guard(std::ptr::null_mut(), || {
         // SAFETY: API contract.
         let e = unsafe { take(element) }?;
-        let callback = callback.ok_or("veka_table_on_column_resize: function NULL")?;
+        let callback = callback.ok_or("veka_table_on_column_resize: NULL function")?;
         let user = user as usize;
         Ok(boxed(e.on_table_column_resize(move |sizes| {
             let c: Vec<VekaTableColumnSize> = sizes
@@ -238,7 +238,7 @@ pub unsafe extern "C" fn veka_on_scroll_geometry(
     guard(std::ptr::null_mut(), || {
         // SAFETY: API contract.
         let e = unsafe { take(element) }?;
-        let callback = callback.ok_or("veka_on_scroll_geometry: function NULL")?;
+        let callback = callback.ok_or("veka_on_scroll_geometry: NULL function")?;
         let user = user as usize;
         Ok(boxed(e.on_scroll_geometry_change(move |g| {
             let c = VekaScrollGeometry {

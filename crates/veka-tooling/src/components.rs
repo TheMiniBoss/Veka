@@ -1,13 +1,13 @@
 use veka_ui::schema::{Children, EntryKind, ValueType};
 
-/// Primitive (vue) ou modificateur (`.padding(…)`).
+/// Primitive (view) or modifier (`.padding(…)`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ComponentKind {
     View,
     Modifier,
 }
 
-/// Enfants acceptés.
+/// Children accepted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChildrenInfo {
     None,
@@ -15,20 +15,20 @@ pub enum ChildrenInfo {
     Many,
 }
 
-/// Un paramètre d'un composant.
+/// A parameter of a component.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ParamInfo {
     pub name: String,
-    /// Type en clair : `bool`, `number`, `string`, `color`, `paint`, `theme`, `action`, `animation`,
-    /// `transition`, `binding`, `any` ou `enum`.
+    /// Type in plain words: `bool`, `number`, `string`, `color`, `paint`, `theme`, `action`, `animation`,
+    /// `transition`, `binding`, `any` or `enum`.
     pub ty: String,
-    /// Pour un `enum` : les valeurs permises.
+    /// For an `enum`: the values allowed.
     pub values: Vec<String>,
     pub required: bool,
     pub doc: String,
 }
 
-/// Un composant ou un modificateur.
+/// A component or a modifier.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ComponentInfo {
     pub name: String,
@@ -73,7 +73,7 @@ fn param_type(ty: ValueType) -> (&'static str, Vec<String>) {
     }
 }
 
-/// Tous les composants et modificateurs de Veka, triés par nom.
+/// All of Veka's components and modifiers, sorted by name.
 pub fn components() -> Vec<ComponentInfo> {
     let schema = veka_charts::schema::schema();
     let mut all: Vec<ComponentInfo> = schema
@@ -110,7 +110,7 @@ pub fn components() -> Vec<ComponentInfo> {
     all
 }
 
-/// Un composant par son nom.
+/// A component by its name.
 pub fn component(name: &str) -> Option<ComponentInfo> {
     components().into_iter().find(|c| c.name == name)
 }

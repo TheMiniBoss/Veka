@@ -1,7 +1,8 @@
-//! Les exemples `.vk` : `cargo run --example vk -- compteur` (ou `colora`, `anima`, `canvas`, `feux`, `verre`, `fusion`, `clavier`, `atelier`, `fenetres`, `editeur_courbes`…).
+//! The `.vk` examples: `cargo run --example vk -- compteur` (or `colora`, `anima`, `canvas`, `feux`, `verre`,
+//! `fusion`, `clavier`, `atelier`, `fenetres`, `editeur_courbes`…).
 //!
-//! Modifiez le fichier `examples/vk/<nom>.vk` pendant que la fenêtre est ouverte : elle se met
-//! à jour à l'enregistrement, sans perdre ses états. Une erreur s'affiche en bandeau rouge.
+//! Change the file `examples/vk/<name>.vk` while the window is open: it updates when the file is saved,
+//! without losing its states. An error shows in a red banner.
 
 use veka::prelude::*;
 

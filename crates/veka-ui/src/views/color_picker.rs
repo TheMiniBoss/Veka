@@ -1,5 +1,5 @@
-//! `ColorPicker`, avec le nom de SwiftUI : un libellé et la pastille de la couleur ; un clic ouvre une bulle
-//! avec des couleurs toutes faites et les curseurs rouge, vert, bleu (et opacité).
+//! `ColorPicker`, with SwiftUI's name: a label and the swatch of the color; a click opens a bubble with
+//! ready-made colors and the red, green, blue (and opacity) sliders.
 //!
 //! ```
 //! # use veka_ui::prelude::*;
@@ -27,7 +27,7 @@ use crate::views::{
     TextFieldPrim, ViewThatFits, stack, value_field,
 };
 
-/// Les couleurs toutes faites, rangées sur deux lignes de six.
+/// The ready-made colors, in two rows of six.
 const PRESETS: [Color; 12] = [
     Color::rgb(1.0, 0.23, 0.19),
     Color::rgb(1.0, 0.58, 0.0),
@@ -43,9 +43,9 @@ const PRESETS: [Color; 12] = [
     Color::rgb(0.0, 0.0, 0.0),
 ];
 
-/// Un sélecteur de couleur, comme `ColorPicker` de SwiftUI : `ColorPicker("Fond", fond)`.
-/// `.supports_opacity(false)` enlève le curseur d'opacité. The panel has sliders with number fields, in
-/// RGB or HSB, and a hexadecimal field.
+/// A color picker, as SwiftUI's `ColorPicker`: `ColorPicker("Background", background)`.
+/// `.supports_opacity(false)` removes the opacity slider. The panel has sliders with number fields, in RGB or
+/// HSB, and a hexadecimal field.
 #[allow(non_snake_case)]
 pub fn ColorPicker(title: impl Into<String>, selection: impl Into<Bind<Color>>) -> ColorPickerView {
     ColorPickerView {
@@ -67,7 +67,7 @@ pub enum ChannelRange {
     Unit,
 }
 
-/// Un `ColorPicker` en cours d'écriture.
+/// A `ColorPicker` being written.
 #[derive(Clone)]
 pub struct ColorPickerView {
     title: String,
@@ -85,7 +85,7 @@ impl ColorPickerView {
         self
     }
 
-    /// Avec (par défaut) ou sans curseur d'opacité.
+    /// With (by default) or without the opacity slider.
     pub fn supports_opacity(mut self, yes: bool) -> Self {
         self.opacity = yes;
         self
@@ -230,7 +230,7 @@ fn channel_value(sel: &Bind<Color>, ch: &Channel) -> (Bind<f64>, NumberFormat) {
     let value = Bind::new(
         move || f64::from(get(g())) * scale,
         move |v: f64| {
-            // `s` écrit toute la couleur : on repart de la couleur d'à présent.
+            // `s` writes the whole color: starts again from the present color.
             let v = (v / scale) as f32;
             s(set(now(), v));
         },

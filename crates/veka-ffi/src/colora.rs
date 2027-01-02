@@ -1,8 +1,8 @@
-//! Colora en C : peintures (couleur, jeton, dégradés), thèmes, mode clair / sombre et réglages.
+//! Colora in C: paints (color, token, gradients), themes, light / dark mode and adjustments.
 //!
-//! Propriété : un `VekaPaint*` passé à une fonction est **consommé**, comme un élément (même en cas
-//! d'erreur) ; `veka_paint_copy` pour en garder un. Un `VekaTheme*`, lui, reste au C : il le crée
-//! une fois, le prête à `veka_theme` autant de fois qu'il veut et le libère avec `veka_theme_free`.
+//! Ownership: a `VekaPaint*` passed to a function is **consumed**, as an element (even on error);
+//! `veka_paint_copy` keeps one. A `VekaTheme*` stays with the C side: it creates it once, lends it to
+//! `veka_theme` as many times as it wants and frees it with `veka_theme_free`.
 
 use std::ffi::c_char;
 use std::rc::Rc;
@@ -17,17 +17,17 @@ use veka_ui::schema::{Params, Value};
 use crate::value::VekaColor;
 use crate::{VekaElement, build_boxed, guard, string, take};
 
-/// Une peinture : couleur, jeton du thème ou dégradé. Opaque.
+/// A paint: color, theme token or gradient. Opaque.
 pub struct VekaPaint {
     pub(crate) paint: Paint,
 }
 
-/// Un thème Colora. Opaque.
+/// A Colora theme. Opaque.
 pub struct VekaTheme {
     pub(crate) theme: Arc<Theme>,
 }
 
-/// Un point dans le rectangle d'une forme : (0, 0) en haut à gauche, (1, 1) en bas à droite.
+/// A point in the rectangle of a shape: (0, 0) at the top left, (1, 1) at the bottom right.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct VekaUnitPoint {
@@ -51,13 +51,13 @@ pub const VEKA_UNIT_BOTTOM_LEADING: VekaUnitPoint = VekaUnitPoint { x: 0.0, y: 1
 pub const VEKA_UNIT_BOTTOM: VekaUnitPoint = VekaUnitPoint { x: 0.5, y: 1.0 };
 pub const VEKA_UNIT_BOTTOM_TRAILING: VekaUnitPoint = VekaUnitPoint { x: 1.0, y: 1.0 };
 
-/// Un point quelconque (`VEKA_UNIT_CENTER`… pour les points usuels).
+/// Any point (`VEKA_UNIT_CENTER`… for the usual ones).
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_unit_point(x: f32, y: f32) -> VekaUnitPoint {
     VekaUnitPoint { x, y }
 }
 
-/// Niveau d'un jeton : 100 %, 60 %, 30 % ou 18 % d'opacité.
+/// Level of a token: 100%, 60%, 30% or 18% opacity.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaHierarchy {
@@ -78,7 +78,7 @@ impl From<VekaHierarchy> for Hierarchy {
     }
 }
 
-/// Espace dans lequel un dégradé interpole (Oklab par défaut).
+/// Space in which a gradient interpolates (Oklab by default).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaColorSpace {
@@ -99,7 +99,7 @@ impl From<VekaColorSpace> for ColorSpace {
     }
 }
 
-/// Mode clair ou sombre.
+/// Light or dark mode.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaColorScheme {
@@ -107,8 +107,7 @@ pub enum VekaColorScheme {
     Dark,
 }
 
-/// Un arrêt de dégradé : une couleur, ou un jeton si `token` n'est pas NULL, à la position
-/// `location` (0 à 1).
+/// A gradient stop: a color, or a token if `token` is not NULL, at the position `location` (0 to 1).
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct VekaStop {
@@ -122,12 +121,12 @@ fn boxed(paint: Paint) -> *mut VekaPaint {
     Box::into_raw(Box::new(VekaPaint { paint }))
 }
 
-/// Reprend une peinture donnée par le C.
+/// Takes back a paint given by C.
 pub(crate) unsafe fn take_paint(paint: *mut VekaPaint) -> Result<Paint, String> {
     if paint.is_null() {
         return Err("peinture NULL".into());
     }
-    // SAFETY : pointeur obtenu de `boxed` et pas encore consommé (contrat de l'API).
+    // SAFETY: pointer obtained from `boxed` and not consumed yet (contract of the API).
     Ok(unsafe { Box::from_raw(paint) }.paint)
 }
 
@@ -136,14 +135,14 @@ unsafe fn colors<'a>(colors: *const VekaColor, count: usize) -> Result<&'a [Veka
         return Ok(&[]);
     }
     if colors.is_null() {
-        return Err("tableau de couleurs NULL".into());
+        return Err("NULL array of colors".into());
     }
-    // SAFETY : `count` couleurs lisibles (contrat de l'API).
+    // SAFETY: `count` readable colors (contract of the API).
     Ok(unsafe { std::slice::from_raw_parts(colors, count) })
 }
 
 unsafe fn gradient(c: *const VekaColor, count: usize) -> Result<Gradient, String> {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     let c = unsafe { colors(c, count) }?;
     Ok(Gradient::new(c.iter().map(|&c| veka_foundation::Color::from(c))))
 }
@@ -156,18 +155,18 @@ pub extern "C" fn veka_solid(color: VekaColor) -> *mut VekaPaint {
     boxed(Paint::Solid(color.into()))
 }
 
-/// Un jeton du thème par son nom (`"Accent"`, `"Foreground"`, `"Marque.Fond"`…). Un jeton inconnu
-/// s'affiche en magenta.
+/// A theme token by its name (`"Accent"`, `"Foreground"`, `"Brand.Background"`…). An unknown token shows in
+/// magenta.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_token(name: *const c_char, hierarchy: VekaHierarchy) -> *mut VekaPaint {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
-        let name = unsafe { string(name, "jeton") }?;
+        // SAFETY: contract of the API.
+        let name = unsafe { string(name, "token") }?;
         Ok(boxed(Paint::Token(Token::named(name), hierarchy.into())))
     })
 }
 
-/// Dégradé linéaire de `from` à `to`, couleurs réparties régulièrement.
+/// Linear gradient from `from` to `to`, colors spread evenly.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_linear_gradient(
     colors: *const VekaColor,
@@ -176,7 +175,7 @@ pub unsafe extern "C" fn veka_linear_gradient(
     to: VekaUnitPoint,
 ) -> *mut VekaPaint {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let g = unsafe { gradient(colors, count) }?;
         Ok(boxed(
             LinearGradient::with(g).from(from.into()).to(to.into()).into(),
@@ -184,7 +183,7 @@ pub unsafe extern "C" fn veka_linear_gradient(
     })
 }
 
-/// Dégradé radial autour de `center`, rayons en points.
+/// Radial gradient around `center`, radii in points.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_radial_gradient(
     colors: *const VekaColor,
@@ -194,7 +193,7 @@ pub unsafe extern "C" fn veka_radial_gradient(
     end_radius: f32,
 ) -> *mut VekaPaint {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let g = unsafe { gradient(colors, count) }?;
         Ok(boxed(
             RadialGradient::with(g, end_radius)
@@ -205,7 +204,7 @@ pub unsafe extern "C" fn veka_radial_gradient(
     })
 }
 
-/// Dégradé elliptique : rayons en fraction de la demi-taille de la forme (0 à 1).
+/// Elliptical gradient: radii as a fraction of half the size of the shape (0 to 1).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_elliptical_gradient(
     colors: *const VekaColor,
@@ -215,7 +214,7 @@ pub unsafe extern "C" fn veka_elliptical_gradient(
     end_fraction: f32,
 ) -> *mut VekaPaint {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let g = unsafe { gradient(colors, count) }?;
         Ok(boxed(
             EllipticalGradient::with(g)
@@ -226,7 +225,7 @@ pub unsafe extern "C" fn veka_elliptical_gradient(
     })
 }
 
-/// Dégradé angulaire autour de `center` : angles en degrés, sens horaire depuis la droite.
+/// Angular gradient around `center`: angles in degrees, clockwise from the right.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_angular_gradient(
     colors: *const VekaColor,
@@ -236,7 +235,7 @@ pub unsafe extern "C" fn veka_angular_gradient(
     end_angle: f32,
 ) -> *mut VekaPaint {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let g = unsafe { gradient(colors, count) }?;
         Ok(boxed(
             AngularGradient::with(g)
@@ -247,8 +246,8 @@ pub unsafe extern "C" fn veka_angular_gradient(
     })
 }
 
-/// Dégradé maillé de `width` × `height` points (au moins 2 × 2), couleurs ligne par ligne.
-/// `positions` peut être NULL : grille régulière.
+/// Mesh gradient of `width` × `height` points (at least 2 × 2), colors row by row. `positions` may be NULL:
+/// regular grid.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_mesh_gradient(
     width: usize,
@@ -258,14 +257,14 @@ pub unsafe extern "C" fn veka_mesh_gradient(
 ) -> *mut VekaPaint {
     guard(std::ptr::null_mut(), || {
         if width < 2 || height < 2 {
-            return Err("dégradé maillé : au moins 2 × 2 points".into());
+            return Err("mesh gradient: at least 2 × 2 points".into());
         }
         let n = width * height;
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let c = unsafe { self::colors(colors, n) }?;
         let mut mesh = MeshGradient::grid(width, height, c.iter().map(|&c| veka_foundation::Color::from(c)));
         if !positions.is_null() {
-            // SAFETY : `width × height` points lisibles (contrat de l'API).
+            // SAFETY: `width × height` readable points (contract of the API).
             let pos = unsafe { std::slice::from_raw_parts(positions, n) };
             for (point, &p) in mesh.points.iter_mut().zip(pos) {
                 *point = MeshPoint {
@@ -278,9 +277,9 @@ pub unsafe extern "C" fn veka_mesh_gradient(
     })
 }
 
-/// Remplace les arrêts d'un dégradé (pour y mettre des jetons ou des positions libres). Pour un
-/// dégradé maillé, les couleurs des points dans l'ordre (les positions des arrêts sont ignorées).
-/// `paint` est consommé ; renvoie la peinture modifiée, ou NULL.
+/// Replaces the stops of a gradient (to put tokens or free positions in it). For a mesh gradient, the colors
+/// of the points in order (the positions of the stops are ignored). `paint` is consumed; returns the changed
+/// paint, or NULL.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_paint_stops(
     paint: *mut VekaPaint,
@@ -288,15 +287,15 @@ pub unsafe extern "C" fn veka_paint_stops(
     count: usize,
 ) -> *mut VekaPaint {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let mut paint = unsafe { take_paint(paint) }?;
         if count > 0 && stops.is_null() {
-            return Err("tableau d'arrêts NULL".into());
+            return Err("NULL array of stops".into());
         }
         let raw = if count == 0 {
             &[][..]
         } else {
-            // SAFETY : `count` arrêts lisibles (contrat de l'API).
+            // SAFETY: `count` readable stops (contract of the API).
             unsafe { std::slice::from_raw_parts(stops, count) }
         };
         let mut list = Vec::with_capacity(count);
@@ -304,7 +303,7 @@ pub unsafe extern "C" fn veka_paint_stops(
             let ink = if s.token.is_null() {
                 Ink::Color(s.color.into())
             } else {
-                // SAFETY : contrat de l'API.
+                // SAFETY: contract of the API.
                 let name = unsafe { string(s.token, "jeton") }?;
                 Ink::Token(Token::named(name), s.hierarchy.into())
             };
@@ -321,19 +320,19 @@ pub unsafe extern "C" fn veka_paint_stops(
                 }
                 return Ok(boxed(paint));
             }
-            Paint::Solid(_) | Paint::Token(..) => return Err("veka_paint_stops : pas un dégradé".into()),
+            Paint::Solid(_) | Paint::Token(..) => return Err("veka_paint_stops: not a gradient".into()),
         };
         gradient.stops = list;
         Ok(boxed(paint))
     })
 }
 
-/// Choisit l'espace d'interpolation d'un dégradé. `paint` est consommé ; renvoie la peinture
-/// modifiée (inchangée si ce n'est pas un dégradé).
+/// Chooses the interpolation space of a gradient. `paint` is consumed; returns the changed paint (unchanged
+/// if it is not a gradient).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_paint_space(paint: *mut VekaPaint, space: VekaColorSpace) -> *mut VekaPaint {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let mut paint = unsafe { take_paint(paint) }?;
         let space = space.into();
         match &mut paint {
@@ -348,30 +347,30 @@ pub unsafe extern "C" fn veka_paint_space(paint: *mut VekaPaint, space: VekaColo
     })
 }
 
-/// Une copie de la peinture (qui, elle, n'est pas consommée).
+/// A copy of the paint (which is not consumed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_paint_copy(paint: *const VekaPaint) -> *mut VekaPaint {
     guard(std::ptr::null_mut(), || {
         if paint.is_null() {
             return Err("peinture NULL".into());
         }
-        // SAFETY : peinture valide (contrat de l'API).
+        // SAFETY: valid paint (contract of the API).
         Ok(boxed(unsafe { &*paint }.paint.clone()))
     })
 }
 
-/// Libère une peinture qui n'a été donnée à personne.
+/// Frees a paint that was given to nobody.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_paint_free(paint: *mut VekaPaint) {
     if !paint.is_null() {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         drop(unsafe { take_paint(paint) });
     }
 }
 
 // --- Modifiers -------------------------------------------------------------------------------
 
-/// Un modifier à une peinture : l'élément et la peinture sont consommés.
+/// A modifier with a paint: the element and the paint are consumed.
 unsafe fn modify_paint(
     element: *mut VekaElement,
     paint: *mut VekaPaint,
@@ -379,7 +378,7 @@ unsafe fn modify_paint(
     extra: Params,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API. Les deux sont repris avant toute erreur.
+        // SAFETY: contract of the API. Both are taken back before any error.
         let child = unsafe { take(element) };
         let paint = unsafe { take_paint(paint) };
         let (child, paint) = (child?, paint?);
@@ -391,23 +390,23 @@ unsafe fn modify_paint(
 
 unsafe fn modify(element: *mut VekaElement, name: &str, params: Params) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let child = unsafe { take(element) }?;
         build_boxed(name, params, vec![child])
     })
 }
 
-/// Remplit une forme avec une peinture (consommée).
+/// Fills a shape with a paint (consumed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_fill_paint(
     element: *mut VekaElement,
     paint: *mut VekaPaint,
 ) -> *mut VekaElement {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify_paint(element, paint, "fill", Params::new()) }
 }
 
-/// Contour d'une forme avec une peinture (consommée).
+/// Outline of a shape with a paint (consumed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_stroke_paint(
     element: *mut VekaElement,
@@ -415,50 +414,50 @@ pub unsafe extern "C" fn veka_stroke_paint(
     line_width: f32,
 ) -> *mut VekaElement {
     let extra = Params::new().with("lineWidth", Value::Float(line_width as f64));
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify_paint(element, paint, "stroke", extra) }
 }
 
-/// Couleur du texte et des formes non remplies du contenu (peinture consommée).
+/// Color of the text and of the unfilled shapes of the content (paint consumed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_foreground_paint(
     element: *mut VekaElement,
     paint: *mut VekaPaint,
 ) -> *mut VekaElement {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify_paint(element, paint, "foregroundColor", Params::new()) }
 }
 
-/// Couleur d'accent du contenu (peinture consommée).
+/// Accent color of the content (paint consumed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_tint_paint(
     element: *mut VekaElement,
     paint: *mut VekaPaint,
 ) -> *mut VekaElement {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify_paint(element, paint, "tint", Params::new()) }
 }
 
-/// Fond derrière le contenu (peinture consommée).
+/// Background behind the content (paint consumed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_background_paint(
     element: *mut VekaElement,
     paint: *mut VekaPaint,
 ) -> *mut VekaElement {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify_paint(element, paint, "background", Params::new()) }
 }
 
-/// Applique un thème au contenu. Le thème n'est pas consommé.
+/// Applies a theme to the content. The theme is not consumed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_theme(element: *mut VekaElement, theme: *const VekaTheme) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let child = unsafe { take(element) }?;
         if theme.is_null() {
-            return Err("thème NULL".into());
+            return Err("NULL theme".into());
         }
-        // SAFETY : thème valide (contrat de l'API).
+        // SAFETY: valid theme (contract of the API).
         let theme = unsafe { &*theme }.theme.clone();
         build_boxed(
             "theme",
@@ -468,7 +467,7 @@ pub unsafe extern "C" fn veka_theme(element: *mut VekaElement, theme: *const Vek
     })
 }
 
-/// Force le mode clair ou sombre du contenu (sinon : celui du système).
+/// Forces the light or dark mode of the content (otherwise: the one of the system).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_color_scheme(
     element: *mut VekaElement,
@@ -479,64 +478,64 @@ pub unsafe extern "C" fn veka_color_scheme(
         VekaColorScheme::Dark => "dark",
     };
     let params = Params::new().with("scheme", Value::Enum(Rc::from(name)));
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify(element, "colorScheme", params) }
 }
 
-/// Un réglage de couleur : un seul paramètre `amount`.
+/// A color adjustment: a single parameter `amount`.
 unsafe fn adjust(element: *mut VekaElement, name: &str, amount: f32) -> *mut VekaElement {
     let params = Params::new().with("amount", Value::Float(amount as f64));
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify(element, name, params) }
 }
 
-/// Ajoute `amount` (-1 à 1) à chaque composante des couleurs du contenu.
+/// Adds `amount` (-1 to 1) to each component of the colors of the content.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_brightness(element: *mut VekaElement, amount: f32) -> *mut VekaElement {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { adjust(element, "brightness", amount) }
 }
 
-/// Contraste du contenu (1 = inchangé).
+/// Contrast of the content (1 = unchanged).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_contrast(element: *mut VekaElement, amount: f32) -> *mut VekaElement {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { adjust(element, "contrast", amount) }
 }
 
-/// Saturation du contenu (0 = gris, 1 = inchangé).
+/// Saturation of the content (0 = gray, 1 = unchanged).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_saturation(element: *mut VekaElement, amount: f32) -> *mut VekaElement {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { adjust(element, "saturation", amount) }
 }
 
-/// Rotation de teinte du contenu, en degrés.
+/// Hue rotation of the content, in degrees.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_hue_rotation(element: *mut VekaElement, amount: f32) -> *mut VekaElement {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { adjust(element, "hueRotation", amount) }
 }
 
-/// Niveaux de gris (0 = inchangé, 1 = entièrement gris).
+/// Grayscale (0 = unchanged, 1 = entirely gray).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_grayscale(element: *mut VekaElement, amount: f32) -> *mut VekaElement {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { adjust(element, "grayscale", amount) }
 }
 
-// --- Thèmes ----------------------------------------------------------------------------------
+// --- Themes ----------------------------------------------------------------------------------
 
-/// Un thème vide : tout jeton absent vient de `parent` (qui peut être NULL), puis de Veka.
-/// Le parent est copié : le modifier ensuite ne change pas ce thème.
+/// An empty theme: any missing token comes from `parent` (which may be NULL), then from Veka. The parent is
+/// copied: changing it afterwards does not change this theme.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_theme_new(name: *const c_char, parent: *const VekaTheme) -> *mut VekaTheme {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
-        let name = unsafe { string(name, "nom du thème") }?;
+        // SAFETY: contract of the API.
+        let name = unsafe { string(name, "name of the theme") }?;
         let mut theme = Theme::new(name);
         if !parent.is_null() {
-            // SAFETY : thème valide (contrat de l'API).
+            // SAFETY: valid theme (contract of the API).
             theme = theme.parent(unsafe { &*parent }.theme.clone());
         }
         Ok(Box::into_raw(Box::new(VekaTheme {
@@ -545,8 +544,8 @@ pub unsafe extern "C" fn veka_theme_new(name: *const c_char, parent: *const Veka
     })
 }
 
-/// Valeur d'un jeton en mode clair et en mode sombre (`dark` NULL : la même). Les peintures sont
-/// consommées. Renvoie 0, ou -1 en cas d'erreur.
+/// Value of a token in light mode and in dark mode (`dark` NULL: the same). The paints are consumed. Returns
+/// 0, or -1 on error.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_theme_set_color(
     theme: *mut VekaTheme,
@@ -555,7 +554,7 @@ pub unsafe extern "C" fn veka_theme_set_color(
     dark: *mut VekaPaint,
 ) -> i32 {
     guard(-1, || {
-        // SAFETY : contrat de l'API. Les peintures sont reprises avant toute erreur.
+        // SAFETY: contract of the API. The paints are taken back before any error.
         let light = unsafe { take_paint(light) };
         let dark = if dark.is_null() {
             None
@@ -567,18 +566,18 @@ pub unsafe extern "C" fn veka_theme_set_color(
             Some(d) => d?,
             None => light.clone(),
         };
-        let token = unsafe { string(token, "jeton") }?;
+        let token = unsafe { string(token, "token") }?;
         if theme.is_null() {
-            return Err("thème NULL".into());
+            return Err("NULL theme".into());
         }
-        // SAFETY : thème valide et exclusif pendant l'appel (contrat de l'API).
+        // SAFETY: theme valid and exclusive during the call (contract of the API).
         let t = Arc::make_mut(&mut unsafe { &mut *theme }.theme);
         *t = std::mem::take(t).color(Token::named(token), light, dark);
         Ok(0)
     })
 }
 
-/// Une mesure de design du thème (`"CornerRadius.Card"`…). Renvoie 0, ou -1 en cas d'erreur.
+/// A design measure of the theme (`"CornerRadius.Card"`…). Returns 0, or -1 on error.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_theme_set_metric(
     theme: *mut VekaTheme,
@@ -586,23 +585,23 @@ pub unsafe extern "C" fn veka_theme_set_metric(
     value: f32,
 ) -> i32 {
     guard(-1, || {
-        // SAFETY : contrat de l'API.
-        let name = unsafe { string(name, "mesure") }?;
+        // SAFETY: contract of the API.
+        let name = unsafe { string(name, "measure") }?;
         if theme.is_null() {
-            return Err("thème NULL".into());
+            return Err("NULL theme".into());
         }
-        // SAFETY : thème valide et exclusif pendant l'appel (contrat de l'API).
+        // SAFETY: theme valid and exclusive during the call (contract of the API).
         let t = Arc::make_mut(&mut unsafe { &mut *theme }.theme);
         *t = std::mem::take(t).metric(name, value);
         Ok(0)
     })
 }
 
-/// Libère un thème. Les éléments qui l'utilisent gardent leur copie.
+/// Frees a theme. The elements that use it keep their copy.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_theme_free(theme: *mut VekaTheme) {
     if !theme.is_null() {
-        // SAFETY : pointeur obtenu de `veka_theme_new` (contrat de l'API).
+        // SAFETY: pointer obtained from `veka_theme_new` (contract of the API).
         drop(unsafe { Box::from_raw(theme) });
     }
 }

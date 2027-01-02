@@ -1,8 +1,7 @@
-//! Un inspecteur d'objet (étape 14) : un menu avec sections, sous-menu et raccourcis ; un clic droit pour
-//! copier ou coller le nom ; la couleur avec ses composantes dans la ligne ; un raccourci à enregistrer ;
-//! la courbe des images avec l'infobulle du point survolé ; un objet à glisser sur une pièce, avec
-//! l'étiquette du dépôt près du curseur. `cargo run --example inspecteur` (même dessin que
-//! `vk/inspecteur.vk`, testé).
+//! An object inspector (step 14): a menu with sections, a submenu and shortcuts; a right click to copy or
+//! paste the name; the color with its components in the row; a shortcut to record; the curve of the frames
+//! with the tooltip of the hovered point; an object to drag onto a room, with the drop hint near the cursor.
+//! `cargo run --example inspecteur` (same drawing as `vk/inspecteur.vk`, tested).
 
 use veka::prelude::*;
 

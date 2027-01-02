@@ -96,7 +96,7 @@ struct Request {
     fit: TextFit,
 }
 
-/// Cache de mise en page d'un `Text` : quelques largeurs récentes + celle retenue au placement.
+/// Layout cache of a `Text`: a few recent widths + the one kept at placement.
 #[derive(Default)]
 pub struct TextState {
     cache: Vec<(Rc<Request>, Option<u32>, Rc<TextLayout>)>,
@@ -236,14 +236,14 @@ impl TextState {
     ) -> Rc<TextLayout> {
         let natural = self.layout(text, req, None);
         match width {
-            // Tolérance : la largeur rendue par le parent peut différer d'un arrondi.
+            // Tolerance: the width given back by the parent may differ by a rounding.
             Some(w) if w + FIT_TOLERANCE < natural.size.width => self.layout(text, req, Some(w)),
             _ => natural,
         }
     }
 }
 
-/// Écart de largeur (en points) en dessous duquel un texte reste sur une ligne.
+/// Difference of width (in points) under which a text stays on one line.
 const FIT_TOLERANCE: f32 = 0.01;
 
 impl TextPrim {

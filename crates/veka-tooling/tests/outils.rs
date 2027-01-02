@@ -105,9 +105,9 @@ fn messages(src: &str) -> Vec<String> {
 #[test]
 fn types_des_litteraux() {
     let m = messages("view A { Text(\"a\").padding(\"x\") }");
-    assert!(m.iter().any(|x| x.contains("nombre attendu")), "{m:?}");
+    assert!(m.iter().any(|x| x.contains("number is expected")), "{m:?}");
     let m = messages("view A { Slider(value: 3) }");
-    assert!(m.iter().any(|x| x.contains("`$nom`")), "{m:?}");
+    assert!(m.iter().any(|x| x.contains("`$name`")), "{m:?}");
     let m = messages("view A { Text(\"a\").foregroundColor(3) }");
     assert!(!m.is_empty(), "{m:?}");
     // Position exacte : ligne 2.
@@ -120,7 +120,7 @@ fn enum_inconnue_avec_suggestion() {
     let m = messages("view A { Text(\"a\").font(.titel) }");
     assert!(
         m.iter()
-            .any(|x| x.contains("`.titel` inconnu") && x.contains("`title`")),
+            .any(|x| x.contains("unknown `.titel`") && x.contains("`title`")),
         "{m:?}"
     );
 }
@@ -128,28 +128,28 @@ fn enum_inconnue_avec_suggestion() {
 #[test]
 fn arguments_en_trop() {
     let m = messages("view A { Text(\"a\").padding(1, 2, 3, 4, 5) }");
-    assert!(m.iter().any(|x| x.contains("trop d'arguments")), "{m:?}");
+    assert!(m.iter().any(|x| x.contains("too many arguments")), "{m:?}");
 }
 
 #[test]
 fn variable_inconnue() {
     let m = messages("view A {\n    @State var nombre = 0\n    Text(\"\\(nombrre)\")\n    Text(machin)\n}\n");
-    assert!(m.iter().any(|x| x.contains("`machin` inconnu")), "{m:?}");
+    assert!(m.iter().any(|x| x.contains("unknown `machin`")), "{m:?}");
     assert!(
         m.iter()
-            .any(|x| x.contains("`nombrre` inconnu") && x.contains("`nombre`")),
+            .any(|x| x.contains("unknown `nombrre`") && x.contains("`nombre`")),
         "{m:?}"
     );
 }
 
 #[test]
 fn pas_de_faux_positifs() {
-    // États, paramètres, fermetures, let, noms d'événements, symboles valides, couleurs.
+    // States, parameters, closures, lets, names of events, valid symbols, colors.
     let src = "view A {\n    @Param var titre = \"Salut\"\n    @State var items = [1, 2, 3]\n    let total = 3\n    VStack(spacing: 8) {\n        Text(titre).font(.title).padding(total)\n        ForEach(items) { item in\n            Text(\"\\(item)\")\n        }\n        Button(\"Ok\") { items = [] }\n    }\n    .padding(8, 4)\n}\n";
     assert_eq!(messages(src), Vec::<String>::new());
 }
 
-/// Le texte où `|` marque le curseur : (texte sans `|`, ligne, colonne).
+/// The text where `|` marks the cursor: (text without `|`, line, column).
 fn curseur(src: &str) -> (String, u32, u32) {
     let i = src.find('|').expect("un curseur `|`");
     let before = &src[..i];
@@ -187,7 +187,7 @@ fn complete_les_modificateurs() {
 fn complete_les_parametres_et_valeurs() {
     let (_, v) = propositions("view A {\n    VStack(|) { }\n}\n");
     assert!(v.contains(&"spacing".to_string()), "{v:?}");
-    // Un libellé déjà donné n'est pas reproposé.
+    // A label given already is not suggested again.
     let (_, v) = propositions("view A {\n    VStack(spacing: 8, |) { }\n}\n");
     assert!(!v.contains(&"spacing".to_string()), "{v:?}");
     let (_, v) = propositions("view A {\n    Text(\"a\").font(.ti|)\n}\n");

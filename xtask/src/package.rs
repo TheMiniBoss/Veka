@@ -24,7 +24,7 @@ use crate::bundle::{
 };
 use crate::{cargo, published, root};
 
-/// Les binaires à construire.
+/// The binaries to build.
 const PACKAGES: [&str; 5] = [
     "veka-editor",
     "veka-run",
@@ -49,12 +49,12 @@ pub fn package(args: &[String]) -> ExitCode {
     } else if cfg!(target_os = "macos") {
         report(mac_dmg(universal))
     } else {
-        eprintln!("✗ `package` construit l'installateur de Windows ou de macOS : à lancer sur l'un des deux");
+        eprintln!("✗ `package` builds the installer of Windows or macOS: run it on one of them");
         ExitCode::FAILURE
     }
 }
 
-/// Construit en release ; rend le dossier des produits (`target/release`).
+/// Builds in release; returns the folder of the products (`target/release`).
 fn build(target: Option<&str>) -> Result<PathBuf, String> {
     let mut cmd = cargo();
     cmd.args(["build", "--release"]);
@@ -72,7 +72,7 @@ fn build(target: Option<&str>) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-/// Les bibliothèques système à lier avec la version statique de Veka (`--print native-static-libs`).
+/// The system libraries to link with the static version of Veka (`--print native-static-libs`).
 fn native_static_libs(target: Option<&str>) -> Result<String, String> {
     let mut cmd = cargo();
     cmd.args([
@@ -88,10 +88,10 @@ fn native_static_libs(target: Option<&str>) -> Result<String, String> {
         cmd.args(["--target", t]);
     }
     cmd.args(["--", "--print", "native-static-libs"]);
-    let out = cmd.output().map_err(|e| format!("{cmd:?} : {e}"))?;
+    let out = cmd.output().map_err(|e| format!("{cmd:?}: {e}"))?;
     if !out.status.success() {
         return Err(format!(
-            "{cmd:?} a échoué :\n{}",
+            "{cmd:?} failed:\n{}",
             String::from_utf8_lossy(&out.stderr)
         ));
     }
@@ -107,12 +107,12 @@ fn parse_native_libs(stderr: &str) -> String {
         .to_string()
 }
 
-/// Le SDK : en-tête, bibliothèques, CMake, exemple. `libs` : (fichier produit, nom dans `sdk/lib`).
+/// The SDK: header, libraries, CMake, example. `libs`: (file produced, name in `sdk/lib`).
 fn sdk(dest: &Path, products: &Path, libs: &[&str], static_libs: &str) -> Result<(), String> {
     let root = root();
     let lib = dest.join("lib");
     for d in [dest.join("include"), lib.clone()] {
-        std::fs::create_dir_all(&d).map_err(|e| format!("{} : {e}", d.display()))?;
+        std::fs::create_dir_all(&d).map_err(|e| format!("{}: {e}", d.display()))?;
     }
     copy(
         &root.join("crates/veka-ffi/include/veka.h"),
@@ -135,7 +135,7 @@ fn bundled_plugins(dest: &Path, products: &Path) -> Result<(), String> {
     for (id, src, windows, macos) in BUNDLED_PLUGINS {
         let lib = if cfg!(windows) { windows } else { macos };
         let package = dest.join(id);
-        std::fs::create_dir_all(package.join("bin")).map_err(|e| format!("{} : {e}", package.display()))?;
+        std::fs::create_dir_all(package.join("bin")).map_err(|e| format!("{}: {e}", package.display()))?;
         copy(&root().join(src).join("plugin.vk"), &package.join("plugin.vk"))?;
         copy(&products.join(lib), &package.join("bin").join(lib))?;
     }
@@ -165,7 +165,7 @@ fn command_line(dest: &Path, products: &Path) -> Result<(), String> {
         ("veka-run", "veka")
     };
     let bin = dest.join("bin");
-    std::fs::create_dir_all(&bin).map_err(|e| format!("{} : {e}", bin.display()))?;
+    std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
     // `veka-run` installs under the name `veka` (see `crates/veka-run/src/main.rs`).
     copy(&products.join(built), &bin.join(installed))?;
     bundled_plugins(&dest.join("plugins"), products)
@@ -220,8 +220,8 @@ fn sign(code: &Path) -> Result<(), String> {
 }
 
 fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
-    std::fs::create_dir_all(to).map_err(|e| format!("{} : {e}", to.display()))?;
-    let entries = std::fs::read_dir(from).map_err(|e| format!("{} : {e}", from.display()))?;
+    std::fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
+    let entries = std::fs::read_dir(from).map_err(|e| format!("{}: {e}", from.display()))?;
     for e in entries {
         let e = e.map_err(|e| e.to_string())?;
         let (src, dst) = (e.path(), to.join(e.file_name()));
@@ -236,13 +236,13 @@ fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
 
 fn fresh_dir(d: &Path) -> Result<(), String> {
     let _ = std::fs::remove_dir_all(d);
-    std::fs::create_dir_all(d).map_err(|e| format!("{} : {e}", d.display()))
+    std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))
 }
 
 /// Zips what `dir` holds into `zip`, under the folder `prefix` of the archive ("" for its root). Unix
 /// permissions are kept (macOS programs).
 pub fn zip_dir(dir: &Path, zip: &Path, prefix: &str) -> Result<(), String> {
-    let err = |e: &dyn std::fmt::Display| format!("{} : {e}", zip.display());
+    let err = |e: &dyn std::fmt::Display| format!("{}: {e}", zip.display());
     let file = std::fs::File::create(zip).map_err(|e| err(&e))?;
     let mut archive = zip::ZipWriter::new(file);
     let mut folders = vec![dir.to_path_buf()];
@@ -316,7 +316,7 @@ fn windows_setup() -> Result<PathBuf, String> {
     let file_version = file_version();
     let ver_name = release_name();
     let iscc = find_iscc().ok_or(
-        "ISCC.exe (Inno Setup 6) introuvable : installez-le (https://jrsoftware.org/isdl.php ou \
+        "ISCC.exe (Inno Setup 6) not found: install it (https://jrsoftware.org/isdl.php or \
          `winget install JRSoftware.InnoSetup`)",
     )?;
     // Keep the original Inno engine for unattended updates and uninstallation.
@@ -339,7 +339,7 @@ fn windows_setup() -> Result<PathBuf, String> {
     Ok(setup)
 }
 
-/// `ISCC.exe` : dans le `PATH`, sinon aux emplacements habituels d'Inno Setup 6.
+/// `ISCC.exe`: in the `PATH`, otherwise at the usual places of Inno Setup 6.
 fn find_iscc() -> Option<PathBuf> {
     if Command::new("ISCC.exe").arg("/?").output().is_ok() {
         return Some(PathBuf::from("ISCC.exe"));
@@ -359,7 +359,7 @@ fn find_iscc() -> Option<PathBuf> {
 // ---------------------------------------------------------------------------------------------
 // macOS
 
-/// Les produits macOS dans un dossier : ceux de `target/release`, ou fusionnés par `lipo`.
+/// The macOS products in a folder: those of `target/release`, or merged by `lipo`.
 fn mac_products(universal: bool) -> Result<(PathBuf, String), String> {
     if !universal {
         return Ok((build(None)?, native_static_libs(None)?));
@@ -392,10 +392,10 @@ fn mac_products(universal: bool) -> Result<(PathBuf, String), String> {
     Ok((out, static_libs))
 }
 
-/// `target/package/VekaEditor.app` : l'éditeur, et la commande `veka` dans `Resources`.
+/// `target/package/VekaEditor.app`: the editor, and the `veka` command in `Resources`.
 pub fn mac_app(universal: bool) -> Result<PathBuf, String> {
     if !cfg!(target_os = "macos") {
-        return Err("`bundle` crée une app macOS : à lancer sur un Mac".into());
+        return Err("`bundle` builds a macOS app: run it on a Mac".into());
     }
     mac_editor(&mac_products(universal)?.0)
 }
@@ -409,7 +409,7 @@ fn mac_editor(products: &Path) -> Result<PathBuf, String> {
     let (macos, resources) = (contents.join("MacOS"), contents.join("Resources"));
     let bin = resources.join("bin");
     for d in [&macos, &bin] {
-        std::fs::create_dir_all(d).map_err(|e| format!("{} : {e}", d.display()))?;
+        std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
     }
     copy(&products.join("VekaEditor"), &macos.join("VekaEditor"))?;
     // The player of exported apps (`veka_project::export`), next to the editor.
@@ -427,7 +427,7 @@ fn mac_editor(products: &Path) -> Result<PathBuf, String> {
     )
     .map_err(|e| e.to_string())?;
     std::fs::write(contents.join("PkgInfo"), "APPL????").map_err(|e| e.to_string())?;
-    // Signature ad hoc (obligatoire sur Apple Silicon) : le code imbriqué d'abord, puis l'app.
+    // Ad hoc signature (required on Apple Silicon): first the nested code, then the app.
     for code in [bin.join("veka"), macos.join("VekaPlayer")]
         .into_iter()
         .chain(plugin_code(&resources.join("plugins")))
@@ -450,7 +450,7 @@ fn mac_hub(universal: bool) -> Result<PathBuf, String> {
     let contents = app.join("Contents");
     fresh_dir(&app)?;
     for d in [contents.join("MacOS"), contents.join("Resources")] {
-        std::fs::create_dir_all(&d).map_err(|e| format!("{} : {e}", d.display()))?;
+        std::fs::create_dir_all(&d).map_err(|e| format!("{}: {e}", d.display()))?;
     }
     copy(&products.join("VekaHub"), &contents.join("MacOS/Veka"))?;
     let assets = root.join("crates/veka-editor/assets");
@@ -483,7 +483,7 @@ fn mac_dmg(universal: bool) -> Result<PathBuf, String> {
     run(Command::new("ditto").arg(&hub).arg(stage.join("Veka.app")))?;
     #[cfg(unix)]
     std::os::unix::fs::symlink("/Applications", stage.join("Applications"))
-        .map_err(|e| format!("lien Applications : {e}"))?;
+        .map_err(|e| format!("Applications link: {e}"))?;
     let dmg = out.join(format!("Veka-{}-macOS.dmg", file_version()));
     let _ = std::fs::remove_file(&dmg);
     run(Command::new("hdiutil")

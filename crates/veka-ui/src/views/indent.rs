@@ -1,15 +1,15 @@
-//! L'indentation d'un `TextEditor` : Tab et Maj+Tab, le retour à la ligne qui garde (ou augmente) le
-//! retrait, et l'accolade fermante qui revient au niveau de la ligne ouvrante.
+//! The indentation of a `TextEditor`: Tab and Shift+Tab, the line break that keeps (or increases) the indent,
+//! and the closing brace that goes back to the level of the opening line.
 //!
-//! Fonctions pures sur (texte, sélection en octets) : elles disent quoi remplacer et où mettre la
-//! sélection, et le champ applique le tout en une seule modification (annulable d'un coup).
+//! Pure functions on (text, selection in bytes): they tell what to replace and where to put the selection,
+//! and the field applies it all in a single change (undone at once).
 
 use std::ops::Range;
 
-/// Un niveau de retrait : quatre espaces.
+/// One level of indent: four spaces.
 pub const UNIT: &str = "    ";
 
-/// Une modification : remplacer `replace` par `with`, puis sélectionner `select` (octets du nouveau texte).
+/// A change: replace `replace` with `with`, then select `select` (bytes of the new text).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Change {
     pub replace: Range<usize>,
@@ -25,12 +25,12 @@ fn line_end(text: &str, i: usize) -> usize {
     text[i..].find('\n').map_or(text.len(), |p| i + p)
 }
 
-/// Les blancs au début de `s`.
+/// The blanks at the start of `s`.
 fn leading(s: &str) -> &str {
     &s[..s.len() - s.trim_start_matches([' ', '\t']).len()]
 }
 
-/// Retire un niveau de retrait au début de la ligne : une tabulation, ou jusqu'à quatre espaces.
+/// Removes one level of indent at the start of the line: a tab, or up to four spaces.
 fn dedent(line: &str) -> &str {
     if let Some(rest) = line.strip_prefix('\t') {
         return rest;
@@ -39,8 +39,8 @@ fn dedent(line: &str) -> &str {
     &line[spaces.min(UNIT.len())..]
 }
 
-/// Tab (`back` : Maj+Tab). Sans sélection sur plusieurs lignes, Tab écrit un niveau de retrait à la place
-/// de la sélection ; sinon (ou avec Maj) chaque ligne touchée avance ou recule d'un niveau.
+/// Tab (`back`: Shift+Tab). Without a selection over several lines, Tab writes one level of indent in place
+/// of the selection; otherwise (or with Shift) each line touched moves forward or back by one level.
 pub fn tab(text: &str, sel: Range<usize>, back: bool) -> Change {
     let multi = text[sel.clone()].contains('\n');
     if !back && !multi {
@@ -52,7 +52,7 @@ pub fn tab(text: &str, sel: Range<usize>, back: bool) -> Change {
         };
     }
     let start = line_start(text, sel.start);
-    // Une sélection qui finit au tout début d'une ligne ne touche pas cette ligne.
+    // A selection that ends at the very start of a line does not touch this line.
     let last = if sel.end > sel.start && line_start(text, sel.end) == sel.end {
         sel.end - 1
     } else {
@@ -74,7 +74,7 @@ pub fn tab(text: &str, sel: Range<usize>, back: bool) -> Change {
         .collect();
     let with = lines.join("\n");
     let select = if sel.is_empty() {
-        // Maj+Tab sans sélection : le curseur suit sa ligne.
+        // Shift+Tab without a selection: the cursor follows its line.
         let removed = old.len() - with.len();
         let at = sel.start.saturating_sub(removed).max(start);
         at..at
@@ -97,9 +97,9 @@ fn closer_of(open: char) -> Option<char> {
     }
 }
 
-/// Entrée : la nouvelle ligne garde le retrait de la ligne du curseur. En code (`code`), après `{`, `(`
-/// ou `[` elle avance d'un niveau ; si la fermante suit le curseur, elle passe sur sa propre ligne, au
-/// niveau de l'ouvrante.
+/// Return: the new line keeps the indent of the line of the cursor. In code (`code`), after `{`, `(` or `[`
+/// it moves forward by one level; if the closing one follows the cursor, it goes to its own line, at the
+/// level of the opening one.
 pub fn enter(text: &str, sel: Range<usize>, code: bool) -> Change {
     let start = line_start(text, sel.start);
     let indent = leading(&text[start..sel.start]).to_string();
@@ -139,7 +139,7 @@ pub fn enter(text: &str, sel: Range<usize>, code: bool) -> Change {
     }
 }
 
-/// Une fermante (`}`, `)`, `]`) tapée en début de ligne (après des blancs seulement) recule d'un niveau.
+/// A closing one (`}`, `)`, `]`) typed at the start of a line (after blanks only) moves back by one level.
 pub fn close(text: &str, sel: Range<usize>, c: char) -> Option<Change> {
     if !matches!(c, '}' | ')' | ']') {
         return None;
@@ -176,7 +176,7 @@ mod tests {
     #[test]
     fn tab_indents_and_dedents_selected_lines() {
         let t = "a\nb\n\nc\nd";
-        // De « a » jusqu'au début de « c » : « c » n'est pas touchée, la ligne vide reste vide.
+        // From "a" to the start of "c": "c" is not touched, the empty line stays empty.
         let c = tab(t, 0..5, false);
         assert_eq!(apply(t, &c), "    a\n    b\n\nc\nd");
         let t2 = apply(t, &c);
@@ -191,7 +191,7 @@ mod tests {
         let c = tab(t, 9..9, true);
         assert_eq!(apply(t, &c), "x\n  y");
         assert_eq!(c.select, 5..5);
-        // Rien à retirer : rien ne change.
+        // Nothing to remove: nothing changes.
         let c = tab("y", 0..0, true);
         assert_eq!(apply("y", &c), "y");
     }
@@ -211,11 +211,11 @@ mod tests {
         let r = apply(t, &c);
         assert_eq!(r, "view App {\n    \n}");
         assert_eq!(c.select, 15..15);
-        // Sans fermante derrière : un niveau de plus seulement.
+        // Without a closing one behind: only one more level.
         let t = "  VStack {  ";
         let c = enter(t, t.len()..t.len(), true);
         assert_eq!(apply(t, &c), "  VStack {  \n      ");
-        // Hors code : le retrait est gardé, sans niveau de plus.
+        // Outside code: the indent is kept, without one more level.
         let t = "  liste {";
         let c = enter(t, t.len()..t.len(), false);
         assert_eq!(apply(t, &c), "  liste {\n  ");

@@ -180,7 +180,7 @@ fn result(errors: Vec<String>) -> Result<i32, String> {
 pub unsafe extern "C" fn veka_plugin_load(dir: *const c_char) -> i32 {
     guard(-1, || {
         // SAFETY: contract of the API.
-        let dir = Path::new(unsafe { string(dir, "dossier du plugin") }?);
+        let dir = Path::new(unsafe { string(dir, "folder of the plugin") }?);
         load_plugin(dir).map(|()| 0)
     })
 }
@@ -192,7 +192,7 @@ pub unsafe extern "C" fn veka_plugin_load(dir: *const c_char) -> i32 {
 pub unsafe extern "C" fn veka_plugins_load(dir: *const c_char) -> i32 {
     guard(-1, || {
         // SAFETY: contract of the API.
-        let dir = Path::new(unsafe { string(dir, "dossier des plugins") }?);
+        let dir = Path::new(unsafe { string(dir, "folder of the plugins") }?);
         if safe_mode() {
             return Err("safe mode (VEKA_SAFE_MODE): plugins are not loaded".into());
         }
@@ -224,7 +224,7 @@ pub unsafe extern "C" fn veka_plugin_call_text(
 ) -> *const c_char {
     guard(std::ptr::null(), || {
         // SAFETY: contract of the API.
-        let name = unsafe { string(name, "nom de fonction") }?;
+        let name = unsafe { string(name, "name of the function") }?;
         if count > 0 && args.is_null() {
             return Err(format!("{name}: arguments NULL"));
         }
@@ -274,7 +274,7 @@ pub unsafe extern "C" fn veka_plugin_view(
     guard(std::ptr::null_mut(), || {
         // SAFETY: contract of the API.
         let children = unsafe { take_all(children, children_count) }?;
-        let name = unsafe { string(name, "nom de vue") }?;
+        let name = unsafe { string(name, "name of the view") }?;
         let params = unsafe { params(params_ptr, params_count) }?;
         let mut args = Vec::new();
         for (label, value) in params.0.iter() {

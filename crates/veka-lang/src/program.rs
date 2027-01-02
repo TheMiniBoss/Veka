@@ -1,4 +1,4 @@
-//! [`Program`] : un fichier `.vk` chargé, ses vues, ses données d'hôte, son rechargement à chaud.
+//! [`Program`]: a loaded `.vk` file, its views, its host data, its hot reload.
 
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -13,7 +13,7 @@ use crate::eval::{Cx, ExprKind, Host, Instance, Shared, Vars, build_timeline, ch
 use crate::{Diagnostic, Val, parse};
 
 thread_local! {
-    /// La dernière erreur d'une action (les actions n'ont personne à qui la rendre).
+    /// The last error of an action (actions have nobody to return it to).
     static RUNTIME: RefCell<Option<Diagnostic>> = const { RefCell::new(None) };
 }
 
@@ -21,17 +21,17 @@ pub(crate) fn report(d: Diagnostic) {
     RUNTIME.with(|r| *r.borrow_mut() = Some(d));
 }
 
-/// Le préfixe des vues cachées qui portent le contenu des `window` (une espace : aucun nom du
-/// fichier ne peut le porter).
+/// The prefix of the hidden views that hold the content of `window`s (a space: no name of the file can have
+/// it).
 pub(crate) const WINDOW_VIEW: &str = "window ";
 
-/// Les réglages d'une `window`, évalués : `(nom, valeur)` dans l'ordre d'écriture.
+/// The settings of a `window`, evaluated: `(name, value)` in the order they are written.
 pub type WindowArgs = Vec<(Option<String>, Val)>;
 
-/// Lit un fichier importé : `import "boutons.vk"` → son texte.
+/// Reads an imported file: `import "buttons.vk"` → its text.
 pub type Loader = dyn Fn(&str) -> Result<String, String>;
 
-/// Un fichier `.vk` chargé. Bon marché à cloner : les clones partagent le même fichier.
+/// A loaded `.vk` file. Cheap to clone: clones share the same file.
 #[derive(Clone)]
 pub struct Program {
     inner: Rc<Inner>,
@@ -49,7 +49,7 @@ struct Inner {
     shared: RefCell<Rc<Shared>>,
     schema: Rc<Schema>,
     errors: RefCell<Vec<Diagnostic>>,
-    /// Les états des vues affichées, pour les ré-évaluer après un rechargement.
+    /// The states of the views shown, to evaluate them again after a reload.
     live: RefCell<Vec<State<Vars>>>,
     known: RefCell<HashSet<u64>>,
     host: Rc<Host>,
@@ -59,7 +59,7 @@ struct Inner {
     marks: std::cell::Cell<bool>,
 }
 
-/// Lit et construit un fichier et ses imports : l'arbre et ses thèmes, ou ses erreurs.
+/// Reads and builds a file and its imports: the tree and its themes, or its errors.
 fn compile(
     source: &str,
     schema: &Rc<Schema>,
@@ -86,7 +86,7 @@ fn compile(
         let Some(load) = loader else {
             errors.push(Diagnostic::error(
                 at,
-                format!("`import \"{path}\"` : cet hôte ne lit pas de fichiers"),
+                format!("`import \"{path}\"`: this host does not read files"),
             ));
             continue;
         };
@@ -94,7 +94,7 @@ fn compile(
             Ok(text) => {
                 let (mut m, e) = parse(&text);
                 errors.extend(e.into_iter().map(|d| Diagnostic {
-                    message: format!("{path} : {}", d.message),
+                    message: format!("{path}: {}", d.message),
                     ..d
                 }));
                 todo.extend(
@@ -108,14 +108,14 @@ fn compile(
                     crate::uses::resolve(&mut m, n, schema)
                         .into_iter()
                         .map(|d| Diagnostic {
-                            message: format!("{path} : {}", d.message),
+                            message: format!("{path}: {}", d.message),
                             ..d
                         }),
                 );
                 if let Some(a) = &alias {
                     crate::imports::prefix(&mut m, a);
                 }
-                // Le fichier principal l'emporte sur un nom importé.
+                // The main file wins over an imported name.
                 for item in m.items {
                     let clash = match &item {
                         Item::View(v) => module.view(&v.name).is_some(),
@@ -131,13 +131,13 @@ fn compile(
                     }
                 }
             }
-            Err(e) => errors.push(Diagnostic::error(at, format!("`import \"{path}\"` : {e}"))),
+            Err(e) => errors.push(Diagnostic::error(at, format!("`import \"{path}\"`: {e}"))),
         }
     }
     // `use lyoka`: the short names of the file's own items, now that every name of the file is known (a
     // view of the file or of an import wins).
     errors.extend(crate::uses::resolve(&mut module, own, schema));
-    // Le contenu de chaque `window` devient une vue cachée, évaluée comme les autres.
+    // The content of each `window` becomes a hidden view, evaluated as the others.
     let mut own_views: std::collections::HashSet<String> = module.items[..own]
         .iter()
         .filter_map(|i| match i {
@@ -181,19 +181,19 @@ fn compile(
 }
 
 impl Program {
-    /// Charge un fichier avec le schéma de Veka. Les erreurs sont dans [`errors`](Self::errors) :
-    /// les vues d'un fichier faux affichent leur erreur.
+    /// Loads a file with Veka's schema. The errors are in [`errors`](Self::errors): the views of a wrong file
+    /// show their error.
     pub fn new(source: &str) -> Self {
         Self::build(source, veka_charts::schema::schema(), None)
     }
 
-    /// Comme [`new`](Self::new), avec un schéma augmenté (vues de l'hôte).
+    /// As [`new`](Self::new), with an extended schema (views of the host).
     pub fn with_schema(source: &str, schema: Schema) -> Self {
         Self::build(source, schema, None)
     }
 
-    /// Comme [`with_schema`](Self::with_schema) ; `loader` lit les `import "…"` (le cœur ne lit
-    /// aucun fichier lui-même).
+    /// As [`with_schema`](Self::with_schema); `loader` reads the `import "…"`s (the core reads no file
+    /// itself).
     pub fn with_loader(
         source: &str,
         schema: Schema,
@@ -223,7 +223,7 @@ impl Program {
         }
     }
 
-    /// Charge un fichier ; ses erreurs s'il en a.
+    /// Loads a file; its errors if it has any.
     pub fn load(source: &str) -> Result<Self, Vec<Diagnostic>> {
         let p = Self::new(source);
         let errors = p.errors();
@@ -234,8 +234,8 @@ impl Program {
         }
     }
 
-    /// Remplace le fichier. S'il est faux, l'ancien reste affiché et ses erreurs sont rendues.
-    /// Les états gardent leurs valeurs (retrouvés par nom) ; les nouveaux prennent la leur.
+    /// Replaces the file. If it is wrong, the old one stays shown and its errors are returned. States keep
+    /// their values (found by name); new ones take theirs.
     pub fn reload(&self, source: &str) -> Result<(), Vec<Diagnostic>> {
         let (shared, errors, imports) = compile(source, &self.inner.schema, self.inner.loader.as_ref());
         *self.inner.errors.borrow_mut() = errors.clone();
@@ -256,7 +256,7 @@ impl Program {
         self.inner.shared.borrow().marks.set(on);
     }
 
-    /// Ré-évalue toutes les vues affichées.
+    /// Evaluates all the views shown again.
     fn refresh(&self) {
         let live: Vec<State<Vars>> = std::mem::take(&mut *self.inner.live.borrow_mut());
         let mut keep = Vec::new();
@@ -271,7 +271,7 @@ impl Program {
         self.inner.live.borrow_mut().extend(keep);
     }
 
-    /// Les fonctions système (`readFile`, `listDir`…) ; sans cela, les appeler est une erreur claire.
+    /// The system functions (`readFile`, `listDir`…); without them, calling one is a clear error.
     pub fn set_system(&self, system: Rc<dyn crate::System>) {
         *self.inner.host.system.borrow_mut() = Some(system);
         self.refresh();
@@ -284,7 +284,7 @@ impl Program {
         self.refresh();
     }
 
-    /// Les données de l'hôte, lues par `model` dans le fichier. Les vues affichées sont ré-évaluées.
+    /// The data of the host, read by `model` in the file. The views shown are evaluated again.
     pub fn set_model(&self, model: Val) {
         *self.inner.host.model.borrow_mut() = model;
         self.refresh();
@@ -294,18 +294,17 @@ impl Program {
         self.inner.host.model.borrow().clone()
     }
 
-    /// Reçoit les `emit` qu'aucune vue du fichier n'écoute : `(vue, événement, valeur)`.
+    /// Receives the `emit`s that no view of the file listens to: `(view, event, value)`.
     pub fn on_event(&self, f: impl Fn(&str, &str, &Val) + 'static) {
         *self.inner.host.on_event.borrow_mut() = Some(Rc::new(f));
     }
 
-    /// Les erreurs du dernier chargement.
+    /// The errors of the last load.
     pub fn errors(&self) -> Vec<Diagnostic> {
         self.inner.errors.borrow().clone()
     }
 
-    /// Les fichiers importés au dernier chargement, et ceux lus par `source(…)` depuis (à surveiller
-    /// pour le rechargement à chaud).
+    /// The files imported at the last load, and those read by `source(…)` since (to watch for hot reload).
     pub fn imports(&self) -> Vec<String> {
         let mut all = self.inner.imports.borrow().clone();
         for p in self.inner.shared.borrow().sources.borrow().keys() {
@@ -316,17 +315,17 @@ impl Program {
         all
     }
 
-    /// La dernière erreur d'une action, effacée à la lecture.
+    /// The last error of an action, cleared when read.
     pub fn take_runtime_error() -> Option<Diagnostic> {
         RUNTIME.with(|r| r.borrow_mut().take())
     }
 
-    /// Le module chargé (avec ses imports).
+    /// The loaded module (with its imports).
     pub fn module(&self) -> Rc<Module> {
         self.inner.shared.borrow().module.clone()
     }
 
-    /// Les noms des vues du fichier.
+    /// The names of the views of the file.
     pub fn view_names(&self) -> Vec<String> {
         self.module()
             .views()
@@ -335,13 +334,12 @@ impl Program {
             .collect()
     }
 
-    /// Les noms des fenêtres déclarées (`window Reglages(…) { … }`).
+    /// The names of the declared windows (`window Settings(…) { … }`).
     pub fn window_names(&self) -> Vec<String> {
         self.module().windows().map(|w| w.name.clone()).collect()
     }
 
-    /// Les réglages de la fenêtre `name` (`title:`, `width:`…), évalués ; `None` si elle n'est pas
-    /// déclarée.
+    /// The settings of the window `name` (`title:`, `width:`…), evaluated; `None` if it is not declared.
     pub fn window_args(&self, name: &str) -> Option<Result<WindowArgs, Diagnostic>> {
         let shared = self.inner.shared.borrow().clone();
         let decl = shared.module.window(name)?;
@@ -431,18 +429,18 @@ impl Program {
         crate::value::give_object(self.window_view(obj.class()), &key, obj.clone())
     }
 
-    /// Le contenu de la fenêtre `name`, comme une vue.
+    /// The content of the window `name`, as a view.
     pub fn window_view(&self, name: &str) -> Element {
         self.view(&format!("{WINDOW_VIEW}{name}"))
     }
 
-    /// La vue `name` du fichier, comme une vue composée de Veka (avec ses états). Ses `@Param`
-    /// prennent leur valeur par défaut.
+    /// The view `name` of the file, as a composed Veka view (with its states). Its `@Param`s take their
+    /// default value.
     pub fn view(&self, name: &str) -> Element {
         self.view_with(name, Instance::default())
     }
 
-    /// La vue `name` avec des valeurs pour ses `@Param`.
+    /// The view `name` with values for its `@Param`s.
     pub fn view_with_params<K: Into<String>>(
         &self,
         name: &str,
@@ -471,7 +469,7 @@ impl Program {
         let Some(decl) = shared.module.view(name) else {
             let names = shared.module.views().map(|v| v.name.as_str());
             let msg = format!(
-                "vue `{name}` absente du fichier{}",
+                "no view `{name}` in the file{}",
                 crate::eval::suggest(name, names)
             );
             return error_element(&msg);
@@ -485,7 +483,7 @@ impl Program {
         base.language = Some(crate::eval::Language::of_the_view());
         base.slots = Rc::new(inst.slots.clone());
         base.handlers = inst.handlers.clone();
-        // Les paramètres : ceux de l'appelant, sinon leur défaut.
+        // The parameters: those of the caller, otherwise their default.
         let mut params = Vars::default();
         for p in &decl.params {
             let v = match inst.params.get(&p.name) {
@@ -501,7 +499,9 @@ impl Program {
                             Err(e) => return error_element(&e.to_string()),
                         }
                     }
-                    None => return error_element(&format!("`{name}` : le paramètre `{}` manque", p.name)),
+                    None => {
+                        return error_element(&format!("`{name}`: the parameter `{}` is missing", p.name));
+                    }
                 },
             };
             params.insert(p.name.clone(), v);
@@ -516,7 +516,7 @@ impl Program {
                     }
                     _ => {
                         return error_element(&format!(
-                            "`{name}` : `\\.{k}` inconnu dans `@Environment` (`\\.undoManager`)"
+                            "`{name}`: unknown `\\.{k}` in `@Environment` (`\\.undoManager`)"
                         ));
                     }
                 }
@@ -528,14 +528,14 @@ impl Program {
                 }
                 None => {
                     return error_element(&format!(
-                        "`{name}` : aucun `{}` n'est donné au-dessus de cette vue (`.environment({})`)",
+                        "`{name}`: no `{}` is given above this view (`.environment({})`)",
                         e.ty, e.name
                     ));
                 }
             }
         }
         base.params = Rc::new(params);
-        // Les valeurs initiales, dans l'ordre : chacune voit les précédentes.
+        // The initial values, in order: each one sees the previous ones.
         let init = |only_missing: Option<&Vars>| -> Result<Vars, Diagnostic> {
             let mut pre = Vars::default();
             for s in &decl.states {
@@ -574,7 +574,7 @@ impl Program {
         if self.inner.known.borrow_mut().insert(vars.to_bits()) {
             self.inner.live.borrow_mut().push(vars);
         }
-        // Après un rechargement : les états nouveaux prennent leur valeur initiale.
+        // After a reload: new states take their initial value.
         let missing = decl
             .states
             .iter()
@@ -597,8 +597,8 @@ impl Program {
         if decl.timelines.is_empty() && decl.clocks.is_empty() {
             return body(cx, decl);
         }
-        // Les timelines et horloges sont des états par ordre : une vue intérieure, recréée si leur
-        // liste change, les garde (les `@State` restent dans la vue extérieure).
+        // Timelines and clocks are states by order: an inner view, created again if their list changes, keeps
+        // them (`@State`s stay in the outer view).
         let mut h = std::collections::hash_map::DefaultHasher::new();
         for t in &decl.timelines {
             t.name.hash(&mut h);
@@ -665,7 +665,7 @@ fn tag(name: &str) -> u64 {
     h.finish()
 }
 
-/// Crée les `@Timeline` et `@Clock`, puis évalue le corps.
+/// Creates the `@Timeline`s and `@Clock`s, then evaluates the body.
 fn timelines(mut cx: Cx, decl: &ViewDecl) -> Element {
     for t in &decl.timelines {
         let made = match &t.init.kind {
@@ -676,20 +676,20 @@ fn timelines(mut cx: Cx, decl: &ViewDecl) -> Element {
             } => match &callee.kind {
                 ExprKind::Ident(n) => match cx.shared.module.timeline(n) {
                     Some(td) => build_timeline(&cx, td, args),
-                    None => Err(Diagnostic::error(callee.span, format!("timeline `{n}` inconnue"))),
+                    None => Err(Diagnostic::error(callee.span, format!("unknown timeline `{n}`"))),
                 },
                 _ => Err(Diagnostic::error(
                     t.init.span,
-                    "`@Timeline var p = Nom(…)` attendu",
+                    "`@Timeline var p = Name(…)` is expected",
                 )),
             },
             ExprKind::Ident(n) => match cx.shared.module.timeline(n) {
                 Some(td) => build_timeline(&cx, td, &[]),
-                None => Err(Diagnostic::error(t.init.span, format!("timeline `{n}` inconnue"))),
+                None => Err(Diagnostic::error(t.init.span, format!("unknown timeline `{n}`"))),
             },
             _ => Err(Diagnostic::error(
                 t.init.span,
-                "`@Timeline var p = Nom(…)` attendu",
+                "`@Timeline var p = Name(…)` is expected",
             )),
         };
         let (timeline, autoplay) = match made {
@@ -711,11 +711,11 @@ fn timelines(mut cx: Cx, decl: &ViewDecl) -> Element {
     body(cx, decl)
 }
 
-/// Le corps d'une vue : un élément, ou une pile verticale s'il y en a plusieurs.
+/// The body of a view: one element, or a vertical stack if there are several.
 fn body(mut cx: Cx, decl: &ViewDecl) -> Element {
     cx.tl_handlers = Rc::new(RefCell::new(Vec::new()));
     let r = cx.body(&decl.body);
-    // Un seul rappel par timeline : il appelle ceux de ses `.onTimelineEvent`.
+    // A single callback per timeline: it calls those of its `.onTimelineEvent`s.
     let mut handlers = cx.tl_handlers.borrow_mut().drain(..).collect::<Vec<_>>();
     while let Some((tl, _, _)) = handlers.first().cloned() {
         let (mine, rest): (Vec<_>, Vec<_>) = handlers
@@ -743,8 +743,8 @@ fn body(mut cx: Cx, decl: &ViewDecl) -> Element {
     }
 }
 
-/// Ce qu'affiche une vue fausse : son erreur, en rouge.
-/// Ce que garde un `VkPreview` : le fichier compilé, le texte et la vue qu'il a, ses erreurs.
+/// What a wrong view shows: its error, in red. What a `VkPreview` keeps: the compiled file, its text and
+/// view, its errors.
 pub(crate) struct Preview {
     program: Program,
     source: Rc<str>,
@@ -791,11 +791,12 @@ impl crate::System for PluginsOnly {
     }
 }
 
-/// `VkPreview(source: code, view: "Verre", params: { … })` : compile le texte et affiche la vue. Un texte
-/// faux affiche ses erreurs en bandeau par-dessus le dernier aperçu valide (les états sont gardés).
+/// `VkPreview(source: code, view: "Glass", params: { … })`: compiles the text and shows the view. A wrong
+/// text shows its errors in a banner over the last valid preview (states are kept).
 ///
-/// `view: ""` (ou absent) : la vue `App`, sinon la dernière du texte. `folder: "/chemin/du/projet"` : les
-/// `import "…"` du texte sont lus depuis ce dossier (l'éditeur affiche un projet qui n'est pas le sien).
+/// `view: ""` (or missing): the view `App`, otherwise the last one of the text. `folder:
+/// "/path/of/the/project"`: the `import "…"`s of the text are read from this folder (the editor shows a
+/// project that is not its own).
 ///
 /// `document: path`: the document the text comes from. Another one starts the preview fresh, even with the
 /// same views, instead of taking the states of the document shown before.
@@ -826,18 +827,18 @@ pub(crate) fn preview(
         )
     }) {
         return Err(format!(
-            "`VkPreview` n'a pas de paramètre `{l}` (source, view, params, folder, document, window, platform, size, fit)"
+            "`VkPreview` has no parameter `{l}` (source, view, params, folder, document, window, platform, size, fit)"
         ));
     }
     let Some(Val::Str(source)) = arg("source") else {
-        return Err("`VkPreview(source: texte, view: \"Vue\")` : le texte `.vk` manque".into());
+        return Err("`VkPreview(source: text, view: \"View\")`: the `.vk` text is missing".into());
     };
     let view: Rc<str> = match arg("view") {
         None => "".into(),
         Some(Val::Str(v)) => v.clone(),
         Some(v) => {
             return Err(format!(
-                "`VkPreview` : `view` attend un nom de vue, trouvé {}",
+                "`VkPreview`: `view` takes the name of a view, found {}",
                 v.type_name()
             ));
         }
@@ -848,7 +849,7 @@ pub(crate) fn preview(
         Some(Val::Str(f)) => Some(f.clone()),
         Some(v) => {
             return Err(format!(
-                "`VkPreview` : `folder` attend un chemin, trouvé {}",
+                "`VkPreview`: `folder` takes a path, found {}",
                 v.type_name()
             ));
         }
@@ -858,7 +859,7 @@ pub(crate) fn preview(
         Some(Val::Str(d)) => d.clone(),
         Some(v) => {
             return Err(format!(
-                "`VkPreview` : `document` attend un texte, trouvé {}",
+                "`VkPreview`: `document` takes a text, found {}",
                 v.type_name()
             ));
         }
@@ -868,7 +869,7 @@ pub(crate) fn preview(
         Some(Val::Record(r)) => r.iter().map(|(k, v)| (k.to_string(), v.clone())).collect(),
         Some(v) => {
             return Err(format!(
-                "`VkPreview` : `params` attend un enregistrement, trouvé {}",
+                "`VkPreview`: `params` takes a record, found {}",
                 v.type_name()
             ));
         }
@@ -931,7 +932,7 @@ pub(crate) fn preview(
             }));
         }
     }
-    let p = slot.as_ref().expect("posé juste avant");
+    let p = slot.as_ref().expect("set just before");
     let name = if view.is_empty() {
         let names = p.program.view_names();
         names
@@ -950,7 +951,7 @@ pub(crate) fn preview(
         Some(Val::Str(n)) => Some(Some(n.clone())),
         Some(v) => {
             return Err(format!(
-                "`VkPreview` : `window` attend `true` ou le nom d'une `window`, trouvé {}",
+                "`VkPreview`: `window` takes `true` or the name of a `window`, found {}",
                 v.type_name()
             ));
         }
@@ -961,7 +962,7 @@ pub(crate) fn preview(
             let windows = p.program.window_names();
             let declared = match asked {
                 Some(n) if windows.iter().any(|w| **w == **n) => Some(n.to_string()),
-                Some(n) => return Err(format!("`VkPreview` : pas de `window {n}` dans le fichier")),
+                Some(n) => return Err(format!("`VkPreview`: no `window {n}` in the file")),
                 // The window of the view shown: the first one declared.
                 None => windows.first().cloned(),
             };
@@ -973,7 +974,7 @@ pub(crate) fn preview(
                         unsized_window = !args
                             .iter()
                             .any(|(l, _)| matches!(l.as_deref(), Some("width" | "height")));
-                        crate::window_settings(w, &args).map_err(|e| format!("`window {w}` : {e}"))?
+                        crate::window_settings(w, &args).map_err(|e| format!("`window {w}`: {e}"))?
                     }
                     Some(Err(d)) => return Err(d.to_string()),
                     None => veka_ui::window::PreviewWindow::new(w.as_str()),
@@ -987,9 +988,7 @@ pub(crate) fn preview(
                     Some("windows") => veka_ui::window::TitleBarStyle::Windows,
                     Some("macos" | "macOS" | "mac") => veka_ui::window::TitleBarStyle::Mac,
                     _ => {
-                        return Err(
-                            "`VkPreview` : `platform` attend `.windows`, `.macos` ou `.current`".into(),
-                        );
+                        return Err("`VkPreview`: `platform` takes `.windows`, `.macos` or `.current`".into());
                     }
                 },
             };
@@ -1006,7 +1005,7 @@ pub(crate) fn preview(
                 }
                 Some(v) => {
                     settings.size = crate::window::size_val(v)
-                        .ok_or("`VkPreview` : `size` attend `[largeur, hauteur]` ou `$taille`")?;
+                        .ok_or("`VkPreview`: `size` takes `[width, height]` or `$size`")?;
                     unsized_window = false;
                 }
             }
@@ -1047,7 +1046,7 @@ pub(crate) fn preview(
     let bandeau = views::stack(veka_ui::Axis::Horizontal, Some(0.0), vec![texte, views::Spacer()])
         .padding(8)
         .background(Color::Red);
-    // Toujours la même forme d'arbre : l'aperçu garde ses états quand le bandeau paraît.
+    // Always the same shape of tree: the preview keeps its states when the banner appears.
     let dessus = if p.errors.is_empty() {
         Vec::new()
     } else {

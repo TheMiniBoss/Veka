@@ -45,7 +45,7 @@ pub(crate) fn resolve(module: &mut Module, own: usize, schema: &Schema) -> Vec<D
                 errors.push(Diagnostic::error(
                     u.span,
                     format!(
-                        "`use {}` : aucun plugin activé dans ce projet n'a le préfixe `{}`",
+                        "`use {}`: no plugin active in this project has the prefix `{}`",
                         u.prefix, u.prefix
                     ),
                 ));
@@ -84,9 +84,7 @@ pub(crate) fn resolve(module: &mut Module, own: usize, schema: &Schema) -> Vec<D
             [] => {}
             [p] if builtin(name) => errors.push(Diagnostic::error(
                 target.span,
-                format!(
-                    "`{name}` est une vue de Veka et de `{p}` : écrivez `{p}.{name}` pour celle du plugin"
-                ),
+                format!("`{name}` is a view of Veka and of `{p}`: write `{p}.{name}` for the plugin's"),
             )),
             [p] => {
                 let span = target.span;
@@ -104,7 +102,7 @@ pub(crate) fn resolve(module: &mut Module, own: usize, schema: &Schema) -> Vec<D
                 errors.push(Diagnostic::error(
                     target.span,
                     format!(
-                        "`{name}` est une vue de plusieurs plugins ({}) : écrivez son nom complet",
+                        "`{name}` is a view of several plugins ({}): write its full name",
                         full.join(", ")
                     ),
                 ));

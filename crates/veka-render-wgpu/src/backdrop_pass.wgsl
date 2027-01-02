@@ -1,18 +1,18 @@
-// Lecture de l'arrière-plan (étape 6) : la pyramide de flou.
+// Reading of the backdrop (step 6): the blur pyramid.
 //
-// La pyramide couvre toute la fenêtre ; seule la zone capturée est calculée (découpage). Le niveau k a
-// pour taille ceil(taille / 2^k), et son texel j correspond aux pixels [j·2^k, (j+1)·2^k) de la fenêtre.
-// Niveau 0 : copie nette. Niveaux 1… : réduction (moyenne 2×2) depuis le niveau précédent, puis flou
-// gaussien séparable (σ ≈ 1,5 texel, donc ≈ 1,6 · 2^k pixels en tout).
+// The pyramid covers the whole window; only the captured area is computed (scissor). Level k has the size
+// ceil(size / 2^k), and its texel j matches the pixels [j·2^k, (j+1)·2^k) of the window. Level 0: sharp copy.
+// Levels 1…: reduction (2×2 average) from the previous level, then separable gaussian blur (σ ≈ 1.5 texel, so
+// ≈ 1.6 · 2^k pixels in all).
 
-// ---------------------------------------------------------------- Passes de la pyramide
+// ---------------------------------------------------------------- Passes of the pyramid
 
 struct Pass {
-    // Taille de la texture lue, en texels.
+    // Size of the texture read, in texels.
     src_size: vec2f,
-    // Direction du flou gaussien (1, 0) ou (0, 1) ; (0, 0) pour une réduction.
+    // Direction of the gaussian blur (1, 0) or (0, 1); (0, 0) for a reduction.
     dir: vec2f,
-    // Zone lisible dans la texture lue, en texels : min.xy, max.xy.
+    // Readable area in the texture read, in texels: min.xy, max.xy.
     bounds: vec4f,
 };
 
@@ -26,14 +26,14 @@ fn full_vs(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4f {
     return vec4f(uv * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0), 0.0, 1.0);
 }
 
-// Lit `src` au point `t` (en texels), sans sortir de la zone capturée.
+// Reads `src` at the point `t` (in texels), without leaving the captured area.
 fn tap(t: vec2f) -> vec4f {
     let c = clamp(t, pass_u.bounds.xy + vec2f(0.5), pass_u.bounds.zw - vec2f(0.5));
     return textureSampleLevel(src, src_sampler, c / pass_u.src_size, 0.0);
 }
 
-// Réduction : le texel de sortie couvre 2×2 texels de l'entrée (lus d'un seul tap bilinéaire au coin
-// commun, plus les quatre centres pour adoucir : noyau de Kawase).
+// Reduction: the output texel covers 2×2 texels of the input (read with a single bilinear tap at the common
+// corner, plus the four centers to soften: Kawase kernel).
 @fragment
 fn down_fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     let c = pos.xy * 2.0;
@@ -45,7 +45,7 @@ fn down_fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     return sum / 8.0;
 }
 
-// Flou gaussien d'un niveau (σ ≈ 1,5 texel), sur 9 prises.
+// Gaussian blur of a level (σ ≈ 1.5 texel), over 9 taps.
 @fragment
 fn gauss_fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     let w = array<f32, 5>(0.2270, 0.1945, 0.1216, 0.0540, 0.0162);

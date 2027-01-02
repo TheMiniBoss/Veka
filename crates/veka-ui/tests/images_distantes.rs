@@ -99,7 +99,12 @@ fn the_phases_say_why_it_failed_and_a_reload_fetches_it_again() {
     s.frame();
     take_image_requests().remove(0).finish(b"<html>");
     s.frame();
-    assert!(seen.borrow().last().unwrap().starts_with("Failure(\"format"));
+    assert!(
+        seen.borrow()
+            .last()
+            .unwrap()
+            .starts_with("Failure(\"unknown image format")
+    );
     // A request dropped unanswered fails instead of waiting forever.
     reload_image("https://example.com/missing.png");
     s.frame();

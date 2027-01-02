@@ -1,5 +1,5 @@
-//! Les piles paresseuses et les listes (étape 11) : `veka_lazy_vstack`, `veka_lazy_hstack`,
-//! `veka_for_each`, `veka_list` et `veka_section`, plus les piles alignées.
+//! Lazy stacks and lists (step 11): `veka_lazy_vstack`, `veka_lazy_hstack`, `veka_for_each`, `veka_list` and
+//! `veka_section`, plus aligned stacks.
 
 use std::ffi::{c_char, c_void};
 use std::rc::Rc;
@@ -13,24 +13,24 @@ fn num(v: f32) -> Value {
     Value::Float(v as f64)
 }
 
-/// Construit la ligne `index` d'un `veka_for_each`. Renvoie un élément (consommé par Veka).
+/// Builds the row `index` of a `veka_for_each`. Returns an element (consumed by Veka).
 pub type VekaRowFn =
     Option<unsafe extern "C" fn(cx: *mut VekaContext, index: usize, user: *mut c_void) -> *mut VekaElement>;
 
-/// `count` lignes construites à la demande par `row(cx, i, user)`, à mettre dans `veka_lazy_vstack` ou
-/// `veka_lazy_hstack` : seules les lignes proches de la zone visible sont construites, au moment où elles
-/// vont se voir. `user` doit rester valide tant que la vue existe.
+/// `count` rows built on demand by `row(cx, i, user)`, to put in `veka_lazy_vstack` or `veka_lazy_hstack`:
+/// only the rows near the visible area are built, when they are about to show. `user` must stay valid as long
+/// as the view exists.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_for_each(count: usize, row: VekaRowFn, user: *mut c_void) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        let row = row.ok_or("veka_for_each : fonction NULL")?;
+        let row = row.ok_or("veka_for_each: NULL function")?;
         let user = user as usize;
         let rows = ForEach::from_fn(count, move |i| {
-            // SAFETY : fonction et `user` fournis par le C, valides tant que la vue existe.
+            // SAFETY: function and `user` come from C, valid as long as the view exists.
             let e = unsafe { row(context(), i, user as *mut c_void) };
-            // SAFETY : élément rendu par le C (contrat de l'API).
+            // SAFETY: element returned by C (contract of the API).
             unsafe { take(e) }.unwrap_or_else(|_| {
-                crate::set_error("veka_for_each : la ligne est NULL");
+                crate::set_error("veka_for_each: the row is NULL");
                 veka_ui::views::Text("")
             })
         });
@@ -40,38 +40,38 @@ pub extern "C" fn veka_for_each(count: usize, row: VekaRowFn, user: *mut c_void)
 
 unsafe fn lazy(name: &str, spacing: f32, items: *const *mut VekaElement, count: usize) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let children = unsafe { take_all(items, count) }?;
         let params = Params::new().with("spacing", num(spacing));
         build_boxed(name, params, children)
     })
 }
 
-/// Pile verticale paresseuse : dans une `veka_scroll_view`, seules les lignes proches de la zone visible
-/// sont construites. Les `count` éléments (des vues ou des `veka_for_each`) sont consommés.
+/// Lazy vertical stack: in a `veka_scroll_view`, only the rows near the visible area are built. The `count`
+/// elements (views or `veka_for_each`) are consumed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_lazy_vstack(
     spacing: f32,
     items: *const *mut VekaElement,
     count: usize,
 ) -> *mut VekaElement {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { lazy("LazyVStack", spacing, items, count) }
 }
 
-/// Pile horizontale paresseuse. Les `count` éléments sont consommés.
+/// Lazy horizontal stack. The `count` elements are consumed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_lazy_hstack(
     spacing: f32,
     items: *const *mut VekaElement,
     count: usize,
 ) -> *mut VekaElement {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { lazy("LazyHStack", spacing, items, count) }
 }
 
-/// L'alignement des enfants d'une pile sur l'axe croisé (pour une pile horizontale : `Leading` est le
-/// haut et `Trailing` le bas).
+/// The alignment of the children of a stack on the cross axis (for a horizontal stack: `Leading` is the top
+/// and `Trailing` the bottom).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaAlignment {
@@ -98,7 +98,7 @@ unsafe fn aligned(
     count: usize,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let children = unsafe { take_all(items, count) }?;
         let params = Params::new()
             .with("spacing", num(spacing))
@@ -107,8 +107,8 @@ unsafe fn aligned(
     })
 }
 
-/// Pile verticale dont les enfants sont alignés à gauche, au centre ou à droite. Les `count` éléments
-/// sont consommés.
+/// Vertical stack whose children are aligned to the left, the center or the right. The `count` elements are
+/// consumed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_vstack_aligned(
     spacing: f32,
@@ -116,12 +116,12 @@ pub unsafe extern "C" fn veka_vstack_aligned(
     items: *const *mut VekaElement,
     count: usize,
 ) -> *mut VekaElement {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { aligned("VStack", spacing, alignment, items, count) }
 }
 
-/// Pile horizontale dont les enfants sont alignés en haut, au centre ou en bas. Les `count` éléments
-/// sont consommés.
+/// Horizontal stack whose children are aligned to the top, the center or the bottom. The `count` elements are
+/// consumed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_hstack_aligned(
     spacing: f32,
@@ -129,14 +129,14 @@ pub unsafe extern "C" fn veka_hstack_aligned(
     items: *const *mut VekaElement,
     count: usize,
 ) -> *mut VekaElement {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { aligned("HStack", spacing, alignment, items, count) }
 }
 
-/// Une liste qui défile et ne construit que les lignes visibles, avec des filets entre les lignes.
-/// `selection` est un état entier (ou NULL : pas de sélection) qui vaut l'identité de la ligne choisie
-/// (son `veka_id`, sinon sa place), ou -1 quand rien n'est choisi. Les `count` éléments (des
-/// `veka_for_each`, des `veka_section` ou des vues) sont consommés.
+/// A list that scrolls and only builds the visible rows, with thin lines between the rows. `selection` is an
+/// integer state (or NULL: no selection) equal to the identity of the chosen row (its `veka_id`, otherwise
+/// its place), or -1 when nothing is chosen. The `count` elements (`veka_for_each`, `veka_section` or views)
+/// are consumed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_list(
     selection: *mut crate::VekaState,
@@ -144,7 +144,7 @@ pub unsafe extern "C" fn veka_list(
     count: usize,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let children = unsafe { take_all(items, count) }?;
         let mut params = Params::new();
         if !selection.is_null() {
@@ -157,8 +157,8 @@ pub unsafe extern "C" fn veka_list(
     })
 }
 
-/// Une section de `veka_list` : un titre au-dessus des lignes et un texte en dessous (NULL : aucun).
-/// Les `count` éléments sont consommés.
+/// A section of `veka_list`: a title above the rows and a text below (NULL: none). The `count` elements are
+/// consumed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_section(
     header: *const c_char,
@@ -167,16 +167,16 @@ pub unsafe extern "C" fn veka_section(
     count: usize,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let children = unsafe { take_all(items, count) }?;
         let mut params = Params::new();
         if !header.is_null() {
-            // SAFETY : contrat de l'API.
+            // SAFETY: contract of the API.
             let h = unsafe { string(header, "veka_section") }?;
             params = params.with("header", Value::String(Rc::from(h)));
         }
         if !footer.is_null() {
-            // SAFETY : contrat de l'API.
+            // SAFETY: contract of the API.
             let f = unsafe { string(footer, "veka_section") }?;
             params = params.with("footer", Value::String(Rc::from(f)));
         }
@@ -184,19 +184,19 @@ pub unsafe extern "C" fn veka_section(
     })
 }
 
-/// L'apparence des listes.
+/// The look of lists.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaListStyle {
-    /// Les lignes d'un bord à l'autre (par défaut).
+    /// Rows from edge to edge (by default).
     Plain,
-    /// Chaque section dans un groupe aux coins arrondis.
+    /// Each section in a group with rounded corners.
     Inset,
     /// The rows of a sidebar: no lines between them, the chosen one a capsule.
     Sidebar,
 }
 
-/// Le style des listes du sous-arbre.
+/// The style of the lists of the subtree.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_list_style(
     element: *mut VekaElement,
@@ -208,16 +208,16 @@ pub unsafe extern "C" fn veka_list_style(
         VekaListStyle::Sidebar => "sidebar",
     };
     let params = Params::new().with("style", Value::Enum(Rc::from(v)));
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { crate::elements::modify(element, "listStyle", params) }
 }
 
-/// Reçoit les identités des lignes à effacer (`count` entiers, valides pendant l'appel).
+/// Receives the identities of the rows to delete (`count` integers, valid during the call).
 pub type VekaDeleteFn =
     Option<unsafe extern "C" fn(cx: *mut VekaContext, ids: *const i64, count: usize, user: *mut c_void)>;
 
-/// Suppr (ou ⌫) dans une liste du sous-arbre appelle `callback` avec les identités des lignes choisies,
-/// dans l'ordre. Les lignes identifiées par un texte (en `.vk`) ne sont pas passées.
+/// Delete (or ⌫) in a list of the subtree calls `callback` with the identities of the chosen rows, in order.
+/// Rows identified by a text (in `.vk`) are not passed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_on_delete(
     element: *mut VekaElement,
@@ -225,9 +225,9 @@ pub unsafe extern "C" fn veka_on_delete(
     user: *mut c_void,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let e = unsafe { take(element) }?;
-        let callback = callback.ok_or("veka_on_delete : fonction NULL")?;
+        let callback = callback.ok_or("veka_on_delete: NULL function")?;
         let user = user as usize;
         Ok(boxed(e.on_delete(move |keys| {
             let ids: Vec<i64> = keys
@@ -237,7 +237,7 @@ pub unsafe extern "C" fn veka_on_delete(
                     veka_ui::Key::Str(_) => None,
                 })
                 .collect();
-            // SAFETY : fonction et `user` fournis par le C, valides tant que la vue existe.
+            // SAFETY: function and `user` come from C, valid as long as the view exists.
             unsafe { callback(context(), ids.as_ptr(), ids.len(), user as *mut c_void) };
         })))
     })

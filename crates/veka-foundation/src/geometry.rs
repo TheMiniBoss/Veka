@@ -1,8 +1,8 @@
-//! Géométrie 2D en points logiques (`f32`).
+//! 2D geometry in logical points (`f32`).
 
 use std::ops::{Add, AddAssign, Mul, Neg, Sub, SubAssign};
 
-/// Un point dans un repère 2D.
+/// A point in a 2D space.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Point {
@@ -10,7 +10,7 @@ pub struct Point {
     pub y: f32,
 }
 
-/// Un déplacement 2D.
+/// A 2D displacement.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Vector {
@@ -26,7 +26,7 @@ pub struct Size {
     pub height: f32,
 }
 
-/// Un rectangle aligné sur les axes : origine (coin haut-gauche) + taille.
+/// An axis-aligned rectangle: origin (top left corner) + size.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rect {
@@ -34,7 +34,7 @@ pub struct Rect {
     pub size: Size,
 }
 
-/// Marges intérieures ou extérieures.
+/// Inner or outer margins.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Insets {
@@ -90,7 +90,7 @@ impl Size {
         Self { width, height }
     }
 
-    /// Taille dont les deux côtés sont au moins 0.
+    /// Size whose both sides are at least 0.
     pub fn non_negative(self) -> Self {
         Self::new(self.width.max(0.0), self.height.max(0.0))
     }
@@ -143,12 +143,12 @@ impl Rect {
         )
     }
 
-    /// Vrai si `p` est dans le rectangle (bord haut-gauche inclus, bord bas-droit exclu).
+    /// True if `p` is in the rectangle (top left edge included, bottom right edge excluded).
     pub fn contains(&self, p: Point) -> bool {
         p.x >= self.x() && p.y >= self.y() && p.x < self.max_x() && p.y < self.max_y()
     }
 
-    /// Le rectangle réduit de `insets` (jamais de taille négative).
+    /// The rectangle shrunk by `insets` (never a negative size).
     pub fn inset(&self, insets: Insets) -> Rect {
         Rect::from_origin_size(
             Point::new(self.x() + insets.leading, self.y() + insets.top),
@@ -171,7 +171,7 @@ impl Rect {
         )
     }
 
-    /// Intersection, ou `None` si les rectangles ne se touchent pas.
+    /// Intersection, or `None` if the rectangles do not touch.
     pub fn intersection(&self, other: &Rect) -> Option<Rect> {
         let x = self.x().max(other.x());
         let y = self.y().max(other.y());
@@ -184,7 +184,7 @@ impl Rect {
         Rect::from_origin_size(self.origin + v, self.size)
     }
 
-    /// Un rectangle de taille `size` centré dans celui-ci.
+    /// A rectangle of size `size` centered in this one.
     pub fn centered(&self, size: Size) -> Rect {
         let c = self.center();
         Rect::new(
@@ -276,7 +276,7 @@ impl Transform2D {
         }
     }
 
-    /// `self` puis `other` (d'abord `self`, ensuite `other`).
+    /// `self` then `other` (first `self`, then `other`).
     pub fn then(&self, other: &Transform2D) -> Transform2D {
         Transform2D {
             a: other.a * self.a + other.c * self.b,
@@ -295,7 +295,7 @@ impl Transform2D {
         )
     }
 
-    /// Inverse, ou `None` si la transformation n'est pas inversible.
+    /// Inverse, or `None` if the transform cannot be inverted.
     pub fn inverse(&self) -> Option<Transform2D> {
         let det = self.a * self.d - self.b * self.c;
         if det.abs() < f32::EPSILON {

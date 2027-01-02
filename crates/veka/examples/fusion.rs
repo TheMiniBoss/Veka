@@ -1,6 +1,6 @@
-//! Modes de fusion : un même motif dans chaque case, mélangé avec le dégradé de la case par un mode
-//! différent ; en bas, une opacité sans et avec `compositing_group`. `cargo run --example fusion`
-//! (même dessin que `vk/fusion.vk`, testé).
+//! Blend modes: the same pattern in each cell, blended with the gradient of the cell by a different mode; at
+//! the bottom, an opacity without and with `compositing_group`. `cargo run --example fusion` (same drawing as
+//! `vk/fusion.vk`, tested).
 
 use veka::prelude::*;
 
@@ -18,7 +18,7 @@ pub fn case(mode: BlendMode, angle: f32) -> impl View {
                 .blend_mode(mode),
         ]
         .frame(120, 96)
-        // Le mélange reste dans la case (les découpes ne percent pas la fenêtre).
+        // The blend stays in the cell (cutouts do not go through the window).
         .compositing_group(),
         Text(mode.name()).font(Font::Caption),
     ]

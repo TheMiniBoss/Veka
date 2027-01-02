@@ -1,16 +1,16 @@
 //! `cargo xtask bundle [--universal]` (macOS) : `target/package/VekaEditor.app`. `Veka.app`, the hub, is
 //! built by `package` with [`hub_plist`].
 //!
-//! L'app embarque l'éditeur (`veka-editor`), la commande `veka` et le SDK, et déclare le projet
-//! Veka : un dossier `MonApp.veka` que le Finder montre comme un seul document et ouvre avec l'éditeur.
-//! `--universal` : Apple Silicon et Intel dans le même exécutable (`lipo`).
+//! The app embeds the editor (`veka-editor`), the `veka` command and the SDK, and declares the Veka project:
+//! a `MyApp.veka` folder that the Finder shows as a single document and opens with the editor. `--universal`:
+//! Apple Silicon and Intel in the same executable (`lipo`).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 use crate::root;
 
-/// L'identifiant de l'app et celui du type « Projet Veka ».
+/// The identifier of the app and that of the "Veka project" type.
 pub const BUNDLE_ID: &str = "com.theminiboss.veka.editor";
 pub const HUB_BUNDLE_ID: &str = "com.theminiboss.veka";
 pub const PROJECT_UTI: &str = "com.theminiboss.veka.project";
@@ -32,7 +32,7 @@ pub fn report(r: Result<PathBuf, String>) -> ExitCode {
     }
 }
 
-/// La version du dépôt (`[workspace.package]` du `Cargo.toml`).
+/// The version of the repository (`[workspace.package]` of `Cargo.toml`).
 pub fn version() -> String {
     let toml = std::fs::read_to_string(root().join("Cargo.toml")).unwrap_or_default();
     toml.lines()
@@ -215,15 +215,15 @@ fn plist(name: &str, id: &str, executable: &str, rank: &str, version: &str, buil
 pub fn copy(from: &Path, to: &Path) -> Result<(), String> {
     std::fs::copy(from, to)
         .map(|_| ())
-        .map_err(|e| format!("copie de {} : {e}", from.display()))
+        .map_err(|e| format!("copy of {}: {e}", from.display()))
 }
 
 pub fn run(cmd: &mut Command) -> Result<(), String> {
-    let status = cmd.status().map_err(|e| format!("{cmd:?} : {e}"))?;
+    let status = cmd.status().map_err(|e| format!("{cmd:?}: {e}"))?;
     if status.success() {
         Ok(())
     } else {
-        Err(format!("{cmd:?} a échoué ({status})"))
+        Err(format!("{cmd:?} failed ({status})"))
     }
 }
 

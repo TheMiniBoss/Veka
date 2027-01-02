@@ -1,4 +1,4 @@
-//! Colora dans les vues : jetons, thèmes, mode clair / sombre, réglages, dégradés.
+//! Colora in views: tokens, themes, light / dark mode, adjustments, gradients.
 
 use veka_graphics::DrawCommand;
 use veka_ui::prelude::*;
@@ -22,11 +22,11 @@ fn fills(view: Element, scheme: ColorScheme) -> Vec<Paint> {
 fn clair_et_sombre() {
     let vue = || Rectangle().frame(10, 10).into_element();
     let clair = fills(vue(), ColorScheme::Light);
-    // Fond de la fenêtre, puis la forme (couleur de premier plan).
+    // Background of the window, then the shape (foreground color).
     assert_eq!(clair, [Paint::Solid(Color::White), Paint::Solid(Color::Black)]);
     let sombre = fills(vue(), ColorScheme::Dark);
     assert_eq!(sombre, [Paint::Solid(Color::Black), Paint::Solid(Color::White)]);
-    // Forcé sur un sous-arbre.
+    // Forced on a subtree.
     let force = fills(
         Rectangle().frame(10, 10).color_scheme(ColorScheme::Dark),
         ColorScheme::Light,
@@ -43,7 +43,7 @@ fn theme_et_jetons_de_controle() {
             .control_style(ControlStyle::Classic),
         ColorScheme::Light,
     );
-    // Le bouton prend ButtonAccent → ThemeAccent → Tint, redéfini par le thème.
+    // The button takes ButtonAccent → ThemeAccent → Tint, redefined by the theme.
     assert!(p.contains(&Paint::Solid(Color::Red)), "{p:?}");
 }
 
@@ -53,7 +53,7 @@ fn hierarchie() {
         Rectangle().fill(Token::Foreground.secondary()),
         ColorScheme::Light,
     );
-    // Noir à 60 % sur blanc, mélangé en sRGB (gris 0.4) : en linéaire, il faut une opacité plus forte.
+    // 60% black over white, blended in sRGB (gray 0.4): in linear, it takes a stronger opacity.
     let c = p[1].solid().expect("uni");
     assert_eq!((c.r, c.g, c.b), (0.0, 0.0, 0.0));
     assert!((c.a - 0.866).abs() < 0.01, "{c:?}");
@@ -64,7 +64,7 @@ fn reglage_de_saturation() {
     let p = fills(Rectangle().fill(Color::Red).saturation(0.0), ColorScheme::Light);
     let c = p[1].solid().expect("uni");
     assert!((c.r - c.g).abs() < 1e-3 && (c.g - c.b).abs() < 1e-3, "{c:?}");
-    // Le fond de la fenêtre (hors du sous-arbre) n'est pas touché.
+    // The background of the window (outside the subtree) is not touched.
     assert_eq!(p[0], Paint::Solid(Color::White));
 }
 

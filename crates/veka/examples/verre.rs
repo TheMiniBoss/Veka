@@ -1,11 +1,10 @@
-//! Verre : verre dépoli, verre liquide (façon 27), gouttes qui fusionnent et eau, au-dessus d'un fond
-//! coloré qui bouge.
-//! `cargo run --example verre` ; `-- mica`, `-- mica-alt` ou `-- acrylic` : sans le fond coloré, sur le
-//! matériau du système (Windows 11, macOS).
+//! Glass: frosted glass, liquid glass (as 27), drops that merge and water, over a colored background that
+//! moves. `cargo run --example verre`; `-- mica`, `-- mica-alt` or `-- acrylic`: without the colored
+//! background, over the material of the system (Windows 11, macOS).
 
 use veka::prelude::*;
 
-/// Un fond vif : dégradé et pastilles qui tournent lentement.
+/// A bright background: gradient and dots that turn slowly.
 pub fn fond() -> impl View {
     let t = TimelineState::playing(
         Timeline::new()
@@ -41,7 +40,7 @@ pub fn fond() -> impl View {
             pastille(Token::Yellow, 200.0, 40.0, -150.0),
         ]
         .rotation_effect(a),
-        // Des traits nets qui passent derrière le panneau et la barre : le flou se voit.
+        // Sharp lines that go behind the panel and the bar: the blur shows.
         veka::ui::views::stack(
             Axis::Horizontal,
             Some(14.0),
@@ -77,7 +76,7 @@ pub fn panneau() -> impl View {
     .backdrop(BackdropBlur::frosted().radius(if f { 30.0 } else { 8.0 }))
 }
 
-/// Une barre d'onglets en verre liquide : trois boutons qui fusionnent quand on les rapproche.
+/// A tab bar in liquid glass: three buttons that merge when they come close.
 pub fn barre() -> impl View {
     let serre = State::new(false);
     let sr = serre.get();
@@ -99,7 +98,7 @@ pub fn barre() -> impl View {
     ]
 }
 
-/// Une carte en verre clair : le bord tord le fond, le reflet suit le pointeur.
+/// A card in clear glass: the edge bends the background, the highlight follows the pointer.
 pub fn carte() -> impl View {
     let clarte = State::new(1usize);
     let niveaux = [0.0f32, 0.4, 0.9];
@@ -122,7 +121,7 @@ pub fn carte() -> impl View {
     )
 }
 
-/// Une goutte d'eau : le fond ondule dedans.
+/// A drop of water: the background ripples inside.
 pub fn goutte() -> impl View {
     Text("Eau")
         .font(Font::Headline)

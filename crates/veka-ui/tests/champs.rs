@@ -1,5 +1,5 @@
-//! Champs de texte (étape 9), sans fenêtre : frappe, déplacements, sélection, copier-coller,
-//! annulation, Entrée, champ secret, composition IME.
+//! Text fields (step 9), without a window: typing, moves, selection, copy and paste, undo, Return, secure
+//! field, IME composition.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -69,7 +69,7 @@ fn champ(s: &Surface, nom: &str) -> Rect {
 fn taper_dans_un_champ() {
     let (mut s, etat) = formulaire(false, Rc::default());
     let c = champ(&s, "TextField");
-    // Sans focus, la frappe ne va nulle part.
+    // Without the focus, typing goes nowhere.
     type_text(&mut s, "x");
     assert_eq!(etat.get().unwrap().get(), "");
     click(&mut s, c.center());
@@ -77,7 +77,7 @@ fn taper_dans_un_champ() {
     type_text(&mut s, "Bonjour");
     assert_eq!(etat.get().unwrap().get(), "Bonjour");
     assert!(s.texts().contains(&"[Bonjour]".to_string()), "{:?}", s.texts());
-    // Le champ dessine son texte, son curseur et l'anneau du focus.
+    // The field draws its text, its cursor and the focus ring.
     let d = s.draw_list().to_string();
     assert!(d.contains("glyphs"), "{d}");
     key(&mut s, KeyEquivalent::Backspace, Modifiers::NONE);
@@ -98,7 +98,7 @@ fn selection_copier_coller_annuler() {
     key(&mut s, KeyEquivalent::End, Modifiers::NONE);
     key(&mut s, KeyEquivalent::Character('v'), Modifiers::COMMAND);
     assert_eq!(etat.get().unwrap().get(), "un deuxun deux");
-    // Annuler revient avant le collage, refaire le remet.
+    // Undo goes back before the paste, redo puts it back.
     key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
     assert_eq!(etat.get().unwrap().get(), "un deux");
     key(
@@ -107,11 +107,11 @@ fn selection_copier_coller_annuler() {
         Modifiers::COMMAND | Modifiers::SHIFT,
     );
     assert_eq!(etat.get().unwrap().get(), "un deuxun deux");
-    // La frappe s'annule d'un bloc.
+    // Typing is undone as a whole.
     key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
     key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
     assert_eq!(etat.get().unwrap().get(), "");
-    // Maj+flèche sélectionne, couper retire.
+    // Shift+arrow selects, cut removes.
     type_text(&mut s, "abc");
     key(&mut s, KeyEquivalent::ArrowLeft, Modifiers::SHIFT);
     key(&mut s, KeyEquivalent::Character('x'), Modifiers::COMMAND);
@@ -151,7 +151,7 @@ fn champ_secret() {
     click(&mut s, r.center());
     type_text(&mut s, "secret");
     assert_eq!(etat.get().unwrap().get(), "secret");
-    // Rien n'est copié depuis un champ secret.
+    // Nothing is copied from a secure field.
     veka_ui::set_clipboard_text("avant");
     key(&mut s, KeyEquivalent::Character('a'), Modifiers::COMMAND);
     key(&mut s, KeyEquivalent::Character('c'), Modifiers::COMMAND);
@@ -168,7 +168,7 @@ fn composition_ime() {
         cursor: None,
     });
     s.frame();
-    // La composition n'est pas encore dans l'état.
+    // The composition is not in the state yet.
     assert_eq!(etat.get().unwrap().get(), "");
     s.text_input(TextInput::Commit("日本".into()));
     s.frame();
@@ -181,7 +181,7 @@ fn le_double_clic_choisit_le_mot() {
     let r = champ(&s, "TextField");
     click(&mut s, r.center());
     type_text(&mut s, "un deux");
-    // Le mot « un », au début du champ.
+    // The word "un", at the start of the field.
     let p = Point::new(r.x() + 10.0, r.center().y);
     s.frame_at(veka_foundation::Instant::from_nanos(5_000_000_000));
     click(&mut s, p);
@@ -189,7 +189,7 @@ fn le_double_clic_choisit_le_mot() {
     click(&mut s, p);
     type_text(&mut s, "trois");
     assert_eq!(etat.get().unwrap().get(), "trois deux");
-    // Deux clics trop espacés : seulement le curseur.
+    // Two clicks too far apart in time: only the cursor.
     s.frame_at(veka_foundation::Instant::from_nanos(9_000_000_000));
     click(&mut s, p);
     s.frame_at(veka_foundation::Instant::from_nanos(10_000_000_000));

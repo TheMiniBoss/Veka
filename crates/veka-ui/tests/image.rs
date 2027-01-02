@@ -1,4 +1,4 @@
-//! `Image` : taille, proportions et commande de dessin.
+//! `Image`: size, proportions and draw command.
 
 use veka_graphics::DrawCommand;
 use veka_ui::prelude::*;
@@ -41,7 +41,7 @@ fn resizable_etire_a_la_place_proposee() {
 fn scaled_to_fit_garde_les_proportions() {
     let (_, imgs) = rendu(Image(image(40, 20)).scaled_to_fit().frame(100, 100), 200.0, 200.0);
     assert_eq!((imgs[0].0.width(), imgs[0].0.height()), (100.0, 50.0), "{imgs:?}");
-    // Centrée dans ses 100 × 100.
+    // Centered in its 100 × 100.
     let (_, hors) = rendu(Image(image(40, 20)).scaled_to_fit().frame(100, 100), 200.0, 200.0);
     assert_eq!(hors[0].1, Rect::new(0.0, 0.0, 1.0, 1.0));
 }
@@ -55,7 +55,7 @@ fn scaled_to_fill_coupe_ce_qui_depasse() {
     );
     let (dest, source) = imgs[0];
     assert_eq!((dest.width(), dest.height()), (100.0, 100.0));
-    // Une image deux fois plus large que haute remplit un carré en montrant la moitié de sa largeur.
+    // An image twice as wide as high fills a square by showing half of its width.
     assert!(
         (source.width() - 0.5).abs() < 1e-4 && (source.height() - 1.0).abs() < 1e-4,
         "{source:?}"

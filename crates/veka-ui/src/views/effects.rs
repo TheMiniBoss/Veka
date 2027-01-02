@@ -1,4 +1,4 @@
-//! Effets qui lisent l'arrière-plan (étape 6) : flou d'arrière-plan et verre dépoli.
+//! Effects that read the backdrop (step 6): backdrop blur and frosted glass.
 
 use veka_colora::{Paint, Token};
 use veka_foundation::{Color, Rect};
@@ -10,20 +10,19 @@ use crate::element::Element;
 use crate::env::{BackdropQuality, Environment};
 use crate::primitive::{PaintCx, Primitive};
 
-/// Flou de ce qui est dessiné derrière la vue, découpé à `shape`, teinté (`.backdrop_blur`,
-/// `.frosted_glass`).
+/// Blur of what is drawn behind the view, cut out to `shape`, tinted (`.backdrop_blur`, `.frosted_glass`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct BackdropBlur {
-    /// Rayon du flou, en points (comme le `blur()` du CSS).
+    /// Radius of the blur, in points (as CSS `blur()`).
     pub radius: f32,
     pub shape: Shape,
-    /// Teinte mélangée au flou (un jeton Colora par défaut).
+    /// Tint blended with the blur (a Colora token by default).
     pub tint: Paint,
-    /// Part de la teinte, de 0 à 1.
+    /// Share of the tint, from 0 to 1.
     pub tint_amount: f32,
-    /// 1 = inchangée ; au-dessus, couleurs plus vives.
+    /// 1 = unchanged; above, brighter colors.
     pub saturation: f32,
-    /// Grain, de 0 à 1.
+    /// Grain, from 0 to 1.
     pub noise: f32,
 }
 
@@ -41,7 +40,7 @@ impl Default for BackdropBlur {
 }
 
 impl BackdropBlur {
-    /// Verre dépoli : flou fort, plus de teinte, un peu de grain.
+    /// Frosted glass: strong blur, more tint, a little grain.
     pub fn frosted() -> Self {
         Self {
             radius: 30.0,
@@ -100,7 +99,7 @@ impl Primitive for BackdropBlur {
         let fallback = (env.reduce_transparency || quality == BackdropQuality::Off)
             .then(|| env.resolve(&Paint::from(Token::WindowBackground)).average());
         if let Some(base) = fallback {
-            // Repli : une teinte unie et opaque, sur le fond de la fenêtre.
+            // Fallback: a plain and opaque tint, on the background of the window.
             cx.list().fill(self.shape, rect, mix(base, tint, amount));
         } else {
             let effect = BackdropEffect::Blur(BlurEffect {
@@ -149,17 +148,17 @@ impl Primitive for BackdropBlur {
 }
 
 impl Element {
-    /// Floute ce qui est dessiné derrière la vue (rectangle, rayon en points).
+    /// Blurs what is drawn behind the view (rectangle, radius in points).
     pub fn backdrop_blur(self, radius: f32) -> Element {
         self.backdrop(BackdropBlur::default().radius(radius))
     }
 
-    /// Verre dépoli : flou fort, teinte du fond de la fenêtre et un peu de grain, coins arrondis.
+    /// Frosted glass: strong blur, tint of the window background and a little grain, rounded corners.
     pub fn frosted_glass(self) -> Element {
         self.backdrop(BackdropBlur::frosted())
     }
 
-    /// Flou d'arrière-plan avec tous ses réglages.
+    /// Backdrop blur with all its settings.
     pub fn backdrop(self, blur: BackdropBlur) -> Element {
         self.wrap(blur)
     }
@@ -167,32 +166,31 @@ impl Element {
 
 // ---------------------------------------------------------------- Verre liquide
 
-/// Le matériau d'un verre liquide (façon Liquid Glass 27). Partir de [`Glass::regular`] ou
-/// [`Glass::clear`].
+/// The material of a liquid glass (as Liquid Glass 27). Start from [`Glass::regular`] or [`Glass::clear`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct Glass {
-    /// De 0 (teinté : le fond se voit peu) à 1 (clair), comme le curseur de l'OS.
+    /// From 0 (tinted: the background shows little) to 1 (clear), as the slider of the OS.
     pub clarity: f32,
-    /// Teinte choisie (sinon celle du fond de la fenêtre, discrète).
+    /// Chosen tint (otherwise that of the window background, discreet).
     pub tint: Option<Paint>,
-    /// Le reflet suit le pointeur.
+    /// The highlight follows the pointer.
     pub interactive: bool,
-    /// Forme (sinon une capsule).
+    /// Shape (otherwise a capsule).
     pub shape: Option<Shape>,
-    /// Déplacement du fond au bord, en points.
+    /// Displacement of the background at the edge, in points.
     pub refraction: f32,
-    /// Largeur du bord courbe, en points.
+    /// Width of the curved edge, in points.
     pub bezel: f32,
-    /// Séparation des couleurs, de 0 à 1.
+    /// Separation of the colors, from 0 to 1.
     pub aberration: f32,
-    /// Reflet du bord, de 0 à 1.
+    /// Highlight of the edge, from 0 to 1.
     pub highlight: f32,
-    /// Ombre portée, de 0 à 1.
+    /// Drop shadow, from 0 to 1.
     pub shadow: f32,
 }
 
 impl Glass {
-    /// Le réglage « Par défaut » de 27 : un peu teinté, lisible sur tout fond.
+    /// The "Default" setting of 27: slightly tinted, readable over any background.
     pub fn regular() -> Self {
         Self {
             clarity: 0.4,
@@ -207,7 +205,7 @@ impl Glass {
         }
     }
 
-    /// Plus clair : le fond se voit nettement, seul le bord le tord.
+    /// Clearer: the background shows distinctly, only the edge bends it.
     pub fn clear() -> Self {
         Self {
             clarity: 0.9,
@@ -245,7 +243,7 @@ impl Glass {
         Self { shadow, ..self }
     }
 
-    /// Les réglages du renderer, couleurs résolues dans `env`.
+    /// The settings of the renderer, colors resolved in `env`.
     fn effect(&self, env: &Environment) -> GlassEffect {
         let c = self.clarity.clamp(0.0, 1.0);
         let lerp = |a: f32, b: f32| a + (b - a) * c;
@@ -275,7 +273,7 @@ impl Glass {
         }
     }
 
-    /// Repli sans transparence : une teinte unie et opaque.
+    /// Fallback without transparency: a plain and opaque tint.
     fn fallback(&self, env: &Environment) -> Color {
         let base = env.resolve(&Paint::from(Token::WindowBackground)).average();
         match &self.tint {
@@ -289,7 +287,7 @@ fn no_transparency(env: &Environment) -> bool {
     env.reduce_transparency || env.backdrop_quality == BackdropQuality::Off
 }
 
-/// Un verre liquide derrière la vue (`.glass()`). Dans un `glass_group`, il donne sa forme au groupe.
+/// A liquid glass behind the view (`.glass()`). In a `glass_group`, it gives its shape to the group.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GlassPrim {
     pub glass: Glass,
@@ -304,7 +302,7 @@ impl Primitive for GlassPrim {
         let env: &Environment = cx.env();
         let shape = self.glass.shape.unwrap_or(Shape::Capsule);
         if env.in_glass_group {
-            // Le groupe reprend la forme (verre ou teinte unie).
+            // The group takes the shape (glass or plain tint).
             cx.list().backdrop(shape, rect, BackdropEffect::GlassMember);
         } else if no_transparency(env) {
             let fill = self.glass.fallback(env);
@@ -348,8 +346,8 @@ impl Primitive for GlassPrim {
     }
 }
 
-/// Un seul verre pour tous les `.glass()` du sous-arbre : leurs formes fusionnent comme des gouttes
-/// quand elles se rapprochent à moins de `smoothness` points (`.glass_group`).
+/// A single glass for all the `.glass()` of the subtree: their shapes merge like drops when they come within
+/// `smoothness` points (`.glass_group`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct GlassGroup {
     pub smoothness: f32,
@@ -372,7 +370,7 @@ impl Primitive for GlassGroup {
         cx.paint_children();
         let env: &Environment = cx.env();
         if no_transparency(env) {
-            // Les formes ont été remplies d'une teinte unie par le groupe, à leur place.
+            // The shapes were filled with a plain tint by the group, in their place.
             let fill = self.glass.fallback(env);
             let shapes = collect_members(cx.list(), start);
             let list = cx.list();
@@ -435,8 +433,8 @@ impl Primitive for GlassGroup {
     }
 }
 
-/// Retire les formes des verres du groupe (depuis `start`) et les renvoie dans le repère du groupe
-/// (les `offset` et `scale_effect` des enfants appliqués).
+/// Removes the shapes of the glasses of the group (from `start`) and returns them in the space of the group
+/// (the `offset` and `scale_effect` of the children applied).
 pub(crate) fn collect_members(list: &mut veka_graphics::DrawList, start: usize) -> Vec<GlassShape> {
     use veka_foundation::{Point, Transform2D};
     use veka_graphics::DrawCommand;
@@ -477,17 +475,17 @@ pub(crate) fn collect_members(list: &mut veka_graphics::DrawList, start: usize) 
     out
 }
 
-/// Ondulation du fond dans la forme (`.liquid_distortion`). Le temps vient d'une horloge.
+/// Ripple of the background in the shape (`.liquid_distortion`). The time comes from a clock.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LiquidDistortion {
-    /// Déplacement du fond, en points.
+    /// Displacement of the background, in points.
     pub strength: f32,
-    /// Taille des vagues, en points.
+    /// Size of the waves, in points.
     pub scale: f32,
-    /// 1 = normal, 0 = figé.
+    /// 1 = normal, 0 = frozen.
     pub speed: f32,
     pub shape: Shape,
-    /// Temps, en secondes (donné par l'horloge).
+    /// Time, in seconds (given by the clock).
     pub time: f32,
 }
 
@@ -520,28 +518,28 @@ impl Primitive for LiquidDistortion {
 }
 
 impl Element {
-    /// Verre liquide (matériau `regular`, capsule).
+    /// Liquid glass (`regular` material, capsule).
     pub fn glass(self) -> Element {
         self.glass_with(Glass::regular())
     }
 
-    /// Verre liquide avec son matériau.
+    /// Liquid glass with its material.
     pub fn glass_with(self, glass: Glass) -> Element {
         self.wrap(GlassPrim { glass })
     }
 
-    /// Fusionne les `.glass()` du sous-arbre en un seul verre (matériau `regular`).
+    /// Merges the `.glass()` of the subtree into a single glass (`regular` material).
     pub fn glass_group(self, smoothness: f32) -> Element {
         self.glass_group_with(smoothness, Glass::regular())
     }
 
-    /// Comme [`glass_group`](Self::glass_group), avec le matériau du groupe.
+    /// As [`glass_group`](Self::glass_group), with the material of the group.
     pub fn glass_group_with(self, smoothness: f32, glass: Glass) -> Element {
         self.wrap(GlassGroup { smoothness, glass })
     }
 
-    /// Le fond ondule dans la forme (eau, chaleur). Une horloge redemande des images tant que la vue
-    /// est là (figée si le système réduit les animations).
+    /// The background ripples in the shape (water, heat). A clock asks for frames as long as the view is
+    /// there (frozen if the system reduces motion).
     pub fn liquid_distortion(self, strength: f32, scale: f32, speed: f32, shape: Shape) -> Element {
         let child = self;
         let tag = (strength.to_bits() as u64) << 32 | scale.to_bits() as u64;
@@ -551,7 +549,7 @@ impl Element {
                     .track(
                         "t",
                         [
-                            // La courbe d'une clé adoucit le segment qui en part : linéaire dès 0.
+                            // The curve of a key eases the segment that starts from it: linear from 0.
                             veka_anima::Keyframe::new(0.0, 0.0).curve(veka_anima::Curve::Linear),
                             veka_anima::Keyframe::new(1.0e6, 1.0e6),
                         ],
@@ -569,8 +567,8 @@ impl Element {
     }
 }
 
-/// Un calque (étape 8) : le sous-arbre est dessiné à part, puis composé d'un bloc sur ce qui est
-/// derrière (`.blend_mode`, `.compositing_group`).
+/// A layer (step 8): the subtree is drawn apart, then composited as a whole over what is behind
+/// (`.blend_mode`, `.compositing_group`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct CompositingGroup {
     pub blend: BlendMode,
@@ -595,9 +593,8 @@ impl Primitive for CompositingGroup {
             cx.list().push(DrawCommand::PopGroup);
             return;
         }
-        // Comme SwiftUI : le mode s'applique à chaque dessin du sous-arbre, l'un après l'autre (deux
-        // formes qui se recouvrent se mélangent aussi entre elles). Un `compositing_group` à
-        // l'intérieur compte comme un seul dessin.
+        // As SwiftUI: the mode applies to each drawing of the subtree, one after the other (two shapes that
+        // overlap also blend with each other). A `compositing_group` inside counts as a single drawing.
         let start = cx.list().commands.len();
         cx.paint_children();
         let list = cx.list();
@@ -622,7 +619,7 @@ impl Primitive for CompositingGroup {
                     group(&mut out, &mut std::iter::once(c));
                 }
                 DrawCommand::PushGroup { .. } | DrawCommand::PushShader { .. } => {
-                    // Le calque entier, jusqu'à son `PopGroup`.
+                    // The whole layer, up to its `PopGroup`.
                     let mut inner = vec![c];
                     let mut depth = 1;
                     for c in it.by_ref() {
@@ -646,15 +643,15 @@ impl Primitive for CompositingGroup {
 }
 
 impl Element {
-    /// Mélange la vue avec ce qui est dessiné derrière elle (`multiply`, `screen`…). Comme SwiftUI,
-    /// chaque dessin du sous-arbre se mélange à son tour (les formes qui se recouvrent aussi) ;
-    /// `.compositing_group().blend_mode(…)` mélange le sous-arbre d'un bloc.
+    /// Blends the view with what is drawn behind it (`multiply`, `screen`…). As in SwiftUI, each drawing of
+    /// the subtree blends in turn (so do the shapes that overlap); `.compositing_group().blend_mode(…)`
+    /// blends the subtree as a whole.
     pub fn blend_mode(self, blend: BlendMode) -> Element {
         self.wrap(CompositingGroup { blend })
     }
 
-    /// Dessine le sous-arbre à part avant de le composer : une `.opacity` appliquée ensuite rend le
-    /// groupe transparent d'un bloc (les recouvrements ne se voient plus).
+    /// Draws the subtree apart before compositing it: an `.opacity` applied afterwards makes the group
+    /// transparent as a whole (the overlaps no longer show).
     pub fn compositing_group(self) -> Element {
         self.wrap(CompositingGroup {
             blend: BlendMode::Normal,

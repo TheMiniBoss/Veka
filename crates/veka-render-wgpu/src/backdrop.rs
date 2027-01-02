@@ -1,33 +1,33 @@
-//! Lecture de l'arrière-plan (étape 6) : captures, pyramide de flou et composition des effets.
+//! Reading of the backdrop (step 6): captures, blur pyramid and compositing of effects.
 //!
-//! Le painter coupe son dessin aux captures. Une capture copie une zone de la texture intermédiaire dans
-//! le niveau 0 de la pyramide, puis calcule les niveaux flous dont ses effets ont besoin. Plusieurs effets
-//! partagent une capture tant que rien n'a été dessiné sur leur zone depuis (VekaUI 4a).
+//! The painter cuts its drawing at captures. A capture copies an area of the intermediate texture into level
+//! 0 of the pyramid, then computes the blurred levels that its effects need. Several effects share a capture
+//! as long as nothing was drawn on their area since (VekaUI 4a).
 
 use bytemuck::{Pod, Zeroable};
 
-/// Niveaux de la pyramide : 0 (net) à 7 (1/128, flou d'environ 200 pixels).
+/// Levels of the pyramid: 0 (sharp) to 7 (1/128, blur of about 200 pixels).
 pub(crate) const LEVELS: usize = 8;
 
-/// Flou d'un niveau k ≈ `SIGMA_PER_LEVEL` · 2^k pixels (réduction puis gaussienne de 1,5 texel).
+/// Blur of a level k ≈ `SIGMA_PER_LEVEL` · 2^k pixels (reduction then gaussian of 1.5 texel).
 pub(crate) const SIGMA_PER_LEVEL: f32 = 1.6;
 
-/// Un effet à composer.
+/// An effect to composite.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub(crate) struct EffectInstance {
     pub rect: [f32; 4],
     pub radii: [f32; 4],
     pub xform: [f32; 4],
-    /// tx, ty, sorte (0 boîte, 1 ellipse), opacité.
+    /// tx, ty, kind (0 box, 1 ellipse), opacity.
     pub extra: [f32; 4],
-    /// Niveau de flou (fractionnaire), saturation, grain, qualité réduite (1).
+    /// Blur level (fractional), saturation, grain, reduced quality (1).
     pub params: [f32; 4],
-    /// Teinte linéaire ; a = part de la teinte.
+    /// Linear tint; a = share of the tint.
     pub tint: [f32; 4],
-    /// Zone capturée, en pixels : min.xy, max.xy.
+    /// Captured area, in pixels: min.xy, max.xy.
     pub region: [f32; 4],
-    /// Ondulation : force (pixels), 1 / taille des vagues (pixels), temps.
+    /// Ripple: strength (pixels), 1 / size of the waves (pixels), time.
     pub flow: [f32; 4],
 }
 
@@ -36,24 +36,24 @@ const EFFECT_ATTRS: [wgpu::VertexAttribute; 8] = wgpu::vertex_attr_array![
     4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4
 ];
 
-/// Un verre liquide à composer (ses formes sont dans [`GlassShapeGpu`]).
+/// A liquid glass to composite (its shapes are in [`GlassShapeGpu`]).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub(crate) struct GlassInstance {
-    /// Boîte de toutes les formes, repère local.
+    /// Box of all the shapes, local space.
     pub rect: [f32; 4],
     pub xform: [f32; 4],
-    /// tx, ty, première forme, nombre de formes.
+    /// tx, ty, first shape, number of shapes.
     pub extra: [f32; 4],
-    /// Niveau de flou, réfraction (px), largeur du bord (px), aberration.
+    /// Blur level, refraction (px), width of the edge (px), aberration.
     pub p1: [f32; 4],
-    /// Reflet, fusion (repère local), saturation, opacité.
+    /// Highlight, merging (local space), saturation, opacity.
     pub p2: [f32; 4],
     pub tint: [f32; 4],
     pub region: [f32; 4],
-    /// Pointeur (px), pointeur présent (1), qualité réduite (1).
+    /// Pointer (px), pointer present (1), reduced quality (1).
     pub light: [f32; 4],
-    /// Bord sombre, lumière interne, ombre, rayon de l'ombre (px).
+    /// Dark edge, inner light, shadow, radius of the shadow (px).
     pub p3: [f32; 4],
 }
 
@@ -101,7 +101,7 @@ const WAVES_ATTRS: [wgpu::VertexAttribute; 15] = wgpu::vertex_attr_array![
     13 => Float32x4, 14 => Float32x4
 ];
 
-/// Une forme d'un verre, lue par le shader dans un tampon de stockage.
+/// A shape of a glass, read by the shader in a storage buffer.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub(crate) struct GlassShapeGpu {
@@ -110,12 +110,12 @@ pub(crate) struct GlassShapeGpu {
     pub kind: [f32; 4],
 }
 
-/// Une capture : la zone copiée (pixels entiers) et le plus haut niveau de flou demandé.
+/// A capture: the copied area (whole pixels) and the highest blur level asked for.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Capture {
     pub region: [f32; 4],
     pub levels: u32,
-    /// Texture lue : 0 la texture intermédiaire, k le calque de profondeur k.
+    /// Texture read: 0 the intermediate texture, k the layer of depth k.
     pub source: usize,
 }
 
@@ -129,8 +129,8 @@ impl Capture {
     }
 }
 
-/// Le niveau de flou (fractionnaire) d'un rayon en pixels.
-/// Niveau k ≈ flou de `SIGMA_PER_LEVEL` · 2^k pixels ; entre deux niveaux, on mélange.
+/// The (fractional) blur level of a radius in pixels. Level k ≈ blur of `SIGMA_PER_LEVEL` · 2^k pixels;
+/// between two levels, they are mixed.
 pub(crate) fn blur_level(radius_px: f32) -> f32 {
     if radius_px <= SIGMA_PER_LEVEL {
         return 0.0;
@@ -140,7 +140,7 @@ pub(crate) fn blur_level(radius_px: f32) -> f32 {
         .clamp(0.0, (LEVELS - 1) as f32)
 }
 
-/// Uniformes d'une passe de la pyramide, à 256 octets (alignement des décalages dynamiques).
+/// Uniforms of a pass of the pyramid, at 256 bytes (alignment of dynamic offsets).
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct PassUniform {
@@ -154,9 +154,9 @@ const PASS_STRIDE: u64 = std::mem::size_of::<PassUniform>() as u64;
 
 struct Pyramid {
     size: (u32, u32),
-    /// Niveau 0 (copie) puis les niveaux flous.
+    /// Level 0 (copy) then the blurred levels.
     levels: Vec<(wgpu::Texture, wgpu::TextureView)>,
-    /// Résultat intermédiaire du flou horizontal (index 0 inutilisé).
+    /// Intermediate result of the horizontal blur (index 0 unused).
     temps: Vec<(wgpu::Texture, wgpu::TextureView)>,
     level_bg: Vec<wgpu::BindGroup>,
     temp_bg: Vec<wgpu::BindGroup>,
@@ -179,7 +179,7 @@ pub(crate) struct BackdropPipelines {
     sampler: wgpu::Sampler,
 }
 
-/// Pipelines et textures des effets d'arrière-plan.
+/// Pipelines and textures of the backdrop effects.
 pub(crate) struct Backdrop {
     format: wgpu::TextureFormat,
     tex_layout: wgpu::BindGroupLayout,
@@ -197,7 +197,7 @@ pub(crate) struct Backdrop {
     sampler: wgpu::Sampler,
     pass_buf: Option<(wgpu::Buffer, wgpu::BindGroup)>,
     pyramid: Option<Pyramid>,
-    /// Passes de la pyramide par capture, pour le décalage de leurs uniformes.
+    /// Passes of the pyramid per capture, for the offset of their uniforms.
     pass_base: Vec<u32>,
     pub instance_buf: Option<wgpu::Buffer>,
     /// Made the first time a window gives what is behind it.
@@ -269,11 +269,11 @@ impl BackdropPipelines {
             count: None,
         };
         let tex_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("veka pyramide : source"),
+            label: Some("veka pyramid: source"),
             entries: &[texture_entry(0), sampler_entry(1)],
         });
         let pass_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("veka pyramide : passe"),
+            label: Some("veka pyramid: pass"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
                 visibility: wgpu::ShaderStages::FRAGMENT,
@@ -288,7 +288,7 @@ impl BackdropPipelines {
         let mut entries: Vec<_> = (0..LEVELS as u32).map(texture_entry).collect();
         entries.push(sampler_entry(LEVELS as u32));
         let levels_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("veka pyramide : niveaux"),
+            label: Some("veka pyramid: levels"),
             entries: &entries,
         });
         let pass_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -302,7 +302,7 @@ impl BackdropPipelines {
             immediate_size: 0,
         });
         let shapes_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("veka verre : formes"),
+            label: Some("veka glass: shapes"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
                 visibility: wgpu::ShaderStages::FRAGMENT,
@@ -425,7 +425,7 @@ impl Backdrop {
         }
     }
 
-    /// Les textures de la pyramide, à la taille de la fenêtre (créées au premier effet).
+    /// The textures of the pyramid, at the size of the window (created at the first effect).
     fn ensure(&mut self, device: &wgpu::Device, w: u32, h: u32) {
         if self.pyramid.as_ref().is_some_and(|p| p.size == (w, h)) {
             return;
@@ -470,7 +470,7 @@ impl Backdrop {
             .collect();
         let source = |view: &wgpu::TextureView| {
             device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("veka pyramide : source"),
+                label: Some("veka pyramid: source"),
                 layout: &self.tex_layout,
                 entries: &[
                     wgpu::BindGroupEntry {
@@ -499,7 +499,7 @@ impl Backdrop {
             resource: wgpu::BindingResource::Sampler(&self.sampler),
         });
         let effect_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("veka pyramide : niveaux"),
+            label: Some("veka pyramid: levels"),
             layout: &self.levels_layout,
             entries: &entries,
         });
@@ -513,7 +513,7 @@ impl Backdrop {
         });
     }
 
-    /// Prépare les textures et les uniformes de toutes les captures de l'image.
+    /// Prepares the textures and uniforms of all the captures of the frame.
     pub fn prepare(
         &mut self,
         device: &wgpu::Device,
@@ -532,7 +532,7 @@ impl Backdrop {
             self.pass_base.push(passes.len() as u32);
             let px = c.pixels(w, h);
             for k in 1..=c.levels as usize {
-                // Réduction : lit le niveau k-1 dans la zone capturée.
+                // Reduction: reads level k-1 in the captured area.
                 let src = k - 1;
                 passes.push(PassUniform {
                     src_size: level_size(w, h, src),
@@ -562,13 +562,13 @@ impl Backdrop {
             .is_none_or(|(b, _)| b.size() < bytes.len() as u64)
         {
             let buf = device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("veka pyramide : passes"),
+                label: Some("veka pyramid: passs"),
                 size: (bytes.len() as u64).next_power_of_two().max(PASS_STRIDE * 16),
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             });
             let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("veka pyramide : passes"),
+                label: Some("veka pyramid: passs"),
                 layout: &self.pass_layout,
                 entries: &[wgpu::BindGroupEntry {
                     binding: 0,
@@ -662,7 +662,7 @@ impl Backdrop {
         }
     }
 
-    /// Copie la zone de la capture `index` depuis `source` et calcule ses niveaux flous.
+    /// Copies the area of the capture `index` from `source` and computes its blurred levels.
     pub fn capture(
         &self,
         enc: &mut wgpu::CommandEncoder,
@@ -737,7 +737,7 @@ impl Backdrop {
                        src_bg: &wgpu::BindGroup,
                        k: usize| {
             let b = level_bounds(px, k);
-            // Une marge d'un texel : le niveau suivant lit aussi les bords.
+            // A margin of one texel: the next level reads the edges too.
             let x0 = (b[0] as u32).saturating_sub(1);
             let y0 = (b[1] as u32).saturating_sub(1);
             let (lw, lh) = (w.div_ceil(1 << k).max(1), h.div_ceil(1 << k).max(1));
@@ -772,7 +772,7 @@ impl Backdrop {
         }
     }
 
-    /// Envoie les formes des verres de l'image.
+    /// Sends the shapes of the glasses of the frame.
     pub fn upload_shapes(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, shapes: &[GlassShapeGpu]) {
         if shapes.is_empty() {
             return;
@@ -784,13 +784,13 @@ impl Backdrop {
             .is_none_or(|(b, _)| b.size() < bytes.len() as u64)
         {
             let buf = device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("veka verre : formes"),
+                label: Some("veka glass: shapes"),
                 size: (bytes.len() as u64).next_power_of_two().max(1024),
                 usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             });
             let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("veka verre : formes"),
+                label: Some("veka glass: shapes"),
                 layout: &self.shapes_layout,
                 entries: &[wgpu::BindGroupEntry {
                     binding: 0,
@@ -806,7 +806,7 @@ impl Backdrop {
         self.shapes.as_ref().map(|(_, bg)| bg)
     }
 
-    /// Le niveau net de la pyramide (la copie de la zone capturée).
+    /// The sharp level of the pyramid (the copy of the captured area).
     pub fn level0_view(&self) -> Option<&wgpu::TextureView> {
         self.pyramid.as_ref().map(|p| &p.levels[0].1)
     }
@@ -820,7 +820,7 @@ fn level_size(w: u32, h: u32, k: usize) -> [f32; 2] {
     [w.div_ceil(1 << k).max(1) as f32, h.div_ceil(1 << k).max(1) as f32]
 }
 
-/// La zone `px` (pixels) au niveau `k`, en texels entiers.
+/// The area `px` (pixels) at level `k`, in whole texels.
 fn level_bounds(px: [u32; 4], k: usize) -> [f32; 4] {
     let f = (1u32 << k) as f32;
     [
@@ -841,7 +841,7 @@ mod tests {
         assert!((blur_level(SIGMA_PER_LEVEL * 2.0) - 1.0).abs() < 1e-4);
         assert!((blur_level(SIGMA_PER_LEVEL * 8.0) - 3.0).abs() < 1e-4);
         assert_eq!(blur_level(1e6), (LEVELS - 1) as f32);
-        // Continu (animable) autour du seuil.
+        // Continuous (animatable) around the threshold.
         let a = blur_level(SIGMA_PER_LEVEL - 1e-3);
         let b = blur_level(SIGMA_PER_LEVEL + 1e-3);
         assert!((a - b).abs() < 0.01, "{a} {b}");

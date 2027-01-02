@@ -311,7 +311,7 @@ impl std::hash::Hasher for FxHasher {
     fn write(&mut self, bytes: &[u8]) {
         let mut chunks = bytes.chunks_exact(8);
         for c in &mut chunks {
-            self.add(u64::from_le_bytes(c.try_into().expect("8 octets")));
+            self.add(u64::from_le_bytes(c.try_into().expect("8 bytes")));
         }
         for &b in chunks.remainder() {
             self.add(u64::from(b));
@@ -363,7 +363,7 @@ impl Shared {
         }
         let r = match &self.loader {
             Some(load) => load(path).map(Rc::from),
-            None => Err("cet hôte ne lit pas de fichiers".to_string()),
+            None => Err("this host does not read files".to_string()),
         };
         self.sources.borrow_mut().insert(path.to_string(), r.clone());
         r
@@ -557,7 +557,7 @@ pub(crate) fn suggest<'a>(name: &str, candidates: impl Iterator<Item = &'a str>)
         .filter(|(d, c)| *d <= 2.max(c.len() / 3))
         .min_by_key(|(d, _)| *d);
     match best {
-        Some((_, c)) => format!(" ; vouliez-vous dire `{c}` ?"),
+        Some((_, c)) => format!("; did you mean `{c}`?"),
         None => String::new(),
     }
 }
@@ -615,13 +615,13 @@ impl Cx {
             let Some(Val::Object(obj)) = self.lookup(base) else {
                 return Err(err(
                     span,
-                    format!("`${name}` : `{base}` n'est pas un objet `@Observable`"),
+                    format!("`${name}`: `{base}` is not an `@Observable` object"),
                 ));
             };
             if field.contains('.') || obj.get(field).is_none() {
                 return Err(err(
                     span,
-                    format!("`${name}` : `{}` n'a pas de champ `{field}`", obj.class()),
+                    format!("`${name}`: `{}` has no field `{field}`", obj.class()),
                 ));
             }
             let (o1, o2) = (obj.clone(), obj);
@@ -650,7 +650,7 @@ impl Cx {
         if !self.is_state(name) {
             return Err(err(
                 span,
-                format!("`${name}` : `{name}` n'est pas un `@State` de cette vue"),
+                format!("`${name}`: `{name}` is not a `@State` of this view"),
             ));
         }
         let vars = self.vars.expect("is_state");
@@ -770,7 +770,7 @@ impl Cx {
                 }
                 err(
                     span,
-                    format!("`{n}` inconnu{}", suggest(n, names.iter().map(String::as_str))),
+                    format!("unknown `{n}`{}", suggest(n, names.iter().map(String::as_str))),
                 )
             })?,
             ExprKind::Symbol(n) => Val::Sym(Rc::new(Sym {
@@ -795,17 +795,17 @@ impl Cx {
                     (Val::Array(_) | Val::Range(..), Val::Int(k)) => {
                         let len = r.count().unwrap_or(0);
                         usize::try_from(*k).ok().and_then(|k| r.index(k)).ok_or_else(|| {
-                            err(index.span, format!("indice {k} hors du tableau ({len} éléments)"))
+                            err(index.span, format!("index {k} out of the array ({len} elements)"))
                         })?
                     }
                     (Val::Record(_), Val::Str(k)) => r
                         .get(k)
-                        .ok_or_else(|| err(index.span, format!("champ `{k}` absent")))?,
+                        .ok_or_else(|| err(index.span, format!("no field `{k}`")))?,
                     _ => {
                         return Err(err(
                             span,
                             format!(
-                                "`[…]` : un tableau et un entier attendus, trouvé {} et {}",
+                                "`[…]`: an array and an integer are expected, found {} and {}",
                                 r.type_name(),
                                 i.type_name()
                             ),
@@ -819,7 +819,7 @@ impl Cx {
                         Val::Int(v) => Ok(v),
                         v => Err(err(
                             e.span,
-                            format!("une plage va d'un entier à un autre, trouvé {}", v.type_name()),
+                            format!("a range goes from an integer to another, found {}", v.type_name()),
                         )),
                     }
                 };
@@ -829,7 +829,7 @@ impl Cx {
                     if matches!(a, Val::Float(_)) || matches!(b, Val::Float(_)) {
                         let num = |v: &Val, e: &Expr| {
                             v.as_f64().ok_or_else(|| {
-                                err(e.span, format!("un nombre attendu, trouvé {}", v.type_name()))
+                                err(e.span, format!("a number is expected, found {}", v.type_name()))
                             })
                         };
                         return Ok(Val::Array(Rc::new(vec![
@@ -851,7 +851,7 @@ impl Cx {
                         return Err(err(
                             span,
                             format!(
-                                "`{}` ne s'applique pas à {}",
+                                "`{}` does not apply to {}",
                                 if *op == UnaryOp::Neg { "-" } else { "!" },
                                 v.type_name()
                             ),
@@ -898,7 +898,7 @@ impl Cx {
                         }
                         return self.closure_method(r, name, c, span);
                     }
-                    return Err(err(span, "une fermeture `{ }` n'a pas de valeur ici"));
+                    return Err(err(span, "a closure `{ }` has no value here"));
                 }
                 let mut vals = ArgVals::new();
                 self.args_into(args, &mut vals)?;
@@ -926,15 +926,15 @@ impl Cx {
                             let Some(system) = self.host.system() else {
                                 return Err(err(
                                     span,
-                                    format!("`{full}` : les plugins ne sont pas chargés dans cet hôte"),
+                                    format!("`{full}`: plugins are not loaded in this host"),
                                 ));
                             };
                             let values: Vec<Val> = args.iter().map(|(_, v)| v.clone()).collect();
                             return match system.call(&full, &values) {
-                                Some(r) => r.map_err(|m| err(span, format!("`{full}` : {m}"))),
+                                Some(r) => r.map_err(|m| err(span, format!("`{full}`: {m}"))),
                                 None => Err(err(
                                     span,
-                                    format!("`{full}` : le plugin `{p}` n'a pas de fonction `{name}`"),
+                                    format!("`{full}`: the plugin `{p}` has no function `{name}`"),
                                 )),
                             };
                         }
@@ -959,7 +959,7 @@ impl Cx {
                             {
                                 return Ok(v.clone());
                             }
-                            let f = module.func(n).expect("trouvée au premier appel");
+                            let f = module.func(n).expect("found at the first call");
                             let v = self.call_func(f, args, span)?;
                             if let Some(key) = key {
                                 let mut memo = e.cache.memo.borrow_mut();
@@ -973,7 +973,7 @@ impl Cx {
                         if shared.module.timeline(n).is_some() {
                             return Err(err(
                                 span,
-                                format!("`{n}` est une timeline : `@Timeline var x = {n}(…)`"),
+                                format!("`{n}` is a timeline: `@Timeline var x = {n}(…)`"),
                             ));
                         }
                         if let Some(class) = shared.module.class(n) {
@@ -987,8 +987,8 @@ impl Cx {
                                 [(None, Val::Str(path))] => shared
                                     .source(path)
                                     .map(Val::Str)
-                                    .map_err(|m| err(span, format!("`source(\"{path}\")` : {m}"))),
-                                _ => Err(err(span, "`source(\"fichier.vk\")` : un chemin attendu")),
+                                    .map_err(|m| err(span, format!("`source(\"{path}\")`: {m}"))),
+                                _ => Err(err(span, "`source(\"file.vk\")`: a path is expected")),
                             };
                         }
                         if SYSTEM_FNS.contains(&n.as_str()) {
@@ -996,14 +996,14 @@ impl Cx {
                                 return Err(err(
                                     span,
                                     format!(
-                                        "`{n}` n'est disponible que dans une app Veka native (pas dans cet hôte)"
+                                        "`{n}` is only available in a native Veka app (not in this host)"
                                     ),
                                 ));
                             };
                             let values: Vec<Val> = args.iter().map(|(_, v)| v.clone()).collect();
                             return match system.call(n, &values) {
-                                Some(r) => r.map_err(|m| err(span, format!("`{n}` : {m}"))),
-                                None => Err(err(span, format!("`{n}` : non pris en charge par cet hôte"))),
+                                Some(r) => r.map_err(|m| err(span, format!("`{n}`: {m}"))),
+                                None => Err(err(span, format!("`{n}`: not supported by this host"))),
                             };
                         }
                         builtin(n, &args).map_err(|m| {
@@ -1018,7 +1018,7 @@ impl Cx {
                             }
                         })?
                     }
-                    _ => return Err(err(span, "on ne peut appeler que des noms")),
+                    _ => return Err(err(span, "only names can be called")),
                 }
             }
         })
@@ -1033,7 +1033,7 @@ impl Cx {
                 None => {
                     return Err(err(
                         span,
-                        format!("`.{name} {{ … }}` : un tableau attendu, trouvé {}", r.type_name()),
+                        format!("`.{name} {{ … }}`: an array is expected, found {}", r.type_name()),
                     ));
                 }
             },
@@ -1052,7 +1052,7 @@ impl Cx {
             v.as_bool().ok_or_else(|| {
                 err(
                     span,
-                    format!("`.{name}` : la fermeture doit rendre `true` ou `false`"),
+                    format!("`.{name}`: the closure must give `true` or `false`"),
                 )
             })
         };
@@ -1077,7 +1077,7 @@ impl Cx {
                             return Err(err(
                                 span,
                                 format!(
-                                    "`.flatMap` : la fermeture doit rendre un tableau, pas {}",
+                                    "`.flatMap`: the closure must give an array, not {}",
                                     v.type_name()
                                 ),
                             ));
@@ -1109,9 +1109,7 @@ impl Cx {
             _ => {
                 return Err(err(
                     span,
-                    format!(
-                        "`.{name} {{ … }}` : inconnu (filter, map, flatMap, contains, allSatisfy, count)"
-                    ),
+                    format!("unknown `.{name} {{ … }}` (filter, map, flatMap, contains, allSatisfy, count)"),
                 ));
             }
         })
@@ -1130,12 +1128,12 @@ impl Cx {
                 _ => {
                     return Err(err(
                         span,
-                        "une fermeture de valeur ne contient que des `let` et une expression",
+                        "a closure that gives a value only holds `let`s and one expression",
                     ));
                 }
             }
         }
-        last.ok_or_else(|| err(span, "la fermeture ne rend pas de valeur"))
+        last.ok_or_else(|| err(span, "the closure gives no value"))
     }
 
     /// Une fonction du fichier : pure, elle ne voit que ses paramètres (et les autres fonctions).
@@ -1143,14 +1141,14 @@ impl Cx {
         if self.depth > 64 {
             return Err(err(
                 span,
-                format!("`{}` : trop d'appels imbriqués (récursion sans fin ?)", f.name),
+                format!("`{}`: too many nested calls (endless recursion?)", f.name),
             ));
         }
         if args.len() != f.params.len() {
             return Err(err(
                 span,
                 format!(
-                    "`{}` attend {} argument(s), {} donné(s)",
+                    "`{}` takes {} argument(s), {} given",
                     f.name,
                     f.params.len(),
                     args.len()
@@ -1170,7 +1168,7 @@ impl Cx {
             if label.as_ref().is_some_and(|l| **l != **name) {
                 return Err(err(
                     span,
-                    format!("`{}` : paramètre `{name}` attendu ici", f.name),
+                    format!("`{}`: the parameter `{name}` is expected here", f.name),
                 ));
             }
             let v = check_type(ty, v, span)?;
@@ -1187,7 +1185,7 @@ impl Cx {
                 Stmt::If { span, .. } | Stmt::Assign { span, .. } | Stmt::Emit { span, .. } => {
                     return Err(err(
                         *span,
-                        "une fonction ne contient que des `let` et sa valeur (`a ? b : c` pour choisir)",
+                        "a function only holds `let`s and its value (`a ? b : c` to choose)",
                     ));
                 }
             }
@@ -1200,7 +1198,7 @@ impl Cx {
             Val::Bool(b) => Ok(b),
             v => Err(err(
                 e.span,
-                format!("un booléen attendu, trouvé {} ({v})", v.type_name()),
+                format!("a boolean is expected, found {} ({v})", v.type_name()),
             )),
         }
     }
@@ -1259,7 +1257,10 @@ impl Cx {
                 {
                     // `ScrollViewReader { proxy in … }` : le contenu, avec `proxy.scrollTo(…)`.
                     let body = trailing.as_ref().ok_or_else(|| {
-                        err(e.span, "`ScrollViewReader { proxy in … }` : la fermeture manque")
+                        err(
+                            e.span,
+                            "`ScrollViewReader { proxy in … }`: the closure is missing",
+                        )
                     })?;
                     let mark = self.locals.len();
                     if let Some(p) = body.params.first() {
@@ -1288,7 +1289,7 @@ impl Cx {
             Stmt::Assign { span, .. } | Stmt::Emit { span, .. } => {
                 return Err(err(
                     *span,
-                    "on n'agit pas en décrivant la vue : faites-le dans une action (`Button { … }`)",
+                    "a view does not act while it is described: do it in an action (`Button { … }`)",
                 ));
             }
         }
@@ -1306,7 +1307,7 @@ impl Cx {
             .view(&self.view)
             .is_some_and(|v| v.slots.iter().any(|s| s == name));
         if !declared {
-            return Err(err(span, format!("`{name}` n'est pas un `@Slot` de cette vue")));
+            return Err(err(span, format!("`{name}` is not a `@Slot` of this view")));
         }
         match self.slots.get(name) {
             None => Ok(Vec::new()),
@@ -1345,16 +1346,15 @@ impl Cx {
 
     /// Un `ForEach` dont chaque ligne est évaluée à la demande.
     fn lazy_for_each(&mut self, span: Span, args: &[Arg], trailing: Option<&Closure>) -> R<Element> {
-        let body =
-            trailing.ok_or_else(|| err(span, "`ForEach(…) { élément in … }` : la fermeture manque"))?;
+        let body = trailing.ok_or_else(|| err(span, "`ForEach(…) { item in … }`: the closure is missing"))?;
         let coll = args
             .first()
-            .ok_or_else(|| err(span, "`ForEach` : une collection attendue"))?;
+            .ok_or_else(|| err(span, "`ForEach`: a collection is expected"))?;
         // Une plage n'est pas copiée : la ligne `i` calcule sa valeur.
         let items = match self.eval(&coll.value)? {
             Val::Range(lo, hi) => Items::Range(lo, hi.max(lo)),
             v => Items::Array(Rc::new(v.items().ok_or_else(|| {
-                err(coll.value.span, "`ForEach` parcourt un tableau ou une plage")
+                err(coll.value.span, "`ForEach` goes through an array or a range")
             })?)),
         };
         let count = items.len();
@@ -1370,7 +1370,7 @@ impl Cx {
             }
             // Un `ForEach` dans la ligne reste paresseux (la pile met ses lignes à la suite).
             let mut e = match cx.lazy_body(&body.body) {
-                Ok(mut out) if out.len() == 1 && !several(&body.body, true) => out.pop().expect("une ligne"),
+                Ok(mut out) if out.len() == 1 && !several(&body.body, true) => out.pop().expect("a line"),
                 Ok(out) => veka_ui::views::stack(veka_ui::Axis::Vertical, Some(0.0), out),
                 Err(d) => {
                     let text = d.to_string();
@@ -1400,15 +1400,14 @@ impl Cx {
         trailing: Option<&Closure>,
         out: &mut Vec<Element>,
     ) -> R<()> {
-        let body =
-            trailing.ok_or_else(|| err(span, "`ForEach(…) { élément in … }` : la fermeture manque"))?;
+        let body = trailing.ok_or_else(|| err(span, "`ForEach(…) { item in … }`: the closure is missing"))?;
         let coll = args
             .first()
-            .ok_or_else(|| err(span, "`ForEach` : une collection attendue"))?;
+            .ok_or_else(|| err(span, "`ForEach`: a collection is expected"))?;
         let items = self.eval(&coll.value)?;
         let count = items
             .count()
-            .ok_or_else(|| err(coll.value.span, "`ForEach` parcourt un tableau ou une plage"))?;
+            .ok_or_else(|| err(coll.value.span, "`ForEach` goes through an array or a range"))?;
         for i in 0..count {
             let v = items.index(i).expect("an index under the count");
             let mark = self.locals.len();
@@ -1474,7 +1473,7 @@ impl Cx {
                 {
                     let c = trailing
                         .as_ref()
-                        .ok_or_else(|| err(span, "`Canvas { ctx, size in … }` : la fermeture manque"))?;
+                        .ok_or_else(|| err(span, "`Canvas { ctx, size in … }`: the closure is missing"))?;
                     Ok(self.canvas(c))
                 }
                 ExprKind::Ident(n)
@@ -1482,9 +1481,9 @@ impl Cx {
                         && handlers.is_empty()
                         && self.shared.module.view(n).is_none() =>
                 {
-                    let c = trailing
-                        .as_ref()
-                        .ok_or_else(|| err(span, "`GeometryReader { proxy in … }` : la fermeture manque"))?;
+                    let c = trailing.as_ref().ok_or_else(|| {
+                        err(span, "`GeometryReader { proxy in … }`: the closure is missing")
+                    })?;
                     Ok(self.geometry_reader(c))
                 }
                 ExprKind::Ident(n)
@@ -1507,13 +1506,13 @@ impl Cx {
                         _ => {
                             return Err(err(
                                 callee.span,
-                                "`.on(événement) { valeur in … }` : un nom d'événement attendu",
+                                "`.on(event) { value in … }`: the name of an event is expected",
                             ));
                         }
                     };
                     let c = trailing
                         .as_ref()
-                        .ok_or_else(|| err(callee.span, "`.on(…)` : la fermeture `{ … }` manque"))?;
+                        .ok_or_else(|| err(callee.span, "`.on(…)`: the closure `{ … }` is missing"))?;
                     handlers.push((event, callee.span, self.handler(c)));
                     self.element_h(recv, handlers)
                 }
@@ -1524,12 +1523,12 @@ impl Cx {
                             v => {
                                 return Err(err(
                                     a.value.span,
-                                    format!("une `@Timeline` attendue, trouvé {}", v.type_name()),
+                                    format!("a `@Timeline` is expected, found {}", v.type_name()),
                                 ));
                             }
                         },
                         None => {
-                            return Err(err(callee.span, "`.onTimelineEvent(timeline, événement) { … }`"));
+                            return Err(err(callee.span, "`.onTimelineEvent(timeline, event) { … }`"));
                         }
                     };
                     let filter = match args.get(1).map(|a| &a.value.kind) {
@@ -1538,12 +1537,15 @@ impl Cx {
                         Some(_) => {
                             return Err(err(
                                 callee.span,
-                                "`.onTimelineEvent` : un nom d'événement attendu",
+                                "`.onTimelineEvent`: the name of an event is expected",
                             ));
                         }
                     };
                     let c = trailing.as_ref().ok_or_else(|| {
-                        err(callee.span, "`.onTimelineEvent(…)` : la fermeture `{ … }` manque")
+                        err(
+                            callee.span,
+                            "`.onTimelineEvent(…)`: the closure `{ … }` is missing",
+                        )
                     })?;
                     let h = self.handler(c);
                     self.tl_handlers.borrow_mut().push((tl, filter, h));
@@ -1557,7 +1559,7 @@ impl Cx {
                     let child = self.element_h(recv, handlers)?;
                     self.modifier(child, name, args, trailing.as_ref(), callee.span, &e.cache)
                 }
-                _ => Err(err(span, "une vue attendue")),
+                _ => Err(err(span, "a view is expected")),
             },
             ExprKind::Member { recv, name } if self.is_plugin_view(recv, name) => {
                 let v = self.plugin_view(recv, name, &[], None, span)?;
@@ -1574,7 +1576,7 @@ impl Cx {
                     self.element_h(els, handlers)
                 }
             }
-            _ => Err(err(span, "une vue attendue (`Text(…)`, `VStack { … }`…)")),
+            _ => Err(err(span, "a view is expected (`Text(…)`, `VStack { … }`…)")),
         }
     }
 
@@ -1597,13 +1599,13 @@ impl Cx {
         span: Span,
     ) -> R<Element> {
         let ExprKind::Ident(p) = &recv.kind else {
-            return Err(err(span, "une vue attendue"));
+            return Err(err(span, "a view is expected"));
         };
         let full = format!("{p}.{name}");
         let Some(system) = self.host.system() else {
             return Err(err(
                 span,
-                format!("`{full}` : les plugins ne sont pas chargés dans cet hôte"),
+                format!("`{full}`: plugins are not loaded in this host"),
             ));
         };
         let mut values = Vec::with_capacity(args.len());
@@ -1616,10 +1618,10 @@ impl Cx {
         };
         let dir = self.host.source_dir.borrow().clone();
         match system.view_in(&full, &values, children, dir.as_deref()) {
-            Some(r) => r.map_err(|m| err(span, format!("`{full}` : {m}"))),
+            Some(r) => r.map_err(|m| err(span, format!("`{full}`: {m}"))),
             None => Err(err(
                 span,
-                format!("`{full}` : le plugin `{p}` n'a pas de vue `{name}`"),
+                format!("`{full}`: the plugin `{p}` has no view `{name}`"),
             )),
         }
     }
@@ -1633,7 +1635,7 @@ impl Cx {
                 v => {
                     return Err(err(
                         a.value.span,
-                        format!("`PluginView(name:)` : un nom attendu, trouvé {}", v.type_name()),
+                        format!("`PluginView(name:)`: a name is expected, found {}", v.type_name()),
                     ));
                 }
             },
@@ -1642,13 +1644,13 @@ impl Cx {
         let Some(system) = self.host.system() else {
             return Err(err(
                 span,
-                format!("`{full}` : les plugins ne sont pas chargés dans cet hôte"),
+                format!("`{full}`: plugins are not loaded in this host"),
             ));
         };
         let dir = self.host.source_dir.borrow().clone();
         match system.view_in(&full, &[], Vec::new(), dir.as_deref()) {
-            Some(r) => r.map_err(|m| err(span, format!("`{full}` : {m}"))),
-            None => Err(err(span, format!("`{full}` : aucun plugin n'a cette vue"))),
+            Some(r) => r.map_err(|m| err(span, format!("`{full}`: {m}"))),
+            None => Err(err(span, format!("`{full}`: no plugin has this view"))),
         }
     }
 
@@ -1683,19 +1685,19 @@ impl Cx {
                 Some(l) => l.clone(),
                 None => match positional.find(|p| !inst.params.contains_key(&p.name)) {
                     Some(p) => p.name.clone(),
-                    None => return Err(err(a.value.span, format!("`{}` : trop d'arguments", decl.name))),
+                    None => return Err(err(a.value.span, format!("`{}`: too many arguments", decl.name))),
                 },
             };
             if let Some(p) = decl.params.iter().find(|p| p.name == name) {
                 if inst.params.contains_key(&name) {
                     return Err(err(
                         a.value.span,
-                        format!("`{}` : `{name}` donné deux fois", decl.name),
+                        format!("`{}`: `{name}` is given twice", decl.name),
                     ));
                 }
                 let v = self.eval(&a.value)?;
                 let v = check_type(&p.ty, v, a.value.span)
-                    .map_err(|d| err(d.span, format!("`{}` : `{name}` : {}", decl.name, d.message)))?;
+                    .map_err(|d| err(d.span, format!("`{}`: `{name}`: {}", decl.name, d.message)))?;
                 inst.params.insert(name, v);
             } else if decl.slots.contains(&name) {
                 inst.slots.insert(
@@ -1711,7 +1713,7 @@ impl Cx {
                 return Err(err(
                     a.value.span,
                     format!(
-                        "`{}` n'a pas de paramètre `{name}`{}",
+                        "`{}` has no parameter `{name}`{}",
                         decl.name,
                         suggest(&name, names)
                     ),
@@ -1722,7 +1724,7 @@ impl Cx {
             let Some(first) = decl.slots.first() else {
                 return Err(err(
                     c_span(c, a_span(args)),
-                    format!("`{}` n'a pas de `@Slot` : pas de `{{ … }}`", decl.name),
+                    format!("`{}` has no `@Slot`: no `{{ … }}`", decl.name),
                 ));
             };
             inst.slots.insert(
@@ -1734,7 +1736,7 @@ impl Cx {
             if p.default.is_none() && !inst.params.contains_key(&p.name) {
                 return Err(err(
                     a_span(args),
-                    format!("`{}` : le paramètre `{}` manque", decl.name, p.name),
+                    format!("`{}`: the parameter `{}` is missing", decl.name, p.name),
                 ));
             }
         }
@@ -1743,11 +1745,7 @@ impl Cx {
                 let names = decl.events.iter().map(|e| e.name.as_str());
                 return Err(err(
                     at,
-                    format!(
-                        "`{}` n'a pas d'`@Event {name}`{}",
-                        decl.name,
-                        suggest(&name, names)
-                    ),
+                    format!("`{}` has no `@Event {name}`{}", decl.name, suggest(&name, names)),
                 ));
             }
             inst.handlers.borrow_mut().insert(name, h);
@@ -1774,12 +1772,12 @@ impl Cx {
             let c = trailing.ok_or_else(|| {
                 err(
                     span,
-                    "`.onChange(of: valeur) { nouvelle in … }` : la fermeture manque",
+                    "`.onChange(of: value) { new in … }`: the closure is missing",
                 )
             })?;
             let a = args
                 .first()
-                .ok_or_else(|| err(span, "`.onChange(of: …)` : la valeur à surveiller manque"))?;
+                .ok_or_else(|| err(span, "`.onChange(of: …)`: the value to watch is missing"))?;
             let value = self.eval(&a.value)?;
             let key = veka_ui::views::value_key(&value.to_string());
             let cx = self.clone();
@@ -1796,7 +1794,7 @@ impl Cx {
         }
         // `.onOpenURL { url in … }`: what a click on a link of the views inside does, instead of the browser.
         if name == "onOpenURL" {
-            let c = trailing.ok_or_else(|| err(span, "`.onOpenURL { url in … }` : la fermeture manque"))?;
+            let c = trailing.ok_or_else(|| err(span, "`.onOpenURL { url in … }`: the closure is missing"))?;
             let h = self.handler_n(c);
             return Ok(child.on_open_url(move |url| h(vec![Val::Str(Rc::from(url))])));
         }
@@ -1814,7 +1812,7 @@ impl Cx {
             let c = trailing.ok_or_else(|| {
                 err(
                     span,
-                    "`.accessibilityAdjustableAction { direction in … }` : la fermeture manque",
+                    "`.accessibilityAdjustableAction { direction in … }`: the closure is missing",
                 )
             })?;
             let cx = self.clone();
@@ -1855,7 +1853,7 @@ impl Cx {
         if name == "onCursorChange" || name == "onOptionClick" {
             // `.onCursorChange { c in … }`, and `.onOptionClick { c in … }` with the place clicked.
             let c =
-                trailing.ok_or_else(|| err(span, "`.onCursorChange { c in … }` : la fermeture manque"))?;
+                trailing.ok_or_else(|| err(span, "`.onCursorChange { c in … }`: the closure is missing"))?;
             let cx = self.clone();
             let body = Rc::new(c.clone());
             let run = move |info: veka_ui::views::CursorInfo| {
@@ -1887,7 +1885,7 @@ impl Cx {
             });
         }
         if name == "onDelete" {
-            let c = trailing.ok_or_else(|| err(span, "`.onDelete { ids in … }` : la fermeture manque"))?;
+            let c = trailing.ok_or_else(|| err(span, "`.onDelete { ids in … }`: the closure is missing"))?;
             let cx = self.clone();
             let body = Rc::new(c.clone());
             return Ok(child.on_delete(move |keys| {
@@ -1910,7 +1908,7 @@ impl Cx {
         if name == "id" || name == "tag" {
             let a = args
                 .first()
-                .ok_or_else(|| err(span, "`.id(…)` : un identifiant attendu"))?;
+                .ok_or_else(|| err(span, "`.id(…)`: an identifier is expected"))?;
             let key = match self.eval(&a.value)? {
                 Val::Int(i) => Key::Int(i),
                 Val::Str(s) => Key::Str(s),
@@ -1924,7 +1922,7 @@ impl Cx {
                 let _ = cache.entry.set(Some(entry.clone()));
                 self.build(entry, args, trailing, vec![child], span)
             }
-            Some(_) => Err(err(span, format!("`{name}` est une vue, pas un modifier"))),
+            Some(_) => Err(err(span, format!("`{name}` is a view, not a modifier"))),
             None => {
                 let mods = shared
                     .schema
@@ -1934,7 +1932,7 @@ impl Cx {
                 Err(err(
                     span,
                     format!(
-                        "modifier `.{name}` inconnu{}",
+                        "unknown modifier `.{name}`{}",
                         suggest(
                             name,
                             mods.chain([
@@ -1974,7 +1972,7 @@ impl Cx {
         let c = trailing.ok_or_else(|| {
             err(
                 span,
-                "`.sourcePicker(picking: …) { place in … }` : la fermeture manque",
+                "`.sourcePicker(picking: …) { place in … }`: the closure is missing",
             )
         })?;
         let mut picking = true;
@@ -2002,7 +2000,7 @@ impl Cx {
                     return Err(err(
                         a.value.span,
                         format!(
-                            "`.sourcePicker` n'a pas de paramètre `{}` (picking, selected, flagged, frame)",
+                            "`.sourcePicker` has no parameter `{}` (picking, selected, flagged, frame)",
                             l.unwrap_or("_")
                         ),
                     ));
@@ -2079,7 +2077,7 @@ impl Cx {
                             return Err(err(
                                 a.value.span,
                                 format!(
-                                    "`.onSourceDrop(for:)` : une sorte ou une liste de sortes attendue, pas {}",
+                                    "`.onSourceDrop(for:)`: a kind or a list of kinds is expected, not {}",
                                     v.type_name()
                                 ),
                             ));
@@ -2089,10 +2087,7 @@ impl Cx {
                 l => {
                     return Err(err(
                         a.value.span,
-                        format!(
-                            "`.onSourceDrop` n'a pas de paramètre `{}` (for)",
-                            l.unwrap_or("_")
-                        ),
+                        format!("`.onSourceDrop` has no parameter `{}` (for)", l.unwrap_or("_")),
                     ));
                 }
             }
@@ -2100,7 +2095,7 @@ impl Cx {
         let c = trailing.ok_or_else(|| {
             err(
                 span,
-                "`.onSourceDrop(for: …) { items, place in … }` : la fermeture manque",
+                "`.onSourceDrop(for: …) { items, place in … }`: the closure is missing",
             )
         })?;
         let h = self.handler_n(c);
@@ -2150,7 +2145,7 @@ impl Cx {
             let a = args.first().ok_or_else(|| {
                 err(
                     span,
-                    format!("`.{name}(…)` : un geste attendu (`DragGesture()…`)"),
+                    format!("`.{name}(…)`: a gesture is expected (`DragGesture()…`)"),
                 )
             })?;
             let gesture = match self.eval(&a.value)? {
@@ -2158,7 +2153,7 @@ impl Cx {
                 v => {
                     return Err(err(
                         a.value.span,
-                        format!("`.{name}(…)` : un geste attendu, trouvé {}", v.type_name()),
+                        format!("`.{name}(…)`: a gesture is expected, found {}", v.type_name()),
                     ));
                 }
             };
@@ -2168,7 +2163,8 @@ impl Cx {
                 _ => child.gesture(gesture),
             }));
         }
-        let c = trailing.ok_or_else(|| err(span, format!("`.{name} {{ v in … }}` : la fermeture manque")))?;
+        let c =
+            trailing.ok_or_else(|| err(span, format!("`.{name} {{ v in … }}`: the closure is missing")))?;
         let h = self.handler(c);
         Ok(Some(match name {
             "onHover" => child.on_hover(move |inside| h(Val::Bool(inside))),
@@ -2190,7 +2186,7 @@ impl Cx {
         let c = trailing.ok_or_else(|| {
             err(
                 span,
-                "`.navigationDestination(for: String.self) { value in … }` : la fermeture manque",
+                "`.navigationDestination(for: String.self) { value in … }`: the closure is missing",
             )
         })?;
         let ty = match args.iter().find(|a| a.label.as_deref() == Some("for")) {
@@ -2206,7 +2202,7 @@ impl Cx {
             .ok_or_else(|| {
                 err(
                     a.value.span,
-                    "`for:` : `String.self`, `Int.self`, `Double.self` ou `Bool.self`",
+                    "`for:`: `String.self`, `Int.self`, `Double.self` or `Bool.self`",
                 )
             })
             .map(Some)?,
@@ -2300,7 +2296,7 @@ impl Cx {
         };
         Ok(Some(match name {
             "draggable" => {
-                let a = first().ok_or_else(|| err(span, "`.draggable(…)` : une valeur attendue"))?;
+                let a = first().ok_or_else(|| err(span, "`.draggable(…)`: a value is expected"))?;
                 let data = text(self, a)?;
                 let kind = match labelled("kind") {
                     Some(k) => text(self, k)?,
@@ -2312,7 +2308,7 @@ impl Cx {
                     Some(c) => {
                         let mut views = self.body(&c.body)?;
                         let preview = if views.len() == 1 {
-                            views.pop().expect("une vue")
+                            views.pop().expect("a view")
                         } else {
                             veka_ui::views::stack(veka_ui::Axis::Depth, None, views)
                         };
@@ -2322,7 +2318,7 @@ impl Cx {
                 }
             }
             "help" => {
-                let a = first().ok_or_else(|| err(span, "`.help(…)` : un texte ou une vue attendu"))?;
+                let a = first().ok_or_else(|| err(span, "`.help(…)`: a text or a view is expected"))?;
                 // A view (`Image(…)`, `HStack { … }`) shows as it is; anything else as a text.
                 let view = match &a.value.kind {
                     ExprKind::Call { .. } => self.element(&a.value).ok(),
@@ -2338,7 +2334,7 @@ impl Cx {
             }
             "dropAccepts" => {
                 let c = trailing.ok_or_else(|| {
-                    err(span, "`.dropAccepts { items, location in … }` : la fermeture manque (elle rend `true` ou `false`)")
+                    err(span, "`.dropAccepts { items, location in … }`: the closure is missing (it gives `true` or `false`)")
                 })?;
                 let cx = self.clone();
                 let c = Rc::new(c.clone());
@@ -2474,7 +2470,7 @@ impl Cx {
             // to refuse there and say why; `""` shows nothing.
             "dropHint" => {
                 let c = trailing.ok_or_else(|| {
-                    err(span, "`.dropHint { items, location in … }` : la fermeture manque (elle rend un texte ou `.refused(\"raison\")`)")
+                    err(span, "`.dropHint { items, location in … }`: the closure is missing (it gives a text or `.refused(\"reason\")`)")
                 })?;
                 let cx = self.clone();
                 let c = Rc::new(c.clone());
@@ -2511,8 +2507,12 @@ impl Cx {
                 })
             }
             "onEditingChanged" => {
-                let c = trailing
-                    .ok_or_else(|| err(span, "`.onEditingChanged { editing in … }` : la fermeture manque"))?;
+                let c = trailing.ok_or_else(|| {
+                    err(
+                        span,
+                        "`.onEditingChanged { editing in … }`: the closure is missing",
+                    )
+                })?;
                 let h = self.handler_n(c);
                 child.on_editing_changed(move |editing| h(vec![Val::Bool(editing)]))
             }
@@ -2523,7 +2523,7 @@ impl Cx {
                 let c = trailing.ok_or_else(|| {
                     err(
                         span,
-                        format!("`.{name} {{ content, … in … }}` : la fermeture manque"),
+                        format!("`.{name} {{ content, … in … }}`: the closure is missing"),
                     )
                 })?;
                 let cx = self.clone();
@@ -2540,7 +2540,7 @@ impl Cx {
                             crate::program::report(err(
                                 span,
                                 format!(
-                                    "la fermeture doit rendre `content` modifié, pas {}",
+                                    "the closure must give `content` with modifiers, not {}",
                                     v.type_name()
                                 ),
                             ));
@@ -2561,7 +2561,7 @@ impl Cx {
                                 return Err(err(
                                     a.value.span,
                                     format!(
-                                        "`.scrollTransition(axis:)` : `.horizontal` ou `.vertical`, pas {v}"
+                                        "`.scrollTransition(axis:)`: `.horizontal` or `.vertical`, not {v}"
                                     ),
                                 ));
                             }
@@ -2590,7 +2590,7 @@ impl Cx {
                 let c = trailing.ok_or_else(|| {
                     err(
                         span,
-                        "`.onScrollVisibilityChange { visible in … }` : la fermeture manque",
+                        "`.onScrollVisibilityChange { visible in … }`: the closure is missing",
                     )
                 })?;
                 let h = self.handler_n(c);
@@ -2605,13 +2605,13 @@ impl Cx {
                             return Err(err(
                                 a.value.span,
                                 format!(
-                                    "`.scrollPosition(id:)` : un état attendu (`$nom`), pas {}",
+                                    "`.scrollPosition(id:)`: a state is expected (`$name`), not {}",
                                     v.type_name()
                                 ),
                             ));
                         }
                     },
-                    None => return Err(err(span, "`.scrollPosition(id: $nom)` : l'état manque")),
+                    None => return Err(err(span, "`.scrollPosition(id: $name)`: the state is missing")),
                 };
                 use veka_ui::schema::Value;
                 let (get, set) = (b.get.clone(), b.set.clone());
@@ -2642,7 +2642,7 @@ impl Cx {
                             return Err(err(
                                 a.value.span,
                                 format!(
-                                    "`.{name}(isPresented:)` : un état attendu (`$nom`), pas {}",
+                                    "`.{name}(isPresented:)`: a state is expected (`$name`), not {}",
                                     v.type_name()
                                 ),
                             ));
@@ -2651,7 +2651,7 @@ impl Cx {
                     None => {
                         return Err(err(
                             span,
-                            format!("`.{name}(isPresented: $show)` : l'état manque"),
+                            format!("`.{name}(isPresented: $show)`: the state is missing"),
                         ));
                     }
                 };
@@ -2663,7 +2663,7 @@ impl Cx {
                 let c = trailing.ok_or_else(|| {
                     err(
                         span,
-                        format!("`.{name}(…) {{ path in … }}` : la fermeture manque"),
+                        format!("`.{name}(…) {{ path in … }}`: the closure is missing"),
                     )
                 })?;
                 let h = self.handler_n(c);
@@ -2700,10 +2700,7 @@ impl Cx {
                     let content = match labelled("text") {
                         Some(a) => text(self, a)?,
                         None => {
-                            return Err(err(
-                                span,
-                                "`.fileExporter(text: …)` : le texte à enregistrer manque",
-                            ));
+                            return Err(err(span, "`.fileExporter(text: …)`: the text to save is missing"));
                         }
                     };
                     let name_arg = match labelled("defaultFilename") {
@@ -2732,7 +2729,7 @@ impl Cx {
                 let c = trailing.ok_or_else(|| {
                     err(
                         span,
-                        "`.onDropMove { items, location in … }` : la fermeture manque",
+                        "`.onDropMove { items, location in … }`: the closure is missing",
                     )
                 })?;
                 let h = self.handler_n(c);
@@ -2747,7 +2744,7 @@ impl Cx {
             // `.contextMenuAccepts { location in … }`: `false` opens no context menu there.
             "contextMenuAccepts" => {
                 let c = trailing.ok_or_else(|| {
-                    err(span, "`.contextMenuAccepts { location in … }` : la fermeture manque (elle rend `true` ou `false`)")
+                    err(span, "`.contextMenuAccepts { location in … }`: the closure is missing (it gives `true` or `false`)")
                 })?;
                 let cx = self.clone();
                 let c = Rc::new(c.clone());
@@ -2768,19 +2765,27 @@ impl Cx {
             // `.onRightClick { location in … }`: before the context menu around opens.
             "onRightClick" => {
                 let c = trailing
-                    .ok_or_else(|| err(span, "`.onRightClick { location in … }` : la fermeture manque"))?;
+                    .ok_or_else(|| err(span, "`.onRightClick { location in … }`: the closure is missing"))?;
                 let h = self.handler_n(c);
                 child.on_right_click(move |at| h(vec![g::point_val(at)]))
             }
             "onScrollGeometryChange" => {
-                let c = trailing
-                    .ok_or_else(|| err(span, "`.onScrollGeometryChange { g in … }` : la fermeture manque"))?;
+                let c = trailing.ok_or_else(|| {
+                    err(
+                        span,
+                        "`.onScrollGeometryChange { g in … }`: the closure is missing",
+                    )
+                })?;
                 let h = self.handler_n(c);
                 child.on_scroll_geometry_change(move |g| h(vec![g::scroll_geometry_val(g)]))
             }
             "onMove" => {
-                let c = trailing
-                    .ok_or_else(|| err(span, "`.onMove { ids, cible, apres in … }` : la fermeture manque"))?;
+                let c = trailing.ok_or_else(|| {
+                    err(
+                        span,
+                        "`.onMove { ids, target, after in … }`: the closure is missing",
+                    )
+                })?;
                 let h = self.handler_n(c);
                 child.on_move(move |keys, target, after| {
                     let ids = keys.into_iter().map(g::key_val).collect();
@@ -2807,7 +2812,7 @@ impl Cx {
                             return Err(err(
                                 a.value.span,
                                 format!(
-                                    "`.dropDestination(for:)` : une sorte ou une liste de sortes attendue, pas {}",
+                                    "`.dropDestination(for:)`: a kind or a list of kinds is expected, not {}",
                                     v.type_name()
                                 ),
                             ));
@@ -2822,7 +2827,7 @@ impl Cx {
                             return Err(err(
                                 a.value.span,
                                 format!(
-                                    "`.dropDestination(isTargeted:)` : un état attendu (`$nom`), pas {}",
+                                    "`.dropDestination(isTargeted:)`: a state is expected (`$name`), not {}",
                                     v.type_name()
                                 ),
                             ));
@@ -2832,7 +2837,7 @@ impl Cx {
                 let c = trailing.ok_or_else(|| {
                     err(
                         span,
-                        "`.dropDestination(for: …) { items, location in … }` : la fermeture manque",
+                        "`.dropDestination(for: …) { items, location in … }`: the closure is missing",
                     )
                 })?;
                 let h = self.handler_n(c);
@@ -2859,7 +2864,7 @@ impl Cx {
     fn image_view(&mut self, args: &[Arg], span: Span) -> R<Element> {
         let a = args
             .first()
-            .ok_or_else(|| err(span, "`Image(…)` : un chemin ou une image attendu"))?;
+            .ok_or_else(|| err(span, "`Image(…)`: a path or an image is expected"))?;
         // `Image(systemName: "star.fill", variableValue: 0.5)`: a symbol; `Image(symbol: "my.logo")`: a
         // custom one (a `.vkglyph` of the project).
         if matches!(a.label.as_deref(), Some("systemName" | "symbol")) {
@@ -2872,8 +2877,8 @@ impl Cx {
                         return Err(err(
                             span,
                             format!(
-                                "`Image(systemName:)` : paramètre `{}` inconnu (possibles : systemName, symbol, variableValue)",
-                                other.unwrap_or("sans nom")
+                                "`Image(systemName:)`: unknown parameter `{}` (possible: systemName, symbol, variableValue)",
+                                other.unwrap_or("without a name")
                             ),
                         ));
                     }
@@ -2885,10 +2890,7 @@ impl Cx {
                     v => {
                         return Err(err(
                             arg.value.span,
-                            format!(
-                                "`Image(systemName:)` : `{name}` ne peut pas être {}",
-                                v.type_name()
-                            ),
+                            format!("`Image(systemName:)`: `{name}` cannot be {}", v.type_name()),
                         ));
                     }
                 };
@@ -2913,21 +2915,21 @@ impl Cx {
                 let Some(system) = system else {
                     return Err(err(
                         span,
-                        "`Image(chemin)` n'est disponible que dans une app Veka native (pas dans cet hôte)",
+                        "`Image(path)` is only available in a native Veka app (not in this host)",
                     ));
                 };
                 match system.call("loadImage", &[Val::Str(path)]) {
                     Some(Ok(Val::Image(i))) => i,
-                    Some(Ok(_)) => return Err(err(span, "`loadImage` n'a pas rendu d'image")),
-                    Some(Err(m)) => return Err(err(span, format!("`Image` : {m}"))),
-                    None => return Err(err(span, "`Image` : non pris en charge par cet hôte")),
+                    Some(Ok(_)) => return Err(err(span, "`loadImage` did not give an image")),
+                    Some(Err(m)) => return Err(err(span, format!("`Image`: {m}"))),
+                    None => return Err(err(span, "`Image`: not supported by this host")),
                 }
             }
             v => {
                 return Err(err(
                     span,
                     format!(
-                        "`Image(…)` : un chemin ou une image attendu, pas {}",
+                        "`Image(…)`: a path or an image is expected, not {}",
                         v.type_name()
                     ),
                 ));
@@ -2945,7 +2947,7 @@ impl Cx {
                     return Err(err(
                         arg.value.span,
                         format!(
-                            "`Image(image, scale:)` : un nombre attendu, pas {}",
+                            "`Image(image, scale:)`: a number is expected, not {}",
                             v.type_name()
                         ),
                     ));
@@ -2979,9 +2981,7 @@ impl Cx {
         if let Some((ev, at, _)) = handlers.first() {
             return Err(err(
                 *at,
-                format!(
-                    "`.on({ev})` : `{name}` n'envoie pas d'événements (seule une vue du fichier le peut)"
-                ),
+                format!("`.on({ev})`: `{name}` sends no events (only a view of the file can)"),
             ));
         }
         if name == "PluginView" {
@@ -3007,12 +3007,12 @@ impl Cx {
         }
         if name == "Slot" {
             let Some(slot) = slot_name_args(args) else {
-                return Err(err(span, "`Slot(nom)` : le nom d'un `@Slot` attendu"));
+                return Err(err(span, "`Slot(name)`: the name of a `@Slot` is expected"));
             };
             let varies = matches!(self.slots.get(slot), Some(SlotVal::Body(_, body)) if several(body, false));
             let mut items = self.slot(slot, span)?;
             return Ok(match items.len() {
-                1 if !varies => items.pop().expect("un élément"),
+                1 if !varies => items.pop().expect("one element"),
                 _ => shared
                     .schema
                     .build("VStack", Params::new(), items)
@@ -3026,7 +3026,7 @@ impl Cx {
             }
             Some(_) => Err(err(
                 span,
-                format!("`{name}` est un modifier : écrivez `.{name}(…)` après une vue"),
+                format!("`{name}` is a modifier: write `.{name}(…)` after a view"),
             )),
             None => {
                 let views = shared.module.views().map(|v| v.name.as_str());
@@ -3037,7 +3037,7 @@ impl Cx {
                     .map(|e| e.name);
                 Err(err(
                     span,
-                    format!("vue `{name}` inconnue{}", suggest(name, prims.chain(views))),
+                    format!("unknown view `{name}`{}", suggest(name, prims.chain(views))),
                 ))
             }
         }
@@ -3053,7 +3053,7 @@ impl Cx {
         let body = trailing.ok_or_else(|| {
             err(
                 span,
-                "`OutlineGroup(données, children: .enfants) { nœud in … }` : la fermeture manque",
+                "`OutlineGroup(data, children: .children) { node in … }`: the closure is missing",
             )
         })?;
         let mut data = None;
@@ -3066,7 +3066,7 @@ impl Cx {
                 v.enum_name().map(Rc::from).ok_or_else(|| {
                     err(
                         a.value.span,
-                        format!("`{what}:` : un nom de champ attendu (`.{what}`)"),
+                        format!("`{what}:`: the name of a field is expected (`.{what}`)"),
                     )
                 })
             };
@@ -3078,7 +3078,7 @@ impl Cx {
                     indent = Some(
                         self.eval(&a.value)?
                             .as_f64()
-                            .ok_or_else(|| err(a.value.span, "`indent:` : un nombre attendu"))?
+                            .ok_or_else(|| err(a.value.span, "`indent:`: a number is expected"))?
                             as f32,
                     );
                 }
@@ -3088,24 +3088,24 @@ impl Cx {
                         expanded = v.as_bool().ok_or_else(|| {
                             err(
                                 a.value.span,
-                                "`expanded:` : `true`, `false` ou un état tableau (`$ouverts`) attendu",
+                                "`expanded:`: `true`, `false` or an array state (`$open`) is expected",
                             )
                         })?;
                     }
                 },
                 Some("selection") => match self.eval(&a.value)? {
                     Val::Binding(b) => selection = Some(veka_ui::views::ListSelection::from_binding(b)),
-                    _ => return Err(err(a.value.span, "`selection:` : un état attendu (`$choix`)")),
+                    _ => return Err(err(a.value.span, "`selection:`: a state is expected (`$choice`)")),
                 },
                 Some("reveal") => match self.eval(&a.value)? {
                     Val::Binding(b) => reveal = Some(veka_ui::views::Bind::key_from_binding(b)),
-                    _ => return Err(err(a.value.span, "`reveal:` : un état attendu (`$cible`)")),
+                    _ => return Err(err(a.value.span, "`reveal:`: a state is expected (`$target`)")),
                 },
                 Some(l) => {
                     return Err(err(
                         a.value.span,
                         format!(
-                            "`OutlineGroup` n'a pas de paramètre `{l}`{}",
+                            "`OutlineGroup` has no parameter `{l}`{}",
                             suggest(
                                 l,
                                 ["children", "id", "indent", "expanded", "selection", "reveal"].into_iter()
@@ -3113,13 +3113,13 @@ impl Cx {
                         ),
                     ));
                 }
-                None => return Err(err(a.value.span, "`OutlineGroup` : trop d'arguments")),
+                None => return Err(err(a.value.span, "`OutlineGroup`: too many arguments")),
             }
         }
-        let data = data.ok_or_else(|| err(span, "`OutlineGroup` : une collection attendue"))?;
+        let data = data.ok_or_else(|| err(span, "`OutlineGroup`: a collection is expected"))?;
         let roots = data
             .items()
-            .ok_or_else(|| err(span, "`OutlineGroup` parcourt un tableau d'enregistrements"))?;
+            .ok_or_else(|| err(span, "`OutlineGroup` goes through an array of records"))?;
         let body = Rc::new(body.clone());
         let cx = self.clone();
         let children = move |v: &Val| v.get(&kids).and_then(|c| c.items()).unwrap_or_default();
@@ -3129,7 +3129,7 @@ impl Cx {
                 cx.locals.push((p.clone(), v.clone()));
             }
             match cx.body(&body.body) {
-                Ok(mut out) if out.len() == 1 && !several(&body.body, false) => out.pop().expect("une ligne"),
+                Ok(mut out) if out.len() == 1 && !several(&body.body, false) => out.pop().expect("a line"),
                 Ok(out) => veka_ui::views::stack(veka_ui::Axis::Vertical, Some(0.0), out),
                 Err(d) => {
                     let text = d.to_string();
@@ -3169,7 +3169,7 @@ impl Cx {
         let body = trailing.ok_or_else(|| {
             err(
                 span,
-                "`Table(données) { TableColumn(\"Nom\", value: .nom) … }` : les colonnes manquent",
+                "`Table(data) { TableColumn(\"Name\", value: .name) … }`: the columns are missing",
             )
         })?;
         let (mut data, mut selection, mut id, mut alternating) = (None, ListSelection::None, None, true);
@@ -3179,18 +3179,17 @@ impl Cx {
                 None if data.is_none() => data = Some(self.eval(&a.value)?),
                 Some("selection") => match self.eval(&a.value)? {
                     Val::Binding(b) => selection = ListSelection::from_binding(b),
-                    _ => return Err(err(a.value.span, "`selection:` : un état attendu (`$choix`)")),
+                    _ => return Err(err(a.value.span, "`selection:`: a state is expected (`$choice`)")),
                 },
                 Some("id") => {
                     id = Some(Rc::<str>::from(self.eval(&a.value)?.enum_name().ok_or_else(
-                        || err(a.value.span, "`id:` : un nom de champ attendu (`.nom`)"),
+                        || err(a.value.span, "`id:`: the name of a field is expected (`.name`)"),
                     )?));
                 }
                 Some("alternatingRows") => {
-                    alternating = self
-                        .eval(&a.value)?
-                        .as_bool()
-                        .ok_or_else(|| err(a.value.span, "`alternatingRows:` : `true` ou `false` attendu"))?;
+                    alternating = self.eval(&a.value)?.as_bool().ok_or_else(|| {
+                        err(a.value.span, "`alternatingRows:`: `true` or `false` is expected")
+                    })?;
                 }
                 // `gridLines: .vertical`, `.horizontal`, `.both` or `.none`: lines between the cells.
                 Some("gridLines") => {
@@ -3202,7 +3201,7 @@ impl Cx {
                         _ => {
                             return Err(err(
                                 a.value.span,
-                                "`gridLines:` : `.vertical`, `.horizontal`, `.both` ou `.none` attendu",
+                                "`gridLines:`: `.vertical`, `.horizontal`, `.both` or `.none` is expected",
                             ));
                         }
                     };
@@ -3211,22 +3210,22 @@ impl Cx {
                     return Err(err(
                         a.value.span,
                         format!(
-                            "`Table` n'a pas de paramètre `{l}`{}",
+                            "`Table` has no parameter `{l}`{}",
                             suggest(l, ["selection", "id", "alternatingRows", "gridLines"].into_iter())
                         ),
                     ));
                 }
-                None => return Err(err(a.value.span, "`Table` : trop d'arguments")),
+                None => return Err(err(a.value.span, "`Table`: too many arguments")),
             }
         }
-        let data = data.ok_or_else(|| err(span, "`Table` : une collection attendue"))?;
+        let data = data.ok_or_else(|| err(span, "`Table`: a collection is expected"))?;
         let rows = data
             .items()
-            .ok_or_else(|| err(span, "`Table` parcourt un tableau d'enregistrements"))?;
+            .ok_or_else(|| err(span, "`Table` goes through an array of records"))?;
         let mut columns = Vec::new();
         for stmt in body.body.iter() {
             let Stmt::Expr(e) = stmt else {
-                return Err(err(span, "`Table { … }` : seulement des `TableColumn(…)`"));
+                return Err(err(span, "`Table { … }`: only `TableColumn(…)`s"));
             };
             columns.push(self.table_column(e)?);
         }
@@ -3244,7 +3243,7 @@ impl Cx {
 
     /// Une `TableColumn("Nom", value: .champ) { ligne in … }`, avec ses `.width(…)`.
     fn table_column(&mut self, e: &Expr) -> R<veka_ui::views::TableColumn<Val>> {
-        let hint = "`TableColumn(\"Titre\", value: .champ) { ligne in … }` attendu";
+        let hint = "`TableColumn(\"Title\", value: .field) { row in … }` is expected";
         match &e.kind {
             ExprKind::Call {
                 callee,
@@ -3256,11 +3255,11 @@ impl Cx {
                     let col = self.table_column(recv)?;
                     let a = args
                         .first()
-                        .ok_or_else(|| err(e.span, "`.weight(…)` : un nombre attendu"))?;
+                        .ok_or_else(|| err(e.span, "`.weight(…)`: a number is expected"))?;
                     let w = self
                         .eval(&a.value)?
                         .as_f64()
-                        .ok_or_else(|| err(a.value.span, "`.weight` : un nombre attendu"))?;
+                        .ok_or_else(|| err(a.value.span, "`.weight`: a number is expected"))?;
                     Ok(col.weight(w as f32))
                 }
                 ExprKind::Member { recv, name } if name == "width" => {
@@ -3270,7 +3269,7 @@ impl Cx {
                         let v = self
                             .eval(&a.value)?
                             .as_f64()
-                            .ok_or_else(|| err(a.value.span, "`.width` : un nombre attendu"))?
+                            .ok_or_else(|| err(a.value.span, "`.width`: a number is expected"))?
                             as f32;
                         let slot = match a.label.as_deref() {
                             None => 1,
@@ -3280,7 +3279,7 @@ impl Cx {
                             Some(l) => {
                                 return Err(err(
                                     a.value.span,
-                                    format!("`.width` n'a pas de paramètre `{l}` (min, ideal, max)"),
+                                    format!("`.width` has no parameter `{l}` (min, ideal, max)"),
                                 ));
                             }
                         };
@@ -3302,7 +3301,12 @@ impl Cx {
                             None if title.is_none() => title = Some(self.eval(&a.value)?.to_string()),
                             Some("value") => {
                                 field = Some(Rc::<str>::from(self.eval(&a.value)?.enum_name().ok_or_else(
-                                    || err(a.value.span, "`value:` : un nom de champ attendu (`.nom`)"),
+                                    || {
+                                        err(
+                                            a.value.span,
+                                            "`value:`: the name of a field is expected (`.name`)",
+                                        )
+                                    },
                                 )?));
                             }
                             _ => return Err(err(a.value.span, hint)),
@@ -3320,7 +3324,7 @@ impl Cx {
                                 }
                                 match cx.body(&body.body) {
                                     Ok(mut out) if out.len() == 1 && !several(&body.body, false) => {
-                                        out.pop().expect("une cellule")
+                                        out.pop().expect("a cell")
                                     }
                                     Ok(out) => veka_ui::views::stack(veka_ui::Axis::Horizontal, None, out),
                                     Err(d) => {
@@ -3379,7 +3383,7 @@ impl Cx {
                     err(
                         a.value.span,
                         format!(
-                            "`{}` n'a pas de paramètre `{l}`{}",
+                            "`{}` has no parameter `{l}`{}",
                             entry.name,
                             suggest(l, entry.params.iter().map(|p| p.name))
                         ),
@@ -3400,7 +3404,7 @@ impl Cx {
                         Some(p) if given.contains(&p.name) => continue,
                         Some(p) => break p,
                         None => {
-                            return Err(err(a.value.span, format!("`{}` : trop d'arguments", entry.name)));
+                            return Err(err(a.value.span, format!("`{}`: too many arguments", entry.name)));
                         }
                     }
                 },
@@ -3408,7 +3412,7 @@ impl Cx {
             if given.contains(&spec.name) {
                 return Err(err(
                     a.value.span,
-                    format!("`{}` : `{}` donné deux fois", entry.name, spec.name),
+                    format!("`{}`: `{}` is given twice", entry.name, spec.name),
                 ));
             }
             given.push(spec.name);
@@ -3426,7 +3430,7 @@ impl Cx {
             }
             let v = self.eval(&a.value)?;
             let value =
-                to_param(&v, entry, spec).map_err(|m| err(a.value.span, format!("`{}` : {m}", spec.name)))?;
+                to_param(&v, entry, spec).map_err(|m| err(a.value.span, format!("`{}`: {m}", spec.name)))?;
             params = params.with_static(spec.name, value);
         }
         if let Some(c) = trailing {
@@ -3452,7 +3456,7 @@ impl Cx {
                 None if entry.children == Children::Many && entry.kind == EntryKind::Modifier => {
                     children.extend(self.body(&c.body)?);
                 }
-                None => return Err(err(span, format!("`{}` ne prend pas de `{{ … }}`", entry.name))),
+                None => return Err(err(span, format!("`{}` takes no `{{ … }}`", entry.name))),
             }
         }
         let build = || Schema::build_entry(entry, params, children).map_err(|e| err(span, e.to_string()));
@@ -3489,7 +3493,7 @@ impl Cx {
                 cx.locals.push((name.clone(), proxy));
             }
             match cx.lazy_body(&c.body) {
-                Ok(mut out) if out.len() == 1 && !several(&c.body, true) => out.pop().expect("une vue"),
+                Ok(mut out) if out.len() == 1 && !several(&c.body, true) => out.pop().expect("a view"),
                 Ok(out) => veka_ui::views::stack(veka_ui::Axis::Depth, None, out),
                 Err(d) => {
                     let text = d.to_string();
@@ -3515,7 +3519,7 @@ impl Cx {
                     return Err(err(
                         a.value.span,
                         format!(
-                            "`AsyncImage(url:scale:animated:)` : `{}` ne peut pas être {}",
+                            "`AsyncImage(url:scale:animated:)`: `{}` cannot be {}",
                             label.unwrap_or("url"),
                             v.type_name()
                         ),
@@ -3523,7 +3527,12 @@ impl Cx {
                 }
             }
         }
-        let url = url.ok_or_else(|| err(span, "`AsyncImage(url: …) { phase in … }` : l'adresse manque"))?;
+        let url = url.ok_or_else(|| {
+            err(
+                span,
+                "`AsyncImage(url: …) { phase in … }`: the address is missing",
+            )
+        })?;
         let animation = animated.then(veka_ui::Animation::default);
         let cx = self.clone();
         let c = Rc::new(c.clone());
@@ -3551,7 +3560,7 @@ impl Cx {
                 cx.locals.push((name.clone(), phase));
             }
             let e = match cx.lazy_body(&c.body) {
-                Ok(mut out) if out.len() == 1 && !several(&c.body, true) => out.pop().expect("une vue"),
+                Ok(mut out) if out.len() == 1 && !several(&c.body, true) => out.pop().expect("a view"),
                 Ok(out) => veka_ui::views::stack(veka_ui::Axis::Depth, None, out),
                 Err(d) => {
                     let text = d.to_string();
@@ -3584,7 +3593,7 @@ impl Cx {
                 return Err(err(
                     span,
                     format!(
-                        "`{}(champ: valeur)` : chaque valeur a le nom de son champ",
+                        "`{}(field: value)`: each value has the name of its field",
                         class.name
                     ),
                 ));
@@ -3593,7 +3602,7 @@ impl Cx {
                 return Err(err(
                     span,
                     format!(
-                        "`{}` n'a pas de champ `{label}`{}",
+                        "`{}` has no field `{label}`{}",
                         class.name,
                         suggest(&label, class.fields.iter().map(|f| f.name.as_str()))
                     ),
@@ -3628,14 +3637,14 @@ impl Cx {
                     v => Err(err(
                         a.value.span,
                         format!(
-                            "`.environment(objet)` : un objet `@Observable` attendu, trouvé {}",
+                            "`.environment(object)`: an `@Observable` object is expected, found {}",
                             v.type_name()
                         ),
                     )),
                 },
                 _ => Err(err(
                     span,
-                    "`.environment(objet)` : un objet `@Observable` attendu",
+                    "`.environment(object)`: an `@Observable` object is expected",
                 )),
             };
         }
@@ -3646,7 +3655,7 @@ impl Cx {
                     return Err(err(
                         a.value.span,
                         format!(
-                            "`.{name}(\"nom\", …)` : le nom de la préférence attendu, trouvé {}",
+                            "`.{name}(\"name\", …)`: the name of the preference is expected, found {}",
                             v.type_name()
                         ),
                     ));
@@ -3655,21 +3664,21 @@ impl Cx {
             _ => {
                 return Err(err(
                     span,
-                    format!("`.{name}(\"nom\", …)` : le nom de la préférence manque"),
+                    format!("`.{name}(\"name\", …)`: the name of the preference is missing"),
                 ));
             }
         };
         if name == "preference" {
             let value = match args.get(1) {
                 Some(a) => self.eval(&a.value)?,
-                None => return Err(err(span, "`.preference(\"nom\", valeur)` : la valeur manque")),
+                None => return Err(err(span, "`.preference(\"name\", value)`: the value is missing")),
             };
             return Ok(child.preference_keyed(key, Rc::new(value)));
         }
         let c = trailing.ok_or_else(|| {
             err(
                 span,
-                format!("`.{name}(\"nom\") {{ v in … }}` : la fermeture manque"),
+                format!("`.{name}(\"name\") {{ v in … }}`: the closure is missing"),
             )
         })?;
         if name == "onPreferenceChange" {
@@ -3689,7 +3698,7 @@ impl Cx {
                     .push((p.clone(), v.downcast_ref::<Val>().cloned().unwrap_or_default()));
             }
             match cx.lazy_body(&c.body) {
-                Ok(mut out) if out.len() == 1 && !several(&c.body, true) => out.pop().expect("une vue"),
+                Ok(mut out) if out.len() == 1 && !several(&c.body, true) => out.pop().expect("a view"),
                 Ok(out) => veka_ui::views::stack(veka_ui::Axis::Depth, None, out),
                 Err(d) => {
                     let text = d.to_string();
@@ -3724,8 +3733,8 @@ impl Cx {
         span: Span,
     ) -> R<Element> {
         let usage =
-            "`.phaseAnimator([…], trigger: valeur, animation: .snappy) { content, phase in content.… }`";
-        let c = trailing.ok_or_else(|| err(span, format!("{usage} : la fermeture manque")))?;
+            "`.phaseAnimator([…], trigger: value, animation: .snappy) { content, phase in content.… }`";
+        let c = trailing.ok_or_else(|| err(span, format!("{usage}: the closure is missing")))?;
         let mut phases = None;
         let mut trigger = None;
         let mut animation = veka_ui::Animation::default();
@@ -3736,7 +3745,7 @@ impl Cx {
                     v => {
                         return Err(err(
                             a.value.span,
-                            format!("{usage} : une liste de phases attendue, trouvé {}", v.type_name()),
+                            format!("{usage}: a list of phases is expected, found {}", v.type_name()),
                         ));
                     }
                 },
@@ -3745,10 +3754,10 @@ impl Cx {
                     let v = self.eval(&a.value)?;
                     animation = crate::value::to_animation(&v).map_err(|m| err(a.value.span, m))?;
                 }
-                Some(l) => return Err(err(a.value.span, format!("{usage} : `{l}:` inconnu"))),
+                Some(l) => return Err(err(a.value.span, format!("{usage}: unknown `{l}:`"))),
             }
         }
-        let phases = phases.ok_or_else(|| err(span, format!("{usage} : la liste des phases manque")))?;
+        let phases = phases.ok_or_else(|| err(span, format!("{usage}: the list of phases is missing")))?;
         let cx = self.clone();
         let c = Rc::new(c.clone());
         Ok(child.phase_animator(
@@ -3764,7 +3773,7 @@ impl Cx {
                     cx.locals.push((p.clone(), phase.clone()));
                 }
                 match cx.body(&c.body) {
-                    Ok(mut out) if out.len() == 1 && !several(&c.body, false) => out.pop().expect("une vue"),
+                    Ok(mut out) if out.len() == 1 && !several(&c.body, false) => out.pop().expect("a view"),
                     Ok(out) => veka_ui::views::stack(veka_ui::Axis::Depth, None, out),
                     Err(d) => {
                         let text = d.to_string();
@@ -3825,7 +3834,7 @@ impl Cx {
                 Stmt::Emit { span, .. } | Stmt::Assign { span, .. } => {
                     return Err(err(
                         *span,
-                        "on n'agit pas en dessinant : faites-le dans une action (`Button { … }`)",
+                        "a drawing does not act: do it in an action (`Button { … }`)",
                     ));
                 }
             }
@@ -3841,20 +3850,23 @@ impl Cx {
             trailing,
         } = &e.kind
         else {
-            return Err(err(span, "un dessin attendu (`ctx.fill(…)`, `ctx.stroke(…)`…)"));
+            return Err(err(
+                span,
+                "a drawing is expected (`ctx.fill(…)`, `ctx.stroke(…)`…)",
+            ));
         };
         match &callee.kind {
             ExprKind::Ident(n) if n == "ForEach" => {
                 let body = trailing
                     .as_ref()
-                    .ok_or_else(|| err(span, "`ForEach(…) { élément in … }` : la fermeture manque"))?;
+                    .ok_or_else(|| err(span, "`ForEach(…) { item in … }`: the closure is missing"))?;
                 let coll = args
                     .first()
-                    .ok_or_else(|| err(span, "`ForEach` : une collection attendue"))?;
+                    .ok_or_else(|| err(span, "`ForEach`: a collection is expected"))?;
                 let items = self
                     .eval(&coll.value)?
                     .items()
-                    .ok_or_else(|| err(coll.value.span, "`ForEach` parcourt un tableau ou une plage"))?;
+                    .ok_or_else(|| err(coll.value.span, "`ForEach` goes through an array or a range"))?;
                 for (i, v) in items.into_iter().enumerate() {
                     let mark = self.locals.len();
                     if let Some(p) = body.params.first() {
@@ -3876,10 +3888,10 @@ impl Cx {
                 if name == "drawLayer" {
                     let body = trailing
                         .as_ref()
-                        .ok_or_else(|| err(span, "`ctx.drawLayer { … }` : la fermeture manque"))?;
+                        .ok_or_else(|| err(span, "`ctx.drawLayer { … }`: the closure is missing"))?;
                     let opacity = match args.iter().find(|a| a.label.as_deref() == Some("opacity")) {
                         Some(a) => self.eval(&a.value)?.as_f64().ok_or_else(|| {
-                            err(a.value.span, "`ctx.drawLayer(opacity:)` : un nombre attendu")
+                            err(a.value.span, "`ctx.drawLayer(opacity:)`: a number is expected")
                         })? as f32,
                         None => 1.0,
                     };
@@ -3900,12 +3912,15 @@ impl Cx {
                     return r;
                 }
                 if trailing.is_some() {
-                    return Err(err(span, format!("`ctx.{name}` ne prend pas de fermeture")));
+                    return Err(err(span, format!("`ctx.{name}` takes no closure")));
                 }
                 let args = self.args(args)?;
                 crate::canvas::context_call(g, name, &args).map_err(|m| err(span, m))
             }
-            _ => Err(err(span, "un dessin attendu (`ctx.fill(…)`, `ctx.stroke(…)`…)")),
+            _ => Err(err(
+                span,
+                "a drawing is expected (`ctx.fill(…)`, `ctx.stroke(…)`…)",
+            )),
         }
     }
 
@@ -3932,7 +3947,7 @@ impl Cx {
                         .view(&self.view)
                         .is_some_and(|v| v.events.iter().any(|e| &e.name == name));
                     if !declared {
-                        return Err(err(*span, format!("`{name}` n'est pas un `@Event` de cette vue")));
+                        return Err(err(*span, format!("`{name}` is not an `@Event` of this view")));
                     }
                     let v = match value {
                         Some(e) => self.eval(e)?,
@@ -3961,7 +3976,7 @@ impl Cx {
                                     return Err(err(
                                         *span,
                                         format!(
-                                            "on ne peut changer que le champ d'un objet `@Observable`, pas d'un {}",
+                                            "only the field of an `@Observable` object can change, not the one of a {}",
                                             v.type_name()
                                         ),
                                     ));
@@ -3984,7 +3999,7 @@ impl Cx {
                             obj.set(name, v).map_err(|m| err(*span, m))?;
                             continue;
                         }
-                        _ => return Err(err(*span, "on ne peut changer qu'un état (`nom = …`)")),
+                        _ => return Err(err(*span, "only a state can change (`name = …`)")),
                     };
                     let v = self.eval(value)?;
                     let v = match op {
@@ -4010,11 +4025,11 @@ impl Cx {
 
     fn set(&self, name: &str, v: Val, span: Span) -> R<()> {
         if !self.is_state(name) {
-            return Err(err(span, format!("`{name}` n'est pas un `@State` de cette vue")));
+            return Err(err(span, format!("`{name}` is not a `@State` of this view")));
         }
         let vars = self.vars.expect("is_state");
         let old = vars.with(|m| m.get(name).cloned()).unwrap_or(Val::Unit);
-        // Un `Float` reste un `Float` quand on lui donne un entier.
+        // A `Float` stays a `Float` when it is given an integer.
         let v = match (&old, v) {
             (Val::Float(_), Val::Int(i)) => Val::Float(i as f64),
             (_, v) => v,
@@ -4023,7 +4038,7 @@ impl Cx {
             return Err(err(
                 span,
                 format!(
-                    "`{name}` est un {}, on ne peut pas lui donner un {}",
+                    "`{name}` is a {}, it cannot take a {}",
                     old.type_name(),
                     v.type_name()
                 ),
@@ -4049,7 +4064,7 @@ impl Cx {
         else {
             return Err(err(
                 span,
-                "une action attendue (`x = …`, `x.toggle()`, `withAnimation { … }`)",
+                "an action is expected (`x = …`, `x.toggle()`, `withAnimation { … }`)",
             ));
         };
         match &callee.kind {
@@ -4059,11 +4074,16 @@ impl Cx {
                 let name = match args.as_slice() {
                     [] => String::new(),
                     [(None, Val::Str(s))] => s.to_string(),
-                    _ => return Err(err(span, "`withUndo(\"Nom\") { … }` : le nom de l'étape attendu")),
+                    _ => {
+                        return Err(err(
+                            span,
+                            "`withUndo(\"Name\") { … }`: the name of the step is expected",
+                        ));
+                    }
                 };
                 let body = trailing
                     .as_ref()
-                    .ok_or_else(|| err(span, "`withUndo { … }` : la fermeture manque"))?;
+                    .ok_or_else(|| err(span, "`withUndo { … }`: the closure is missing"))?;
                 let before = Snapshot::take(self);
                 let mut cx = self.clone();
                 cx.exec(&body.body)?;
@@ -4080,7 +4100,7 @@ impl Cx {
                 };
                 let body = trailing
                     .as_ref()
-                    .ok_or_else(|| err(span, "`withAnimation { … }` : la fermeture manque"))?;
+                    .ok_or_else(|| err(span, "`withAnimation { … }`: the closure is missing"))?;
                 let mut cx = self.clone();
                 with_animation(spec, || cx.exec(&body.body))
             }
@@ -4120,7 +4140,7 @@ impl Cx {
                     _ => {
                         return Err(err(
                             span,
-                            format!("`{n}(id: \"Nom\")` : le nom d'une `window` attendu"),
+                            format!("`{n}(id: \"Name\")`: the name of a `window` is expected"),
                         ));
                     }
                 };
@@ -4131,7 +4151,7 @@ impl Cx {
                         if self.shared.module.window(&id).is_none() {
                             let hint = suggest(&id, self.shared.module.windows().map(|w| w.name.as_str()));
                             if !hint.is_empty() {
-                                return Err(err(span, format!("fenêtre `{id}` inconnue{hint}")));
+                                return Err(err(span, format!("unknown window `{id}`{hint}")));
                             }
                         }
                         veka_ui::window::open_window(id);
@@ -4153,7 +4173,7 @@ impl Cx {
                     }
                     _ => Err(err(
                         span,
-                        format!("`{n}(id: \"Nom\")` : le nom d'une `window` attendu"),
+                        format!("`{n}(id: \"Name\")`: the name of a `window` is expected"),
                     )),
                 }
             }
@@ -4191,13 +4211,13 @@ impl Cx {
                     }
                     _ => Err(err(
                         span,
-                        "`setWindowFrame(id: \"Nom\", x: 0, y: 0, width: 400, height: 80)` attendu (et `screen: s.id`, au choix)",
+                        "`setWindowFrame(id: \"Name\", x: 0, y: 0, width: 400, height: 80)` is expected (and `screen: s.id` if needed)",
                     )),
                 }
             }
             ExprKind::Member { recv, name } => {
                 let ExprKind::Ident(state) = &recv.kind else {
-                    return Err(err(span, "une méthode d'état attendue (`liste.append(x)`)"));
+                    return Err(err(span, "a method of a state is expected (`list.append(x)`)"));
                 };
                 if matches!(self.lookup(state), Some(Val::Str(s)) if &*s == UNDO_MANAGER) {
                     return self.undo_method(name, args, trailing.as_ref(), span);
@@ -4205,7 +4225,7 @@ impl Cx {
                 let args = self.args(args)?;
                 let old = self
                     .lookup(state)
-                    .ok_or_else(|| err(recv.span, format!("`{state}` inconnu")))?;
+                    .ok_or_else(|| err(recv.span, format!("unknown `{state}`")))?;
                 if let Val::Timeline(tl) = old {
                     return timeline_method(tl, name, &args).map_err(|m| err(span, m));
                 }
@@ -4217,7 +4237,7 @@ impl Cx {
             }
             _ => Err(err(
                 span,
-                "une action attendue (`x = …`, `x.toggle()`, `withAnimation { … }`)",
+                "an action is expected (`x = …`, `x.toggle()`, `withAnimation { … }`)",
             )),
         }
     }
@@ -4234,11 +4254,12 @@ impl Cx {
             [(None, Val::Str(s))] => Ok(s.to_string()),
             _ => Err(err(
                 span,
-                format!("`undo.{method}(\"Nom\") {{ … }}` : le nom de l'étape attendu"),
+                format!("`undo.{method}(\"Name\") {{ … }}`: the name of the step is expected"),
             )),
         };
-        let body =
-            || trailing.ok_or_else(|| err(span, format!("`undo.{method}` : la fermeture `{{ … }}` manque")));
+        let body = || {
+            trailing.ok_or_else(|| err(span, format!("`undo.{method}`: the closure `{{ … }}` is missing")))
+        };
         match method {
             "register" => {
                 let name = name()?;
@@ -4264,7 +4285,7 @@ impl Cx {
                 return Err(err(
                     span,
                     format!(
-                        "`undo.{method}` inconnu{} (`register`, `group`, `undo`, `redo`, `removeAll`)",
+                        "unknown `undo.{method}`{} (`register`, `group`, `undo`, `redo`, `removeAll`)",
                         suggest(
                             method,
                             ["register", "group", "undo", "redo", "removeAll"].into_iter()
@@ -4400,14 +4421,14 @@ const SCROLL_PROXY: &str = "\u{0}ScrollViewProxy";
 fn scroll_to(method: &str, args: &[(Option<String>, Val)]) -> Result<(), String> {
     if method != "scrollTo" {
         return Err(format!(
-            "`proxy.{method}` inconnu : `proxy.scrollTo(id, anchor: .top)`"
+            "unknown `proxy.{method}`: `proxy.scrollTo(id, anchor: .top)`"
         ));
     }
     let id = args
         .iter()
         .find(|(l, _)| l.is_none())
         .map(|(_, v)| v.clone())
-        .ok_or("`scrollTo` : l'identifiant (`.id(…)`) de la vue attendu")?;
+        .ok_or("`scrollTo`: the identifier (`.id(…)`) of the view is expected")?;
     let key = match id {
         Val::Int(i) => veka_ui::Key::Int(i),
         Val::Str(s) => veka_ui::Key::Str(s),
@@ -4436,7 +4457,7 @@ fn mutate(v: Val, method: &str, args: &[(Option<String>, Val)]) -> Result<Val, S
             .map(|(_, v)| v)
         {
             Some(Val::Int(i)) if *i >= 0 => Ok(*i as usize),
-            _ => Err(format!("`{method}` : `at:` (un indice) attendu")),
+            _ => Err(format!("`{method}`: `at:` (an index) is expected")),
         }
     };
     match (v, method) {
@@ -4444,22 +4465,22 @@ fn mutate(v: Val, method: &str, args: &[(Option<String>, Val)]) -> Result<Val, S
         (Val::Array(a), m) => {
             let mut a = (*a).clone();
             match m {
-                "append" => a.push(pos(0).ok_or("`append` : une valeur attendue")?),
+                "append" => a.push(pos(0).ok_or("`append`: a value is expected")?),
                 "insert" => {
                     let i = at()?;
                     if i > a.len() {
                         return Err(format!(
-                            "`insert` : indice {i} hors du tableau ({} éléments)",
+                            "`insert`: index {i} out of the array ({} elements)",
                             a.len()
                         ));
                     }
-                    a.insert(i, pos(0).ok_or("`insert` : une valeur attendue")?);
+                    a.insert(i, pos(0).ok_or("`insert`: a value is expected")?);
                 }
                 "remove" if !args.iter().any(|(l, _)| l.as_deref() == Some("ids")) => {
                     let i = at()?;
                     if i >= a.len() {
                         return Err(format!(
-                            "`remove` : indice {i} hors du tableau ({} éléments)",
+                            "`remove`: index {i} out of the array ({} elements)",
                             a.len()
                         ));
                     }
@@ -4478,19 +4499,19 @@ fn mutate(v: Val, method: &str, args: &[(Option<String>, Val)]) -> Result<Val, S
                 "remove" if args.iter().any(|(l, _)| l.as_deref() == Some("ids")) => {
                     let ids = match args.iter().find(|(l, _)| l.as_deref() == Some("ids")) {
                         Some((_, Val::Array(ids))) => ids.clone(),
-                        _ => return Err("`remove(ids:)` : un tableau d'identifiants attendu".into()),
+                        _ => return Err("`remove(ids:)`: an array of identifiers is expected".into()),
                     };
                     a.retain(|v| !ids.contains(&v.get("id").unwrap_or_else(|| v.clone())));
                 }
                 m => {
                     return Err(format!(
-                        "`{m}` : inconnu sur un tableau (append, insert, remove, removeLast…)"
+                        "unknown `{m}` on an array (append, insert, remove, removeLast…)"
                     ));
                 }
             }
             Ok(Val::Array(Rc::new(a)))
         }
-        (v, m) => Err(format!("`{m}` : inconnu sur un {}", v.type_name())),
+        (v, m) => Err(format!("unknown `{m}` on a {}", v.type_name())),
     }
 }
 
@@ -4512,12 +4533,12 @@ fn timeline_method(tl: TimelineState, name: &str, args: &[(Option<String>, Val)]
             let t = args
                 .first()
                 .and_then(|(_, v)| v.as_f64())
-                .ok_or("`seek` : un instant (secondes) attendu")?;
+                .ok_or("`seek`: a time (in seconds) is expected")?;
             tl.seek(t as f32)
         }
         n => {
             return Err(format!(
-                "`{n}` : inconnu sur une timeline (play, pause, stop, reverse, toggle, seek)"
+                "unknown `{n}` on a timeline (play, pause, stop, reverse, toggle, seek)"
             ));
         }
     }
@@ -4541,7 +4562,7 @@ fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Resu
                 "isRedoing" => Val::Bool(m.is_redoing()),
                 _ => {
                     return Err(format!(
-                        "`undo.{name}` inconnu (`canUndo`, `canRedo`, `undoActionName`, `redoActionName`, \
+                        "unknown `undo.{name}` (`canUndo`, `canRedo`, `undoActionName`, `redoActionName`, \
                          `undoMenuItemTitle`, `redoMenuItemTitle`)"
                     ));
                 }
@@ -4549,17 +4570,14 @@ fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Resu
         }
         Val::Object(o) if args.is_none() => o.get(name).ok_or_else(|| {
             format!(
-                "`{}` n'a pas de champ `{name}`{}",
+                "`{}` has no field `{name}`{}",
                 o.class(),
                 suggest(name, o.field_names().iter().map(|k| &**k))
             )
         }),
         Val::Record(_) if args.is_none() => r.get(name).ok_or_else(|| {
             let Val::Record(f) = r else { unreachable!() };
-            format!(
-                "champ `{name}` absent{}",
-                suggest(name, f.iter().map(|(k, _)| &**k))
-            )
+            format!("no field `{name}`{}", suggest(name, f.iter().map(|(k, _)| &**k)))
         }),
         Val::Timeline(t) if args.is_none() => Ok(match name {
             "time" => Val::Float(t.time() as f64),
@@ -4579,7 +4597,7 @@ fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Resu
                 [(None, x)] => x.as_f64(),
                 _ => None,
             }
-            .ok_or("`.opacity(…)` attend un nombre")? as f32;
+            .ok_or("`.opacity(…)` takes a number")? as f32;
             Ok(match r {
                 Val::Color(c) => Val::Color(c.opacity(o)),
                 Val::Paint(p) => Val::Paint(p.opacity(o)),
@@ -4589,17 +4607,17 @@ fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Resu
         Val::Array(a) if args.is_none() => match name {
             "count" => Ok(Val::Int(a.len() as i64)),
             "isEmpty" => Ok(Val::Bool(a.is_empty())),
-            "first" => a.first().cloned().ok_or_else(|| "`first` : tableau vide".into()),
-            "last" => a.last().cloned().ok_or_else(|| "`last` : tableau vide".into()),
+            "first" => a.first().cloned().ok_or_else(|| "`first`: empty array".into()),
+            "last" => a.last().cloned().ok_or_else(|| "`last`: empty array".into()),
             _ => Err(format!(
-                "`{name}` : inconnu sur un tableau (count, isEmpty, first, last)"
+                "unknown `{name}` on an array (count, isEmpty, first, last)"
             )),
         },
         Val::Array(a) if name == "contains" => {
             let x = args
                 .and_then(|v| v.into_iter().next())
                 .map(|(_, v)| v)
-                .ok_or("`contains` : une valeur attendue")?;
+                .ok_or("`contains`: a value is expected")?;
             Ok(Val::Bool(a.contains(&x)))
         }
         Val::Array(a) if name == "sorted" && args.as_ref().is_none_or(|v| v.is_empty()) => {
@@ -4623,7 +4641,7 @@ fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Resu
         Val::Str(s) if matches!(name, "contains" | "hasPrefix" | "hasSuffix") => {
             let x = match args.and_then(|v| v.into_iter().next()).map(|(_, v)| v) {
                 Some(Val::Str(x)) => x,
-                _ => return Err(format!("`{name}` : un texte attendu")),
+                _ => return Err(format!("`{name}`: a text is expected")),
             };
             Ok(Val::Bool(match name {
                 "contains" => s.contains(&*x),
@@ -4642,7 +4660,7 @@ fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Resu
                         s.replace(&**from, to)
                     })))
                 }
-                _ => Err("`replacing(\"a\", with: \"b\")` : deux textes attendus".into()),
+                _ => Err("`replacing(\"a\", with: \"b\")`: two texts are expected".into()),
             }
         }
         // `prefix(n)`: the first `n` characters, as Swift.
@@ -4657,7 +4675,7 @@ fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Resu
         ))),
         Val::Str(s) if name == "count" && args.is_none() => Ok(Val::Int(s.chars().count() as i64)),
         Val::Str(s) if name == "isEmpty" && args.is_none() => Ok(Val::Bool(s.is_empty())),
-        v => Err(format!("`.{name}` : inconnu sur un {}", v.type_name())),
+        v => Err(format!("unknown `.{name}` on a {}", v.type_name())),
     }
 }
 
@@ -4941,13 +4959,13 @@ fn path_fn(name: &str, args: &[(Option<String>, Val)]) -> Option<Result<Val, Str
         .iter()
         .map(|(_, v)| match v {
             Val::Str(s) => Ok(s.replace('\\', "/")),
-            v => Err(format!("`{name}` : un texte attendu, trouvé {}", v.type_name())),
+            v => Err(format!("`{name}`: a text is expected, found {}", v.type_name())),
         })
         .collect();
     let one = |strs: Vec<String>| -> Result<String, String> {
         match strs.as_slice() {
             [s] => Ok(s.clone()),
-            _ => Err(format!("`{name}(chemin)` : un chemin attendu")),
+            _ => Err(format!("`{name}(path)`: a path is expected")),
         }
     };
     let split = |s: &str| -> (String, String) {
@@ -5024,24 +5042,24 @@ fn format_text(fmt: &str, args: &[Val]) -> Result<String, String> {
             }
             prec = digits.parse::<usize>().ok();
         }
-        let spec = it.next().ok_or("`format` : `%` en fin de texte")?;
+        let spec = it.next().ok_or("`format`: `%` at the end of the text")?;
         if spec == '%' {
             out.push('%');
             continue;
         }
-        let v = next.next().ok_or("`format` : pas assez de valeurs")?;
+        let v = next.next().ok_or("`format`: not enough values")?;
         match spec {
             'd' => out.push_str(&format!(
                 "{}",
-                v.as_f64().ok_or("`%d` : un nombre attendu")?.round() as i64
+                v.as_f64().ok_or("`%d`: a number is expected")?.round() as i64
             )),
             'f' => out.push_str(&format!(
                 "{:.*}",
                 prec.unwrap_or(6),
-                v.as_f64().ok_or("`%f` : un nombre attendu")?
+                v.as_f64().ok_or("`%f`: a number is expected")?
             )),
             's' => out.push_str(&v.to_string()),
-            c => return Err(format!("`format` : `%{c}` inconnu (%d, %f, %.2f, %s, %%)")),
+            c => return Err(format!("`format`: unknown `%{c}` (%d, %f, %.2f, %s, %%)")),
         }
     }
     Ok(out)
@@ -5052,7 +5070,7 @@ fn math(name: &str, args: &[(Option<String>, Val)]) -> Option<Result<Val, String
     let n = |i: usize| -> Result<f64, String> {
         args.get(i)
             .and_then(|(_, v)| v.as_f64())
-            .ok_or_else(|| format!("`{name}` : un nombre attendu en argument {}", i + 1))
+            .ok_or_else(|| format!("`{name}`: a number is expected as argument {}", i + 1))
     };
     let one = |f: fn(f64) -> f64| n(0).map(|x| Val::Float(f(x)));
     Some(match name {
@@ -5093,22 +5111,22 @@ fn math(name: &str, args: &[(Option<String>, Val)]) -> Option<Result<Val, String
                 let (lo, hi) = (n(1)?, n(2)?);
                 Ok(Val::Float(lo + (hi - lo) * random01(&args[0].1)))
             })(),
-            _ => Err("`random(graine)` ou `random(graine, min, max)`".into()),
+            _ => Err("`random(seed)` or `random(seed, min, max)`".into()),
         },
         "len" => match args.first().map(|a| &a.1) {
             Some(Val::Str(s)) => Ok(Val::Int(s.chars().count() as i64)),
             Some(v) => v
                 .items()
                 .map(|i| Val::Int(i.len() as i64))
-                .ok_or_else(|| format!("`len` : un tableau attendu, trouvé {}", v.type_name())),
-            None => Err("`len(tableau)`".into()),
+                .ok_or_else(|| format!("`len`: an array is expected, found {}", v.type_name())),
+            None => Err("`len(array)`".into()),
         },
         "format" => match args.split_first() {
             Some(((_, Val::Str(f)), rest)) => {
                 let rest: Vec<Val> = rest.iter().map(|(_, v)| v.clone()).collect();
                 format_text(f, &rest).map(|s| Val::Str(s.into()))
             }
-            _ => Err("`format(\"%.1f\", x)` : un texte de format attendu".into()),
+            _ => Err("`format(\"%.1f\", x)`: a format text is expected".into()),
         },
         _ => return None,
     })
@@ -5142,7 +5160,7 @@ fn open_url_checked(url: &str) -> Result<bool, String> {
     match scheme.as_deref() {
         Some("http" | "https" | "mailto") => Ok(veka_ui::open_url(url)),
         _ => Err(format!(
-            "`openURL(\"{url}\")` : seules les adresses http, https et mailto s'ouvrent"
+            "`openURL(\"{url}\")`: only http, https and mailto addresses open"
         )),
     }
 }
@@ -5158,19 +5176,19 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
         name,
         "joinPath" | "fileName" | "fileStem" | "fileExtension" | "parentPath"
     ) {
-        return path_fn(name, args).expect("fonction de chemin");
+        return path_fn(name, args).expect("path function");
     }
     let n = |i: usize| -> Result<f64, String> {
         args.get(i)
             .and_then(|(_, v)| v.as_f64())
-            .ok_or_else(|| format!("`{name}` : un nombre attendu en argument {}", i + 1))
+            .ok_or_else(|| format!("`{name}`: a number is expected as argument {}", i + 1))
     };
     let f = |v: f64| v as f32;
     let text_arg = |i: usize| -> Result<String, String> {
         match args.get(i) {
             Some((_, Val::Str(s))) => Ok(s.to_string()),
             Some((_, v)) => Ok(v.to_string()),
-            None => Err(format!("`{name}` : un texte attendu en argument {}", i + 1)),
+            None => Err(format!("`{name}`: a text is expected as argument {}", i + 1)),
         }
     };
     Ok(match name {
@@ -5624,7 +5642,7 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                                 v => v.to_string(),
                             })
                             .collect(),
-                        _ => return Err("`vkSetAction` : une liste de lignes attendue en argument 3".into()),
+                        _ => return Err("`vkSetAction`: a list of lines is expected as argument 3".into()),
                     };
                     same(crate::decls::set_action(&source, &id, &lines), id)
                 }
@@ -5679,7 +5697,7 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
         "openURL" => {
             let url = match args {
                 [(None, Val::Str(s))] => s.to_string(),
-                _ => return Err("`openURL(\"https://…\")` : une adresse attendue".into()),
+                _ => return Err("`openURL(\"https://…\")`: an address is expected".into()),
             };
             Val::Bool(open_url_checked(&url)?)
         }
@@ -5727,7 +5745,7 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
                     })
             };
             let Some(title) = get("title") else {
-                return Err("`postNotification(title: \"…\", body: \"…\")` : a title expected".into());
+                return Err("`postNotification(title: \"…\", body: \"…\")`: a title is expected".into());
             };
             let mut n = veka_ui::Notification::new(title, get("body").unwrap_or_default())
                 .subtitle(get("subtitle").unwrap_or_default());
@@ -5807,7 +5825,7 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
         )),
         "token" => match args.first() {
             Some((_, Val::Str(s))) => Val::Paint(Paint::from(Token::named(s))),
-            _ => return Err("`token(\"Nom\")` : un nom de jeton attendu".into()),
+            _ => return Err("`token(\"Name\")`: the name of a token is expected".into()),
         },
         "min" | "max" => {
             let (a, b) = (args.first().map(|x| &x.1), args.get(1).map(|x| &x.1));
@@ -5836,13 +5854,13 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
         )),
         "Int" => Val::Int(n(0)? as i64),
         "Float" => Val::Float(n(0)?),
-        _ => return Err(format!("fonction `{name}` inconnue")),
+        _ => return Err(format!("unknown function `{name}`")),
     })
 }
 
 pub(crate) fn binary(op: BinaryOp, l: &Val, r: &Val) -> Result<Val, String> {
     use BinaryOp::*;
-    let bad = || format!("`{}` entre {} et {}", op.text(), l.type_name(), r.type_name());
+    let bad = || format!("`{}` between {} and {}", op.text(), l.type_name(), r.type_name());
     Ok(match (op, l, r) {
         (Eq, a, b) => Val::Bool(a == b),
         (Ne, a, b) => Val::Bool(a != b),
@@ -5861,9 +5879,9 @@ pub(crate) fn binary(op: BinaryOp, l: &Val, r: &Val) -> Result<Val, String> {
             Add => Val::Int(a.wrapping_add(*b)),
             Sub => Val::Int(a.wrapping_sub(*b)),
             Mul => Val::Int(a.wrapping_mul(*b)),
-            Div if *b == 0 => return Err("division par zéro".into()),
+            Div if *b == 0 => return Err("division by zero".into()),
             Div => Val::Int(a / b),
-            Rem if *b == 0 => return Err("division par zéro".into()),
+            Rem if *b == 0 => return Err("division by zero".into()),
             Rem => Val::Int(a.rem_euclid(*b)),
             Lt => Val::Bool(a < b),
             Le => Val::Bool(a <= b),
@@ -5905,7 +5923,7 @@ pub(crate) fn themes(module: &Module, schema: &Rc<Schema>) -> (HashMap<String, A
                     Some(p) => Some(p.clone()),
                     None if decls.iter().any(|d| &d.name == p) => return true,
                     None => {
-                        errors.push(err(t.span, format!("thème parent `{p}` inconnu")));
+                        errors.push(err(t.span, format!("unknown parent theme `{p}`")));
                         None
                     }
                 },
@@ -5955,7 +5973,10 @@ pub(crate) fn themes(module: &Module, schema: &Rc<Schema>) -> (HashMap<String, A
         });
         if left.len() == before {
             for t in &left {
-                errors.push(err(t.span, format!("thème `{}` : parent en boucle", t.name)));
+                errors.push(err(
+                    t.span,
+                    format!("theme `{}`: its parents form a loop", t.name),
+                ));
             }
             break;
         }
@@ -6035,13 +6056,13 @@ pub(crate) fn build_timeline(cx: &Cx, decl: &TimelineDecl, args: &[Arg]) -> R<(v
         let num = || {
             v.as_f64()
                 .map(|x| x as f32)
-                .ok_or_else(|| err(a.value.span, "un nombre attendu"))
+                .ok_or_else(|| err(a.value.span, "a number is expected"))
         };
         match a.label.as_deref() {
             Some("loop") | Some("looping") => {
                 tl = tl.looping(
                     v.as_bool()
-                        .ok_or_else(|| err(a.value.span, "`true` ou `false` attendu"))?,
+                        .ok_or_else(|| err(a.value.span, "`true` or `false` is expected"))?,
                 )
             }
             Some("length") => tl = tl.length(num()?),
@@ -6049,13 +6070,13 @@ pub(crate) fn build_timeline(cx: &Cx, decl: &TimelineDecl, args: &[Arg]) -> R<(v
             Some("autoplay") => {
                 autoplay = v
                     .as_bool()
-                    .ok_or_else(|| err(a.value.span, "`true` ou `false` attendu"))?
+                    .ok_or_else(|| err(a.value.span, "`true` or `false` is expected"))?
             }
             other => {
                 return Err(err(
                     a.value.span,
                     format!(
-                        "timeline : réglage `{}` inconnu (loop, length, speed, autoplay)",
+                        "timeline: unknown setting `{}` (loop, length, speed, autoplay)",
                         other.unwrap_or("?")
                     ),
                 ));
@@ -6068,11 +6089,11 @@ pub(crate) fn build_timeline(cx: &Cx, decl: &TimelineDecl, args: &[Arg]) -> R<(v
             let t = cx
                 .eval(&k.time)?
                 .as_f64()
-                .ok_or_else(|| err(k.time.span, "un instant attendu"))?;
+                .ok_or_else(|| err(k.time.span, "a time is expected"))?;
             let v = cx
                 .eval(&k.value)?
                 .as_f64()
-                .ok_or_else(|| err(k.value.span, "une valeur attendue"))?;
+                .ok_or_else(|| err(k.value.span, "a value is expected"))?;
             let mut key = Keyframe::new(t as f32, v as f32);
             if let Some(c) = &k.curve {
                 key = key.curve(match c.as_str() {
@@ -6093,7 +6114,7 @@ pub(crate) fn build_timeline(cx: &Cx, decl: &TimelineDecl, args: &[Arg]) -> R<(v
         let t = cx
             .eval(t)?
             .as_f64()
-            .ok_or_else(|| err(t.span, "un instant attendu"))?;
+            .ok_or_else(|| err(t.span, "a time is expected"))?;
         tl = tl.event(t as f32, name.clone());
     }
     Ok((tl, autoplay))
@@ -6135,7 +6156,7 @@ pub(crate) fn check_type(ty: &Option<TypeName>, v: Val, span: Span) -> Result<Va
         return Err(err(
             span,
             format!(
-                "valeur de type `{}`, `{}` attendu",
+                "value of type `{}`, `{}` is expected",
                 v.type_name(),
                 crate::printer::type_text(ty)
             ),
@@ -6150,12 +6171,12 @@ pub(crate) fn check(module: &Module, schema: &Schema) -> Vec<Diagnostic> {
     let mut seen = std::collections::HashSet::new();
     for v in module.views() {
         if !seen.insert(v.name.as_str()) {
-            out.push(err(v.span, format!("vue `{}` déclarée deux fois", v.name)));
+            out.push(err(v.span, format!("view `{}` is declared twice", v.name)));
         }
         let mut states = std::collections::HashSet::new();
         for s in &v.states {
             if !states.insert(s.name.as_str()) {
-                out.push(err(s.span, format!("état `{}` déclaré deux fois", s.name)));
+                out.push(err(s.span, format!("state `{}` is declared twice", s.name)));
             }
         }
         for s in &v.body {
@@ -6175,8 +6196,8 @@ fn check_stmt(s: &Stmt, module: &Module, schema: &Schema, out: &mut Vec<Diagnost
             }
         }
         Stmt::Let { .. } => {}
-        Stmt::Assign { span, .. } => out.push(err(*span, "une affectation n'a sa place que dans une action")),
-        Stmt::Emit { span, .. } => out.push(err(*span, "`emit` n'a sa place que dans une action")),
+        Stmt::Assign { span, .. } => out.push(err(*span, "an assignment only goes in an action")),
+        Stmt::Emit { span, .. } => out.push(err(*span, "`emit` only goes in an action")),
     }
 }
 
@@ -6191,7 +6212,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                 let names = entry.params.iter().map(|p| p.name);
                 out.push(err(
                     a.value.span,
-                    format!("`{name}` n'a pas de paramètre `{l}`{}", suggest(l, names)),
+                    format!("`{name}` has no parameter `{l}`{}", suggest(l, names)),
                 ));
             }
         }
@@ -6216,7 +6237,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
             .map(|e| e.name);
         out.push(err(
             span,
-            format!("vue `{name}` inconnue{}", suggest(name, prims.chain(views))),
+            format!("unknown view `{name}`{}", suggest(name, prims.chain(views))),
         ));
     };
     match &e.kind {
@@ -6329,7 +6350,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                             .map(|e| e.name);
                         out.push(err(
                             callee.span,
-                            format!("modifier `.{name}` inconnu{}", suggest(name, mods)),
+                            format!("unknown modifier `.{name}`{}", suggest(name, mods)),
                         ));
                     }
                 }
@@ -6347,7 +6368,7 @@ fn check_view_expr(e: &Expr, module: &Module, schema: &Schema, out: &mut Vec<Dia
                     .map(|e| e.name);
                 out.push(err(
                     e.span,
-                    format!("modifier `.{name}` inconnu{}", suggest(name, mods)),
+                    format!("unknown modifier `.{name}`{}", suggest(name, mods)),
                 ));
             }
         }
@@ -6587,18 +6608,18 @@ fn effect_method(
     };
     let first = || args.iter().find(|(k, _)| k.is_none()).and_then(|(_, v)| num(v));
     Ok(Val::Effect(match name {
-        "opacity" => e.opacity(first().ok_or("`.opacity(…)` : un nombre attendu")?),
+        "opacity" => e.opacity(first().ok_or("`.opacity(…)`: a number is expected")?),
         "scaleEffect" => match first() {
             Some(s) => e.scale_effect(s),
             None => e.scale_effect_xy(labelled("x").unwrap_or(1.0), labelled("y").unwrap_or(1.0)),
         },
         "rotationEffect" => {
-            e.rotation_effect(first().ok_or("`.rotationEffect(.degrees(…))` : un angle attendu")?)
+            e.rotation_effect(first().ok_or("`.rotationEffect(.degrees(…))`: an angle is expected")?)
         }
         "offset" => e.offset(labelled("x").unwrap_or(0.0), labelled("y").unwrap_or(0.0)),
         _ => {
             return Err(format!(
-                "`.{name}` : inconnu sur un effet (opacity, scaleEffect, rotationEffect, offset)"
+                "unknown `.{name}` on an effect (opacity, scaleEffect, rotationEffect, offset)"
             ));
         }
     }))

@@ -1,4 +1,4 @@
-//! Le défilement (étape 10) : `ScrollView`, ses réglages et `scroll_to`.
+//! Scrolling (step 10): `ScrollView`, its settings and `scroll_to`.
 
 use std::ffi::c_char;
 use std::rc::Rc;
@@ -8,36 +8,36 @@ use veka_ui::schema::{Params, Value};
 use crate::colora::VekaUnitPoint;
 use crate::{VekaElement, guard, string};
 
-/// Défile verticalement.
+/// Scrolls vertically.
 pub const VEKA_SCROLL_VERTICAL: u32 = 1;
-/// Défile horizontalement.
+/// Scrolls horizontally.
 pub const VEKA_SCROLL_HORIZONTAL: u32 = 2;
 
-/// Les barres de défilement.
+/// The scroll bars.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaScrollIndicators {
-    /// Pendant le défilement et au survol.
+    /// While scrolling and on hover.
     Automatic,
-    /// Toujours, quand le contenu dépasse.
+    /// Always, when the content is larger.
     Visible,
     Hidden,
 }
 
-/// Les bords élastiques.
+/// The elastic edges.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaScrollBounce {
-    /// Toujours (par défaut).
+    /// Always (by default).
     Always,
-    /// Seulement quand le contenu dépasse.
+    /// Only when the content is larger.
     BasedOnSize,
-    /// Jamais : le défilement s'arrête net aux bords.
+    /// Never: scrolling stops dead at the edges.
     Never,
 }
 
-/// Une vue qui défile : `axes` est `VEKA_SCROLL_VERTICAL`, `VEKA_SCROLL_HORIZONTAL` ou les deux.
-/// `content` est consommé.
+/// A view that scrolls: `axes` is `VEKA_SCROLL_VERTICAL`, `VEKA_SCROLL_HORIZONTAL` or both. `content` is
+/// consumed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_scroll_view(axes: u32, content: *mut VekaElement) -> *mut VekaElement {
     let mut names = Vec::new();
@@ -48,14 +48,14 @@ pub unsafe extern "C" fn veka_scroll_view(axes: u32, content: *mut VekaElement) 
         names.push("vertical");
     }
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let child = unsafe { crate::take(content) }?;
         let params = Params::new().with("axes", Value::String(Rc::from(names.join(" "))));
         crate::build_boxed("ScrollView", params, vec![child])
     })
 }
 
-/// Les barres des vues qui défilent dans le sous-arbre.
+/// The bars of the views that scroll in the subtree.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_scroll_indicators(
     element: *mut VekaElement,
@@ -67,19 +67,19 @@ pub unsafe extern "C" fn veka_scroll_indicators(
         VekaScrollIndicators::Hidden => "hidden",
     };
     let params = Params::new().with("visibility", Value::Enum(Rc::from(v)));
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { crate::elements::modify(element, "scrollIndicators", params) }
 }
 
-/// Les vues qui défilent dans le sous-arbre ne bougent plus (`true`).
+/// The views that scroll in the subtree no longer move (`true`).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_scroll_disabled(element: *mut VekaElement, disabled: bool) -> *mut VekaElement {
     let params = Params::new().with("disabled", Value::Bool(disabled));
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { crate::elements::modify(element, "scrollDisabled", params) }
 }
 
-/// Les bords élastiques des vues qui défilent dans le sous-arbre.
+/// The elastic edges of the views that scroll in the subtree.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_scroll_bounce(
     element: *mut VekaElement,
@@ -91,22 +91,22 @@ pub unsafe extern "C" fn veka_scroll_bounce(
         VekaScrollBounce::Never => "never",
     };
     let params = Params::new().with("behavior", Value::Enum(Rc::from(v)));
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { crate::elements::modify(element, "scrollBounceBehavior", params) }
 }
 
-/// Fait défiler jusqu'à la vue qui porte `veka_id(…, id)`, son point `anchor` aligné sur le même point
-/// de la vue qui défile. Animé dans `veka_with_animation`. À appeler dans une action.
+/// Scrolls to the view that has `veka_id(…, id)`, its point `anchor` aligned with the same point of the view
+/// that scrolls. Animated in `veka_with_animation`. To call in an action.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_scroll_to(id: i64, anchor: VekaUnitPoint) {
     veka_ui::views::ScrollViewProxy.scroll_to(id, Some(anchor.into()));
 }
 
-/// Comme `veka_scroll_to`, avec un identifiant texte (`.id("haut")` en `.vk`).
+/// As `veka_scroll_to`, with a text identifier (`.id("top")` in `.vk`).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_scroll_to_named(id: *const c_char, anchor: VekaUnitPoint) {
     guard((), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let id = unsafe { string(id, "veka_scroll_to_named") }?;
         veka_ui::views::ScrollViewProxy.scroll_to(id, Some(anchor.into()));
         Ok(())

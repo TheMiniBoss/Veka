@@ -1,5 +1,4 @@
-//! Anima en C : specs d'animation, `veka_with_animation`, modifiers animables, transitions et
-//! timelines.
+//! Anima in C: animation specs, `veka_with_animation`, animatable modifiers, transitions and timelines.
 
 use std::ffi::{c_char, c_void};
 use std::rc::Rc;
@@ -14,7 +13,7 @@ use crate::{VekaContext, VekaElement, build_boxed, context, guard, string, take}
 
 // --- Specs -----------------------------------------------------------------------------------
 
-/// La forme d'une animation.
+/// The shape of an animation.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaCurve {
@@ -25,26 +24,26 @@ pub enum VekaCurve {
     CircEaseIn,
     CircEaseOut,
     CircEaseInOut,
-    /// Bézier cubique : `params` = x1, y1, x2, y2.
+    /// Cubic Bézier: `params` = x1, y1, x2, y2.
     Bezier,
-    /// Ressort : `params` = masse, raideur, amortissement ; la durée est ignorée.
+    /// Spring: `params` = mass, stiffness, damping; the duration is ignored.
     Spring,
 }
 
-/// Une animation, passée par valeur. Se construit avec `veka_animation_linear`,
-/// `veka_animation_spring`… puis `veka_animation_delay`, `veka_animation_repeat`…
+/// An animation, passed by value. Built with `veka_animation_linear`, `veka_animation_spring`… then
+/// `veka_animation_delay`, `veka_animation_repeat`…
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct VekaAnimation {
     pub curve: VekaCurve,
     pub params: [f32; 4],
-    /// Secondes (ignorée par un ressort).
+    /// Seconds (ignored by a spring).
     pub duration: f32,
     pub delay: f32,
     pub speed: f32,
-    /// Nombre de fois en tout ; 0 ou 1 : une fois ; -1 : sans fin.
+    /// Number of times in all; 0 or 1: once; -1: endless.
     pub repeat: i32,
-    /// Une itération sur deux à l'envers.
+    /// Every other iteration backwards.
     pub autoreverse: bool,
 }
 
@@ -115,7 +114,7 @@ impl From<VekaAnimation> for Animation {
 }
 
 impl From<VekaCurve> for Curve {
-    /// Pour les images clés (Bézier et ressort n'y ont pas de sens : linéaire).
+    /// For keyframes (Bézier and springs have no meaning there: linear).
     fn from(c: VekaCurve) -> Self {
         match c {
             VekaCurve::EaseIn => Curve::EaseIn,
@@ -164,7 +163,7 @@ pub extern "C" fn veka_animation_circ_ease_in_out(duration: f32) -> VekaAnimatio
     Animation::circ_ease_in_out(duration).into()
 }
 
-/// Bézier cubique, comme `cubic-bezier(x1, y1, x2, y2)` en CSS.
+/// Cubic Bézier, as `cubic-bezier(x1, y1, x2, y2)` in CSS.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_animation_timing_curve(
     x1: f32,
@@ -176,13 +175,13 @@ pub extern "C" fn veka_animation_timing_curve(
     Animation::timing_curve(x1, y1, x2, y2, duration).into()
 }
 
-/// Ressort : `response` = période (s), `damping_fraction` = 1 sans rebond.
+/// Spring: `response` = period (s), `damping_fraction` = 1 without a bounce.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_animation_spring(response: f32, damping_fraction: f32) -> VekaAnimation {
     Animation::spring(response, damping_fraction).into()
 }
 
-/// Ressort aux paramètres physiques.
+/// Spring with physical parameters.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_animation_interpolating_spring(
     mass: f32,
@@ -192,37 +191,37 @@ pub extern "C" fn veka_animation_interpolating_spring(
     Animation::interpolating_spring(mass, stiffness, damping).into()
 }
 
-/// Le ressort sans rebond (l'animation par défaut).
+/// The spring without a bounce (the default animation).
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_animation_smooth() -> VekaAnimation {
     Animation::smooth().into()
 }
 
-/// Un ressort au léger rebond.
+/// A spring with a slight bounce.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_animation_snappy() -> VekaAnimation {
     Animation::snappy().into()
 }
 
-/// Un ressort au rebond visible.
+/// A spring with a visible bounce.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_animation_bouncy() -> VekaAnimation {
     Animation::bouncy().into()
 }
 
-/// Commence après `seconds`.
+/// Starts after `seconds`.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_animation_delay(animation: VekaAnimation, seconds: f32) -> VekaAnimation {
     Animation::from(animation).delay(seconds).into()
 }
 
-/// Multiplie la vitesse.
+/// Multiplies the speed.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_animation_speed(animation: VekaAnimation, speed: f32) -> VekaAnimation {
     Animation::from(animation).speed(speed).into()
 }
 
-/// Joue `count` fois en tout.
+/// Plays `count` times in all.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_animation_repeat(
     animation: VekaAnimation,
@@ -232,7 +231,7 @@ pub extern "C" fn veka_animation_repeat(
     Animation::from(animation).repeat(count, autoreverse).into()
 }
 
-/// Joue sans fin.
+/// Plays endlessly.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_animation_repeat_forever(
     animation: VekaAnimation,
@@ -241,11 +240,11 @@ pub extern "C" fn veka_animation_repeat_forever(
     Animation::from(animation).repeat_forever(autoreverse).into()
 }
 
-/// Fonction appelée par `veka_with_animation`.
+/// Function called by `veka_with_animation`.
 pub type VekaWithFn = Option<unsafe extern "C" fn(cx: *mut VekaContext, user: *mut c_void)>;
 
-/// Appelle `f` : ce que changent les états modifiés dedans s'anime avec `animation` (layout,
-/// couleurs, opacité, entrées et sorties). Comme `withAnimation` de SwiftUI.
+/// Calls `f`: what the states changed inside change animates with `animation` (layout, colors, opacity,
+/// entrances and exits). As SwiftUI's `withAnimation`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_with_animation(
     _cx: *mut VekaContext,
@@ -254,8 +253,8 @@ pub unsafe extern "C" fn veka_with_animation(
     user: *mut c_void,
 ) {
     guard((), || {
-        let f = f.ok_or("veka_with_animation : fonction NULL")?;
-        // SAFETY : fonction et `user` valides pendant l'appel (contrat de l'API).
+        let f = f.ok_or("veka_with_animation: NULL function")?;
+        // SAFETY: function and `user` valid during the call (contract of the API).
         with_animation(animation.into(), || unsafe { f(context(), user) });
         Ok(())
     })
@@ -263,7 +262,7 @@ pub unsafe extern "C" fn veka_with_animation(
 
 // --- Transitions -----------------------------------------------------------------------------
 
-/// Une transition d'entrée et de sortie. Opaque, consommée quand elle est passée à une fonction.
+/// A transition in and out. Opaque, consumed when it is passed to a function.
 pub struct VekaTransition {
     pub(crate) transition: Transition,
 }
@@ -297,7 +296,7 @@ pub(crate) unsafe fn take_transition(t: *mut VekaTransition) -> Result<Transitio
     if t.is_null() {
         return Err("transition NULL".into());
     }
-    // SAFETY : pointeur obtenu de `transition` et pas encore consommé (contrat de l'API).
+    // SAFETY: pointer obtained from `transition` and not consumed yet (contract of the API).
     Ok(unsafe { Box::from_raw(t) }.transition)
 }
 
@@ -307,43 +306,43 @@ pub extern "C" fn veka_transition_identity() -> *mut VekaTransition {
     transition(Transition::identity())
 }
 
-/// Le fondu (la transition par défaut).
+/// The fade (the default transition).
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_transition_opacity() -> *mut VekaTransition {
     transition(Transition::opacity())
 }
 
-/// Grandit depuis l'échelle `from` (0 : depuis rien).
+/// Grows from the scale `from` (0: from nothing).
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_transition_scale(from: f32) -> *mut VekaTransition {
     transition(Transition::scale(from))
 }
 
-/// Entre par le bord de début, sort par celui de fin.
+/// Comes in by the leading edge, goes out by the trailing one.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_transition_slide() -> *mut VekaTransition {
     transition(Transition::slide())
 }
 
-/// Entre et sort par `edge`.
+/// Comes in and goes out by `edge`.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_transition_move(edge: VekaEdge) -> *mut VekaTransition {
     transition(Transition::move_edge(edge.into()))
 }
 
-/// Entre par `from`, sort par le bord opposé, en fondu.
+/// Comes in by `from`, goes out by the opposite edge, fading.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_transition_push(from: VekaEdge) -> *mut VekaTransition {
     transition(Transition::push(from.into()))
 }
 
-/// Décalée de (x, y) points quand elle est absente.
+/// Moved by (x, y) points when it is absent.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_transition_offset(x: f32, y: f32) -> *mut VekaTransition {
     transition(Transition::offset(x, y))
 }
 
-/// Floue quand elle est absente (rendu par un fondu pour l'instant).
+/// Blurred when it is absent (rendered as a fade for now).
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_transition_blur(radius: f32) -> *mut VekaTransition {
     transition(Transition::blur(radius))
@@ -359,37 +358,37 @@ pub unsafe extern "C" fn veka_transition_zoom(source_id: *const c_char) -> *mut 
     })
 }
 
-/// Les deux à la fois (les deux sont consommées).
+/// Both at once (both are consumed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_transition_combined(
     a: *mut VekaTransition,
     b: *mut VekaTransition,
 ) -> *mut VekaTransition {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API ; les deux sont reprises avant toute erreur.
+        // SAFETY: contract of the API; both are taken back before any error.
         let (a, b) = unsafe { (take_transition(a), take_transition(b)) };
         Ok(transition(a?.combined(b?)))
     })
 }
 
-/// Une transition pour l'entrée, une autre pour la sortie (les deux sont consommées).
+/// One transition for the entrance, another one for the exit (both are consumed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_transition_asymmetric(
     insertion: *mut VekaTransition,
     removal: *mut VekaTransition,
 ) -> *mut VekaTransition {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API ; les deux sont reprises avant toute erreur.
+        // SAFETY: contract of the API; both are taken back before any error.
         let (i, r) = unsafe { (take_transition(insertion), take_transition(removal)) };
         Ok(transition(Transition::asymmetric(i?, r?)))
     })
 }
 
-/// Libère une transition donnée à personne.
+/// Frees a transition given to nobody.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_transition_free(t: *mut VekaTransition) {
     if !t.is_null() {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         drop(unsafe { Box::from_raw(t) });
     }
 }
@@ -398,7 +397,7 @@ pub unsafe extern "C" fn veka_transition_free(t: *mut VekaTransition) {
 
 unsafe fn modify(element: *mut VekaElement, name: &str, params: Params) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let child = unsafe { take(element) }?;
         build_boxed(name, params, vec![child])
     })
@@ -408,40 +407,40 @@ fn num(v: f32) -> Value {
     Value::Float(v as f64)
 }
 
-/// Opacité (0 à 1), animable.
+/// Opacity (0 to 1), animatable.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_opacity(element: *mut VekaElement, opacity: f32) -> *mut VekaElement {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify(element, "opacity", Params::new().with("amount", num(opacity))) }
 }
 
-/// Décale le dessin sans changer le layout, animable.
+/// Moves the drawing without changing the layout, animatable.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_offset(element: *mut VekaElement, x: f32, y: f32) -> *mut VekaElement {
     let params = Params::new().with("x", num(x)).with("y", num(y));
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify(element, "offset", params) }
 }
 
-/// Agrandit le dessin autour de son centre, animable.
+/// Scales the drawing around its center, animatable.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_scale_effect(element: *mut VekaElement, scale: f32) -> *mut VekaElement {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify(element, "scaleEffect", Params::new().with("scale", num(scale))) }
 }
 
-/// Comme `veka_scale_effect`, un facteur par axe.
+/// As `veka_scale_effect`, with one factor per axis.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_scale_effect_xy(element: *mut VekaElement, x: f32, y: f32) -> *mut VekaElement {
     let params = Params::new().with("x", num(x)).with("y", num(y));
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify(element, "scaleEffect", params) }
 }
 
-/// Tourne le dessin autour de son centre (degrés, sens horaire), animable.
+/// Turns the drawing around its center (degrees, clockwise), animatable.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_rotation_effect(element: *mut VekaElement, degrees: f32) -> *mut VekaElement {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe {
         modify(
             element,
@@ -451,8 +450,8 @@ pub unsafe extern "C" fn veka_rotation_effect(element: *mut VekaElement, degrees
     }
 }
 
-/// Anime le contenu avec `*animation` chaque fois que `value` change. `animation` NULL : ne pas
-/// animer, même dans un `veka_with_animation`.
+/// Animates the content with `*animation` each time `value` changes. `animation` NULL: do not animate, even
+/// in a `veka_with_animation`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_animation(
     element: *mut VekaElement,
@@ -461,36 +460,36 @@ pub unsafe extern "C" fn veka_animation(
 ) -> *mut VekaElement {
     let mut params = Params::new().with("value", Value::Int(value));
     if !animation.is_null() {
-        // SAFETY : pointeur lisible (contrat de l'API).
+        // SAFETY: readable pointer (contract of the API).
         params = params.with("spec", Value::Animation(unsafe { *animation }.into()));
     }
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify(element, "animation", params) }
 }
 
-/// Comment le contenu entre et sort pendant une animation. La transition est consommée.
+/// How the content comes in and goes out during an animation. The transition is consumed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_transition(
     element: *mut VekaElement,
     transition: *mut VekaTransition,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API ; les deux sont repris avant toute erreur.
+        // SAFETY: contract of the API; both are taken back before any error.
         let (child, t) = unsafe { (take(element), take_transition(transition)) };
         let params = Params::new().with("transition", Value::Transition(t?));
         build_boxed("transition", params, vec![child?])
     })
 }
 
-/// Relie le contenu aux vues de même `id` : quand l'une disparaît et que l'autre apparaît dans la
-/// même animation, la nouvelle part de la place de l'ancienne.
+/// Links the content to the views with the same `id`: when one disappears and the other appears in the same
+/// animation, the new one starts from the place of the old one.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_matched_geometry_effect(
     element: *mut VekaElement,
     id: *const c_char,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let child = unsafe { take(element) }?;
         let id = unsafe { string(id, "matched_geometry_effect") }?;
         let params = Params::new().with("id", Value::String(Rc::from(id)));
@@ -514,25 +513,25 @@ pub unsafe extern "C" fn veka_matched_transition_source(
     })
 }
 
-/// L'identité de l'élément parmi ses frères (comme `.id()` en Rust) : une ligne garde son état et
-/// ses animations quand la liste change, et entre ou sort seule avec sa transition.
+/// The identity of the element among its siblings (as `.id()` in Rust): a row keeps its state and animations
+/// when the list changes, and comes in or goes out alone with its transition.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_id(element: *mut VekaElement, id: i64) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let e = unsafe { take(element) }?;
         Ok(crate::boxed(e.id(id)))
     })
 }
 
-/// Anime le contenu même si le système demande de réduire les animations.
+/// Animates the content even when the system asks to reduce motion.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_ignore_reduce_motion(element: *mut VekaElement) -> *mut VekaElement {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify(element, "ignoreReduceMotion", Params::new()) }
 }
 
-/// Appelle `callback` quand les animations du contenu sont finies.
+/// Calls `callback` when the animations of the content are over.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_on_animation_end(
     element: *mut VekaElement,
@@ -542,20 +541,20 @@ pub unsafe extern "C" fn veka_on_animation_end(
     let params = match action(callback, user) {
         Ok(a) => Params::new().with("action", Value::Action(a)),
         Err(e) => {
-            // SAFETY : l'élément est consommé même en cas d'erreur.
+            // SAFETY: the element is consumed even on error.
             unsafe { crate::veka_element_free(element) };
             crate::set_error(e);
             return std::ptr::null_mut();
         }
     };
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify(element, "onAnimationEnd", params) }
 }
 
 // --- Timelines -------------------------------------------------------------------------------
 
-/// La description d'une timeline : pistes à images clés et événements. Gardée par le C
-/// (`veka_timeline_free`) ; `veka_state_new_timeline` en fait une copie.
+/// The description of a timeline: tracks with keyframes and events. Kept by the C side
+/// (`veka_timeline_free`); `veka_state_new_timeline` copies it.
 pub struct VekaTimeline {
     timeline: Timeline,
 }
@@ -564,11 +563,11 @@ unsafe fn timeline_mut<'a>(t: *mut VekaTimeline) -> Result<&'a mut Timeline, Str
     if t.is_null() {
         return Err("timeline NULL".into());
     }
-    // SAFETY : pointeur obtenu de `veka_timeline_new` (contrat de l'API).
+    // SAFETY: pointer obtained from `veka_timeline_new` (contract of the API).
     Ok(unsafe { &mut (*t).timeline })
 }
 
-/// Une timeline vide (vitesse 1, sans boucle).
+/// An empty timeline (speed 1, no loop).
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_timeline_new() -> *mut VekaTimeline {
     Box::into_raw(Box::new(VekaTimeline {
@@ -576,8 +575,8 @@ pub extern "C" fn veka_timeline_new() -> *mut VekaTimeline {
     }))
 }
 
-/// Ajoute une image clé à la piste `track` (créée au besoin) : `value` à `time` secondes, `curve`
-/// adoucissant le segment qui part de cette clé.
+/// Adds a keyframe to the track `track` (created if needed): `value` at `time` seconds, `curve` easing the
+/// segment that starts from this key.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_timeline_key(
     t: *mut VekaTimeline,
@@ -587,9 +586,9 @@ pub unsafe extern "C" fn veka_timeline_key(
     curve: VekaCurve,
 ) {
     guard((), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let tl = unsafe { timeline_mut(t) }?;
-        let name = unsafe { string(track, "piste") }?;
+        let name = unsafe { string(track, "track") }?;
         let key = Keyframe::new(time, value).curve(curve.into());
         let i = match tl.tracks.iter().position(|tr| tr.name == name) {
             Some(i) => i,
@@ -608,44 +607,44 @@ pub unsafe extern "C" fn veka_timeline_key(
     })
 }
 
-/// Un événement nommé à `time` secondes (voir `veka_timeline_on_event`).
+/// A named event at `time` seconds (see `veka_timeline_on_event`).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_timeline_event(t: *mut VekaTimeline, time: f32, name: *const c_char) {
     guard((), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let tl = unsafe { timeline_mut(t) }?;
-        let name = unsafe { string(name, "événement") }?;
+        let name = unsafe { string(name, "event") }?;
         *tl = std::mem::take(tl).event(time, name);
         Ok(())
     })
 }
 
-/// La durée en secondes (0 : jusqu'à la dernière clé ou au dernier événement).
+/// The duration in seconds (0: up to the last key or the last event).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_timeline_length(t: *mut VekaTimeline, seconds: f32) {
     guard((), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let tl = unsafe { timeline_mut(t) }?;
         tl.length = seconds.max(0.0);
         Ok(())
     })
 }
 
-/// Recommence au début une fois au bout.
+/// Starts again from the beginning once at the end.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_timeline_looping(t: *mut VekaTimeline, looping: bool) {
     guard((), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         unsafe { timeline_mut(t) }?.looping = looping;
         Ok(())
     })
 }
 
-/// Multiplie la vitesse de lecture.
+/// Multiplies the playback speed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_timeline_speed(t: *mut VekaTimeline, speed: f32) {
     guard((), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         unsafe { timeline_mut(t) }?.speed = speed.max(0.01);
         Ok(())
     })
@@ -654,7 +653,7 @@ pub unsafe extern "C" fn veka_timeline_speed(t: *mut VekaTimeline, speed: f32) {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_timeline_free(t: *mut VekaTimeline) {
     if !t.is_null() {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         drop(unsafe { Box::from_raw(t) });
     }
 }
@@ -666,8 +665,8 @@ fn timeline_handle(s: *mut VekaState) -> Result<TimelineState, String> {
     Ok(TimelineState::from_bits(s as usize as u64))
 }
 
-/// Un état timeline (créé la première fois avec une copie de `*timeline`, retrouvé ensuite), comme
-/// les autres `veka_state_new_*`. `autoplay` : lancé dès sa création.
+/// A timeline state (created the first time with a copy of `*timeline`, found again afterwards), as the other
+/// `veka_state_new_*`. `autoplay`: started as soon as it is created.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_state_new_timeline(
     _cx: *mut VekaContext,
@@ -678,7 +677,7 @@ pub unsafe extern "C" fn veka_state_new_timeline(
         if timeline.is_null() {
             return Err("timeline NULL".into());
         }
-        // SAFETY : pointeur lisible (contrat de l'API).
+        // SAFETY: readable pointer (contract of the API).
         let tl = unsafe { (*timeline).timeline.clone() };
         let state = if autoplay {
             TimelineState::playing(tl)
@@ -689,7 +688,7 @@ pub unsafe extern "C" fn veka_state_new_timeline(
     })
 }
 
-/// Lance (ou reprend) la lecture ; arrivée au bout, elle repart du début.
+/// Starts (or resumes) the playback; at the end, it starts again from the beginning.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_timeline_play(_cx: *mut VekaContext, s: *mut VekaState) {
     guard((), || {
@@ -706,7 +705,7 @@ pub extern "C" fn veka_timeline_pause(_cx: *mut VekaContext, s: *mut VekaState) 
     })
 }
 
-/// Met en pause et revient au début.
+/// Pauses and goes back to the beginning.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_timeline_stop(_cx: *mut VekaContext, s: *mut VekaState) {
     guard((), || {
@@ -715,7 +714,7 @@ pub extern "C" fn veka_timeline_stop(_cx: *mut VekaContext, s: *mut VekaState) {
     })
 }
 
-/// Va à `time` secondes.
+/// Goes to `time` seconds.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_timeline_seek(_cx: *mut VekaContext, s: *mut VekaState, time: f32) {
     guard((), || {
@@ -724,7 +723,7 @@ pub extern "C" fn veka_timeline_seek(_cx: *mut VekaContext, s: *mut VekaState, t
     })
 }
 
-/// Change de sens depuis l'instant présent.
+/// Changes direction from the present moment.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_timeline_reverse(_cx: *mut VekaContext, s: *mut VekaState) {
     guard((), || {
@@ -733,7 +732,7 @@ pub extern "C" fn veka_timeline_reverse(_cx: *mut VekaContext, s: *mut VekaState
     })
 }
 
-/// La valeur de la piste `track` à l'instant présent (0 si elle n'existe pas).
+/// The value of the track `track` at the present moment (0 if it does not exist).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_timeline_value(
     _cx: *mut VekaContext,
@@ -741,13 +740,13 @@ pub unsafe extern "C" fn veka_timeline_value(
     track: *const c_char,
 ) -> f32 {
     guard(0.0, || {
-        // SAFETY : contrat de l'API.
-        let track = unsafe { string(track, "piste") }?;
+        // SAFETY: contract of the API.
+        let track = unsafe { string(track, "track") }?;
         Ok(timeline_handle(s)?.value(track))
     })
 }
 
-/// L'instant présent, en secondes.
+/// The present moment, in seconds.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_timeline_time(_cx: *mut VekaContext, s: *mut VekaState) -> f32 {
     guard(0.0, || Ok(timeline_handle(s)?.time()))
@@ -758,12 +757,12 @@ pub extern "C" fn veka_timeline_is_playing(_cx: *mut VekaContext, s: *mut VekaSt
     guard(false, || Ok(timeline_handle(s)?.is_playing()))
 }
 
-/// Fonction appelée pour chaque événement franchi, avec son nom.
+/// Function called for each event crossed, with its name.
 pub type VekaEventFn =
     Option<unsafe extern "C" fn(cx: *mut VekaContext, name: *const c_char, user: *mut c_void)>;
 
-/// Appelle `callback` pour chaque événement franchi pendant la lecture. Peut être rappelée à chaque
-/// `body` (la dernière fonction donnée est gardée).
+/// Calls `callback` for each event crossed during playback. May be called again at each `body` (the last
+/// function given is kept).
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_timeline_on_event(
     _cx: *mut VekaContext,
@@ -772,11 +771,11 @@ pub extern "C" fn veka_timeline_on_event(
     user: *mut c_void,
 ) {
     guard((), || {
-        let cb = callback.ok_or("veka_timeline_on_event : fonction NULL")?;
+        let cb = callback.ok_or("veka_timeline_on_event: NULL function")?;
         let user = user as usize;
         timeline_handle(s)?.on_event(move |name| {
             let c = std::ffi::CString::new(name.replace('\0', " ")).unwrap_or_default();
-            // SAFETY : fonction et `user` valides tant que l'interface existe (contrat de l'API).
+            // SAFETY: function and `user` valid as long as the interface exists (contract of the API).
             unsafe { cb(context(), c.as_ptr(), user as *mut c_void) };
         });
         Ok(())
