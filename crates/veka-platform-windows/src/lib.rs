@@ -26,6 +26,8 @@ mod locale;
 #[cfg(windows)]
 mod notify;
 #[cfg(windows)]
+mod presses;
+#[cfg(windows)]
 mod print;
 #[cfg(windows)]
 mod screen;

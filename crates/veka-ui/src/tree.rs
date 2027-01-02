@@ -150,6 +150,9 @@ pub(crate) struct Tree {
     generation: u32,
     /// What this frame draws over the window's views, under the open layers (see [`paint_above`]).
     pub above: RefCell<Vec<DrawList>>,
+    /// Where a menu or a popover that does not fit in the window can go, in the window's coordinates: the free area
+    /// of its screen. `None`: the host shows nothing out of the window.
+    pub overlay_area: Option<Rect>,
 }
 
 impl Tree {
@@ -208,7 +211,27 @@ impl Tree {
             layout_all: false,
             generation: 0,
             above: RefCell::new(Vec::new()),
+            overlay_area: None,
         }
+    }
+
+    /// Whether an open layer at `rect` is shown out of the window `win`, by the host.
+    pub fn leaves(&self, win: Rect, rect: Rect) -> bool {
+        self.overlay_area.is_some()
+            && rect.width() > 0.0
+            && rect.height() > 0.0
+            && !(rect.x() >= win.x() - 0.5
+                && rect.y() >= win.y() - 0.5
+                && rect.max_x() <= win.max_x() + 0.5
+                && rect.max_y() <= win.max_y() + 0.5)
+    }
+
+    /// The rectangle of the whole window, from any of its nodes.
+    pub fn root_rect(&self, mut id: NodeId) -> Rect {
+        while let Some(p) = self.nodes[id].parent {
+            id = p;
+        }
+        self.nodes[id].layout_rect
     }
 
     /// Crée le nœud d'un élément et tout son sous-arbre.

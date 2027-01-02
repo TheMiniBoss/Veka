@@ -438,11 +438,18 @@ impl LayoutCx<'_> {
     /// Nom du primitive d'un enfant (sert par exemple à reconnaître les `Spacer`).
     /// Le rectangle de toute la fenêtre (pour placer un menu).
     pub fn window_rect(&self) -> Rect {
-        let mut id = self.node;
-        while let Some(p) = self.tree.nodes[id].parent {
-            id = p;
-        }
-        self.tree.nodes[id].layout_rect
+        self.tree.root_rect(self.node)
+    }
+
+    /// Where a menu or a popover of `size`, opened from `anchor`, has to stay: the window if it fits there, or the
+    /// free area of the screen if the host can show it out of the window.
+    pub(crate) fn overlay_room(&self, size: Size, anchor: Rect) -> Rect {
+        let win = self.window_rect();
+        let fits = size.width <= win.width() + 0.5
+            && size.height <= win.height() + 0.5
+            // The line of a menu that is itself out of the window.
+            && !self.tree.leaves(win, anchor);
+        self.tree.overlay_area.filter(|_| !fits).unwrap_or(win)
     }
 
     pub fn child_name(&self, child: NodeId) -> &'static str {
@@ -617,6 +624,12 @@ pub struct PaintCx<'a> {
 }
 
 impl PaintCx<'_> {
+    /// Whether the layer at `rect` is shown out of the window ([`crate::tree::Tree::leaves`]): it fades in where it is,
+    /// and does not grow out of its control, which stays in the window.
+    pub(crate) fn leaves(&self, rect: Rect) -> bool {
+        self.tree.leaves(self.tree.root_rect(self.node), rect)
+    }
+
     pub fn list(&mut self) -> &mut DrawList {
         self.list
     }

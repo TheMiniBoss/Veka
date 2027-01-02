@@ -2,6 +2,16 @@
 
 Le plus récent en premier.
 
+## 0.132.1: Menus leave a window too small for them
+### Changed
+- A menu, a context menu, a submenu or a popover that does not fit in its window opens out of it, on the screen: the
+  menu of a dock is no longer cut. One that fits stays in its window, as before.
+- A click anywhere else closes it, in another app too, even when its window never takes the keyboard.
+- Veka Guidelines: VG-PLATFORM-06, a small window keeps its real size and its menus leave it.
+### Known issues
+- The hints of `.help`, and the menus of an interface shown by a game engine, stay in their window.
+- On macOS, it has not been tried on a real Mac yet.
+
 ## 0.132.0: OpenGL and SFML become a plugin
 ### Added
 - The `veka/opengl` plugin: Veka inside an OpenGL window (Windows, Linux), with the SFML 3 adapter. Each Release has it for
