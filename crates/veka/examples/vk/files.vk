@@ -1,0 +1,53 @@
+// Files, folders and system dialogs, in .vk: `cargo run --example vk -- files`
+
+view Files {
+    @State var file = ""
+    @State var content = ""
+    @State var folder = ""
+    @State var message = "Open a file or choose a folder."
+
+    VStack(alignment: .leading, spacing: 12) {
+        Text("Files")
+            .font(.title)
+        HStack(spacing: 12) {
+            Button("Open…") {
+                let chosen = openFileDialog(["vk", "txt", "veka"])
+                if chosen != "" {
+                    file = chosen
+                    content = readFile(chosen)
+                    message = "\(fileName(chosen)): \(fileSize(chosen)) bytes"
+                }
+            }
+            Button("Save as…") {
+                let target = saveFileDialog(file == "" ? "Untitled.txt" : fileName(file), ["txt", "vk"])
+                if target != "" {
+                    let ok = writeFile(target, content)
+                    file = target
+                    message = "Saved in \(target)"
+                }
+            }
+            Button("Choose a folder…") {
+                let chosen = chooseFolderDialog()
+                if chosen != "" {
+                    folder = chosen
+                }
+            }
+        }
+        Text(message)
+            .font(.headline)
+        TextEditor(text: $content)
+            .frame(height: 200)
+        if folder != "" {
+            Text("In \(fileName(folder)):")
+                .font(.headline)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(listDir(folder)) { f in
+                        Text(f.isDir ? "📁 \(f.name)" : "📄 \(f.name)")
+                    }
+                }
+            }
+        }
+    }
+    .padding(24)
+}

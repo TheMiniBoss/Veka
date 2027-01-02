@@ -3,10 +3,10 @@ title: Find a Rust API
 summary: Find the entry points for views, rendering, state and windows.
 order: 20
 ---
-From the repository, start with the windowless counter. It builds a `Surface`, sends it three clicks and prints the computed texts, including `Clics : 3`.
+From the repository, start with the windowless counter. It builds a `Surface`, sends it three clicks and prints the computed texts, including `Clicks: 3`.
 
 ```sh
-cargo run --example compteur_sans_fenetre
+cargo run --example headless_counter
 ```
 
 This mode is for testing the interface and its events. For a native window, use `App` as in [Your first window](@/docs/start/first-window.md).
