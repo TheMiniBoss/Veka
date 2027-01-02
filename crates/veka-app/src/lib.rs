@@ -45,6 +45,7 @@ mod handles;
 mod image_renderer;
 mod monospace;
 mod output;
+mod places;
 mod popups;
 mod status;
 mod system_fonts;
@@ -129,6 +130,8 @@ pub struct App {
     launching: Option<LaunchStep>,
     /// [`App::on_screens_change`].
     on_screens_change: Vec<ScreensChange>,
+    /// [`App::restore_windows`].
+    restore_windows: bool,
 }
 
 /// What [`App::on_screens_change`] calls.
@@ -194,6 +197,7 @@ impl Default for App {
             drivable: true,
             launching: None,
             on_screens_change: Vec::new(),
+            restore_windows: true,
         }
     }
 }
@@ -398,7 +402,7 @@ fn settings_command() -> Element {
 /// The settings of a `window` of the `.vk`: `title:`, `width:`, `height:`, `minWidth:`, `minHeight:`,
 /// `resizable:`, `chrome: .system / .hidden / .custom / .transparent`, `backdrop: .none / .mica / .micaAlt /
 /// .acrylic`, `level: .desktop / .normal / .floating`, `activates:`, `inTaskSwitcher:`, `visible:`,
-/// `captureBehind:`, `x:` and `y:`.
+/// `captureBehind:`, `restoresFrame:`, `x:` and `y:`.
 fn vk_window_desc(id: &str, args: &[(Option<String>, Val)]) -> Result<WindowDesc, String> {
     use veka_ui::window::{PreviewBackdrop, PreviewChrome};
     // The same reading as the window previews of `VkPreview`.
@@ -430,6 +434,7 @@ fn vk_window_desc(id: &str, args: &[(Option<String>, Val)]) -> Result<WindowDesc
     desc.in_task_switcher = w.in_task_switcher;
     desc.visible = w.visible;
     desc.capture_behind = w.capture_behind;
+    desc.restores_frame = w.restores_frame;
     desc.position = w.position;
     Ok(desc)
 }
@@ -695,6 +700,13 @@ impl App {
     /// ```
     pub fn on_screens_change(mut self, f: impl Fn(&[Screen]) + 'static) -> Self {
         self.on_screens_change.push(Box::new(f));
+        self
+    }
+
+    /// Whether the windows open with the size and the place they were left with. On by default, for the ordinary
+    /// windows: [`WindowDesc::restores_frame`] decides for one window. `false`: none of them does.
+    pub fn restore_windows(mut self, on: bool) -> Self {
+        self.restore_windows = on;
         self
     }
 
@@ -1016,6 +1028,9 @@ impl App {
             docs: HashMap::new(),
             backup_due: Arc::new(AtomicBool::new(false)),
             drift_timer: FrameTimer::default(),
+            places_due: None,
+            places_timer: FrameTimer::default(),
+            restore_windows: self.restore_windows,
             launching: self.launching,
             on_screens_change: self.on_screens_change,
             captures: capture::Captures::default(),
@@ -1400,6 +1415,8 @@ struct HostWindow {
     surface: Surface,
     /// The title it opened with, to name it in the console.
     title: String,
+    /// Where it is, for its next opening.
+    place: Option<places::Place>,
     renderer: output::Output,
     /// `VEKA_STATS=1`: the time of the frames, printed every second.
     stats: Option<Stats>,
@@ -1529,6 +1546,10 @@ struct Host {
     backup_due: Arc<AtomicBool>,
     /// A timer runs for the next frame of a slow drift ([`Host::schedule_drift`]).
     drift_timer: FrameTimer,
+    /// When the places of the windows are written (`places`), and what wakes the loop for it.
+    places_due: Option<u64>,
+    places_timer: FrameTimer,
+    restore_windows: bool,
     /// [`App::while_launching`], until it is done.
     launching: Option<LaunchStep>,
     on_screens_change: Vec<ScreensChange>,
@@ -1674,6 +1695,11 @@ impl Host {
         group: Option<String>,
         scene: &str,
     ) -> Result<WindowId, AppError> {
+        // Known by its name, or by its rank for the windows of the launch.
+        let place = self
+            .restore_windows
+            .then(|| places::restore(&mut desc, group.as_deref().unwrap_or(scene)))
+            .flatten();
         // The animation it announces does not play, or the window has no color of its own.
         if ctx.appearance().reduce_motion || desc.is_transparent() {
             desc.first_color = None;
@@ -1714,9 +1740,13 @@ impl Host {
         }
         let title = desc.title.clone();
         startup::mark("create window");
-        let id = ctx.create_window(desc).map_err(AppError::Platform)?;
+        let id = ctx.create_window(desc.clone()).map_err(AppError::Platform)?;
         startup::mark("window created");
         let window = ctx.window(id);
+        let place = place.map(|(mut place, saved)| {
+            place.opened(window, &desc, saved);
+            place
+        });
         let mut surface = Surface::new(root);
         surface.set_scene_id(scene);
         if transparent {
@@ -1767,6 +1797,7 @@ impl Host {
             id,
             HostWindow {
                 title,
+                place,
                 surface,
                 renderer,
                 stats: Stats::from_env(),
@@ -1911,7 +1942,7 @@ impl Host {
         let root = documents::document_root(&k, doc.clone(), backup.clone());
         let mut desc = k.desc();
         desc.title = documents::window_title(&doc.display_name(), doc.is_edited());
-        match self.open(ctx, desc, root, None, "document") {
+        match self.open(ctx, desc, root, None, places::DOCUMENT) {
             Ok(id) => {
                 self.docs.insert(
                     id,
@@ -2108,6 +2139,8 @@ impl Host {
             ctx.close_window(c);
         }
         self.close_popups(ctx, id);
+        self.place_changed(ctx, id);
+        self.write_places();
         handles::closed(id);
         // The renderer first, then the window.
         self.windows.remove(&id);
@@ -2610,6 +2643,7 @@ impl Host {
                 if self.backup_due.swap(false, Ordering::AcqRel) {
                     self.write_backups();
                 }
+                self.write_places_if_due(ctx);
                 veka_ui::run_main_thread();
                 self.watch.reload();
                 if self.refresher.take() {
@@ -2643,10 +2677,12 @@ impl Host {
                     ctx.window(window).request_redraw();
                 }
                 self.place_behind(ctx, window);
+                self.place_changed(ctx, window);
                 self.floating_moved(ctx, window);
             }
             PlatformEvent::WindowMoved { window, .. } => {
                 self.place_behind(ctx, window);
+                self.place_changed(ctx, window);
                 self.floating_moved(ctx, window);
             }
             PlatformEvent::ScaleChanged { window, scale } => {
@@ -2816,6 +2852,7 @@ impl Host {
                         ctx.window(window).request_redraw();
                     }
                 }
+                self.place_changed(ctx, window);
                 // Another window in front: its menus.
                 self.sync_menu_bar(ctx, window);
             }

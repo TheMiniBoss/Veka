@@ -510,6 +510,19 @@ pub unsafe extern "C" fn veka_app_on_screens_change(
     })
 }
 
+/// Whether the windows open with the size and the place they were left with: yes by default for the ordinary
+/// windows, and not for those of `veka_app_add_shell_window` with a position, another level or no keyboard. `false`:
+/// none of them does. Returns 0, or -1 on error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_app_restore_windows(app: *mut VekaApp, restore: bool) -> i32 {
+    guard(-1, || {
+        // SAFETY: contract of the API.
+        let app = unsafe { app.as_mut() }.ok_or("NULL app")?;
+        app.app = std::mem::take(&mut app.app).restore_windows(restore);
+        Ok(0)
+    })
+}
+
 /// As `veka_set_window_frame`, onto the screen whose id is `screen` (`VekaScreen.id`): the frame is in the
 /// coordinates of that screen's rectangle. Returns 0, or -1 if there is no such screen.
 #[unsafe(no_mangle)]

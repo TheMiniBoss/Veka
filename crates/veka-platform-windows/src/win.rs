@@ -305,6 +305,19 @@ impl PlatformWindow for Win32Window {
         }
     }
 
+    fn normal_frame(&self) -> Option<Rect> {
+        let hwnd = self.hwnd();
+        // SAFETY: a valid HWND (see `window_handle`).
+        let (zoomed, iconic) = unsafe { (IsZoomed(hwnd).as_bool(), IsIconic(hwnd).as_bool()) };
+        if zoomed || iconic || self.data.before_fullscreen.get().is_some() {
+            return None;
+        }
+        Some(Rect {
+            origin: self.position()?,
+            size: self.size(),
+        })
+    }
+
     fn screen(&self) -> Option<String> {
         // SAFETY: a valid HWND (see `window_handle`).
         unsafe { crate::screen::id_of(self.hwnd()) }
@@ -688,7 +701,10 @@ impl PlatformContext for Ctx {
                 let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
                 let _ = SetWindowPos(hwnd, Some(HWND_BOTTOM), 0, 0, 0, 0, flags);
             }
-            if desc.visible {
+            if desc.visible && desc.maximized {
+                let _ = ShowWindow(hwnd, SW_MAXIMIZE);
+                let _ = GetClientRect(hwnd, &mut rect);
+            } else if desc.visible {
                 show(hwnd, desc.activates);
             }
             // The swap chain covers it with the first frame.

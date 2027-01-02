@@ -239,6 +239,11 @@ pub struct WindowDesc {
     ///
     /// An app that has the picture of the desktop gives it instead, with `.behind_window`, which wins.
     pub capture_behind: bool,
+    /// Whether it opens next time with the size and the place it was left with. `None`: an ordinary window does, and
+    /// not one with a [`position`](Self::position), one that does not take the keyboard, or one of another level.
+    pub restores_frame: Option<bool>,
+    /// It opens maximized.
+    pub maximized: bool,
 }
 
 impl WindowDesc {
@@ -261,6 +266,8 @@ impl WindowDesc {
             in_task_switcher: true,
             visible: true,
             capture_behind: false,
+            restores_frame: None,
+            maximized: false,
         }
     }
 
@@ -292,6 +299,18 @@ impl WindowDesc {
     /// See the field of the same name for what it costs.
     pub fn capture_behind(mut self, capture: bool) -> Self {
         self.capture_behind = capture;
+        self
+    }
+
+    /// `false`: always the size and the place given here. `true`: those it was left with, even for a window with a
+    /// position, which is then only the first one.
+    pub fn restores_frame(mut self, restores: bool) -> Self {
+        self.restores_frame = Some(restores);
+        self
+    }
+
+    pub fn maximized(mut self, maximized: bool) -> Self {
+        self.maximized = maximized;
         self
     }
 
@@ -611,6 +630,18 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     /// The id of the [`Screen`] the window is on; `None` where the platform does not know.
     fn screen(&self) -> Option<String> {
         None
+    }
+    /// Its content's frame on the screen, to open it there again. `None` while it is maximized (where the system keeps
+    /// its normal size aside), minimized or in full screen.
+    fn normal_frame(&self) -> Option<Rect> {
+        let info = self.info();
+        if info.fullscreen {
+            return None;
+        }
+        Some(Rect {
+            origin: self.position()?,
+            size: self.size(),
+        })
     }
     /// Moves and sizes the content to `frame`, in points on the screen (see [`WindowDesc::position`]).
     fn set_frame(&self, frame: Rect) {

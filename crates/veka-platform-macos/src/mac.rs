@@ -2132,6 +2132,9 @@ impl PlatformContext for Ctx {
             }
             None => window.center(),
         }
+        if desc.maximized && !window.isZoomed() {
+            window.zoom(None);
+        }
         // The view receives the keys.
         window.makeFirstResponder(Some(&view));
         if desc.visible {

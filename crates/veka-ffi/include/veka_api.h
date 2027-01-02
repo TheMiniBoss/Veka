@@ -702,6 +702,7 @@ typedef struct VekaApi {
     struct VekaBackdropShader (*backdrop_shader_default)(void);
     struct VekaElement *(*backdrop_effect)(struct VekaElement *element, const struct VekaBackdropShader *effect, struct VekaPaint *tint);
     struct VekaElement *(*backdrop_effect_group)(struct VekaElement *element, float smoothness, const struct VekaBackdropShader *effect, struct VekaPaint *tint);
+    int32_t (*app_restore_windows)(struct VekaApp *app, bool restore);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

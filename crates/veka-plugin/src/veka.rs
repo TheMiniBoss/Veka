@@ -5039,4 +5039,8 @@ pub struct VekaApi {
         effect: *const VekaBackdropShader,
         tint: *mut VekaPaint,
     ) -> *mut VekaElement,
+    #[doc = " Whether the windows open with the size and the place they were left with: yes by default for the ordinary"]
+    #[doc = " windows, and not for those of `veka_app_add_shell_window` with a position, another level or no keyboard. `false`:"]
+    #[doc = " none of them does. Returns 0, or -1 on error."]
+    pub app_restore_windows: unsafe extern "C" fn(app: *mut VekaApp, restore: bool) -> i32,
 }

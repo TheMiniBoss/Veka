@@ -279,6 +279,10 @@ impl Driven<'_> {
     pub(crate) fn watches_presses(&self) -> bool {
         self.ctx.watching
     }
+    pub(crate) fn set_frame(&mut self, window: WindowId, frame: Rect) {
+        self.ctx.windows[&window].set_frame(frame);
+        self.event(PlatformEvent::Wake);
+    }
     pub(crate) fn move_window(&mut self, window: WindowId, position: Point) {
         self.ctx.windows[&window].at.set(position);
         self.event(PlatformEvent::WindowMoved { window, position });

@@ -1182,6 +1182,8 @@ pub struct PreviewWindow {
     pub visible: bool,
     /// `captureBehind:`.
     pub capture_behind: bool,
+    /// `restoresFrame:`.
+    pub restores_frame: Option<bool>,
     pub position: Option<Point>,
     /// The look of the title bar and its buttons.
     pub style: TitleBarStyle,
@@ -1203,6 +1205,7 @@ impl PreviewWindow {
             in_task_switcher: true,
             visible: true,
             capture_behind: false,
+            restores_frame: None,
             position: None,
             style: TitleBarStyle::native(),
         }
