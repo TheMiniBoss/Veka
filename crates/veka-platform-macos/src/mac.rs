@@ -82,6 +82,10 @@ struct WinData {
     access: crate::access::Access,
     /// `WindowDesc::activates`.
     activates: bool,
+    /// The pointer is over a web page under the view: the presses go to it ([`let_pointer_through`]).
+    passes: Cell<bool>,
+    /// The keys the app answers while a web page has the keyboard.
+    page_shortcuts: RefCell<Vec<(Key, Modifiers)>>,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -125,6 +129,23 @@ define_class!(
         #[unsafe(method(acceptsFirstResponder))]
         fn accepts_first_responder(&self) -> bool {
             true
+        }
+
+        // `nil`: the view is not there, and AppKit asks the web page under it.
+        #[unsafe(method_id(hitTest:))]
+        fn hit_test(&self, point: NSPoint) -> Option<Retained<NSView>> {
+            let passes = self.ivars().data.passes.get();
+            // SAFETY: NSView's own implementation, with the same argument.
+            let hit = || unsafe { msg_send![super(self), hitTest: point] };
+            if passes { None } else { hit() }
+        }
+
+        // AppKit asks every view of the window, before the one that has the keyboard: a shortcut of the app
+        // answers from a web page too.
+        #[unsafe(method(performKeyEquivalent:))]
+        fn perform_key_equivalent(&self, event: &NSEvent) -> bool {
+            // SAFETY: NSView's own implementation, with the same argument.
+            self.page_shortcut(event) || unsafe { msg_send![super(self), performKeyEquivalent: event] }
         }
 
         #[unsafe(method(keyDown:))]
@@ -602,6 +623,25 @@ fn other_button(event: &NSEvent) -> MouseButton {
 }
 
 impl VekaView {
+    /// Gives `event` to the views if it is a shortcut of the app, typed in a web page.
+    fn page_shortcut(&self, event: &NSEvent) -> bool {
+        let shortcuts = self.ivars().data.page_shortcuts.borrow().clone();
+        let found = !shortcuts.is_empty()
+            && !self.has_keyboard()
+            && key_of(event).is_some_and(|key| shortcuts.contains(&(key, modifiers_of(event))));
+        if found {
+            self.key(event, true);
+            self.key(event, false);
+        }
+        found
+    }
+
+    fn has_keyboard(&self) -> bool {
+        let first = self.window().and_then(|w| w.firstResponder());
+        let this: &NSResponder = self;
+        first.is_some_and(|f| std::ptr::eq(&*f, this))
+    }
+
     fn new(mtm: MainThreadMarker, data: Rc<WinData>, frame: NSRect) -> Retained<Self> {
         // A dock is never the key window: it follows the pointer whatever app is in front.
         let active = if data.activates {
@@ -1967,6 +2007,8 @@ impl PlatformContext for Ctx {
             buttons: desc.window_buttons,
             activates: desc.activates,
             access: Default::default(),
+            passes: Cell::new(false),
+            page_shortcuts: RefCell::new(Vec::new()),
         });
         let view = VekaView::new(mtm, data.clone(), rect);
         // VoiceOver: before the view is shown or focused.
@@ -2382,5 +2424,52 @@ mod delegate_tests {
                 "{selector:?}"
             );
         }
+    }
+}
+
+/// The view of Veka behind the `NSView` of a window handle.
+///
+/// # Safety
+///
+/// `view` is the live view of an open window.
+unsafe fn veka_view(view: *mut c_void) -> Option<Retained<VekaView>> {
+    // SAFETY: guaranteed by the caller.
+    let view = unsafe { Retained::retain(view.cast::<NSView>()) }?;
+    view.downcast::<VekaView>().ok()
+}
+
+/// Makes room for web pages under the drawing of a window: the view that holds Veka's own, where they go
+/// below it. Its coordinates are those of the window, in points.
+///
+/// # Safety
+///
+/// `view` is the live view of an open window.
+pub unsafe fn pages_view(view: *mut c_void) -> Option<Retained<NSView>> {
+    // SAFETY: guaranteed by the caller.
+    let veka = unsafe { veka_view(view) }?;
+    crate::vibrancy::pages_view(&veka)
+}
+
+/// Whether the presses and the wheel go through the view of Veka, to the web page under it.
+///
+/// # Safety
+///
+/// `view` is the live view of an open window.
+pub unsafe fn let_pointer_through(view: *mut c_void, through: bool) {
+    // SAFETY: guaranteed by the caller.
+    if let Some(veka) = unsafe { veka_view(view) } {
+        veka.ivars().data.passes.set(through);
+    }
+}
+
+/// The keys the app answers while a web page has the keyboard.
+///
+/// # Safety
+///
+/// `view` is the live view of an open window.
+pub unsafe fn set_page_shortcuts(view: *mut c_void, shortcuts: Vec<(Key, Modifiers)>) {
+    // SAFETY: guaranteed by the caller.
+    if let Some(veka) = unsafe { veka_view(view) } {
+        *veka.ivars().data.page_shortcuts.borrow_mut() = shortcuts;
     }
 }

@@ -36,6 +36,7 @@ fn window(image: &Image, x: f32, effect: BackdropEffect) -> DrawList {
     let mut list = DrawList::new();
     let side = SIDE as f32 * 2.0;
     list.behind = Some(Behind {
+        around: None,
         image: image.clone(),
         rect: Rect::new(-x, 0.0, side, side),
     });

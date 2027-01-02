@@ -102,14 +102,15 @@ unsafe fn output(name: &str) -> Result<Option<(IDXGIAdapter1, IDXGIOutput1)>> {
     }
 }
 
-struct Gpu {
-    device: ID3D11Device,
-    context: ID3D11DeviceContext,
+/// A Direct3D 11 device that fills textures for Veka.
+pub(crate) struct Gpu {
+    pub device: ID3D11Device,
+    pub context: ID3D11DeviceContext,
     done: ID3D11Query,
 }
 
 impl Gpu {
-    unsafe fn new(adapter: &IDXGIAdapter1) -> Result<Self> {
+    pub unsafe fn new(adapter: &IDXGIAdapter1) -> Result<Self> {
         let (mut device, mut context, mut done) = (None, None, None);
         // SAFETY: pointers to local variables.
         unsafe {
@@ -138,7 +139,7 @@ impl Gpu {
         }
     }
 
-    unsafe fn texture(&self, size: (u32, u32), kind: Kind) -> Result<ID3D11Texture2D> {
+    pub unsafe fn texture(&self, size: (u32, u32), kind: Kind) -> Result<ID3D11Texture2D> {
         let (usage, bind, cpu, misc) = match kind {
             Kind::Shared => (
                 D3D11_USAGE_DEFAULT,
@@ -168,7 +169,7 @@ impl Gpu {
     }
 
     /// Waits until the GPU did what it was told.
-    unsafe fn finish(&self) {
+    pub unsafe fn finish(&self) {
         // SAFETY: the objects of this thread.
         unsafe {
             self.context.End(&self.done);
@@ -258,7 +259,8 @@ fn overlap(r: &RECT, region: &Region) -> bool {
     r.left < right && r.right > left && r.top < bottom && r.bottom > top
 }
 
-enum Kind {
+pub(crate) enum Kind {
+    /// Opened by the renderer of Veka.
     Shared,
     Kept,
     Read,

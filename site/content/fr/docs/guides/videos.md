@@ -1,7 +1,7 @@
 ---
 title: Vidéos
 summary: VideoPlayer lit une vidéo avec ses commandes, à plat ou en VR, et VideoView montre son image seule.
-order: 118
+order: 119
 ---
 `VideoPlayer` lit un fichier ou une adresse web avec ses commandes, et `VideoView` montre l'image seule. C'est le système qui lit : Media Foundation sous Windows, AVFoundation sur macOS.
 

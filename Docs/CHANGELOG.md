@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.128.0: Videos, flat and VR
+## 0.129.0: Videos, flat and VR
 ### Added
 - `VideoPlayer` plays a file or an address with its controls: play, time, volume, speed, subtitles, loop and full screen.
   They hide while it plays. `VideoView` is the picture alone, to make one's own player. In Rust, `.vk` and C
@@ -15,13 +15,39 @@ Le plus récent en premier.
 - Subtitles: the `.srt` and `.vtt` files beside the video.
 - Veka Guidelines: VG-VIDEO-01 to VG-VIDEO-03.
 ### Changed
-- The living add-ons of the Library ask for Veka 0.128.
+- The living add-ons of the Library ask for Veka 0.129.
 ### Known issues
 - The formats are those of the system. On Windows, HEVC and AV1 may need an extension from the Microsoft Store. On macOS,
   MKV and WebM do not play, and AV1 needs an M3 or later.
 - The subtitles and the audio tracks inside a file cannot be chosen yet.
 - The MKX200 and VRCA220 lenses are read as ordinary fisheyes: straight lines bend a little near the edges.
 - Protected videos and the pages of streaming sites do not play, nor do videos in Unreal and Unity.
+
+## 0.128.1: Materials bend the web page under them
+### Added
+- Glass, Abstract Waves and the blurred materials over a web page bend it and take its colors, as over the views of Veka,
+  and follow it while it scrolls or plays. Nobody is asked anything, and nothing is captured while no material is over the
+  page. Veka does it by itself: no setting, in Rust, `.vk` and C.
+### Known issues
+- On macOS, it has not been tried on a real Mac yet, and the materials follow the page up to fifteen times a second.
+- With several pages in a window, the materials bend the largest one, and are solid over the others.
+
+## 0.128.0: Web pages and a browser
+### Added
+- `WebView(&page)` shows a web page, and `WebBrowser(&page)` adds Back, Forward, Reload, an address bar that also searches,
+  and the browser extensions. The system draws the pages: WebView2 on Windows, WebKit on macOS. Menus, sheets and panels
+  pass over them. In `.vk`: `WebView(url:)` and `WebBrowser(url:)`. In C: `veka_web_view`, `veka_web_browser`.
+- `WebProfile`: cookies and sessions are kept from one launch to the next, in as many separate profiles as needed.
+  `WebProfile::private()` keeps nothing, and `clear_data` forgets everything.
+- Browser extensions, such as the ad blocker uBlock Origin Lite: added from a folder, a zip or a crx, turned on or off,
+  removed. None is included.
+- Site: the Web pages guide. Veka Guidelines: VG-WEB-01, show a web page only for what lives on the web.
+### Changed
+- On Windows, the side buttons of a mouse reach the app.
+### Known issues
+- On macOS, web pages have not been tried on a real Mac yet. Extensions need macOS 15.4, and downloads are not handled.
+- On Windows, pages need Direct3D 12, and nothing can be dropped on them.
+- Glass and Abstract Waves do not bend a page, and pages do not show in a game engine.
 
 ## 0.127.11: Every material in C
 ### Added

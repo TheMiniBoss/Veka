@@ -1,8 +1,8 @@
 {
     id: "veka/guitar-string",
     name: "Guitar String",
-    version: "1.0.2",
-    veka: "^0.128",
+    version: "1.0.3",
+    veka: "^0.129",
     description: "A slider on a string: pull it, let go, it vibrates.",
     author: "Veka",
     license: "MIT",

@@ -101,6 +101,17 @@ Dragging looks around and the wheel zooms: say nothing more over the picture. Ne
 people sick, and keep **Recenter** at hand once they looked away. Name the files for what they are (`dive_360_TB.mp4`) so
 that the picture is right at once; `VideoPlayer` lets people correct it in its options.
 
+### VG-WEB-01 (should) Show a web page only for what lives on the web.
+
+Build the app's own screens with Veka. Use `WebView` for content that only exists as a page, such as a sign-in or an
+online document, and `WebBrowser` when people choose where to go: its bar shows the address, which tells them whom
+they trust. Sheets, menus and panels pass over a page, and their materials bend it and take its colors. You do not choose what
+the page shows, so put text on the panel or a thick material there, never on clear glass.
+
+Say where a session is kept. Offer a command that clears the cookies (`clear_data`) in an app where people sign in, and
+open a page that must leave no trace with `WebProfile::private()`. Never add an extension without asking: people choose
+theirs with the button of the bar.
+
 For containers, see [navigation](navigation-and-panels.md), [presentations](presentations.md) and [forms](forms-and-feedback.md).
 
 ### VG-FIGMA-01 (should) Mock up Veka screens in Figma with the Veka kit.

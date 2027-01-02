@@ -51,6 +51,7 @@ mod status;
 mod system_fonts;
 #[cfg(any(windows, target_os = "macos"))]
 mod video;
+mod web;
 pub use documents::BytesDocument;
 use documents::{DocKind, DocRequest};
 pub use image_renderer::{ImageRenderer, PaperSize, PrintOptions, print};
@@ -1030,6 +1031,7 @@ impl App {
             launching: self.launching,
             on_screens_change: self.on_screens_change,
             captures: capture::Captures::default(),
+            web: None,
             #[cfg(debug_assertions)]
             drivable,
             #[cfg(debug_assertions)]
@@ -1436,6 +1438,10 @@ struct HostWindow {
     capture_behind: bool,
     /// The desktop shows through it (`WindowDesc::is_transparent`).
     transparent: bool,
+    /// The web pages of its last frame.
+    web: Vec<veka_ui::WebPlace>,
+    /// It is drawn over the web pages it shows.
+    web_layer: bool,
 }
 
 /// What the views know of a window. One that never takes the keyboard is not « in the background »: its
@@ -1543,6 +1549,8 @@ struct Host {
     on_screens_change: Vec<ScreensChange>,
     /// The screens captured for the windows with `WindowDesc::capture_behind`.
     captures: capture::Captures,
+    /// The web pages of the windows, from the first one.
+    web: Option<web::Web>,
     #[cfg(debug_assertions)]
     drivable: bool,
     /// The jobs of the test driver (`VEKA_DRIVE`).
@@ -1785,6 +1793,8 @@ impl Host {
                 activates,
                 capture_behind,
                 transparent,
+                web: Vec::new(),
+                web_layer: false,
             },
         );
         Ok(id)
@@ -2107,11 +2117,13 @@ impl Host {
             .collect();
         for c in children {
             self.windows.remove(&c);
+            self.web.iter_mut().for_each(|w| w.closing(c));
             ctx.close_window(c);
         }
         handles::closed(id);
         // Le renderer d'abord, la fenêtre ensuite.
         self.windows.remove(&id);
+        self.web.iter_mut().for_each(|w| w.closing(id));
         if let Some(d) = self.docs.remove(&id) {
             documents::remove_backup(&d.backup);
         }
@@ -2330,14 +2342,21 @@ impl Host {
     }
 
     fn event(&mut self, ctx: &mut dyn PlatformContext, event: PlatformEvent) {
-        let redraw = matches!(event, PlatformEvent::RedrawRequested { .. });
-        self.handle_event(ctx, event);
+        let drawn = match event {
+            PlatformEvent::RedrawRequested { window } => Some(window),
+            _ => None,
+        };
+        let redraw = drawn.is_some();
+        if !self.web_event(ctx, &event) {
+            self.handle_event(ctx, event);
+        }
         self.notifications(ctx);
         self.file_dialogs(ctx, redraw);
         self.late_requests(ctx, redraw);
         self.close_dismissed(ctx, redraw);
         self.sync_status_item(ctx, false);
         self.sync_captures(ctx);
+        self.sync_web(ctx, drawn);
     }
 
     /// Captures the screen behind the windows that ask for it and show, and gives them its picture.
@@ -2486,6 +2505,8 @@ impl Host {
     fn handle_event(&mut self, ctx: &mut dyn PlatformContext, event: PlatformEvent) {
         match event {
             PlatformEvent::Resumed => {
+                // On the real platforms only: the test driver has windows in memory.
+                veka_ui::web::set_web_engine(cfg!(any(windows, target_os = "macos")));
                 veka_ui::window::set_screens(ctx.screens());
                 if let Some(name) = ctx.app_name() {
                     veka_ui::views::set_app_name(name);

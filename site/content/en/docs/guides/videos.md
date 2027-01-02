@@ -1,7 +1,7 @@
 ---
 title: Videos
 summary: VideoPlayer plays a video with its controls, flat or VR, and VideoView shows its picture alone.
-order: 118
+order: 119
 ---
 `VideoPlayer` plays a file or a web address with its controls, and `VideoView` shows the picture alone. The system plays: Media Foundation on Windows, AVFoundation on macOS.
 

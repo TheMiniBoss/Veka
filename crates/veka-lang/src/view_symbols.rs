@@ -69,6 +69,7 @@ pub fn view_symbol(name: &str) -> &'static str {
         "ShortcutRecorder" => "keyboard",
         "Link" => "arrow.up.right.square",
         "ShareLink" => "square.and.arrow.up",
+        "WebView" | "WebBrowser" => "globe",
         // States.
         "ProgressView" => "loader",
         "Gauge" => "gauge",

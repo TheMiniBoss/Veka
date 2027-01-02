@@ -465,7 +465,8 @@ fn type_matches(ty: ValueType, v: &Value) -> bool {
             | Value::String(_)
             | Value::Enum(_)
             | Value::Color(_)
-            | Value::Array(_),
+            | Value::Array(_)
+            | Value::Binding(_),
         ) => true,
         // A name ending with `:` takes a value after it (`numericText.value:12`).
         (ValueType::Enum(names), Value::Enum(s) | Value::String(s)) => names
@@ -514,6 +515,33 @@ pub fn unit_point(name: &str) -> Option<veka_colora::UnitPoint> {
         "bottomTrailing" => U::BOTTOM_TRAILING,
         _ => return None,
     })
+}
+
+/// `url: "https://…"` or `url: $address`.
+fn web_url(p: &Params) -> views::Bind<String> {
+    match p.binding("url") {
+        Some(b) => {
+            let (get, set) = (b.get.clone(), b.set.clone());
+            views::Bind::new(
+                move || value_text(&get()),
+                move |t: String| set(Value::String(t.into())),
+            )
+        }
+        None => {
+            let url = p.get("url").map(value_text).unwrap_or_default();
+            views::Bind::new(move || url.clone(), |_| {})
+        }
+    }
+}
+
+/// `profile: "Work"`, `private: true`.
+fn web_profile(p: &Params) -> crate::web::WebProfile {
+    use crate::web::WebProfile;
+    match p.string("profile") {
+        _ if p.bool("private") == Some(true) => WebProfile::private(),
+        Some(name) => WebProfile::named(name),
+        None => WebProfile::default(),
+    }
 }
 
 /// Les styles de `.textFieldStyle`.
@@ -1788,6 +1816,82 @@ fn builtin_entries() -> Vec<Entry> {
             doc: "the picture of a video without controls, to make one's own player: `VideoView(url: \"film.mp4\", isPlaying: $p, time: $t, duration: $d)`; the same parameters as `VideoPlayer`",
             params: VIDEO_PARAMS,
             build: |p, _| views::video_from_options(video_options(p), false),
+        },
+        Entry {
+            name: "WebView",
+            kind: Primitive,
+            children: None,
+            doc: "a web page, shown by the browser engine of the system: `WebView(url: \"https://veka.dev\")`, `WebView(url: $address, profile: \"Work\")`. Its cookies are kept from one launch to the next",
+            params: const {
+                &[
+                    p(
+                        "url",
+                        ValueType::Any,
+                        true,
+                        "the address, or a bound state (`$address`) that follows the links clicked",
+                    ),
+                    p(
+                        "profile",
+                        ValueType::String,
+                        false,
+                        "a profile with its own cookies and extensions (the app's own by default)",
+                    ),
+                    p(
+                        "private",
+                        ValueType::Bool,
+                        false,
+                        "forgets everything once closed",
+                    ),
+                ]
+            },
+            build: |p, _| views::WebViewAt(web_url(p), web_profile(p)),
+        },
+        Entry {
+            name: "WebBrowser",
+            kind: Primitive,
+            children: None,
+            doc: "a web page under a bar with Back, Forward, Reload, the address, and the browser extensions of its profile, such as an ad blocker: `WebBrowser(url: $address)`",
+            params: const {
+                &[
+                    p(
+                        "url",
+                        ValueType::Any,
+                        true,
+                        "the address, or a bound state (`$address`) that follows the links clicked",
+                    ),
+                    p(
+                        "profile",
+                        ValueType::String,
+                        false,
+                        "a profile with its own cookies and extensions (the app's own by default)",
+                    ),
+                    p(
+                        "private",
+                        ValueType::Bool,
+                        false,
+                        "forgets everything once closed",
+                    ),
+                    p(
+                        "search",
+                        ValueType::String,
+                        false,
+                        "where the words typed in the bar are searched: an address with `%s` in their place",
+                    ),
+                    p(
+                        "extensions",
+                        ValueType::Bool,
+                        false,
+                        "shows the button of the extensions (by default)",
+                    ),
+                ]
+            },
+            build: |p, _| {
+                let search = p.string("search").unwrap_or(views::DEFAULT_SEARCH).to_owned();
+                let extensions = p.bool("extensions").unwrap_or(true);
+                views::WebBrowserAt(web_url(p), web_profile(p), move |b| {
+                    b.search_engine(search.clone()).extensions(extensions)
+                })
+            },
         },
         Entry {
             name: "ShareLink",

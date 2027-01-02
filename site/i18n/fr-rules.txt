@@ -76,6 +76,7 @@ VG-HELP-01 = Placer l’aide dans sa propre fenêtre, qu’on peut fouiller et g
 VG-VIDEO-01 = Laisser chacun décider quand une vidéo fait du bruit.
 VG-VIDEO-02 = Utiliser les commandes de `VideoPlayer` pour tout ce qu’on s’installe pour regarder.
 VG-VIDEO-03 = Dans une vidéo VR, seule la personne déplace la vue.
+VG-WEB-01 = N’afficher une page web que pour ce qui vit sur le web.
 VG-FIGMA-01 = Maquetter les écrans Veka dans Figma avec le kit Veka.
 VG-WAVES-01 = Donner du relief à la partie manipulée.
 VG-WAVES-02 = Garder reconnaissable l’origine d’un panneau.
