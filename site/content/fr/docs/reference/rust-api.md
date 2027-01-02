@@ -54,6 +54,6 @@ fn main() {
 }
 ```
 
-Utilisez `App::control_tuning()` si le même réglage s'applique à toutes les fenêtres. L'[Abstract Waves Studio](@/design/abstract-waves-controls.md#essayer-les-composants) permet de comparer ces paramètres sur des contrôles isolés puis dans un écran complet.
+Utilisez `App::control_tuning()` si le même réglage s'applique à toutes les fenêtres.
 
 Si votre programme utilise le SDK natif, [passez à l'interface C](@/docs/reference/c-api.md).

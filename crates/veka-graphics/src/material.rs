@@ -114,7 +114,7 @@ pub struct AbstractWavesMaterial {
 }
 
 /// The finer constants of Abstract Waves, as the Flow studio exposes them. The defaults are the Veka look,
-/// tuned in the Abstract Waves Studio; [`WavesTuning::V6`] holds the Flow 6.0 prototype's. The values in
+/// tuned by eye; [`WavesTuning::V6`] holds the Flow 6.0 prototype's. The values in
 /// parentheses below are the prototype's.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WavesTuning {
@@ -225,7 +225,7 @@ impl WavesTuning {
 }
 
 impl Default for WavesTuning {
-    /// The Veka look, tuned in the Abstract Waves Studio from the prototype ([`WavesTuning::V6`]).
+    /// The Veka look, tuned from the prototype ([`WavesTuning::V6`]).
     fn default() -> Self {
         Self {
             frequency: 0.953,

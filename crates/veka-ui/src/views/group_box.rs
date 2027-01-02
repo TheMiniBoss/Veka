@@ -1,7 +1,7 @@
-//! `GroupBox`, as SwiftUI's: content that belongs together, on a card of its own. In Abstract Waves the card
-//! is a still panel of matter ([`Material::panel`]), in the classic look a filled rounded rectangle.
+//! `GroupBox`, as SwiftUI's: content that belongs together, on a card of its own: a still panel of
+//! matter ([`Material::panel`]).
 
-use veka_colora::{Paint, Radius, Token};
+use veka_colora::Radius;
 use veka_foundation::Rect;
 use veka_graphics::{CornerRadii, Shape};
 
@@ -36,11 +36,7 @@ impl Primitive for GroupBoxPrim {
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let env = cx.env().clone();
         let shape = Shape::RoundedRectangle(CornerRadii::all(Radius::Large.resolve(env.palette().theme)));
-        if env.waves_controls() {
-            super::material::paint_matter(cx, shape, rect, &Material::panel_in(&cx.env().clone()));
-        } else {
-            cx.list().fill(shape, rect, env.color(&Paint::from(Token::Fill)));
-        }
+        super::material::paint_matter(cx, shape, rect, &Material::panel_in(&cx.env().clone()));
         cx.paint_children();
     }
 }

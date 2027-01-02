@@ -50,7 +50,6 @@ impl Film {
 
     fn of(name: &'static str, scheme: ColorScheme, mut s: Surface) -> Film {
         s.set_system_appearance(scheme, None);
-        s.set_control_style(ControlStyle::AbstractWaves);
         s.resize(Size::new(W, H), SCALE);
         s.frame_at(Instant::from_nanos(0));
         let dump = std::env::var("VEKA_DUMP_DIR").ok();

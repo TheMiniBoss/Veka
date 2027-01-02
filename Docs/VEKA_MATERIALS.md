@@ -53,7 +53,7 @@ VekaElement *bar = veka_material_group(row, 18.0f, veka_material_new(VEKA_MATERI
 
 ### Settings
 
-Every setting is optional. The defaults are Veka's look, tuned in the Abstract Waves Studio from the Flow 6.0
+Every setting is optional. The defaults are Veka's look, tuned from the Flow 6.0
 prototype; the V6.0 column gives the prototype's values (Rust `AbstractWavesMaterial::v6()`,
 `WavesTuning::V6`).
 
@@ -145,16 +145,6 @@ which white text keeps a contrast of 4.5. In light mode the same holds for what 
 
 `.backdropQuality(.low)` on a subtree lowers the quality of its effects.
 
-### Abstract Waves Studio
-
-`cargo run --example abstract_waves_studio`: a live preview laid out like the prototype and a slider for
-every value, with the spectrum, the activation, motion, multilayer refraction, quality and the preview
-theme. It opens on Veka's defaults (group smoothness 9.725, spring stiffness 364.973 and damping
-28.393 for the geometry). **Copy** and **Paste** exchange the settings with the Flow studio's format
-(`material`, `spectrum`, `render`, `preview`); `amplitude` is in percent there. **Reset** brings back
-Veka's defaults and **V6.0** loads the prototype's values and palette. The studio also holds the
-controls (see [Design Lab](#design-lab)): **Material** in its list opens these settings.
-
 ### Groups, morphing and layers
 
 - **Fusion**: in a `.materialGroup`, the shapes of the `.material()` (and `.glass()`) members fuse like
@@ -199,18 +189,14 @@ three rows are **experimental**: their API may change, and a view that does not 
 
 ### Controls
 
-Veka's controls are made of Abstract Waves by default (`ControlStyle::AbstractWaves`); the previous look
-stays available, unchanged, with `ControlStyle::Classic`:
+Veka's controls are made of Abstract Waves by default :
 
 ```rust
-App::new().control_style(ControlStyle::Classic);          // the whole app
-form.control_style(ControlStyle::Classic);                 // a part of it
 Button("Save", save).button_style(ButtonStyle::Prominent); // the main action of a screen
 ```
 
 ```swift
 // .vk
-Form().controlStyle(.classic)
 Button("Save") { save() }.buttonStyle(.prominent)
 ```
 
@@ -253,26 +239,11 @@ form.control_tuning(ControlTuning::new().all(ControlLook::default().relief(0.6))
 ```
 
 The default tuning is Veka's look, unchanged. The technical settings (relief, waves, refraction, dispersion,
-highlights, lens, blur, opacity, swell, base, corner radius, spring of each kind) are tuned in the studio
-only, then become Veka's defaults: each kind has its own (clear buttons with strong highlights, clear
+highlights, lens, blur, opacity, swell, base, corner radius, spring of each kind) are
+Veka's own: each kind has its own (clear buttons with strong highlights, clear
 menus and popovers with a light blur, a flatter toggle…), and a tuning's settings are relative to them
 (clarity 0 and every factor 1 are Veka's look of that kind).
 
-#### Design Lab (in the Abstract Waves Studio)
-
-`cargo run --example abstract_waves_studio` tests the controls one by one (buttons, toggle, slider,
-stepper, pickers, menu, context menu, popover, tooltip, text fields, text editor, tabs, color picker,
-scroll bar, sheet): pick one in the list (or **Previous** /
-**Next**), see it in Abstract Waves, in the classic look or both side by side, on a dark, light or colored
-background, with Veka's spectrum or an app tint, enabled or disabled. Under the stage, **What to check**
-lists what to verify on that control (rest, press, release, disabled). **Normal** shows it alone, **Large**
-adds a magnified copy (×2 or ×3, with the same values; use the control at its size), **In context** puts
-it in a use case: **Simple** (a sign-in form), **Medium** (a settings window with tabs and menus) or
-**Complex** (a dense inspector beside a list, with menus, a popover and a sheet). On the right, its
-tuning: which controls share it (**Same tuning**) and which kinds are linked to it (**Linked**: a menu
-grows out of its menu button, popovers and sheets start from its look…), a click opening them; the
-public look, for every control or this kind only, and Veka's internals, each with a line on what it
-changes, and only those the kind uses; **Copy** / **Paste** exchange the tuning as JSON (`{"all": {…}, "controls": {"button": {"look": {…}, "internals": {…}}}}`).
 ### Morph
 
 A control and what it presents share one surface of matter (Apple's morph, with Abstract Waves): a

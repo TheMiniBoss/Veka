@@ -175,11 +175,7 @@ fn the_close_button_of_a_popover_tip_is_at_its_edge() {
             "A much longer message that has to wrap on several lines because it does not fit.",
         ),
     ] {
-        let mut s = Surface::new(
-            Button("Go", || {})
-                .popover_tip(Tip::new(id, "Share it").message(message))
-                .control_style(ControlStyle::Classic),
-        );
+        let mut s = Surface::new(Button("Go", || {}).popover_tip(Tip::new(id, "Share it").message(message)));
         s.resize(Size::new(600.0, 400.0), 1.0);
         for _ in 0..30 {
             s.frame();

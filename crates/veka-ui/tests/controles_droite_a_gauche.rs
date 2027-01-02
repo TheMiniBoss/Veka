@@ -84,26 +84,23 @@ fn a_horizontal_scroll_starts_on_the_right() {
 /// its clicks stayed on the right.
 #[test]
 fn a_segmented_picker_takes_clicks_on_its_texts() {
-    for style in [ControlStyle::AbstractWaves, ControlStyle::Classic] {
-        let chosen: Rc<Cell<usize>> = Rc::new(Cell::new(0));
-        let (get, set) = (chosen.clone(), chosen.clone());
-        let bind = Bind::new(move || get.get(), move |v| set.set(v));
-        let mut s = surface(component(move || {
-            Picker("Shape", bind.clone(), [(0, "Circle"), (1, "Square"), (2, "Star")])
-                .picker_style(PickerStyle::Segmented)
-                .control_style(style)
-                .frame_width(360)
-                .layout_direction(LayoutDirection::RightToLeft)
-        }));
-        let i = s.texts().iter().position(|t| t == "Square").unwrap();
-        let p = s.rects_of("Text")[i].center();
-        assert!(p.x < 200.0, "mirrored: {p:?}");
-        let button = PointerButton::Primary;
-        s.handle(InputEvent::PointerDown { position: p, button });
-        s.handle(InputEvent::PointerUp { position: p, button });
-        s.frame();
-        assert_eq!(chosen.get(), 1, "{style:?}");
-    }
+    let chosen: Rc<Cell<usize>> = Rc::new(Cell::new(0));
+    let (get, set) = (chosen.clone(), chosen.clone());
+    let bind = Bind::new(move || get.get(), move |v| set.set(v));
+    let mut s = surface(component(move || {
+        Picker("Shape", bind.clone(), [(0, "Circle"), (1, "Square"), (2, "Star")])
+            .picker_style(PickerStyle::Segmented)
+            .frame_width(360)
+            .layout_direction(LayoutDirection::RightToLeft)
+    }));
+    let i = s.texts().iter().position(|t| t == "Square").unwrap();
+    let p = s.rects_of("Text")[i].center();
+    assert!(p.x < 200.0, "mirrored: {p:?}");
+    let button = PointerButton::Primary;
+    s.handle(InputEvent::PointerDown { position: p, button });
+    s.handle(InputEvent::PointerUp { position: p, button });
+    s.frame();
+    assert_eq!(chosen.get(), 1);
 }
 
 #[test]

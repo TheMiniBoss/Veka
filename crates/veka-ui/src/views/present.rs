@@ -190,20 +190,18 @@ impl Primitive for PresentPrim {
         let unshown = std::iter::successors(Some(cx.node), |&n| cx.tree.nodes[n].parent)
             .any(|n| cx.tree.unshown_variant(n));
         let presented = (self.presented.get)() && !unshown;
-        if cx.env().waves_controls() {
-            let clicked = cx.tree.clicked();
-            let start = cx.state_and_text::<PresentState, _>(|st, _, _| {
-                st.anchor = rect;
-                let changed = st.presented != presented;
-                if changed && presented {
-                    st.clicked = clicked;
-                }
-                st.presented = presented;
-                changed && st.morph.set_open(presented)
-            });
-            if start {
-                cx.request_tick();
+        let clicked = cx.tree.clicked();
+        let start = cx.state_and_text::<PresentState, _>(|st, _, _| {
+            st.anchor = rect;
+            let changed = st.presented != presented;
+            if changed && presented {
+                st.clicked = clicked;
             }
+            st.presented = presented;
+            changed && st.morph.set_open(presented)
+        });
+        if start {
+            cx.request_tick();
         }
         if !presented {
             hide(cx, layer, rect.origin);
@@ -257,7 +255,7 @@ impl Primitive for PresentPrim {
                 };
                 // Abstract Waves: the view turns into its popover, which takes its place (over it, from its
                 // top), so the view does not seem to vanish.
-                let y = if !out && !self.beside && cx.env().waves_controls() && !cx.env().reduces_motion() {
+                let y = if !out && !self.beside && !cx.env().reduces_motion() {
                     rect.y()
                 } else {
                     y
@@ -277,10 +275,6 @@ impl Primitive for PresentPrim {
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
-        if !cx.env().waves_controls() {
-            cx.paint_children();
-            return;
-        }
         let st = cx.state::<PresentState>();
         let (morph, anchor, layer, presented) = (st.morph, st.anchor, st.layer, st.presented);
         // Abstract Waves: the view *becomes* what it presents (a button turns into its sheet, as Liquid
@@ -507,11 +501,11 @@ impl Primitive for PresentationLayer {
         }
         let env = cx.env().clone();
         let panel = cx.state::<LayerState>().panel;
-        if self.kind == Presentation::Popover && env.waves_controls() {
+        if self.kind == Presentation::Popover {
             super::waves_controls::popover(cx, panel);
             return;
         }
-        if self.kind == Presentation::Sheet && env.waves_controls() {
+        if self.kind == Presentation::Sheet {
             super::waves_controls::sheet(cx, rect, panel, self.beside);
             if let Some(view) = cx.tree.nodes[cx.node].parent {
                 let st = cx.tree.nodes[view].state.downcast_ref::<PresentState>();

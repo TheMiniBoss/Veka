@@ -6,7 +6,7 @@ use std::rc::Rc;
 use veka_foundation::Instant;
 use veka_ui::prelude::*;
 use veka_ui::views::PickerStyle;
-use veka_ui::{ControlStyle, InputEvent, PointerButton};
+use veka_ui::{InputEvent, PointerButton};
 
 const WINDOW: Size = Size {
     width: 400.0,
@@ -89,7 +89,7 @@ fn assert_shown(row: Rect, menu: Rect) {
     );
 }
 
-fn long_picker(chosen: Rc<Cell<usize>>, style: ControlStyle) -> Element {
+fn long_picker(chosen: Rc<Cell<usize>>) -> Element {
     let get = chosen.clone();
     let index = Bind::new(
         move || Some(get.get()),
@@ -102,7 +102,6 @@ fn long_picker(chosen: Rc<Cell<usize>>, style: ControlStyle) -> Element {
     )
     .picker_style(PickerStyle::Menu)
     .padding(20)
-    .control_style(style)
 }
 
 fn actions(n: usize, log: &Rc<RefCell<Vec<usize>>>) -> Vec<Element> {
@@ -116,27 +115,25 @@ fn actions(n: usize, log: &Rc<RefCell<Vec<usize>>>) -> Vec<Element> {
 
 #[test]
 fn a_long_picker_scrolls_to_its_last_choice() {
-    for style in [ControlStyle::Classic, ControlStyle::AbstractWaves] {
-        let chosen = Rc::new(Cell::new(0));
-        let mut s = surface(long_picker(chosen.clone(), style));
-        let button = s.rects_of("Picker")[0].center();
-        click(&mut s, button);
-        settle(&mut s);
-        let m = menu(&s);
-        assert!(s.rects_of("MenuItem")[39].y() > m.max_y(), "not shown yet");
-        wheel(&mut s, m.center(), 5000.0);
-        settle(&mut s);
-        let last = s.rects_of("MenuItem")[39];
-        assert_shown(last, menu(&s));
-        click(&mut s, last.center());
-        assert_eq!(chosen.get(), 39);
-    }
+    let chosen = Rc::new(Cell::new(0));
+    let mut s = surface(long_picker(chosen.clone()));
+    let button = s.rects_of("Picker")[0].center();
+    click(&mut s, button);
+    settle(&mut s);
+    let m = menu(&s);
+    assert!(s.rects_of("MenuItem")[39].y() > m.max_y(), "not shown yet");
+    wheel(&mut s, m.center(), 5000.0);
+    settle(&mut s);
+    let last = s.rects_of("MenuItem")[39];
+    assert_shown(last, menu(&s));
+    click(&mut s, last.center());
+    assert_eq!(chosen.get(), 39);
 }
 
 #[test]
 fn a_long_picker_opens_on_its_current_choice() {
     let chosen = Rc::new(Cell::new(30));
-    let mut s = surface(long_picker(chosen, ControlStyle::Classic));
+    let mut s = surface(long_picker(chosen));
     let button = s.rects_of("Picker")[0].center();
     for _ in 0..2 {
         click(&mut s, button);
@@ -155,7 +152,7 @@ fn the_arrows_show_the_line_they_reach() {
     let log = Rc::new(RefCell::new(Vec::new()));
     // In a page that scrolls: the page stays where it is.
     let page = VStack![Menu("File", actions(40, &log)), Spacer().frame_height(900)];
-    let mut s = surface(scroll_view(ScrollAxes::VERTICAL, page).control_style(ControlStyle::Classic));
+    let mut s = surface(scroll_view(ScrollAxes::VERTICAL, page));
     let button = s.rects_of("Picker")[0];
     click(&mut s, button.center());
     for _ in 0..36 {
@@ -170,7 +167,7 @@ fn the_arrows_show_the_line_they_reach() {
 #[test]
 fn the_line_under_a_still_pointer_is_highlighted_after_a_scroll() {
     let log = Rc::new(RefCell::new(Vec::new()));
-    let mut s = surface(Menu("File", actions(40, &log)).control_style(ControlStyle::Classic));
+    let mut s = surface(Menu("File", actions(40, &log)));
     let button = s.rects_of("Picker")[0].center();
     click(&mut s, button);
     let p = menu(&s).center();
@@ -193,8 +190,7 @@ fn context_menus_and_submenus_scroll_too() {
     let mut s = surface(
         Text("Here")
             .frame(300, 200)
-            .context_menu(vec![Menu("More", actions(40, &log))])
-            .control_style(ControlStyle::Classic),
+            .context_menu(vec![Menu("More", actions(40, &log))]),
     );
     click_with(&mut s, Point::new(100.0, 100.0), PointerButton::Secondary);
     let line = s.rects_of("Submenu")[0].center();
@@ -209,12 +205,7 @@ fn context_menus_and_submenus_scroll_too() {
     click(&mut s, last.center());
     assert_eq!(*log.borrow(), [39]);
 
-    let mut s = surface(
-        Text("Here")
-            .frame(300, 200)
-            .context_menu(actions(40, &log))
-            .control_style(ControlStyle::Classic),
-    );
+    let mut s = surface(Text("Here").frame(300, 200).context_menu(actions(40, &log)));
     click_with(&mut s, Point::new(100.0, 100.0), PointerButton::Secondary);
     menu(&s);
 }
@@ -223,7 +214,7 @@ fn context_menus_and_submenus_scroll_too() {
 fn a_menu_that_fits_takes_the_wheel_and_stays_still() {
     let log = Rc::new(RefCell::new(Vec::new()));
     let page = VStack![Menu("File", actions(3, &log)), Spacer().frame_height(900)];
-    let mut s = surface(scroll_view(ScrollAxes::VERTICAL, page).control_style(ControlStyle::Classic));
+    let mut s = surface(scroll_view(ScrollAxes::VERTICAL, page));
     let button = s.rects_of("Picker")[0];
     click(&mut s, button.center());
     let (m, rows) = (menu(&s), s.rects_of("MenuItem"));
@@ -237,7 +228,7 @@ fn a_menu_that_fits_takes_the_wheel_and_stays_still() {
 fn a_screen_reader_presses_a_line_scrolled_away() {
     use veka_ui::access::accesskit::{Action, ActionRequest, Role, TreeId};
     let log = Rc::new(RefCell::new(Vec::new()));
-    let mut s = surface(Menu("File", actions(40, &log)).control_style(ControlStyle::Classic));
+    let mut s = surface(Menu("File", actions(40, &log)));
     let button = s.rects_of("Picker")[0].center();
     click(&mut s, button);
     let nodes = s.accessibility_update().nodes;
@@ -269,8 +260,7 @@ fn the_scroll_bar_is_beside_the_lines() {
                             .chain(actions(n, &log))
                             .collect(),
                     )
-                    .layout_direction(direction)
-                    .control_style(ControlStyle::Classic),
+                    .layout_direction(direction),
             );
             click_with(&mut s, Point::new(100.0, 100.0), PointerButton::Secondary);
             let (m, line) = (menu(&s), s.rects_of("MenuItem")[0]);
@@ -296,40 +286,33 @@ fn both_texts(s: &Surface, t: &str) -> (Rect, Rect) {
 /// As the pop-up buttons of macOS: nothing moves under the eye when the menu opens.
 #[test]
 fn a_picker_opens_with_its_choice_over_the_text_of_the_button() {
-    for style in [ControlStyle::Classic, ControlStyle::AbstractWaves] {
-        for direction in [LayoutDirection::LeftToRight, LayoutDirection::RightToLeft] {
-            for (n, i) in [(3, 0), (5, 2), (3, 2), (40, 20)] {
-                let chosen = Rc::new(Cell::new(i));
-                let index = Bind::new(move || Some(chosen.get()), |_: Option<usize>| {});
-                let picker = veka_ui::views::picker_element(
-                    String::new(),
-                    (0..n).map(|i| format!("Choice {i}")).collect(),
-                    index,
-                )
-                .picker_style(PickerStyle::Menu);
-                let mut s = surface(
-                    picker
-                        .frame(400, 240)
-                        .control_style(style)
-                        .layout_direction(direction),
-                );
-                let button = s.rects_of("Picker")[0];
-                click(&mut s, button.center());
-                settle(&mut s);
-                let (text, line) = both_texts(&s, &format!("Choice {i}"));
-                let what = format!("{style:?} {direction:?} {i} of {n}: {text:?} {line:?}");
-                assert!((text.center().y - line.center().y).abs() < 0.6, "{what}");
-                let gap = match direction {
-                    LayoutDirection::RightToLeft => text.max_x() - line.max_x(),
-                    _ => text.x() - line.x(),
-                };
-                assert!(gap.abs() < 0.6, "{what}");
-                let m = menu(&s);
-                assert!(
-                    m.x() <= button.x() && m.max_x() >= button.max_x(),
-                    "{m:?} {button:?}"
-                );
-            }
+    for direction in [LayoutDirection::LeftToRight, LayoutDirection::RightToLeft] {
+        for (n, i) in [(3, 0), (5, 2), (3, 2), (40, 20)] {
+            let chosen = Rc::new(Cell::new(i));
+            let index = Bind::new(move || Some(chosen.get()), |_: Option<usize>| {});
+            let picker = veka_ui::views::picker_element(
+                String::new(),
+                (0..n).map(|i| format!("Choice {i}")).collect(),
+                index,
+            )
+            .picker_style(PickerStyle::Menu);
+            let mut s = surface(picker.frame(400, 240).layout_direction(direction));
+            let button = s.rects_of("Picker")[0];
+            click(&mut s, button.center());
+            settle(&mut s);
+            let (text, line) = both_texts(&s, &format!("Choice {i}"));
+            let what = format!(" {direction:?} {i} of {n}: {text:?} {line:?}");
+            assert!((text.center().y - line.center().y).abs() < 0.6, "{what}");
+            let gap = match direction {
+                LayoutDirection::RightToLeft => text.max_x() - line.max_x(),
+                _ => text.x() - line.x(),
+            };
+            assert!(gap.abs() < 0.6, "{what}");
+            let m = menu(&s);
+            assert!(
+                m.x() <= button.x() && m.max_x() >= button.max_x(),
+                "{m:?} {button:?}"
+            );
         }
     }
 }
@@ -340,7 +323,7 @@ fn a_picker_at_the_top_of_the_window_keeps_its_whole_menu_inside() {
     let index = Bind::new(move || Some(chosen.get()), |_: Option<usize>| {});
     let names = (0..5).map(|i| format!("Choice {i}")).collect();
     let picker = veka_ui::views::picker_element(String::new(), names, index).picker_style(PickerStyle::Menu);
-    let mut s = surface(VStack![picker, Spacer()].control_style(ControlStyle::Classic));
+    let mut s = surface(VStack![picker, Spacer()]);
     let button = s.rects_of("Picker")[0].center();
     click(&mut s, button);
     let m = menu(&s);

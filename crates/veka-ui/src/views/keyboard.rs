@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use veka_foundation::{Key, Modifiers, Rect};
-use veka_graphics::{CornerRadii, Shape};
+use veka_graphics::Shape;
 
 use crate::element::{Action, Element};
 use crate::primitive::{EventCx, EventResult, KeyEvent, PaintCx, PointerEvent, Primitive};
@@ -91,33 +91,14 @@ fn shape_radius(cx: &PaintCx<'_>, rect: Rect) -> Option<f32> {
 ///
 /// In Abstract Waves it is a ring of the spectrum, rounded as the controls.
 pub fn paint_focus_ring(cx: &mut PaintCx<'_>, rect: Rect) {
-    if cx.env().waves_controls() {
-        // A one-line control is a capsule, a taller view has round corners.
-        let radius = super::waves_controls::field_radius(&cx.env().clone(), rect);
-        super::waves_controls::focus_ring(cx, rect, radius);
-        return;
-    }
-    ring(cx, rect, 8.0 - OUT);
+    // A one-line control is a capsule, a taller view has round corners.
+    let radius = super::waves_controls::field_radius(&cx.env().clone(), rect);
+    super::waves_controls::focus_ring(cx, rect, radius);
 }
-
-/// How far the ring is from the view.
-const OUT: f32 = 4.0;
 
 /// The ring around a view whose corners have this radius.
 fn ring(cx: &mut PaintCx<'_>, rect: Rect, radius: f32) {
-    if cx.env().waves_controls() {
-        super::waves_controls::focus_ring(cx, rect, radius);
-        return;
-    }
-    let env = cx.env().clone();
-    let accent = env.color(&env.accent).with_alpha(0.75);
-    let r = rect.inset(veka_foundation::Insets::all(-OUT));
-    cx.list().stroke(
-        Shape::RoundedRectangle(CornerRadii::all(radius + OUT)),
-        r,
-        accent,
-        3.0,
-    );
+    super::waves_controls::focus_ring(cx, rect, radius);
 }
 
 /// The primitive of `.focused(…)`: binds the focus of the subtree to a state.

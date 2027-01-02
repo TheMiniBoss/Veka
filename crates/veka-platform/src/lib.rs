@@ -117,7 +117,7 @@ pub type Result<T> = std::result::Result<T, PlatformError>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct WindowId(pub u64);
 
-/// Décoration d'une fenêtre (voir `Docs/VEKA_ETAPE1.md` §8.4).
+/// Décoration d'une fenêtre.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum Chrome {
     /// Barre de titre et boutons du système.

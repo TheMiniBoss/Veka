@@ -1,8 +1,8 @@
 {
     id: "veka/fireflies",
     name: "Fireflies",
-    version: "1.0.3",
-    veka: "^0.128",
+    version: "1.0.4",
+    veka: "^0.130",
     description: "Fireflies that gather to write a word and move aside for the pointer.",
     author: "Veka",
     license: "MIT",

@@ -102,12 +102,6 @@ Au repos, `TextField`, `SecureField` et `TextEditor` gardent une surface calme. 
 
 Sur ce site, essayez le compteur de l’[accueil](@/_index.md), le filtre de la [page Téléchargements](@/downloads/_index.md) ou la recherche avec la touche `/`. Avec WebGPU, Veka dessine les contrôles de ces parcours. Le navigateur gère les libellés, la saisie et le clavier.
 
-Pour manipuler chaque contrôle dans une fenêtre sur Windows ou macOS, lancez l'**Abstract Waves Studio** depuis la racine du dépôt : il réunit le Design Lab et les réglages de la matière.
-
-```sh
-cargo run --example abstract_waves_studio
-```
-
-L’apparence Abstract Waves est activée par défaut. Pour comparer une partie de l’interface avec les contrôles classiques, appliquez `.controlStyle(.classic)` en `.vk` ou passez `ControlStyle::Classic` à `.control_style()` en Rust. Vous pouvez aussi changer d’apparence dans le studio, voir chaque contrôle en grand ou dans un écran d’exemple, et l’adapter avec `ControlTuning` (clarté, relief, arrondi, rebond).
+Pour adapter les contrôles à votre app, utilisez `ControlTuning` (clarté, relief, arrondi, rebond).
 
 Pour choisir un fond qui garde les contrôles lisibles, reportez-vous aux [guidelines sur les matériaux](@/design/materials.md). Pour organiser la saisie et ses états, poursuivez avec [Formulaires et retours](@/design/forms-and-feedback.md).

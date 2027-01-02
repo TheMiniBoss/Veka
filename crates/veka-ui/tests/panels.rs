@@ -62,14 +62,6 @@ fn a_group_box_shows_its_title_above_its_content() {
 }
 
 #[test]
-fn a_classic_group_box_has_no_waves() {
-    let s = open(component(|| {
-        GroupBox(Text("Meteo")).control_style(ControlStyle::Classic)
-    }));
-    assert!(panels(&s).is_empty());
-}
-
-#[test]
 fn the_sidebar_is_a_panel_inside_its_column() {
     let s = open(component(split));
     let drawn = panels(&s);
@@ -101,9 +93,6 @@ fn list_backgrounds(s: &Surface) -> Vec<Rect> {
 
 #[test]
 fn a_list_in_the_sidebar_leaves_the_panel_visible() {
-    // Classic: the list paints its own opaque background, as before.
-    let classic = open(component(|| split().control_style(ControlStyle::Classic)));
-    assert!(!list_backgrounds(&classic).is_empty());
     let waves = open(component(split));
     assert_eq!(
         list_backgrounds(&waves),
@@ -208,16 +197,6 @@ fn a_floating_panel_is_as_large_as_its_content_and_keeps_its_clicks() {
     assert_eq!(taps.get(), 0);
     click(&mut s, Point::new(panel.x() - 40.0, panel.y() + 10.0));
     assert_eq!(taps.get(), 1);
-}
-
-#[test]
-fn a_classic_panel_has_no_waves() {
-    let s = open(component(|| {
-        Panel::new(vec![Text("Row")])
-            .into_element()
-            .control_style(ControlStyle::Classic)
-    }));
-    assert!(panels(&s).is_empty());
 }
 
 #[test]

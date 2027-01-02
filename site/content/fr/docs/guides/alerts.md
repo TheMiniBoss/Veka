@@ -3,7 +3,7 @@ title: Alertes et confirmations
 summary: .alert, .confirmationDialog et le rôle des boutons (Cancel, Destructive).
 order: 100
 ---
-Veka reprend les alertes de SwiftUI : `.alert` pose une question ou annonce un résultat au-dessus de la fenêtre, et `.confirmationDialog` demande de confirmer une action, ses boutons les uns sous les autres. Les deux s'ouvrent quand un état booléen passe à vrai, et le remettent à faux en se fermant. Veka les dessine lui-même, dans le style des contrôles (Abstract Waves ou classique), sur macOS comme sur Windows.
+Veka reprend les alertes de SwiftUI : `.alert` pose une question ou annonce un résultat au-dessus de la fenêtre, et `.confirmationDialog` demande de confirmer une action, ses boutons les uns sous les autres. Les deux s'ouvrent quand un état booléen passe à vrai, et le remettent à faux en se fermant. Veka les dessine lui-même, dans le style des contrôles (Abstract Waves), sur macOS comme sur Windows.
 
 Cet exemple vide une corbeille après confirmation, puis le dit.
 

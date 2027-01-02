@@ -249,7 +249,13 @@ pub unsafe extern "C" fn veka_stroke(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_foreground(element: *mut VekaElement, c: VekaColor) -> *mut VekaElement {
     // SAFETY: contract of the API.
-    unsafe { modify(element, "foregroundColor", Params::new().with("paint", color(c))) }
+    unsafe {
+        modify(
+            element,
+            "foregroundStyle",
+            Params::new().with("primary", color(c)),
+        )
+    }
 }
 
 /// Accent color (buttons…).

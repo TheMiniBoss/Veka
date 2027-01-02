@@ -539,12 +539,9 @@ impl View for ColorPickerView {
             let open = State::new(false);
             let hsb = State::new(false);
             let color = (selection.get)();
-            // Abstract Waves: round swatches, as its capsules.
+            // Round swatches, as the capsules of Abstract Waves.
             let toggle = move || open.set(!open.get());
-            let swatch = super::waves_controls::by_control_style(
-                well(checkered(color, 22.0, 22.0, 11.0, opacity), 11.0, toggle),
-                well(checkered(color, 30.0, 18.0, 5.0, opacity), 5.0, toggle),
-            );
+            let swatch = well(checkered(color, 22.0, 22.0, 11.0, opacity), 11.0, toggle);
             let mut rows = Vec::new();
             for line in PRESETS.chunks(6) {
                 let cells = line
@@ -552,15 +549,9 @@ impl View for ColorPickerView {
                     .map(|&p| {
                         let set = selection.set.clone();
                         let keep = (selection.get)().a;
-                        let set2 = set.clone();
-                        super::waves_controls::by_control_style(
-                            well(RoundedRectangle(12).fill(p).frame(24, 24), 12.0, move || {
-                                set(p.with_alpha(keep))
-                            }),
-                            well(RoundedRectangle(5).fill(p).frame(24, 24), 5.0, move || {
-                                set2(p.with_alpha(keep))
-                            }),
-                        )
+                        well(RoundedRectangle(12).fill(p).frame(24, 24), 12.0, move || {
+                            set(p.with_alpha(keep))
+                        })
                     })
                     .collect();
                 rows.push(stack(Axis::Horizontal, Some(6.0), cells));
@@ -595,10 +586,7 @@ impl View for ColorPickerView {
                 Axis::Horizontal,
                 Some(8.0),
                 vec![
-                    super::waves_controls::by_control_style(
-                        checkered(color, 44.0, 24.0, 12.0, opacity),
-                        checkered(color, 44.0, 24.0, 5.0, opacity),
-                    ),
+                    checkered(color, 44.0, 24.0, 12.0, opacity),
                     Spacer(),
                     hex_field.frame_width(130),
                 ],

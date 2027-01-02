@@ -635,21 +635,11 @@ impl Primitive for TextFieldPrim {
         let focused = cx.is_focused();
         // The frame of a `TextEditor` is drawn around its `ScrollView`.
         let plain = env.text_field_plain || self.multiline;
-        let waves = env.waves_controls();
-        if !plain && waves {
+        if !plain {
             let state = super::button::control_state(env.disabled, false, false, focused);
             let themed = env.state_color(&Token::TextFieldBackground, state);
             let ring = cx.state::<TextFieldState>().ring.shown(&env, focused);
             super::waves_controls::field(cx, rect, focused, ring, themed);
-        } else if !plain {
-            let shape = Shape::RoundedRectangle(CornerRadii::all(6.0));
-            let state = super::button::control_state(env.disabled, false, false, focused);
-            let bg = env
-                .state_color(&Token::TextFieldBackground, state)
-                .unwrap_or_else(|| env.color(&Token::TextFieldBackground.into()));
-            cx.list().fill(shape, rect, bg);
-            cx.list()
-                .stroke(shape, rect, env.color(&Token::Separator.into()), 1.0);
         }
         let st = cx.state::<TextFieldState>();
         let area = st.area;
@@ -712,10 +702,6 @@ impl Primitive for TextFieldPrim {
             );
         }
         list.push(DrawCommand::PopClip);
-        // In Abstract Waves the field draws its own ring, under the text.
-        if focused && !plain && !waves {
-            crate::views::paint_focus_ring(cx, rect);
-        }
     }
 
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
@@ -795,7 +781,7 @@ impl Primitive for TextFieldPrim {
         let env = cx.env();
         let track = !self.secure && !env.text_read_only && !(self.multiline && env.window_undo);
         let manager = env.undo_manager.clone();
-        let motion = env.waves_controls() && !env.text_field_plain && !env.reduces_motion();
+        let motion = !env.text_field_plain && !env.reduces_motion();
         let get = self.get.clone();
         let st = cx.state::<TextFieldState>();
         let value = st.draft.clone().unwrap_or_else(|| get());
@@ -1394,18 +1380,11 @@ impl Primitive for EditorFrame {
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let env = cx.env().clone();
         let plain = env.text_field_plain;
-        let waves = env.waves_controls();
-        let shape = Shape::RoundedRectangle(CornerRadii::all(if waves {
-            super::waves_controls::field_radius(&env, rect)
-        } else {
-            6.0
-        }));
-        if !plain && waves {
+        let shape =
+            Shape::RoundedRectangle(CornerRadii::all(super::waves_controls::field_radius(&env, rect)));
+        if !plain {
             let focused = cx.contains_focus();
             super::waves_controls::field(cx, rect, focused, f32::from(u8::from(focused)), None);
-        } else if !plain {
-            cx.list()
-                .fill(shape, rect, env.color(&Token::TextFieldBackground.into()));
         }
         // The text and its bars stay within the rounded corners.
         cx.list().push(DrawCommand::PushClip {
@@ -1414,13 +1393,6 @@ impl Primitive for EditorFrame {
         });
         cx.paint_children();
         cx.list().push(DrawCommand::PopClip);
-        if !plain && !waves {
-            cx.list()
-                .stroke(shape, rect, env.color(&Token::Separator.into()), 1.0);
-            if cx.contains_focus() {
-                crate::views::paint_focus_ring(cx, rect);
-            }
-        }
     }
 }
 

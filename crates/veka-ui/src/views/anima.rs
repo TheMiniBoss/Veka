@@ -560,11 +560,6 @@ impl Element {
         self.wrap(super::EnvModifier::BackdropQuality(quality))
     }
 
-    /// How the controls of this subtree are drawn: Abstract Waves (the default) or the classic look.
-    pub fn control_style(self, style: crate::env::ControlStyle) -> Element {
-        self.wrap(super::EnvModifier::ControlStyle(style))
-    }
-
     /// How the controls of this subtree are adapted in Abstract Waves: their clarity, relief, roundness
     /// and bounce, for all of them or one kind (see [`crate::ControlTuning`]).
     pub fn control_tuning(self, tuning: crate::ControlTuning) -> Element {

@@ -113,7 +113,6 @@ pub struct App {
     refresher: Refresher,
     hot_reload: bool,
     backdrop_quality: BackdropQuality,
-    control_style: veka_ui::ControlStyle,
     control_tuning: veka_ui::ControlTuning,
     vibrance: veka_ui::Vibrance,
     /// The rules Veka Design Check skips (`App::design_allow`); `None`: the check is off.
@@ -186,7 +185,6 @@ impl Default for App {
             refresher: Refresher::default(),
             hot_reload: cfg!(debug_assertions),
             backdrop_quality: BackdropQuality::High,
-            control_style: veka_ui::ControlStyle::AbstractWaves,
             control_tuning: veka_ui::ControlTuning::default(),
             vibrance: veka_ui::Vibrance::Balanced,
             design: design_check_default(),
@@ -895,13 +893,6 @@ impl App {
         self
     }
 
-    /// How the controls of every window are drawn: Abstract Waves (the default) or
-    /// [`ControlStyle::Classic`](veka_ui::ControlStyle::Classic), the look Veka had before, unchanged.
-    pub fn control_style(mut self, style: veka_ui::ControlStyle) -> Self {
-        self.control_style = style;
-        self
-    }
-
     /// How the controls of every window are adapted in Abstract Waves: their clarity, relief, roundness
     /// and bounce, for all of them or one kind (see [`veka_ui::ControlTuning`]).
     pub fn control_tuning(mut self, tuning: veka_ui::ControlTuning) -> Self {
@@ -1008,7 +999,6 @@ impl App {
             error: None,
             exit_after_first_frame,
             backdrop_quality: self.backdrop_quality,
-            control_style: self.control_style,
             control_tuning: self.control_tuning,
             vibrance: self.vibrance,
             design: self.design.map(|allow| DesignCheck {
@@ -1525,7 +1515,6 @@ struct Host {
     error: Option<AppError>,
     exit_after_first_frame: bool,
     backdrop_quality: BackdropQuality,
-    control_style: veka_ui::ControlStyle,
     control_tuning: veka_ui::ControlTuning,
     vibrance: veka_ui::Vibrance,
     design: Option<DesignCheck>,
@@ -1753,7 +1742,6 @@ impl Host {
             appearance.differentiate_without_color,
         );
         surface.set_backdrop_quality(self.backdrop_quality);
-        surface.set_control_style(self.control_style);
         surface.set_control_tuning(self.control_tuning.clone());
         let mut env = surface.environment().clone();
         env.vibrance = self.vibrance;

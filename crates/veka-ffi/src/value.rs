@@ -267,7 +267,7 @@ pub extern "C" fn veka_action_owned(
     }
 }
 
-/// A paint as a parameter value (`fill`, `foregroundColor`…). It is copied when the element is built: the C
+/// A paint as a parameter value (`fill`, `foregroundStyle`…). It is copied when the element is built: the C
 /// side keeps it and frees it.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_paint_value(paint: *const VekaPaint) -> VekaValue {

@@ -76,7 +76,7 @@ pub use element::{
 };
 #[doc(hidden)]
 pub use element::{ComponentProps, component_with_props};
-pub use env::{BackdropQuality, ControlStyle, DynamicTypeSize, Environment, Font, ThemeRef, Vibrance};
+pub use env::{BackdropQuality, DynamicTypeSize, Environment, Font, ThemeRef, Vibrance};
 pub use file_dialogs::{
     ExportRequest, FileDialogRequest, ImportRequest, has_file_dialog_requests, take_file_dialog_requests,
 };
@@ -167,12 +167,12 @@ pub mod prelude {
     };
     pub use crate::{
         Alignment, AngularGradient, AppStorage, Axis, BackdropQuality, BlendMode, Color, ColorScheme,
-        ColorSpace, ControlKind, ControlLook, ControlStyle, ControlTuning, CornerRadii, Date, DateStyle,
-        DateTime, Document, DurationToken, Element, EllipticalGradient, Environment, FillRule, Flex, Font,
-        Formatted, Gradient, Hierarchy, ImageData, Ink, Insets, Key, LayoutDirection, LineCap, LineJoin,
-        LinearGradient, Locale, LocalizedStringKey, MeshGradient, Notification, Notifications, Paint, Path,
-        Point, RadialGradient, Radius, Rect, SceneStorage, Screen, Shader, Shape, ShareItem, Shared, Size,
-        Spacing, State, Stop, StrokeStyle, Surface, Theme, Thickness, Time, Token, UndoManager, UnitPoint,
+        ColorSpace, ControlKind, ControlLook, ControlTuning, CornerRadii, Date, DateStyle, DateTime,
+        Document, DurationToken, Element, EllipticalGradient, Environment, FillRule, Flex, Font, Formatted,
+        Gradient, Hierarchy, ImageData, Ink, Insets, Key, LayoutDirection, LineCap, LineJoin, LinearGradient,
+        Locale, LocalizedStringKey, MeshGradient, Notification, Notifications, Paint, Path, Point,
+        RadialGradient, Radius, Rect, SceneStorage, Screen, Shader, Shape, ShareItem, Shared, Size, Spacing,
+        State, Stop, StrokeStyle, Surface, Theme, Thickness, Time, Token, UndoManager, UnitPoint,
         UserDefaults, Verbatim, View, Weekday, Weight, WindowAction, WindowControl, WindowInfo, WindowLevel,
         component, component_with,
     };

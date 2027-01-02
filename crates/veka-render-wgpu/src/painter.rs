@@ -1874,12 +1874,6 @@ impl Painter {
                                     (blur.tint_amount * blur.tint.a).clamp(0.0, 1.0),
                                 ],
                                 region,
-                                flow: [
-                                    blur.distortion.max(0.0) * px_per_pt,
-                                    1.0 / (blur.wave.max(1.0) * px_per_pt),
-                                    blur.time,
-                                    0.0,
-                                ],
                             });
                             self.effect_capture.push(c);
                             (Kind::Effects, self.effects.len() as u32 - 1)

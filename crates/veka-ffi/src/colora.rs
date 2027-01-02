@@ -424,8 +424,13 @@ pub unsafe extern "C" fn veka_foreground_paint(
     element: *mut VekaElement,
     paint: *mut VekaPaint,
 ) -> *mut VekaElement {
-    // SAFETY: contract of the API.
-    unsafe { modify_paint(element, paint, "foregroundColor", Params::new()) }
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API. Both are taken back before any error.
+        let (child, paint) = unsafe { (take(element), take_paint(paint)) };
+        let (child, paint) = (child?, paint?);
+        let params = Params::new().with("primary", Value::Paint(paint));
+        build_boxed("foregroundStyle", params, vec![child])
+    })
 }
 
 /// Accent color of the content (paint consumed).

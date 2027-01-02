@@ -8,6 +8,7 @@
 use std::ffi::{c_char, c_void};
 use std::sync::Arc;
 
+use veka_charts::{AreaMark, Chart, LineMark, Mark, RuleMarkY, Value};
 use veka_foundation::{Point, Rect};
 use veka_ui::views::{Canvas, GraphicsContext, ImageFilter};
 use veka_ui::{BlendMode, FillRule, LineCap, LineJoin, Path, StrokeStyle};
@@ -612,14 +613,14 @@ pub struct VekaChartStyle {
     pub has_range: bool,
     pub min: f32,
     pub max: f32,
-    /// Grid intervals (4; 0 for none).
+    /// The grid lines of the values (0 for none).
     pub grid: u32,
     /// The grid's values on the left.
     pub labels: bool,
     pub line_width: f32,
 }
 
-/// The default style: no area, no rule, automatic range, 4 grid intervals with labels, lines of 2.
+/// The default style: no area, no rule, automatic range, a grid with labels, lines of 2.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_chart_style() -> VekaChartStyle {
     VekaChartStyle {
@@ -689,32 +690,72 @@ pub unsafe extern "C" fn veka_chart_ex(
         let style = unsafe { style.as_ref() }
             .copied()
             .unwrap_or_else(|| veka_chart_style());
-        let mut c =
-            veka_ui::views::Chart(values(&series[0])?).color(veka_foundation::Color::from(series[0].color));
-        for s in &series[1..] {
-            c = c.series(values(s)?, veka_foundation::Color::from(s.color));
+        let series = series
+            .iter()
+            .map(|s| Ok((values(s)?, veka_foundation::Color::from(s.color))))
+            .collect::<Result<Vec<_>, String>>()?;
+        let longest = series.iter().map(|s| s.0.len()).max().unwrap_or(0);
+        // From 0 (or the smallest value, if negative) to a little above the largest value.
+        let (low, high) = if style.has_range {
+            (style.min, style.max)
+        } else {
+            let all = series.iter().flat_map(|s| s.0.iter().copied());
+            let all = all.chain(style.has_rule.then_some(style.rule));
+            let (low, high) = all
+                .filter(|v| v.is_finite())
+                .fold((0.0f32, 0.0f32), |(a, b), v| (a.min(v), b.max(v)));
+            (
+                low,
+                if high > low {
+                    high + (high - low) * 0.1
+                } else {
+                    low + 1.0
+                },
+            )
+        };
+        let mut marks = Vec::new();
+        for (i, (values, color)) in series.iter().enumerate() {
+            let mark = |m: Mark| {
+                let m = m.foreground_style(*color);
+                // One line for each series.
+                if series.len() > 1 {
+                    m.foreground_style_by(format!("{}", i + 1))
+                } else {
+                    m
+                }
+            };
+            for (x, y) in values.iter().enumerate() {
+                let (x, y) = (x as f64, f64::from(*y));
+                if style.area && i == 0 {
+                    marks.push(mark(AreaMark(x, y)));
+                }
+                marks.push(mark(LineMark(x, y)).symbol_size(style.line_width));
+            }
         }
         if style.has_rule {
-            c = c.rule(style.rule, veka_foundation::Color::from(style.rule_color));
+            let color = veka_foundation::Color::from(style.rule_color);
+            marks.push(RuleMarkY(f64::from(style.rule)).foreground_style(color));
         }
-        if style.has_range {
-            c = c.y_range(style.min, style.max);
-        }
-        let mut c = c
-            .grid(style.grid)
-            .labels(style.labels)
-            .area(style.area)
-            .line_width(style.line_width)
-            .hover_tooltip(tooltip);
+        let mut c = Chart(marks)
+            .chart_x_axis(false)
+            .chart_x_scale(0.0, (longest.max(2) - 1) as f64)
+            .chart_y_scale(low.into(), high.into())
+            .chart_y_axis(style.labels && style.grid > 0)
+            .chart_grid(style.grid > 0)
+            .chart_legend(false)
+            .chart_selection_marker(tooltip);
         if !selection.is_null() {
             let b = crate::keyboard::int_binding(selection)?;
             let (get, set) = (b.get.clone(), b.set.clone());
-            c = c.x_selection(veka_ui::views::Bind::new(
+            c = c.chart_x_selection(veka_ui::views::Bind::new(
                 move || match get() {
-                    veka_ui::schema::Value::Int(i) if i >= 0 => Some(i as usize),
+                    veka_ui::schema::Value::Int(i) if i >= 0 => Some(Value::Number(i as f64)),
                     _ => None,
                 },
-                move |i: Option<usize>| set(veka_ui::schema::Value::Int(i.map_or(-1, |i| i as i64))),
+                move |v: Option<Value>| {
+                    let i = v.and_then(|v| v.number()).map_or(-1, |i| i as i64);
+                    set(veka_ui::schema::Value::Int(i));
+                },
             ));
         }
         Ok(boxed(veka_ui::View::into_element(c)))

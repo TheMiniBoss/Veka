@@ -88,40 +88,6 @@ fn une_image_teintee_dans_un_canvas() {
     assert_eq!(tints, [Color::White, Color::Red]);
 }
 
-#[test]
-fn un_graphique_trace_ses_series_sa_grille_et_ses_reperes() {
-    let chart = Chart([10.0, 20.0, f32::NAN, 15.0, 30.0])
-        .series([5.0, 6.0], Token::Orange)
-        .rule(16.7, Token::Green)
-        .area(true)
-        .grid(2);
-    assert_eq!(chart.range(), (0.0, 33.0));
-    let (_, cmds) = frame(chart.into_element().frame(200, 100));
-    let strokes = cmds
-        .iter()
-        .filter(|c| matches!(c, DrawCommand::StrokePath { .. }))
-        .count();
-    let fills = cmds
-        .iter()
-        .filter(|c| matches!(c, DrawCommand::FillPath { .. }))
-        .count();
-    let glyphs = cmds
-        .iter()
-        .filter(|c| matches!(c, DrawCommand::Glyphs(_)))
-        .count();
-    // 3 grid lines, 2 runs of the first series, 1 line of the second, 1 rule.
-    assert_eq!(strokes, 3 + 2 + 1 + 1);
-    // The area under each run of two points or more.
-    assert_eq!(fills, 2);
-    // The 3 grid values.
-    assert!(glyphs >= 3, "{glyphs}");
-    // Without labels, nothing written; a fixed range.
-    let quiet = Chart([1.0, 2.0]).labels(false).y_range(0.0, 4.0);
-    assert_eq!(quiet.range(), (0.0, 4.0));
-    let (_, cmds) = frame(quiet.into_element().frame(200, 100));
-    assert!(!cmds.iter().any(|c| matches!(c, DrawCommand::Glyphs(_))));
-}
-
 /// A canvas is a drawing: the press goes to the button that holds it, as for a shape or a text.
 #[test]
 fn a_canvas_in_a_button_lets_the_click_through() {

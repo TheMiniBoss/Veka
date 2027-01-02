@@ -1287,7 +1287,7 @@ typedef struct VekaChartStyle {
   bool has_range;
   float min;
   float max;
-  // Grid intervals (4; 0 for none).
+  // The grid lines of the values (0 for none).
   uint32_t grid;
   // The grid's values on the left.
   bool labels;
@@ -2762,7 +2762,7 @@ void veka_canvas_begin_layer(struct VekaCanvasCtx *ctx,
 // Closes the layer of the last `veka_canvas_begin_layer`.
 void veka_canvas_end_layer(struct VekaCanvasCtx *ctx);
 
-// The default style: no area, no rule, automatic range, 4 grid intervals with labels, lines of 2.
+// The default style: no area, no rule, automatic range, a grid with labels, lines of 2.
 struct VekaChartStyle veka_chart_style(void);
 
 // A line chart of `count` series (copied; at least one), drawn with `style` (NULL: the default).
@@ -3245,15 +3245,6 @@ struct VekaElement *veka_glass_group(struct VekaElement *element,
                                      float smoothness,
                                      const struct VekaGlass *glass,
                                      struct VekaPaint *tint);
-
-// The background ripples in the shape of `element` (consumed): `strength` points of displacement, waves of
-// `scale` points, `speed` 1 = normal, 0 = frozen.
-struct VekaElement *veka_liquid_distortion(struct VekaElement *element,
-                                           float strength,
-                                           float scale,
-                                           float speed,
-                                           enum VekaBackdropShape shape,
-                                           float corner_radius);
 
 // Sets the quality of the backdrop effects of all windows (by default: `HIGH`).
 int32_t veka_app_set_backdrop_quality(struct VekaApp *app, enum VekaBackdropQuality quality);
@@ -5179,7 +5170,7 @@ struct VekaValue veka_action_owned(VekaActionFn callback,
                                    void *user,
                                    VekaFreeFn free);
 
-// A paint as a parameter value (`fill`, `foregroundColor`…). It is copied when the element is built: the C
+// A paint as a parameter value (`fill`, `foregroundStyle`…). It is copied when the element is built: the C
 // side keeps it and frees it.
 struct VekaValue veka_paint_value(const struct VekaPaint *paint);
 

@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use veka::{Val, load_plugin, plugin_state, plugin_view};
+use veka_charts::{Chart, LineMark};
 use veka_ui::prelude::*;
 use veka_ui::{InputEvent, PointerButton};
 
@@ -114,10 +115,10 @@ fn profiler() -> Element {
 fn view() -> impl View {
     component(|| {
         let layout = State::new(LAYOUT.to_string());
-        let values: Vec<f32> = (0..60).map(|i| (i as f32 * 0.2).sin() * 10.0 + 10.0).collect();
+        let line = (0..60).map(|i| LineMark(i, (f64::from(i) * 0.2).sin() * 10.0 + 10.0));
         let panels = vec![
             panel("table", "Table", table()),
-            panel("chart", "Chart", Chart(values).into_element().padding(8)),
+            panel("chart", "Chart", Chart(line).into_element().padding(8)),
             panel("profiler", "Profiler", profiler()),
         ];
         plugin_view("dock.Space", vec![("layout", plugin_state(&layout))], panels).unwrap_or_else(Text)
