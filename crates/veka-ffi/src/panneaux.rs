@@ -1,4 +1,4 @@
-//! Les panneaux : `veka_hsplit_view`, `veka_vsplit_view`, `veka_disclosure_group` et `veka_outline_group`.
+//! Panels: `veka_hsplit_view`, `veka_vsplit_view`, `veka_disclosure_group` and `veka_outline_group`.
 
 use std::ffi::{c_char, c_void};
 
@@ -9,22 +9,22 @@ use crate::lazy::VekaRowFn;
 use crate::state::state;
 use crate::{VekaElement, VekaState, boxed, context, guard, string, take, take_all};
 
-/// Des panneaux côte à côte, séparés par des poignées que l'on glisse. Les `count` éléments sont
-/// consommés. `.frame(minWidth:…)` (par `veka_modifier`) règle chaque panneau.
+/// Panels side by side, separated by handles that can be dragged. The `count` elements are consumed.
+/// `.frame(minWidth:…)` (through `veka_modifier`) sets each panel.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_hsplit_view(items: *const *mut VekaElement, count: usize) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let children = unsafe { take_all(items, count) }?;
         Ok(boxed(views::HSplitView(children)))
     })
 }
 
-/// Des panneaux l'un sous l'autre, séparés par des poignées. Les `count` éléments sont consommés.
+/// Panels one under the other, separated by handles. The `count` elements are consumed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_vsplit_view(items: *const *mut VekaElement, count: usize) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let children = unsafe { take_all(items, count) }?;
         Ok(boxed(views::VSplitView(children)))
     })
@@ -78,8 +78,8 @@ pub unsafe extern "C" fn veka_split_view_fractions(
     })
 }
 
-/// Un titre qui montre ou cache `content` (consommé). `is_expanded` : un état booléen qui garde
-/// l'ouverture ; NULL : le groupe la garde lui-même, replié au départ.
+/// A title that shows or hides `content` (consumed). `is_expanded`: a boolean state that keeps the opening;
+/// NULL: the group keeps it itself, folded at the start.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_disclosure_group(
     title: *const c_char,
@@ -87,8 +87,8 @@ pub unsafe extern "C" fn veka_disclosure_group(
     content: *mut VekaElement,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
-        let title = unsafe { string(title, "titre") }?;
+        // SAFETY: contract of the API.
+        let title = unsafe { string(title, "title") }?;
         let content = unsafe { take(content) }?;
         let mut group = views::DisclosureGroup(title, vec![content]);
         if !is_expanded.is_null() {
@@ -99,9 +99,9 @@ pub unsafe extern "C" fn veka_disclosure_group(
     })
 }
 
-/// Un arbre dont chaque nœud se déplie. `parents` donne, pour chacun des `count` nœuds, le numéro de
-/// son parent, ou -1 pour un nœud du premier niveau. `row(cx, i, user)` construit la ligne du nœud `i`
-/// (seuls les nœuds dépliés sont construits). `user` doit rester valide tant que la vue existe.
+/// A tree whose every node unfolds. `parents` gives, for each of the `count` nodes, the number of its parent,
+/// or -1 for a node of the first level. `row(cx, i, user)` builds the row of the node `i` (only unfolded
+/// nodes are built). `user` must stay valid as long as the view exists.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_outline_group(
     parents: *const i32,
@@ -154,21 +154,21 @@ unsafe fn outline(
     reveal: *mut VekaState,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        let row = row.ok_or("veka_outline_group : fonction NULL")?;
+        let row = row.ok_or("veka_outline_group: NULL function")?;
         if parents.is_null() && count > 0 {
-            return Err("veka_outline_group : parents NULL".into());
+            return Err("veka_outline_group: NULL parents".into());
         }
-        // SAFETY : `count` entiers valides (contrat de l'API).
+        // SAFETY: `count` valid integers (contract of the API).
         let parents: Vec<i32> = (0..count).map(|i| unsafe { *parents.add(i) }).collect();
         if let Some(bad) = parents.iter().find(|&&p| p >= count as i32 || p < -1) {
-            return Err(format!("veka_outline_group : parent {bad} hors de 0..{count}"));
+            return Err(format!("veka_outline_group: parent {bad} out of 0..{count}"));
         }
         let mut kids: Vec<Vec<usize>> = vec![Vec::new(); count];
         let mut roots = Vec::new();
         for (i, &p) in parents.iter().enumerate() {
             match usize::try_from(p) {
                 Ok(p) if p == i => {
-                    return Err(format!("veka_outline_group : le nœud {i} est son propre parent"));
+                    return Err(format!("veka_outline_group: the node {i} is its own parent"));
                 }
                 Ok(p) => kids[p].push(i),
                 Err(_) => roots.push(i),
@@ -179,16 +179,16 @@ unsafe fn outline(
             roots,
             move |&i: &usize| kids[i].clone(),
             move |&i: &usize| -> Element {
-                // SAFETY : fonction et `user` fournis par le C, valides tant que la vue existe.
+                // SAFETY: function and `user` come from C, valid as long as the view exists.
                 let e = unsafe { row(context(), i, user as *mut c_void) };
-                // SAFETY : élément rendu par le C (contrat de l'API).
+                // SAFETY: element returned by C (contract of the API).
                 unsafe { take(e) }.unwrap_or_else(|_| {
-                    crate::set_error("veka_outline_group : la ligne est NULL");
+                    crate::set_error("veka_outline_group: the row is NULL");
                     views::Text("")
                 })
             },
         )
-        // Le numéro du nœud : son identité reste la même quand d'autres nœuds se déplient.
+        // The number of the node: its identity stays the same when other nodes unfold.
         .id(|&i: &usize| Some(Key::Int(i as i64)));
         let group = if selection.is_null() {
             group

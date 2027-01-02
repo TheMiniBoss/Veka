@@ -1,7 +1,7 @@
-//! L'exemple de l'étape 1.
+//! The step 1 example.
 //!
-//! La version sans fenêtre de `compteur` : elle simule trois clics et
-//! affiche la liste de dessin produite. `cargo run --example compteur_sans_fenetre`
+//! The version of `compteur` without a window: it simulates three clicks and prints the draw list. `cargo run
+//! --example compteur_sans_fenetre`
 
 use veka::prelude::*;
 use veka::ui::{InputEvent, PointerButton};

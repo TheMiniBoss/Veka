@@ -1,24 +1,24 @@
-//! Espaces de couleur : sRGB, linéaire, Oklab et OkLCH (<https://bottosson.github.io/posts/oklab/>).
+//! Color spaces: sRGB, linear, Oklab and OkLCH (<https://bottosson.github.io/posts/oklab/>).
 
 use veka_foundation::{Color, linear_to_srgb, srgb_to_linear};
 
-/// Espace dans lequel un dégradé (ou une animation de couleur) interpole.
+/// Space in which a gradient (or a color animation) interpolates.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ColorSpace {
-    /// sRGB encodé (comme la plupart des outils de design : milieux ternes entre complémentaires).
+    /// Encoded sRGB (as most design tools: dull middles between complementary colors).
     Srgb,
-    /// Lumière linéaire.
+    /// Linear light.
     Linear,
-    /// Oklab, perceptuel : dégradés réguliers et propres (défaut).
+    /// Oklab, perceptual: even and clean gradients (default).
     #[default]
     Oklab,
-    /// Oklab en coordonnées polaires (luminance, chroma, teinte) : garde la saturation, la teinte prend le
-    /// plus court chemin.
+    /// Oklab in polar coordinates (lightness, chroma, hue): keeps the saturation, and the hue takes the
+    /// shortest way.
     OkLch,
 }
 
-/// Couleur Oklab (L entre 0 et 1, a et b à peu près entre -0,4 et 0,4).
+/// Oklab color (L between 0 and 1, a and b roughly between -0.4 and 0.4).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Oklab {
     pub l: f32,
@@ -26,7 +26,7 @@ pub struct Oklab {
     pub b: f32,
 }
 
-/// Oklab polaire. Teinte en degrés (0 à 360).
+/// Polar Oklab. Hue in degrees (0 to 360).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct OkLch {
     pub l: f32,
@@ -34,7 +34,7 @@ pub struct OkLch {
     pub h: f32,
 }
 
-/// Composantes linéaires (r, g, b) → Oklab.
+/// Linear components (r, g, b) → Oklab.
 pub fn linear_to_oklab([r, g, b]: [f32; 3]) -> Oklab {
     let l = 0.412_221_46 * r + 0.536_332_55 * g + 0.051_445_995 * b;
     let m = 0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b;
@@ -47,7 +47,7 @@ pub fn linear_to_oklab([r, g, b]: [f32; 3]) -> Oklab {
     }
 }
 
-/// Oklab → composantes linéaires (r, g, b), non bornées.
+/// Oklab → linear components (r, g, b), not clamped.
 pub fn oklab_to_linear(c: Oklab) -> [f32; 3] {
     let l = c.l + 0.396_337_78 * c.a + 0.215_803_76 * c.b;
     let m = c.l - 0.105_561_346 * c.a - 0.063_854_17 * c.b;
@@ -79,8 +79,8 @@ pub fn oklch_to_oklab(c: OkLch) -> Oklab {
     }
 }
 
-/// Une couleur exprimée dans un espace, alpha **prémultiplié** dans les composantes (pour qu'un stop
-/// transparent n'assombrisse pas le dégradé). `w` = alpha.
+/// A color expressed in a space, with the alpha **premultiplied** in the components (so that a transparent
+/// stop does not darken the gradient). `w` = alpha.
 pub fn to_space(color: Color, space: ColorSpace) -> [f32; 4] {
     let a = color.a.clamp(0.0, 1.0);
     let srgb = [color.r, color.g, color.b];
@@ -93,7 +93,7 @@ pub fn to_space(color: Color, space: ColorSpace) -> [f32; 4] {
             [c.l, c.a, c.b]
         }
         ColorSpace::OkLch => {
-            // La teinte n'est pas prémultipliée (ce n'est pas une grandeur additive).
+            // The hue is not premultiplied (it does not add up).
             let c = oklab_to_oklch(linear_to_oklab(lin));
             return [c.l * a, c.c * a, c.h, a];
         }
@@ -101,7 +101,7 @@ pub fn to_space(color: Color, space: ColorSpace) -> [f32; 4] {
     [v[0] * a, v[1] * a, v[2] * a, a]
 }
 
-/// Inverse de [`to_space`], vers une couleur sRGB non prémultipliée.
+/// Inverse of [`to_space`], to an sRGB color that is not premultiplied.
 pub fn from_space(v: [f32; 4], space: ColorSpace) -> Color {
     let a = v[3].clamp(0.0, 1.0);
     if a <= 1e-6 {
@@ -132,12 +132,12 @@ pub fn from_space(v: [f32; 4], space: ColorSpace) -> Color {
     )
 }
 
-/// Interpolation de deux valeurs d'un espace (en OkLCH, la teinte prend le plus court chemin).
+/// Interpolates two values of a space (in OkLCH, the hue takes the shortest way).
 pub fn lerp_in_space(a: [f32; 4], b: [f32; 4], t: f32, space: ColorSpace) -> [f32; 4] {
     let l = |x: f32, y: f32| x + (y - x) * t;
     let mut out = [l(a[0], b[0]), l(a[1], b[1]), l(a[2], b[2]), l(a[3], b[3])];
     if space == ColorSpace::OkLch {
-        // Une couleur sans chroma (gris) prend la teinte de l'autre.
+        // A color without chroma (gray) takes the hue of the other.
         let (ha, hb) = match (a[1] <= 1e-5, b[1] <= 1e-5) {
             (true, false) => (b[2], b[2]),
             (false, true) => (a[2], a[2]),
@@ -152,7 +152,7 @@ pub fn lerp_in_space(a: [f32; 4], b: [f32; 4], t: f32, space: ColorSpace) -> [f3
     out
 }
 
-/// De `a` à `b` en `t`, interpolé dans `space`.
+/// From `a` to `b` at `t`, interpolated in `space`.
 pub fn mix(a: Color, b: Color, t: f32, space: ColorSpace) -> Color {
     from_space(
         lerp_in_space(to_space(a, space), to_space(b, space), t, space),
@@ -210,7 +210,7 @@ mod tests {
 
     #[test]
     fn milieu_oklab_plus_lumineux_que_srgb() {
-        // Bleu → jaune : en sRGB le milieu est un gris terne ; en Oklab il garde sa luminance.
+        // Blue → yellow: in sRGB the middle is a dull gray; in Oklab it keeps its lightness.
         let srgb = mix(Color::Blue, Color::Yellow, 0.5, ColorSpace::Srgb);
         let ok = mix(Color::Blue, Color::Yellow, 0.5, ColorSpace::Oklab);
         let lum = |c: Color| linear_to_oklab([c.r, c.g, c.b].map(srgb_to_linear)).l;
@@ -219,7 +219,7 @@ mod tests {
 
     #[test]
     fn transparent_n_assombrit_pas() {
-        // Rouge → transparent : le milieu reste rouge (seul l'alpha baisse).
+        // Red → transparent: the middle stays red (only the alpha goes down).
         let m = mix(Color::Red, Color::Clear, 0.5, ColorSpace::Oklab);
         assert!(close(m, Color::Red.with_alpha(0.5)), "{m:?}");
     }

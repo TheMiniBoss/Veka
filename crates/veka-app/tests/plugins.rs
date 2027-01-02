@@ -152,7 +152,7 @@ fn plugins() {
     let bad = texts(&program, "Bad");
     assert!(
         bad.iter()
-            .any(|t| t.contains("`hello.greet` : greet(name): one text expected")),
+            .any(|t| t.contains("`hello.greet`: greet(name): one text expected")),
         "{bad:?}"
     );
     // veka.lock keeps its version and its files.
@@ -181,9 +181,7 @@ fn plugins() {
     )]));
     let shown = texts(&preview, "Editor");
     assert!(
-        shown
-            .iter()
-            .any(|t| t.contains("`readFile` : non pris en charge")),
+        shown.iter().any(|t| t.contains("`readFile`: not supported")),
         "{shown:?}"
     );
 

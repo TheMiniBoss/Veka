@@ -1,5 +1,5 @@
-//! Piles paresseuses (étape 11) : `LazyVStack` et `LazyHStack` ne construisent que les lignes proches de
-//! la zone visible de la `ScrollView` qui les contient. Les autres n'ont ni nœud ni état.
+//! Lazy stacks (step 11): `LazyVStack` and `LazyHStack` only build the rows near the visible area of the
+//! `ScrollView` that contains them. The others have neither a node nor a state.
 
 use std::any::Any;
 use std::collections::HashMap;
@@ -11,13 +11,13 @@ use crate::element::{Element, Key};
 use crate::layout::{Alignment, Axis, DEFAULT_SPACING};
 use crate::primitive::{LayoutCx, Primitive, Proposal};
 use crate::tree::NodeId;
-use crate::views::data_flow::{values_above, with_values};
+use crate::views::data_flow::{values_above, with_values_noted};
 
-/// Longueur supposée d'une ligne quand aucune n'a encore été mesurée.
+/// Assumed length of a row when none was measured yet.
 const FIRST_ESTIMATE: f32 = 44.0;
 
-/// Des lignes construites à la demande : `ForEach(données, |d| ligne(d))`, comme `ForEach` de SwiftUI.
-/// Dans une `LazyVStack`, seule la ligne `i` qui va se voir est construite.
+/// Rows built on demand: `ForEach(data, |d| row(d))`, as SwiftUI's `ForEach`. In a `LazyVStack`, only the row
+/// `i` that is about to show is built.
 #[derive(Clone)]
 pub struct ForEach {
     pub(crate) count: usize,
@@ -30,7 +30,7 @@ impl std::fmt::Debug for ForEach {
     }
 }
 
-/// Une ligne par élément de `data`. L'identité d'une ligne est son `.id(…)`, sinon sa place.
+/// One row per element of `data`. The identity of a row is its `.id(…)`, otherwise its place.
 pub fn ForEach<T: 'static>(
     data: impl IntoIterator<Item = T>,
     row: impl Fn(&T) -> Element + 'static,
@@ -43,7 +43,7 @@ pub fn ForEach<T: 'static>(
 }
 
 impl ForEach {
-    /// `count` lignes, construites par `build(i)` (sert au C et au `.vk`).
+    /// `count` rows, built by `build(i)` (used by C and `.vk`).
     pub fn from_fn(count: usize, build: impl Fn(usize) -> Element + 'static) -> ForEach {
         ForEach {
             count,
@@ -51,12 +51,12 @@ impl ForEach {
         }
     }
 
-    /// Les lignes de plusieurs morceaux, à la suite.
+    /// The rows of several pieces, one after the other.
     pub fn chain(parts: Vec<ForEach>) -> ForEach {
-        // Un morceau vide n'a pas de place : sans lui, chaque ligne trouve le sien.
+        // An empty piece has no place: without it, each row finds its own.
         let parts: Vec<ForEach> = parts.into_iter().filter(|p| p.count > 0).collect();
         if parts.len() == 1 {
-            return parts.into_iter().next().expect("un morceau");
+            return parts.into_iter().next().expect("one piece");
         }
         let mut starts = Vec::with_capacity(parts.len());
         let mut count = 0;
@@ -80,7 +80,7 @@ impl From<Element> for ForEach {
     }
 }
 
-/// L'identité d'une ligne : son `.id(…)`, sinon l'endroit où `.vk` l'écrit, sinon sa place.
+/// The identity of a row: its `.id(…)`, otherwise the place where `.vk` writes it, otherwise its place.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 enum RowId {
     Site(u64),
@@ -96,7 +96,7 @@ fn row_id(e: &Element, i: usize) -> RowId {
         .unwrap_or(RowId::Index(i))
 }
 
-/// Le primitive de `LazyVStack` et `LazyHStack`.
+/// The primitive of `LazyVStack` and `LazyHStack`.
 #[derive(Clone)]
 pub struct LazyStack {
     pub axis: Axis,
@@ -114,19 +114,19 @@ impl std::fmt::Debug for LazyStack {
     }
 }
 
-/// L'état d'une pile paresseuse : les longueurs mesurées et les lignes construites.
+/// The state of a lazy stack: the lengths measured and the rows built.
 #[derive(Default)]
 pub struct LazyState {
     spacing: f32,
-    /// La longueur de chaque ligne sur l'axe de la pile, si elle a été mesurée.
+    /// The length of each row on the axis of the stack, if it was measured.
     lengths: Vec<Option<f32>>,
     measured_sum: f64,
     measured: usize,
-    /// La plus grande largeur (en travers) mesurée.
+    /// The largest width (across) measured.
     cross: f32,
-    /// Les lignes construites, dans l'ordre : place, identité, nœud.
+    /// The rows built, in order: place, identity, node.
     built: Vec<(usize, RowId, NodeId)>,
-    /// Les lignes de la dernière construction (pour savoir si les données ont changé).
+    /// The rows of the last build (to know whether the data changed).
     build: Option<Rc<dyn Fn(usize) -> Element>>,
     /// A `LazyVGrid`: its rows for a number of columns and the cells they were made from.
     grid: Option<GridRows>,
@@ -170,7 +170,7 @@ impl LazyState {
         }
     }
 
-    /// Le début de la ligne `i`, depuis le début de la pile.
+    /// The start of the row `i`, from the start of the stack.
     fn start_of(&self, i: usize, spacing: f32) -> f32 {
         let est = self.estimate();
         let mut at = 0.0;
@@ -197,7 +197,7 @@ fn cross_of(axis: Axis, s: Size) -> f32 {
     if axis == Axis::Vertical { s.width } else { s.height }
 }
 
-/// Début et longueur d'un rectangle sur l'axe.
+/// Start and length of a rectangle on the axis.
 fn span(axis: Axis, r: Rect) -> (f32, f32) {
     if axis == Axis::Vertical {
         (r.y(), r.height())
@@ -255,7 +255,7 @@ impl Primitive for LazyStack {
         let spacing = self.spacing.resolve(cx);
         let count = self.rows.count;
         let (start, len) = span(axis, rect);
-        // La zone à construire : la vue qui défile, plus une vue de chaque côté.
+        // The area to build: the view that scrolls, plus one view on each side.
         let scroll = cx.scroll_ancestor().map(|s| (s.viewport(), s.offset()));
         let (lo, hi, view_start) = match scroll {
             Some((v, _)) => {
@@ -270,7 +270,7 @@ impl Primitive for LazyStack {
                 st.lengths.resize(count, None);
                 let changed = !st.build.as_ref().is_some_and(|b| Rc::ptr_eq(b, &build));
                 st.build = Some(build);
-                // Les lignes dont une partie tombe dans `lo..hi`.
+                // The rows with a part in `lo..hi`.
                 let est = st.estimate();
                 let mut at = 0.0;
                 let mut first = count;
@@ -281,7 +281,7 @@ impl Primitive for LazyStack {
                     if at + l >= lo && first == count {
                         first = i;
                     }
-                    // La première ligne visible : elle ne doit pas bouger à l'écran.
+                    // The first visible row: it must not move on screen.
                     if anchor.is_none() && at + l > view_start {
                         anchor = Some((i, at));
                     }
@@ -298,7 +298,7 @@ impl Primitive for LazyStack {
                 )
             })
         };
-        // Les lignes construites qu'on garde, par identité.
+        // The built rows that are kept, by identity.
         let built = cx.state_and_text(|st: &mut LazyState, _, _| std::mem::take(&mut st.built));
         let mut by_index: HashMap<usize, (RowId, NodeId)> = HashMap::new();
         let mut by_id: HashMap<RowId, NodeId> = HashMap::new();
@@ -311,13 +311,13 @@ impl Primitive for LazyStack {
         // string table, models), like the views built at once.
         let values = values_above(cx.tree, cx.node);
         for i in range.clone() {
-            // Les mêmes données : une ligne déjà là est gardée telle quelle.
+            // The same data: a row that is there already is kept as it is.
             if !changed && let Some((id, n)) = by_index.get(&i).cloned() {
                 by_id.remove(&id);
                 rows.push((i, id, n));
                 continue;
             }
-            let element = with_values(values.clone(), || (self.rows.build)(i));
+            let element = with_values_noted(cx.tree, cx.node, values.clone(), || (self.rows.build)(i));
             let id = row_id(&element, i);
             let node = match by_id.remove(&id) {
                 Some(n) => cx.update_child(n, element),
@@ -325,12 +325,12 @@ impl Primitive for LazyStack {
             };
             rows.push((i, id, node));
         }
-        // Les lignes trop loin : détruites, avec leur état.
+        // The rows that are too far: destroyed, with their state.
         for (_, n) in by_id {
             cx.remove_child(n);
         }
         cx.set_children(rows.iter().map(|r| r.2).collect());
-        // Mesure des lignes construites.
+        // Measure of the built rows.
         let cross_len = cross_of(axis, rect.size);
         let proposal = self.proposal(Some(cross_len));
         let mut grew = false;
@@ -344,8 +344,8 @@ impl Primitive for LazyStack {
                 st.set_length(i, main)
             });
         }
-        // Les lignes au-dessus de la première visible ont pu changer de taille : la vue qui défile suit,
-        // pour que rien ne saute à l'écran.
+        // The rows above the first visible one may have changed size: the view that scrolls follows, so that
+        // nothing jumps on screen.
         let mut delta = 0.0;
         if let Some((a, before)) = anchor {
             let after = cx.state_and_text(|st: &mut LazyState, _, _| st.start_of(a, spacing));
@@ -409,7 +409,7 @@ impl Primitive for LazyStack {
     }
 }
 
-/// Une pile paresseuse : `LazyVStack![ForEach(0..100_000, |i| ligne(*i))]` dans une `ScrollView`.
+/// A lazy stack: `LazyVStack![ForEach(0..100_000, |i| row(*i))]` in a `ScrollView`.
 pub fn lazy_stack(
     axis: Axis,
     spacing: impl Into<crate::Gap>,
@@ -427,7 +427,7 @@ pub fn lazy_stack(
     )
 }
 
-/// Ce qu'on peut mettre dans une `LazyVStack` : une vue (une ligne) ou un [`ForEach`] (des lignes).
+/// What can be put in a `LazyVStack`: a view (one row) or a [`ForEach`] (rows).
 pub trait IntoRows {
     fn into_rows(self) -> ForEach;
 }
@@ -444,8 +444,8 @@ impl<V: crate::element::View> IntoRows for V {
     }
 }
 
-/// Un [`ForEach`] rangé dans un `Element`, pour passer par une liste d'enfants (le schéma, le `.vk`, le C) :
-/// une pile paresseuse le reconnaît et ne construit ses lignes qu'à la demande. Ailleurs, il ne dessine rien.
+/// A [`ForEach`] stored in an `Element`, to go through a list of children (the schema, `.vk`, C): a lazy
+/// stack recognizes it and only builds its rows on demand. Elsewhere, it draws nothing.
 #[derive(Clone, Debug)]
 pub struct LazyRows(pub ForEach);
 
@@ -456,12 +456,12 @@ impl Primitive for LazyRows {
 }
 
 impl ForEach {
-    /// Le range dans un `Element` (voir [`LazyRows`]).
+    /// Stores it in an `Element` (see [`LazyRows`]).
     pub fn into_element(self) -> Element {
         Element::new(LazyRows(self), Vec::new())
     }
 
-    /// Un enfant d'une liste : ses lignes s'il porte un [`LazyRows`], sinon lui seul.
+    /// A child of a list: its rows if it holds a [`LazyRows`], otherwise itself alone.
     pub fn from_child(e: Element) -> ForEach {
         match e.primitive::<LazyRows>() {
             Some(r) => r.0.clone().flatten().written_in(e.site_around()),
@@ -480,9 +480,8 @@ impl ForEach {
         })
     }
 
-    /// Des `ForEach` dans un `ForEach` (`ForEach(noms) { n in ForEach(…) }`) : les lignes de chacun, à la
-    /// suite. Les lignes du dehors sont construites tout de suite (il y en a peu), celles du dedans
-    /// restent paresseuses.
+    /// `ForEach`s in a `ForEach` (`ForEach(names) { n in ForEach(…) }`): the rows of each one, one after the
+    /// other. The outer rows are built at once (there are few), the inner ones stay lazy.
     pub fn flatten(self) -> ForEach {
         const MAX_OUTER: usize = 4096;
         if self.count == 0 || self.count > MAX_OUTER || (self.build)(0).primitive::<LazyRows>().is_none() {

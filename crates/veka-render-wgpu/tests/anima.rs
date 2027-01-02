@@ -1,5 +1,5 @@
-//! L'exemple `anima` rendu hors écran, image par image : départ, milieu et fin des animations.
-//! `VEKA_DUMP_DIR=dossier` y écrit les images brutes (RGBA).
+//! The `anima` example rendered offscreen, frame by frame: start, middle and end of the animations.
+//! `VEKA_DUMP_DIR=folder` writes the raw images (RGBA) there.
 
 #[allow(dead_code)]
 #[path = "../../veka/examples/anima.rs"]
@@ -49,7 +49,7 @@ fn anima_image_par_image() {
     };
     t(&mut s, 0.0);
     assert!(s.is_animating(), "la pulsation tourne en boucle");
-    // Chaud, Lancer, Déplacer, Pause (la pulsation), Ajouter, Retirer.
+    // Chaud, Lancer, Déplacer, Pause (the pulse), Ajouter, Retirer.
     let boutons = s.rects_of("Button");
     assert_eq!(boutons.len(), 6, "{boutons:?}");
     clic(&mut s, boutons[3].center());
@@ -61,7 +61,7 @@ fn anima_image_par_image() {
     assert!(!s.is_animating(), "rien ne bouge au repos");
     assert!(s.texts().contains(&"Lecture".to_string()));
 
-    // La carte, puis « Chaud », « Lancer les courbes », « Déplacer » et « Ajouter ».
+    // The card, then "Chaud", "Lancer les courbes", "Déplacer" and "Ajouter".
     let carte = s.rects_of("onTapGesture")[0].center();
     clic(&mut s, carte);
     for b in [0usize, 1, 2, 4] {

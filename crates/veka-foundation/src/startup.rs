@@ -37,17 +37,3 @@ pub fn mark(step: &str) {
         }
     }
 }
-
-/// Like [`mark`], once per process for each `step` (a first frame, a first window).
-pub fn mark_once(step: &'static str) {
-    use std::sync::Mutex;
-    static SEEN: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
-    if enabled()
-        && let Ok(mut seen) = SEEN.lock()
-        && !seen.contains(&step)
-    {
-        seen.push(step);
-        drop(seen);
-        mark(step);
-    }
-}

@@ -1,4 +1,4 @@
-//! La liste de dessin : ce que Veka demande de dessiner, dans l'ordre de peinture.
+//! The draw list: what Veka asks to draw, in painting order.
 
 use std::fmt;
 use std::ops::Range;
@@ -8,14 +8,14 @@ use veka_foundation::{Point, Rect, Transform2D};
 
 use crate::{Paint, Shape};
 
-/// Identifiant d'une police dans [`DrawList::fonts`].
+/// Identifier of a font in [`DrawList::fonts`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct FontId(pub u32);
 
-/// Une police référencée par la liste : ses octets (OpenType) et l'index de la face.
+/// A font referenced by the list: its bytes (OpenType) and the index of the face.
 #[derive(Clone)]
 pub struct FontRef {
-    /// Identifiant stable des données (même police = même id), pour les caches des renderers.
+    /// Stable identifier of the data (same font = same id), for the renderers' caches.
     pub key: u64,
     pub data: Arc<dyn AsRef<[u8]> + Send + Sync>,
     pub index: u32,
@@ -33,7 +33,7 @@ impl fmt::Debug for FontRef {
     }
 }
 
-/// Un glyphe placé : position de sa ligne de base, en points logiques.
+/// A placed glyph: position of its baseline, in logical points.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Glyph {
@@ -42,77 +42,77 @@ pub struct Glyph {
     pub y: f32,
 }
 
-/// Une suite de glyphes d'une même police et d'une même taille.
+/// A run of glyphs of the same font and the same size.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GlyphRun {
     pub font: FontId,
-    /// Taille en points logiques.
+    /// Size in logical points.
     pub size: f32,
-    /// Plage dans [`DrawList::glyphs`].
+    /// Range in [`DrawList::glyphs`].
     pub glyphs: Range<u32>,
     pub paint: Paint,
 }
 
-/// Effet qui lit ce qui est déjà dessiné derrière lui (flou, verre).
+/// Effect that reads what is drawn already behind it (blur, glass).
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum BackdropEffect {
-    /// Aucun effet : sert à tester le découpage en segments (étape 1).
+    /// No effect: used to test the cutting into segments (step 1).
     None,
-    /// Flou de l'arrière-plan, teinté, découpé à la forme (`backdrop_blur`, `frosted_glass`).
+    /// Blur of the backdrop, tinted, cut out to the shape (`backdrop_blur`, `frosted_glass`).
     Blur(BlurEffect),
-    /// Verre liquide : réfraction au bord, couleurs séparées, reflet (`glass`, `glass_group`).
-    /// En boîte : ses formes alourdiraient toutes les commandes de la liste.
+    /// Liquid glass: refraction at the edge, separated colors, highlight (`glass`, `glass_group`). Boxed: its
+    /// shapes would make every command of the list heavier.
     Glass(Box<GlassEffect>),
-    /// Forme d'un verre qui appartient à un `glass_group` : le groupe la reprend et retire la commande
-    /// (un renderer ne la voit jamais).
+    /// Shape of a glass that belongs to a `glass_group`: the group takes it and removes the command (a
+    /// renderer never sees it).
     GlassMember,
     /// A material of the Veka Material System (Abstract Waves…).
     Material(Box<crate::MaterialEffect>),
 }
 
-/// Une forme d'un verre (dans le repère de la commande).
+/// A shape of a glass (in the space of the command).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GlassShape {
     pub shape: Shape,
     pub rect: Rect,
 }
 
-/// Formes d'un groupe de verre au plus.
+/// Shapes of a glass group at most.
 pub const MAX_GLASS_SHAPES: usize = 8;
 
-/// Réglages d'un verre liquide. Les longueurs sont en points logiques.
+/// Settings of a liquid glass. Lengths are in logical points.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GlassEffect {
-    /// Léger flou de ce qu'on voit à travers.
+    /// Slight blur of what is seen through it.
     pub blur: f32,
-    /// Déplacement du fond tout au bord.
+    /// Displacement of the background at the very edge.
     pub refraction: f32,
-    /// Largeur du bord courbe (réfraction et reflet).
+    /// Width of the curved edge (refraction and highlight).
     pub bezel: f32,
-    /// Séparation des couleurs de la réfraction, de 0 à 1.
+    /// Separation of the colors of the refraction, from 0 to 1.
     pub aberration: f32,
-    /// Reflet spéculaire du bord, de 0 à 1.
+    /// Specular highlight of the edge, from 0 to 1.
     pub highlight: f32,
-    /// Anneau sombre juste à l'intérieur du bord (Liquid Glass 27), de 0 à 1.
+    /// Dark ring just inside the edge (Liquid Glass 27), from 0 to 1.
     pub rim_dark: f32,
-    /// Lumière propre au verre, du haut vers le bas (27), de 0 à 1.
+    /// Light of the glass itself, from top to bottom (27), from 0 to 1.
     pub inner_light: f32,
     pub tint: veka_foundation::Color,
-    /// Part de la teinte, de 0 à 1.
+    /// Share of the tint, from 0 to 1.
     pub tint_amount: f32,
     pub saturation: f32,
-    /// Opacité de l'ombre portée (0 : aucune).
+    /// Opacity of the drop shadow (0: none).
     pub shadow: f32,
-    /// Rayon de l'ombre.
+    /// Radius of the shadow.
     pub shadow_radius: f32,
-    /// Le reflet suit le pointeur ([`DrawList::pointer`]) ; sinon lumière fixe en haut à gauche.
+    /// The highlight follows the pointer ([`DrawList::pointer`]); otherwise a fixed light at the top left.
     pub interactive: bool,
-    /// Qualité réduite : un seul niveau de flou, sans séparation des couleurs.
+    /// Reduced quality: a single level of blur, without color separation.
     pub low_quality: bool,
-    /// Fusion des formes d'un groupe (minimum lisse), en points.
+    /// Merging of the shapes of a group (smooth minimum), in points.
     pub smoothness: f32,
-    /// Les formes d'un groupe ; `count == 0` : la forme de la commande.
+    /// The shapes of a group; `count == 0`: the shape of the command.
     pub shapes: [GlassShape; MAX_GLASS_SHAPES],
     pub count: u8,
 }
@@ -145,7 +145,7 @@ impl Default for GlassEffect {
 }
 
 impl GlassEffect {
-    /// Les formes du verre : celles du groupe, sinon `(shape, rect)` de la commande.
+    /// The shapes of the glass: those of the group, otherwise `(shape, rect)` of the command.
     pub fn shapes_or(&self, shape: Shape, rect: Rect) -> Vec<GlassShape> {
         if self.count == 0 {
             vec![GlassShape { shape, rect }]
@@ -155,26 +155,26 @@ impl GlassEffect {
     }
 }
 
-/// Réglages d'un flou d'arrière-plan. Les longueurs sont en points logiques.
+/// Settings of a backdrop blur. Lengths are in logical points.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BlurEffect {
-    /// Rayon du flou.
+    /// Radius of the blur.
     pub radius: f32,
-    /// Couleur mélangée au flou (déjà résolue par Colora).
+    /// Color blended with the blur (already resolved by Colora).
     pub tint: veka_foundation::Color,
-    /// Part de la teinte, de 0 à 1.
+    /// Share of the tint, from 0 to 1.
     pub tint_amount: f32,
-    /// 1 = inchangée ; au-dessus, couleurs plus vives.
+    /// 1 = unchanged; above, brighter colors.
     pub saturation: f32,
-    /// Grain (verre dépoli), de 0 à 1.
+    /// Grain (frosted glass), from 0 to 1.
     pub noise: f32,
-    /// Qualité réduite : un seul niveau de flou, sans mélange ni grain.
+    /// Reduced quality: a single level of blur, without blending nor grain.
     pub low_quality: bool,
-    /// Ondulation du fond (`liquid_distortion`) : déplacement en points (0 : aucune).
+    /// Ripple of the background (`liquid_distortion`): displacement in points (0: none).
     pub distortion: f32,
-    /// Taille des vagues, en points.
+    /// Size of the waves, in points.
     pub wave: f32,
-    /// Temps de l'ondulation, en secondes.
+    /// Time of the ripple, in seconds.
     pub time: f32,
 }
 
@@ -195,7 +195,7 @@ impl Default for BlurEffect {
 }
 
 impl BackdropEffect {
-    /// Jusqu'où l'effet lit autour de sa forme, en points (le flou déborde).
+    /// How far the effect reads around its shape, in points (the blur overflows).
     pub fn reach(&self) -> f32 {
         match self {
             BackdropEffect::None | BackdropEffect::GlassMember => 0.0,
@@ -223,7 +223,7 @@ pub enum ImageFilter {
     Auto,
 }
 
-/// Une commande de dessin.
+/// A draw command.
 #[derive(Clone, Debug, PartialEq)]
 pub enum DrawCommand {
     FillShape {
@@ -250,8 +250,8 @@ pub enum DrawCommand {
         paint: Paint,
         style: crate::StrokeStyle,
     },
-    /// Une image dans `rect` ; `source` est la partie de l'image montrée, de 0 à 1 (toute l'image :
-    /// `0, 0, 1, 1`). `opacity` de 0 à 1.
+    /// An image in `rect`; `source` is the part of the image shown, from 0 to 1 (the whole image: `0, 0, 1,
+    /// 1`). `opacity` from 0 to 1.
     Image {
         image: crate::Image,
         rect: Rect,
@@ -273,8 +273,8 @@ pub enum DrawCommand {
         opacity: f32,
     },
     PopLayer,
-    /// Début d'un **calque** (étape 8) : le sous-arbre est dessiné à part, puis composé d'un bloc sur ce
-    /// qui est derrière avec `blend` et `opacity`. Sert à `blend_mode` et à `compositing_group`.
+    /// Start of a **layer** (step 8): the subtree is drawn apart, then composited as a whole over what is
+    /// behind with `blend` and `opacity`. Used by `blend_mode` and `compositing_group`.
     PushGroup {
         blend: crate::BlendMode,
         opacity: f32,
@@ -286,7 +286,7 @@ pub enum DrawCommand {
         effect: std::sync::Arc<crate::ShaderEffect>,
         rect: Rect,
     },
-    /// Lit ce qui est déjà dessiné derrière `rect` (Liquid Glass) : coupe la liste en segments.
+    /// Reads what is drawn already behind `rect` (Liquid Glass): cuts the list into segments.
     Backdrop {
         shape: Shape,
         rect: Rect,
@@ -294,14 +294,14 @@ pub enum DrawCommand {
     },
 }
 
-/// Une partie de la liste entre deux lectures de l'arrière-plan.
+/// A part of the list between two reads of the backdrop.
 ///
-/// Le renderer dessine `commands`, puis rend le résultat lisible pour `backdrops` : tous les effets
-/// d'un segment partagent **une** capture.
+/// The renderer draws `commands`, then makes the result readable for `backdrops`: all the effects of a
+/// segment share **one** capture.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Segment {
     pub commands: Range<usize>,
-    /// Index des commandes `Backdrop` qui terminent ce segment.
+    /// Index of the `Backdrop` commands that end this segment.
     pub backdrops: Range<usize>,
 }
 
@@ -315,13 +315,13 @@ pub struct Behind {
     pub around: Option<veka_foundation::Color>,
 }
 
-/// Tout ce qu'il faut pour dessiner une image.
+/// All it takes to draw a frame.
 #[derive(Clone, Debug, Default)]
 pub struct DrawList {
     pub commands: Vec<DrawCommand>,
     pub glyphs: Vec<Glyph>,
     pub fonts: Vec<FontRef>,
-    /// Position du pointeur (points), pour les verres `interactive`.
+    /// Position of the pointer (points), for `interactive` glasses.
     pub pointer: Option<Point>,
     /// The wave field shared by the Abstract Waves surfaces of the list.
     pub waves: crate::WaveField,
@@ -351,7 +351,7 @@ impl DrawList {
         self.commands.push(command);
     }
 
-    /// Pose `source` (de 0 à 1) de `image` dans `rect`.
+    /// Puts `source` (from 0 to 1) of `image` in `rect`.
     pub fn image(&mut self, image: &crate::Image, rect: Rect, source: Rect, opacity: f32) {
         self.image_filtered(image, rect, source, opacity, ImageFilter::Linear);
     }
@@ -406,7 +406,7 @@ impl DrawList {
         });
     }
 
-    /// Lit ce qui est déjà dessiné derrière `rect` et y applique `effect`, découpé à `shape`.
+    /// Reads what is drawn already behind `rect` and applies `effect` to it, cut out to `shape`.
     pub fn backdrop(&mut self, shape: Shape, rect: Rect, effect: BackdropEffect) {
         self.push(DrawCommand::Backdrop { shape, rect, effect });
     }
@@ -420,7 +420,7 @@ impl DrawList {
         });
     }
 
-    /// Ajoute une police (ou retrouve celle déjà ajoutée avec la même clé).
+    /// Adds a font (or finds the one added already with the same key).
     pub fn font(&mut self, font: FontRef) -> FontId {
         if let Some(i) = self
             .fonts
@@ -433,7 +433,7 @@ impl DrawList {
         FontId(self.fonts.len() as u32 - 1)
     }
 
-    /// Ajoute une suite de glyphes décalée de `origin`.
+    /// Adds a run of glyphs moved by `origin`.
     pub fn glyphs(
         &mut self,
         font: FontId,
@@ -499,8 +499,8 @@ impl DrawList {
         }
     }
 
-    /// Les zones où quelque chose est dessiné, en points : au plus `max` rectangles qui couvrent tout le
-    /// dessin (en le débordant un peu). Une fenêtre transparente laisse passer les clics ailleurs.
+    /// The areas where something is drawn, in points: at most `max` rectangles that cover the whole drawing
+    /// (going a little past it). A transparent window lets clicks through elsewhere.
     pub fn painted_bounds(&self, max: usize) -> Vec<Rect> {
         let max = max.max(1);
         let mut out: Vec<Rect> = Vec::new();
@@ -519,7 +519,7 @@ impl DrawList {
             let t = *transforms.last().expect("pile");
             let clip = *clips.last().expect("pile");
             let r = match c {
-                // Une couleur entièrement transparente ne dessine rien (fond d'une fenêtre transparente).
+                // An entirely transparent color draws nothing (background of a transparent window).
                 DrawCommand::FillShape {
                     paint: Paint::Solid(c),
                     ..
@@ -586,8 +586,8 @@ impl DrawList {
         out
     }
 
-    /// Découpe la liste aux commandes `Backdrop` (§7.3). Des `Backdrop` consécutifs (sans dessin entre
-    /// eux) partagent le même segment, donc la même capture.
+    /// Cuts the list at the `Backdrop` commands (§7.3). Consecutive `Backdrop`s (without any drawing between
+    /// them) share the same segment, so the same capture.
     pub fn segments(&self) -> Vec<Segment> {
         let mut out = Vec::new();
         let mut start = 0;
@@ -618,8 +618,8 @@ impl DrawList {
     }
 }
 
-/// Ajoute `r` aux zones : fondu dans une zone qu'il touche, et au-delà de `max` zones, les deux dont
-/// l'union grandit le moins sont fondues.
+/// Adds `r` to the areas: merged into an area that it touches, and beyond `max` areas, the two whose union
+/// grows the least are merged.
 fn add_rect(out: &mut Vec<Rect>, r: Rect, max: usize) {
     let near = |a: &Rect, b: &Rect| {
         a.x() <= b.max_x() + 4.0
@@ -628,7 +628,7 @@ fn add_rect(out: &mut Vec<Rect>, r: Rect, max: usize) {
             && b.y() <= a.max_y() + 4.0
     };
     let mut r = r;
-    // Une zone agrandie peut en toucher d'autres : on recommence jusqu'à ce qu'elle soit seule.
+    // A grown area may touch others: starts again until it is alone.
     while let Some(i) = out.iter().position(|o| near(o, &r)) {
         r = r.union(&out.swap_remove(i));
     }
@@ -649,7 +649,7 @@ fn add_rect(out: &mut Vec<Rect>, r: Rect, max: usize) {
     }
 }
 
-/// Sortie texte stable (arrondie au centième) : sert aux tests par instantanés.
+/// Stable text output (rounded to the hundredth): used by the snapshot tests.
 impl fmt::Display for DrawList {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let r = |v: f32| (v * 100.0).round() / 100.0;
@@ -854,9 +854,9 @@ mod tests {
         let mut l = DrawList::new();
         l.fill(Shape::Rectangle, Rect::ZERO, Color::Red); // 0
         l.push(backdrop()); // 1
-        l.push(backdrop()); // 2 : même capture que 1
+        l.push(backdrop()); // 2: same capture as 1
         l.fill(Shape::Circle, Rect::ZERO, Color::Blue); // 3
-        l.push(backdrop()); // 4 : nouvelle capture (du contenu a été dessiné depuis)
+        l.push(backdrop()); // 4: new capture (content was drawn since)
         assert_eq!(
             l.segments(),
             vec![
@@ -876,8 +876,8 @@ mod tests {
     fn painted_bounds_cover_the_drawing() {
         let mut l = DrawList::new();
         l.fill(Shape::Rectangle, Rect::new(10.0, 10.0, 100.0, 50.0), Color::Red);
-        l.fill(Shape::Circle, Rect::new(20.0, 20.0, 10.0, 10.0), Color::Blue); // dans le premier
-        l.fill(Shape::Rectangle, Rect::new(300.0, 10.0, 20.0, 20.0), Color::Red); // à part
+        l.fill(Shape::Circle, Rect::new(20.0, 20.0, 10.0, 10.0), Color::Blue); // in the first one
+        l.fill(Shape::Rectangle, Rect::new(300.0, 10.0, 20.0, 20.0), Color::Red); // apart
         l.push(DrawCommand::PushTransform(
             veka_foundation::Transform2D::translation(0.0, 200.0),
         ));
@@ -887,14 +887,14 @@ mod tests {
             shape: Shape::Rectangle,
             rect: Rect::new(500.0, 0.0, 10.0, 10.0),
         });
-        l.fill(Shape::Rectangle, Rect::new(0.0, 0.0, 1000.0, 1000.0), Color::Red); // coupé
+        l.fill(Shape::Rectangle, Rect::new(0.0, 0.0, 1000.0, 1000.0), Color::Red); // cut
         l.push(DrawCommand::PopClip);
         let b = l.painted_bounds(8);
         assert_eq!(b.len(), 4, "{b:?}");
         assert!(b.contains(&Rect::new(9.0, 9.0, 102.0, 52.0)), "{b:?}");
         assert!(b.contains(&Rect::new(9.0, 199.0, 12.0, 12.0)), "{b:?}");
         assert!(b.contains(&Rect::new(500.0, 0.0, 10.0, 10.0)), "{b:?}");
-        // Au plus `max` zones, qui couvrent toujours tout.
+        // At most `max` areas, which always cover everything.
         let b = l.painted_bounds(2);
         assert_eq!(b.len(), 2);
         assert!(b.iter().any(|r| r.contains(Point::new(505.0, 5.0))));

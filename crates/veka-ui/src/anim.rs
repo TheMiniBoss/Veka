@@ -1,9 +1,9 @@
-//! Anima dans l'arbre : animations de layout, de valeurs et transitions d'entrée / de sortie.
+//! Anima in the tree: layout animations, value animations and entrance / exit transitions.
 //!
-//! Après chaque layout, [`after_layout`] compare l'arbre à ce qu'il affichait : sous une animation
-//! (`with_animation` ou `.animation(spec, valeur)`), les rectangles et les valeurs animables qui ont
-//! changé partent de ce qui est affiché vers leur nouvelle cible, les nœuds insérés entrent et les
-//! nœuds retirés sortent avec leur transition. [`tick`] fait avancer le tout à chaque image.
+//! After each layout, [`after_layout`] compares the tree to what it showed: under an animation
+//! (`with_animation` or `.animation(spec, value)`), the rectangles and animatable values that changed go from
+//! what is shown to their new target, inserted nodes come in and removed nodes go out with their transition.
+//! [`tick`] moves everything forward at each frame.
 
 use std::any::Any;
 use std::rc::Rc;
@@ -22,15 +22,15 @@ use crate::views::{
     AnimationPrim, MatchedGeometryPrim, OffsetPrim, RotationPrim, ScaleEffectPrim, TransitionPrim,
 };
 
-/// Ce qui s'anime sur un nœud.
+/// What animates on a node.
 #[derive(Default)]
 pub(crate) struct NodeAnims {
     rect: Option<Animator>,
     values: Option<Animator>,
-    /// Signature des valeurs animées (voir `AnimatableData`).
+    /// Signature of the animated values (see `AnimatableData`).
     values_sig: u64,
     transition: Option<TransitionAnim>,
-    /// `matched_geometry_effect` : le rectangle d'où la vue part, ramené vers le sien.
+    /// `matched_geometry_effect`: the rectangle that the view starts from, brought to its own.
     geometry: Option<Animator>,
     geometry_rect: Option<Rect>,
 }
@@ -70,12 +70,12 @@ impl NodeAnims {
         Some((t.zoom.as_ref()?, t.progress))
     }
 
-    /// Entre, sort ou vient d'ailleurs : dessiné au-dessus des frères.
+    /// Comes in, goes out or comes from elsewhere: drawn above its siblings.
     pub(crate) fn in_transition(&self) -> bool {
         self.transition.is_some() || self.geometry.is_some()
     }
 
-    /// La transformation qui amène `rect` (la place de la vue) sur le rectangle animé de
+    /// The transform that brings `rect` (the place of the view) onto the animated rectangle of
     /// `matched_geometry_effect`.
     pub(crate) fn geometry_transform(&self, rect: Rect) -> Option<Transform2D> {
         let g = self.geometry_rect?;
@@ -96,7 +96,7 @@ impl NodeAnims {
         )
     }
 
-    /// L'état de la transition en cours, pour une vue affichée dans `rect`.
+    /// The state of the transition under way, for a view shown in `rect`.
     pub(crate) fn transition_frame(&self, rect: Rect) -> Option<TransitionFrame> {
         let t = self.transition.as_ref()?;
         Some(TransitionFrame::evaluate(
@@ -119,7 +119,7 @@ fn downcast<P: 'static>(p: &Rc<dyn crate::Primitive>) -> Option<&P> {
     (p.as_ref() as &dyn Any).downcast_ref::<P>()
 }
 
-/// La vitesse d'une animation en cours, si la nouvelle est un ressort (il la garde).
+/// The velocity of an animation under way, if the new one is a spring (it keeps it).
 fn carried_velocity(running: Option<&Animator>, spec: &Animation, now: f64) -> Option<Vec<f32>> {
     if !spec.is_spring() {
         return None;
@@ -127,8 +127,8 @@ fn carried_velocity(running: Option<&Animator>, spec: &Animation, now: f64) -> O
     running.map(|a| a.sample(now).velocity)
 }
 
-/// Après un layout : lance les animations de ce qui a changé. `spec` : la transaction de l'image
-/// (`with_animation`), s'il y en a une.
+/// After a layout: starts the animations of what changed. `spec`: the transaction of the frame
+/// (`with_animation`), if there is one.
 pub(crate) fn after_layout(tree: &mut Tree, root: NodeId, spec: Option<Animation>, now: f64) {
     let mut cx = Walk {
         now,
@@ -138,9 +138,11 @@ pub(crate) fn after_layout(tree: &mut Tree, root: NodeId, spec: Option<Animation
         twins: Vec::new(),
     };
     collect_sources(tree, root, &mut cx.sources);
-    collect_twins(tree, root, now, &mut cx.twins);
+    if !tree.anims.is_empty() {
+        collect_twins(tree, root, now, &mut cx.twins);
+    }
     walk(tree, root, spec, false, &mut cx);
-    // Les vues liées qui ne sont pas réapparues sortent normalement.
+    // The linked views that did not appear again go out normally.
     for (id, spec) in std::mem::take(&mut cx.deferred) {
         if !cx.sources.values().any(|s| s.1 == id && s.2) {
             start_removal(tree, id, spec, now, &mut cx.gone);
@@ -151,14 +153,15 @@ pub(crate) fn after_layout(tree: &mut Tree, root: NodeId, spec: Option<Animation
     for id in cx.gone {
         tree.detach(id);
     }
+    tree.update_reach(root);
 }
 
 struct Walk {
     now: f64,
     gone: Vec<NodeId>,
-    /// `matched_geometry_effect` : clé → (rectangle affiché, racine du sous-arbre qui sort, utilisée).
+    /// `matched_geometry_effect`: key → (rectangle shown, root of the subtree that goes out, used).
     sources: HashMap<u64, (Rect, NodeId, bool)>,
-    /// Les sorties des sources, décidées après le parcours.
+    /// The exits of the sources, decided after the walk.
     deferred: Vec<(NodeId, Option<Animation>)>,
     /// Material shapes already on their way out, which a view with the same `.material_id` takes up again.
     twins: Vec<Twin>,
@@ -287,7 +290,7 @@ fn matched_key(tree: &Tree, id: NodeId) -> Option<u64> {
     downcast::<MatchedGeometryPrim>(&tree.nodes[id].prim).map(|m| m.key)
 }
 
-/// Les vues à géométrie liée qui viennent de sortir de l'arbre (sortie pas encore lancée).
+/// The views with a linked geometry that just left the tree (exit not started yet).
 fn collect_sources(tree: &Tree, id: NodeId, out: &mut HashMap<u64, (Rect, NodeId, bool)>) {
     fn inside(tree: &Tree, id: NodeId, root: NodeId, out: &mut HashMap<u64, (Rect, NodeId, bool)>) {
         if let Some(k) = matched_key(tree, id) {
@@ -308,15 +311,19 @@ fn collect_sources(tree: &Tree, id: NodeId, out: &mut HashMap<u64, (Rect, NodeId
             if !started {
                 inside(tree, c, c, out);
             }
-        } else if node.last_layout.is_some() {
+        } else if node.last_layout.is_some() && node.stale {
             collect_sources(tree, c, out);
         }
     }
 }
 
 fn walk(tree: &mut Tree, id: NodeId, mut spec: Option<Animation>, fresh: bool, cx: &mut Walk) {
+    // Nothing came, left, moved or changed there.
+    if !std::mem::replace(&mut tree.nodes[id].stale, false) && !fresh {
+        return;
+    }
     let now = cx.now;
-    // `.animation(spec, valeur)` : si la valeur a changé, ce sous-arbre prend sa spec.
+    // `.animation(spec, value)`: if the value changed, this subtree takes its spec.
     {
         let node = &tree.nodes[id];
         if let Some(a) = downcast::<AnimationPrim>(&node.prim)
@@ -342,6 +349,7 @@ fn walk(tree: &mut Tree, id: NodeId, mut spec: Option<Animation>, fresh: bool, c
             node.shown = None;
             node.layout_rect
         };
+        tree.mark_reach(id);
         let reduce = tree.nodes[id].env.reduces_motion();
         let mut matched = false;
         if let Some(s) = spec.filter(|_| !reduce)
@@ -349,7 +357,7 @@ fn walk(tree: &mut Tree, id: NodeId, mut spec: Option<Animation>, fresh: bool, c
             && let Some(src) = cx.sources.get_mut(&k)
             && !src.2
         {
-            // La vue part de la place de celle qui vient de disparaître ; celle-ci est retirée.
+            // The view starts from the place of the one that just disappeared; that one is removed.
             src.2 = true;
             matched = true;
             let a = tree.anims.entry(id).or_default();
@@ -357,7 +365,7 @@ fn walk(tree: &mut Tree, id: NodeId, mut spec: Option<Animation>, fresh: bool, c
             a.geometry_rect = Some(src.0);
             cx.gone.push(src.1);
         }
-        // Seule la racine d'un sous-arbre inséré joue la transition d'entrée.
+        // Only the root of an inserted subtree plays the entrance transition.
         if !fresh
             && !matched
             && tree.nodes[id].parent.is_some()
@@ -384,9 +392,9 @@ fn walk(tree: &mut Tree, id: NodeId, mut spec: Option<Animation>, fresh: bool, c
                     zoom: zoom.map(|k| Zoom::find(tree, id, k)),
                 });
             }
-            // Le parent se déplace encore (une liste qui se recentre…) : la vue insérée part avec
-            // lui, au lieu d'apparaître d'emblée à sa place finale, par-dessus ses voisins.
-            let parent = &tree.nodes[tree.nodes[id].parent.expect("vérifié")];
+            // The parent still moves (a list that centers again…): the inserted view goes with it, instead of
+            // appearing at once at its final place, over its neighbors.
+            let parent = &tree.nodes[tree.nodes[id].parent.expect("checked")];
             // Taken up again, it goes on from where it left instead.
             let (dx, dy) = taken.map_or_else(
                 || {
@@ -417,8 +425,7 @@ fn walk(tree: &mut Tree, id: NodeId, mut spec: Option<Animation>, fresh: bool, c
         return;
     }
 
-    // « Réduire les animations » : rien ne se déplace ni ne change de taille ; couleurs et opacité
-    // s'animent toujours.
+    // "Reduce motion": nothing moves nor changes its size; colors and opacity still animate.
     let reduce = tree.nodes[id].env.reduces_motion();
     let moves = {
         let p = &tree.nodes[id].prim;
@@ -429,8 +436,8 @@ fn walk(tree: &mut Tree, id: NodeId, mut spec: Option<Animation>, fresh: bool, c
     animate_values(tree, id, spec.filter(|_| !(reduce && moves)), now);
     animate_rect(tree, id, spec.filter(|_| !reduce), now);
 
-    // Par indice, sans copier la liste : le parcours ne change pas les enfants (les sorties sont
-    // détachées après).
+    // By index, without copying the list: the walk does not change the children (exits are detached
+    // afterwards).
     let mut i = 0;
     while let Some(&c) = tree.nodes[id].children.get(i) {
         i += 1;
@@ -478,8 +485,9 @@ fn start_removal(tree: &mut Tree, id: NodeId, spec: Option<Animation>, now: f64,
         return;
     };
     let zoom = zoom_key(&effects).map(|k| Zoom::find(tree, id, k));
+    tree.mark_reach(id);
     let a = tree.anims.entry(id).or_default();
-    // Une vue qui sort pendant son entrée repart d'où elle en est, et à sa vitesse.
+    // A view that goes out during its entrance starts again from where it is, at its velocity.
     let from = a.transition.as_ref().map_or(1.0, |t| t.progress);
     let speed = carried_velocity(a.transition.as_ref().map(|t| &t.animator), &s, now);
     a.transition = Some(TransitionAnim {
@@ -491,7 +499,7 @@ fn start_removal(tree: &mut Tree, id: NodeId, spec: Option<Animation>, now: f64,
     });
 }
 
-/// Sous « Réduire les animations », une transition ne garde que son fondu.
+/// Under "Reduce motion", a transition only keeps its fade.
 fn reduced(effects: Vec<TransitionEffect>, reduce: bool) -> Vec<TransitionEffect> {
     if !reduce {
         return effects;
@@ -516,10 +524,12 @@ fn animate_values(tree: &mut Tree, id: NodeId, spec: Option<Animation>, now: f64
     let Some(prev) = tree.nodes[id].prev.take() else {
         return;
     };
-    // Sans animation demandée ni en cours, la valeur affichée est la cible : rien à comparer (une vue
-    // `.vk` réévaluée à chaque image passe ici pour chaque nœud).
+    // Without an animation asked for or under way, the value shown is the target: nothing to compare (a `.vk`
+    // view evaluated at each frame comes here for each node).
     if spec.is_none() && tree.anims.get(&id).is_none_or(|a| a.values.is_none()) {
-        tree.nodes[id].shown = None;
+        if tree.nodes[id].shown.take().is_some() {
+            tree.touch_env(id);
+        }
         return;
     }
     let node = &tree.nodes[id];
@@ -530,7 +540,7 @@ fn animate_values(tree: &mut Tree, id: NodeId, spec: Option<Animation>, now: f64
         .anims
         .get(&id)
         .and_then(|a| a.values.as_ref().map(|v| (v.clone(), a.values_sig)));
-    // Même cible qu'en ce moment : l'animation continue.
+    // Same target as now: the animation goes on.
     if let (Some((r, sig)), Some(t)) = (&running, &to)
         && r.to == t.values
         && *sig == t.signature
@@ -549,12 +559,15 @@ fn animate_values(tree: &mut Tree, id: NodeId, spec: Option<Animation>, now: f64
             a.values = Some(Animator::new(s, now, f.values, t.values, velocity));
             a.values_sig = t.signature;
             tree.nodes[id].shown = shown;
+            tree.touch_env(id);
         }
         _ => {
             if let Some(a) = tree.anims.get_mut(&id) {
                 a.values = None;
             }
-            tree.nodes[id].shown = None;
+            if tree.nodes[id].shown.take().is_some() {
+                tree.touch_env(id);
+            }
         }
     }
 }
@@ -564,6 +577,9 @@ fn animate_rect(tree: &mut Tree, id: NodeId, spec: Option<Animation>, now: f64) 
     let target = node.layout_rect;
     let last = node.last_layout.unwrap_or(target);
     node.last_layout = Some(target);
+    if tree.nodes[id].rect != target {
+        tree.mark_reach(id);
+    }
     let running = tree.anims.get(&id).and_then(|a| a.rect.as_ref());
     if target == last {
         if running.is_none() {
@@ -593,15 +609,15 @@ fn animate_rect(tree: &mut Tree, id: NodeId, spec: Option<Animation>, now: f64) 
     }
 }
 
-/// Ce que l'image doit refaire après [`tick`].
+/// What the frame must do again after [`tick`].
 #[derive(Default)]
 pub(crate) struct Ticked {
     pub paint: bool,
-    /// Une valeur animée change l'environnement (couleur du texte…) : refaire le layout.
+    /// An animated value changes the environment (color of the text…): do the layout again.
     pub layout: bool,
 }
 
-/// Fait avancer les animations jusqu'à `now`.
+/// Moves the animations forward to `now`.
 pub(crate) fn tick(tree: &mut Tree, now: f64) -> Ticked {
     let mut out = Ticked::default();
     if tree.anims.is_empty() {
@@ -610,12 +626,14 @@ pub(crate) fn tick(tree: &mut Tree, now: f64) -> Ticked {
     out.paint = true;
     let ids: Vec<NodeId> = tree.anims.keys().copied().collect();
     let mut gone = Vec::new();
+    let mut recolored = Vec::new();
     for id in ids {
         if !tree.nodes.contains_key(id) {
             tree.anims.remove(&id);
             continue;
         }
-        let a = tree.anims.get_mut(&id).expect("présent");
+        tree.mark_reach(id);
+        let a = tree.anims.get_mut(&id).expect("present");
         if let Some(r) = &a.rect {
             let s = r.sample(now);
             let node = &mut tree.nodes[id];
@@ -639,6 +657,7 @@ pub(crate) fn tick(tree: &mut Tree, now: f64) -> Ticked {
             let mut env = crate::env::EnvironmentEdit::new(&node.env);
             if node.prim.update_env(&mut env) {
                 out.layout = true;
+                recolored.push(id);
             }
         }
         if let Some(g) = &a.geometry {
@@ -664,6 +683,9 @@ pub(crate) fn tick(tree: &mut Tree, now: f64) -> Ticked {
             tree.anims.remove(&id);
         }
     }
+    for id in recolored {
+        tree.touch_env(id);
+    }
     for id in gone {
         tree.detach(id);
         out.layout = true;
@@ -671,8 +693,8 @@ pub(crate) fn tick(tree: &mut Tree, now: f64) -> Ticked {
     out
 }
 
-/// Opacité, décalage et échelle d'une transition autour de `rect`. Renvoie le nombre de commandes à
-/// refermer avec [`pop`].
+/// Opacity, offset and scale of a transition around `rect`. Returns the number of commands to close with
+/// [`pop`].
 pub(crate) fn push_frame(list: &mut DrawList, f: &TransitionFrame, rect: Rect) -> u8 {
     let mut pops = 0;
     if f.opacity < 1.0 {

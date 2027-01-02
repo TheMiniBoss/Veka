@@ -1,12 +1,12 @@
-//! Le défilement (étape 10) : `ScrollView`, ses barres, `ScrollViewReader`.
+//! Scrolling (step 10): `ScrollView`, its bars, `ScrollViewReader`.
 //!
-//! La même sensation sur Windows et sur macOS :
-//! - au pavé tactile, le contenu suit le doigt, puis Veka lance son élan quand les doigts se lèvent ;
-//! - à la molette, chaque cran glisse en douceur ;
-//! - les bords sont élastiques : au doigt, le contenu dépasse de plus en plus difficilement, et à la fin
-//!   d'un élan (ou d'une molette rapide), il rebondit, puis revient avec un ressort.
+//! The same feel on Windows and on macOS:
+//! - with the trackpad, the content follows the finger, then Veka starts its momentum when the fingers lift;
+//! - with the wheel, each notch glides smoothly;
+//! - the edges are elastic: with the finger, the content goes past them with more and more difficulty, and at
+//!   the end of a momentum (or of a fast wheel), it bounces, then comes back with a spring.
 
-// Les deux axes se traitent par indice (0 : horizontal, 1 : vertical), en parallèle sur plusieurs tableaux.
+// The two axes are handled by index (0: horizontal, 1: vertical), in parallel over several arrays.
 #![allow(clippy::needless_range_loop)]
 
 use std::any::Any;
@@ -25,19 +25,19 @@ use crate::primitive::{
 };
 use crate::tree::NodeId;
 
-/// Constante de temps de la molette : un cran fait 95 % du chemin en environ 150 ms.
+/// Time constant of the wheel: a notch makes 95% of the way in about 150 ms.
 const WHEEL_TAU: f32 = 0.05;
-/// Constante de temps de l'élan : sa vitesse est divisée par e toutes les 0,45 s.
+/// Time constant of the momentum: its velocity is divided by e every 0.45 s.
 const MOMENTUM_TAU: f32 = 0.45;
-/// Pulsation du ressort des bords (amorti critique).
+/// Angular frequency of the spring of the edges (critically damped).
 const SPRING_OMEGA: f32 = 14.0;
-/// Le rebond d'une molette rapide au bout, au plus.
+/// The bounce of a fast wheel at the end, at most.
 const WHEEL_BOUNCE: f32 = 60.0;
-/// Rigidité de l'élastique au doigt (celle d'iOS).
+/// Stiffness of the rubber band under the finger (that of iOS).
 const RUBBER: f32 = 0.55;
-/// Sans nouvelles d'un pavé qui ne dit pas quand le geste finit (Windows), le geste est fini.
+/// Without news from a trackpad that does not tell when the gesture ends (Windows), the gesture is over.
 const GESTURE_TIMEOUT: f64 = 0.12;
-/// Barres : visibles une seconde après le dernier mouvement, puis elles s'effacent.
+/// Bars: visible for one second after the last movement, then they fade.
 const INDICATOR_HOLD: f64 = 1.0;
 const INDICATOR_FADE: f64 = 0.3;
 const INDICATOR_THIN: f32 = 6.0;
@@ -49,12 +49,12 @@ pub(crate) const INDICATOR_GUTTER: f32 = INDICATOR_WIDE + INDICATOR_MARGIN;
 /// The speed of the finger is measured over at least this long: moves handled together, when the app was busy,
 /// are almost at the same instant and would read as a huge speed.
 const VELOCITY_SAMPLE: f64 = 0.004;
-/// Une page au clavier laisse ce recouvrement.
+/// A page with the keyboard leaves this overlap.
 const PAGE_OVERLAP: f32 = 40.0;
-/// Marge gardée autour d'une vue qu'on fait apparaître (focus, `scroll_to`).
+/// Margin kept around a view that is brought into view (focus, `scroll_to`).
 const REVEAL_MARGIN: f32 = 8.0;
 
-/// Les axes qui défilent, comme `Axis.Set` de SwiftUI.
+/// The axes that scroll, as SwiftUI's `Axis.Set`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ScrollAxes {
     pub horizontal: bool,
@@ -90,39 +90,39 @@ impl From<Axis> for ScrollAxes {
     }
 }
 
-/// Les barres de défilement, comme `.scrollIndicators` de SwiftUI.
+/// The scroll bars, as SwiftUI's `.scrollIndicators`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum ScrollIndicators {
-    /// Pendant le défilement et au survol.
+    /// While scrolling and on hover.
     #[default]
     Automatic,
-    /// Toujours, quand le contenu dépasse.
+    /// Always, when the content is larger.
     Visible,
     Hidden,
 }
 
-/// Les bords élastiques, comme `.scrollBounceBehavior` de SwiftUI.
+/// The elastic edges, as SwiftUI's `.scrollBounceBehavior`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum ScrollBounce {
-    /// Toujours, même quand le contenu tient dans la vue (sur l'axe vertical).
+    /// Always, even when the content fits in the view (on the vertical axis).
     #[default]
     Always,
-    /// Seulement quand le contenu dépasse.
+    /// Only when the content is larger.
     BasedOnSize,
-    /// Jamais : le défilement s'arrête net aux bords.
+    /// Never: scrolling stops dead at the edges.
     Never,
 }
 
-/// Le primitive de `ScrollView`.
+/// The primitive of `ScrollView`.
 #[derive(Clone)]
 pub struct ScrollViewPrim {
     pub axes: ScrollAxes,
-    /// `.on_scroll_offset_change` : appelé quand le décalage affiché change.
+    /// `.on_scroll_offset_change`: called when the offset shown changes.
     pub on_offset: Option<Rc<dyn Fn(Vector)>>,
     /// `.on_scroll_geometry_change`: called when the offset, the size of the content or of the view change.
     pub on_geometry: Option<Rc<dyn Fn(ScrollGeometry)>>,
-    /// Un contenu plus petit que la vue est étiré jusqu'à elle (le texte d'un `TextEditor`, qu'on
-    /// peut cliquer sous la dernière ligne).
+    /// A content smaller than the view is stretched to it (the text of a `TextEditor`, which can be clicked
+    /// under the last line).
     pub fill_viewport: bool,
     /// `.scroll_position(id:)`: the id of the view at the start, shared with a state.
     pub position: Option<ScrollPositionBinding>,
@@ -175,6 +175,9 @@ fn collect_targets(tree: &crate::tree::Tree, id: NodeId, inside: bool, out: &mut
         if node.state.is::<ScrollState>() {
             continue;
         }
+        if !inside && !tree.may_hold(c, crate::tree::marks::SCROLL_TARGETS) {
+            continue;
+        }
         if inside {
             // A `ForEach` of a lazy stack holds the rows.
             if node.prim.name() == "ForEach" {
@@ -197,6 +200,10 @@ fn collect_targets(tree: &crate::tree::Tree, id: NodeId, inside: bool, out: &mut
 
 /// Forgets the sizes measured under `id`: the container they may depend on changed.
 fn clear_measures(tree: &mut crate::tree::Tree, id: NodeId) {
+    // What depends only on itself does not read the container.
+    if tree.nodes[id].local {
+        return;
+    }
     tree.nodes[id].cache.clear();
     let kids: Vec<NodeId> = tree.live_children_iter(id).collect();
     for c in kids {
@@ -216,30 +223,30 @@ impl std::fmt::Debug for ScrollViewPrim {
 enum Motion {
     #[default]
     Idle,
-    /// Vers `target`, en douceur (molette, clavier, `scroll_to`).
+    /// Towards `target`, smoothly (wheel, keyboard, `scroll_to`).
     Glide { target: f32, tau: f32 },
-    /// Le doigt est posé : `raw` est la position sans l'élastique.
+    /// The finger is down: `raw` is the position without the rubber band.
     Drag { raw: f32 },
-    /// L'élan, après le doigt.
+    /// The momentum, after the finger.
     Momentum,
-    /// Le ressort vers `target` (un bord, ou un `scroll_to` animé).
+    /// The spring towards `target` (an edge, or an animated `scroll_to`).
     Spring { target: f32 },
 }
 
-/// Un axe de défilement : position, vitesse, mouvement.
+/// A scroll axis: position, velocity, movement.
 #[derive(Clone, Copy, Debug, Default)]
 struct AxisState {
-    /// Position affichée (peut dépasser les bords pendant un rebond).
+    /// Position shown (may go past the edges during a bounce).
     pos: f32,
     vel: f32,
     motion: Motion,
-    /// Défilement possible : `0..=max`.
+    /// Possible scroll: `0..=max`.
     max: f32,
-    /// Taille de la vue sur cet axe.
+    /// Size of the view on this axis.
     view: f32,
-    /// Taille du contenu sur cet axe.
+    /// Size of the content on this axis.
     content: f32,
-    /// Fin : le glissement suit le bout du contenu, même s'il s'allonge en route (`LazyVStack`).
+    /// End: the glide follows the end of the content, even if it grows on the way (`LazyVStack`).
     to_end: bool,
     /// Where the last gesture started (for a page at a time).
     from: f32,
@@ -264,7 +271,7 @@ impl AxisState {
         self.motion != Motion::Idle
     }
 
-    /// L'élastique : `x` au-delà du bord donne ce déplacement affiché.
+    /// The rubber band: `x` past the edge gives this displacement shown.
     fn rubber(&self, x: f32) -> f32 {
         let d = self.view.max(1.0);
         let s = x.signum();
@@ -272,7 +279,7 @@ impl AxisState {
         s * (1.0 - 1.0 / (x * RUBBER / d + 1.0)) * d
     }
 
-    /// L'inverse de [`rubber`](Self::rubber).
+    /// The inverse of [`rubber`](Self::rubber).
     fn unrubber(&self, y: f32) -> f32 {
         let d = self.view.max(1.0);
         let s = y.signum();
@@ -280,7 +287,7 @@ impl AxisState {
         s * (d / RUBBER) * (1.0 / (1.0 - y) - 1.0)
     }
 
-    /// Position affichée pour une position brute du doigt.
+    /// Position shown for a raw position of the finger.
     fn displayed(&self, raw: f32, bounce: bool) -> f32 {
         if !bounce {
             return self.clamp(raw);
@@ -304,7 +311,7 @@ impl AxisState {
         }
     }
 
-    /// Avance de `dt` secondes. Renvoie vrai si la position a changé.
+    /// Moves forward by `dt` seconds. Returns true if the position changed.
     fn step(&mut self, dt: f32, bounce: bool) -> bool {
         let before = self.pos;
         match self.motion {
@@ -319,7 +326,7 @@ impl AxisState {
                     self.vel = 0.0;
                     self.motion = Motion::Idle;
                 }
-                // Une molette rapide qui arrive au bout rebondit un peu.
+                // A fast wheel that reaches the end bounces a little.
                 if bounce && (self.pos <= 0.0 && self.vel < 0.0 || self.pos >= self.max && self.vel > 0.0) {
                     let bound = if self.pos <= 0.0 { 0.0 } else { self.max };
                     let limit = WHEEL_BOUNCE * SPRING_OMEGA * std::f32::consts::E;
@@ -345,7 +352,7 @@ impl AxisState {
                 }
             }
             Motion::Spring { target } => {
-                // Amorti critique, en petits pas pour rester stable.
+                // Critically damped, in small steps to stay stable.
                 let mut left = dt;
                 while left > 0.0 {
                     let h = left.min(1.0 / 240.0);
@@ -365,7 +372,7 @@ impl AxisState {
         self.pos != before
     }
 
-    /// Le mouvement est fini et la position hors des bords : le ressort la ramène.
+    /// The movement is over and the position is past the edges: the spring brings it back.
     fn settle(&mut self, bounce: bool) {
         if self.motion == Motion::Idle && self.over() != 0.0 {
             if bounce {
@@ -377,7 +384,7 @@ impl AxisState {
         }
     }
 
-    /// Va vers `target` en douceur (molette, clavier), depuis le mouvement en cours.
+    /// Goes to `target` smoothly (wheel, keyboard), from the movement under way.
     fn glide_by(&mut self, delta: f32, bounce: bool) {
         self.to_end = false;
         let from = match self.motion {
@@ -386,7 +393,7 @@ impl AxisState {
         };
         let wanted = from + delta;
         let target = self.clamp(wanted);
-        // Déjà au bout et on pousse encore : un petit rebond.
+        // At the end already and still pushed: a small bounce.
         if bounce && target == from && wanted != from && self.over() == 0.0 {
             let push = (wanted - from).clamp(-WHEEL_BOUNCE, WHEEL_BOUNCE);
             self.vel = push * SPRING_OMEGA * 0.6;
@@ -400,26 +407,26 @@ impl AxisState {
     }
 }
 
-/// L'état d'une `ScrollView`.
+/// The state of a `ScrollView`.
 #[derive(Default)]
 pub struct ScrollState {
     axes: [AxisState; 2],
-    /// L'heure du dernier pas.
+    /// The time of the last step.
     last_tick: Option<f64>,
-    /// Le geste du pavé tactile : a-t-il commencé par `Began` (macOS) ? Heure du dernier `Changed`.
+    /// The trackpad gesture: did it start with `Began` (macOS)? Time of the last `Changed`.
     gesture: Option<Gesture>,
-    /// Le dernier mouvement (pour les barres).
+    /// The last movement (for the bars).
     activity: f64,
-    /// Le pointeur est sur une barre.
+    /// The pointer is over a bar.
     hover: Option<usize>,
-    /// Une barre est tenue : axe et décalage du pointeur dans le pouce.
+    /// A bar is held: axis and offset of the pointer in the thumb.
     grab: Option<(usize, f32)>,
     viewport: Rect,
-    /// Le dernier décalage envoyé à `.on_scroll_offset_change`.
+    /// The last offset sent to `.on_scroll_offset_change`.
     reported: Option<Vector>,
-    /// `scroll_to` arrivé avant le premier layout.
+    /// `scroll_to` that came before the first layout.
     pending: Option<(Vector, bool)>,
-    /// Le décalage du dernier placement du contenu.
+    /// The offset of the last placement of the content.
     placed: Vector,
     /// The last geometry sent to `.on_scroll_geometry_change`.
     reported_geometry: Option<ScrollGeometry>,
@@ -480,7 +487,7 @@ impl ScrollGeometry {
 
 #[derive(Clone, Copy, Debug)]
 struct Gesture {
-    /// Le système dit quand le geste finit (macOS) : l'élan part de `Ended`.
+    /// The system tells when the gesture ends (macOS): the momentum starts from `Ended`.
     phased: bool,
     last: f64,
     /// How far the finger went since `last`, on each axis, not counted in the speed yet.
@@ -488,7 +495,7 @@ struct Gesture {
 }
 
 impl ScrollState {
-    /// Le décalage affiché (positif : le contenu est monté ou parti à gauche).
+    /// The offset shown (positive: the content went up or left).
     pub fn offset(&self) -> Vector {
         Vector::new(self.axes[0].pos, self.axes[1].pos)
     }
@@ -507,12 +514,12 @@ impl ScrollState {
         }
     }
 
-    /// Le plus grand décalage, sans dépasser les bords.
+    /// The largest offset, without going past the edges.
     pub fn max_offset(&self) -> Vector {
         Vector::new(self.axes[0].max, self.axes[1].max)
     }
 
-    /// Vrai pendant un mouvement (doigt, élan, molette, ressort).
+    /// True during a movement (finger, momentum, wheel, spring).
     pub fn is_moving(&self) -> bool {
         self.axes.iter().any(AxisState::moving) || self.gesture.is_some()
     }
@@ -636,7 +643,7 @@ impl ScrollState {
         if i == 0 { v.x } else { v.y }
     }
 
-    /// La zone visible, en coordonnées de la fenêtre (au dernier placement).
+    /// The visible area, in window coordinates (at the last placement).
     pub(crate) fn viewport(&self) -> Rect {
         self.viewport
     }
@@ -651,8 +658,8 @@ impl ScrollState {
         self.margins
     }
 
-    /// Le contenu a grandi (ou rapetissé) de `delta` avant la zone visible, sur l'axe `i` (0 : x, 1 : y) :
-    /// le décalage suit pour que rien ne saute à l'écran (une `LazyVStack` qui mesure ses lignes).
+    /// The content grew (or shrank) by `delta` before the visible area, on the axis `i` (0: x, 1: y): the
+    /// offset follows so that nothing jumps on screen (a `LazyVStack` that measures its rows).
     pub(crate) fn shift(&mut self, i: usize, delta: f32) {
         let a = &mut self.axes[i];
         a.pos += delta;
@@ -671,7 +678,7 @@ impl ScrollState {
         }
     }
 
-    /// Va vers ce décalage : animé (ressort) ou tout de suite.
+    /// Goes to this offset: animated (spring) or at once.
     pub(crate) fn go_to(&mut self, target: Vector, animated: bool) {
         if self.viewport.width() <= 0.0 && self.viewport.height() <= 0.0 {
             self.pending = Some((target, animated));
@@ -689,8 +696,8 @@ impl ScrollState {
         }
     }
 
-    /// Le décalage qui montre `r` (en coordonnées du contenu, origine en haut à gauche du contenu),
-    /// aligné sur `anchor`, ou le plus petit déplacement qui le rend visible.
+    /// The offset that shows `r` (in content coordinates, origin at the top left of the content), aligned
+    /// with `anchor`, or the smallest move that makes it visible.
     fn reveal(&self, r: Rect, anchor: Option<UnitPoint>) -> Vector {
         let view = self.viewport.size;
         let mut out = [0.0f32; 2];
@@ -746,7 +753,7 @@ fn bounce_on(env: &crate::env::Environment, a: &AxisState, vertical: bool) -> bo
 }
 
 impl ScrollViewPrim {
-    /// Le rectangle de la barre de l'axe `i` (le pouce), s'il y en a une.
+    /// The rectangle of the bar of the axis `i` (the thumb), if there is one.
     fn thumb(st: &ScrollState, rect: Rect, i: usize, wide: bool) -> Option<Rect> {
         let a = &st.axes[i];
         if a.max <= 0.0 || a.content <= 0.0 {
@@ -755,7 +762,7 @@ impl ScrollViewPrim {
         let thick = if wide { INDICATOR_WIDE } else { INDICATOR_THIN };
         let other = st.axes[1 - i].max > 0.0;
         let track = a.view - 2.0 * INDICATOR_MARGIN - if other { INDICATOR_WIDE } else { 0.0 };
-        // Le pouce rapetisse quand le contenu dépasse le bord.
+        // The thumb shrinks when the content goes past the edge.
         let visible = (a.view - a.over().abs()).max(INDICATOR_MIN);
         let len = (track * visible / a.content).clamp(INDICATOR_MIN.min(track), track);
         let t = (a.pos / a.max).clamp(0.0, 1.0);
@@ -777,7 +784,7 @@ impl ScrollViewPrim {
         })
     }
 
-    /// La bande où vit la barre de l'axe `i` (pour le survol et le clic).
+    /// The band where the bar of the axis `i` lives (for hover and click).
     fn track(st: &ScrollState, rect: Rect, i: usize) -> Option<Rect> {
         let a = &st.axes[i];
         if a.max <= 0.0 {
@@ -800,7 +807,7 @@ impl ScrollViewPrim {
                     return 1.0;
                 }
                 if st.last_tick.is_none() {
-                    // Jamais défilé : pas de barre.
+                    // Never scrolled: no bar.
                     return 0.0;
                 }
                 let idle = now - st.activity - INDICATOR_HOLD;
@@ -936,7 +943,7 @@ impl Primitive for ScrollViewPrim {
                         _ => a.to_end = false,
                     }
                 }
-                // Le contenu a rapetissé : on reste dans les bords (sauf pendant un mouvement).
+                // The content shrank: stay within the edges (except during a movement).
                 if !a.moving() && a.over() != 0.0 {
                     a.pos = a.clamp(a.pos);
                 }
@@ -965,7 +972,7 @@ impl Primitive for ScrollViewPrim {
         });
         let fill = self.fill_viewport;
         let content_rect = move |offset: Vector| {
-            // Sur l'axe qui ne défile pas, un contenu plus étroit est centré, comme SwiftUI.
+            // On the axis that does not scroll, a narrower content is centered, as in SwiftUI.
             let x = if axes.horizontal && rtl && size.width < rect.width() {
                 // Narrower than the view, right to left: on the right.
                 rect.max_x() - size.width
@@ -1048,6 +1055,7 @@ impl Primitive for ScrollViewPrim {
                 shape: Shape::Rectangle,
                 rect,
             });
+            cx.tree.view.set(Some(rect));
             cx.paint_children();
             cx.list().push(DrawCommand::PopClip);
         }
@@ -1199,7 +1207,7 @@ impl Primitive for ScrollViewPrim {
                 if p >= t0 && p <= t1 {
                     st.grab = Some((i, p - t0));
                 } else {
-                    // Clic à côté du pouce : une page dans cette direction.
+                    // Click beside the thumb: one page in this direction.
                     let a = &mut st.axes[i];
                     let page = (a.view - PAGE_OVERLAP).max(a.view * 0.5);
                     a.glide_by(if p < t0 { -page } else { page }, false);
@@ -1249,7 +1257,7 @@ impl Primitive for ScrollViewPrim {
         }
         let axes = self.axes;
         let st = cx.state::<ScrollState>();
-        // Un geste commence ici seulement si cette vue peut défiler dans sa direction principale.
+        // A gesture only starts here if this view can scroll in its main direction.
         let main = if event.delta.y.abs() >= event.delta.x.abs() {
             1
         } else {
@@ -1330,7 +1338,7 @@ impl Primitive for ScrollViewPrim {
                     a.pos = a.displayed(raw, env_bounce[i]);
                     let raw = if env_bounce[i] { raw } else { a.pos };
                     a.motion = Motion::Drag { raw };
-                    // La vitesse du doigt, lissée.
+                    // The velocity of the finger, smoothed.
                     if let Some(travel) = travel {
                         a.vel = if dt < 0.1 {
                             0.6 * travel[i] / dt + 0.4 * a.vel
@@ -1378,8 +1386,8 @@ impl Primitive for ScrollViewPrim {
     }
 
     fn key(&self, cx: &mut EventCx<'_>, event: &KeyEvent) -> EventResult {
-        // Les touches de page font défiler verticalement, comme sur macOS et Windows : une vue qui ne
-        // défile que de côté les laisse à la vue qui la contient.
+        // Page keys scroll vertically, as on macOS and Windows: a view that only scrolls sideways leaves them
+        // to the view that contains it.
         if cx.env().scroll_disabled || !self.axes.vertical || !event.modifiers.without_shift().is_empty() {
             return EventResult::default();
         }
@@ -1428,8 +1436,8 @@ impl Primitive for ScrollViewPrim {
         let st = cx.state::<ScrollState>();
         let dt = (now - st.last_tick.unwrap_or(now)).clamp(0.0, 0.1) as f32;
         st.last_tick = Some(now);
-        // Un pavé sans phases (Windows) : le geste finit quand plus rien n'arrive. Son élan vient du
-        // système, déjà reçu : seul le ressort des bords reste à faire.
+        // A trackpad without phases (Windows): the gesture ends when nothing comes any more. Its momentum
+        // comes from the system, received already: only the spring of the edges remains to be done.
         if let Some(g) = st.gesture
             && !g.phased
             && now - g.last > GESTURE_TIMEOUT
@@ -1517,7 +1525,7 @@ impl Primitive for ScrollViewPrim {
         let st = cx.state::<ScrollState>();
         let action = self.report(st);
         TickResult {
-            // La position affichée vient du layout : le premier pas après un geste replace aussi.
+            // The position shown comes from the layout: the first step after a gesture places again too.
             moved: moved || action.is_some(),
             repaint: fading || moved || wobbling,
             active: moving || fading || wobbling,
@@ -1526,7 +1534,7 @@ impl Primitive for ScrollViewPrim {
     }
 }
 
-/// Une vue qui défile, comme `ScrollView` de SwiftUI : `ScrollView![contenu]` défile verticalement.
+/// A view that scrolls, as SwiftUI's `ScrollView`: `ScrollView![content]` scrolls vertically.
 pub fn scroll_view(axes: impl Into<ScrollAxes>, content: Element) -> Element {
     Element::new(
         ScrollViewPrim {
@@ -1550,7 +1558,7 @@ impl From<ScrollIndicators> for crate::schema::Value {
     }
 }
 
-/// Le primitive des réglages du défilement (`.scroll_indicators`, `.scroll_disabled`, `.scroll_bounce`).
+/// The primitive of the scroll settings (`.scroll_indicators`, `.scroll_disabled`, `.scroll_bounce`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ScrollEnv {
     Indicators(ScrollIndicators),
@@ -1590,17 +1598,17 @@ impl Primitive for ScrollEnv {
 }
 
 impl Element {
-    /// Les barres des vues qui défilent dans le sous-arbre, comme `.scrollIndicators` de SwiftUI.
+    /// The bars of the views that scroll in the subtree, as SwiftUI's `.scrollIndicators`.
     pub fn scroll_indicators(self, v: ScrollIndicators) -> Element {
         self.wrap(ScrollEnv::Indicators(v))
     }
 
-    /// Les vues qui défilent dans le sous-arbre ne bougent plus (`true`), comme `.scrollDisabled`.
+    /// The views that scroll in the subtree no longer move (`true`), as `.scrollDisabled`.
     pub fn scroll_disabled(self, disabled: bool) -> Element {
         self.wrap(ScrollEnv::Disabled(disabled))
     }
 
-    /// Les bords élastiques des vues qui défilent dans le sous-arbre, comme `.scrollBounceBehavior`.
+    /// The elastic edges of the views that scroll in the subtree, as `.scrollBounceBehavior`.
     pub fn scroll_bounce(self, v: ScrollBounce) -> Element {
         self.wrap(ScrollEnv::Bounce(v))
     }
@@ -1665,8 +1673,8 @@ impl Element {
         })
     }
 
-    /// Appelé quand le décalage d'une `ScrollView` change (à appliquer à la `ScrollView` elle-même),
-    /// comme `.onScrollGeometryChange` de SwiftUI. Le décalage est positif quand le contenu est monté.
+    /// Called when the offset of a `ScrollView` changes (to apply to the `ScrollView` itself), as SwiftUI's
+    /// `.onScrollGeometryChange`. The offset is positive when the content went up.
     pub fn on_scroll_offset_change(self, f: impl Fn(Vector) + 'static) -> Element {
         let f: Rc<dyn Fn(Vector)> = Rc::new(f);
         self.map_scroll_view(move |mut p| {
@@ -1805,7 +1813,7 @@ impl ScrollState {
 
 // --- ScrollViewReader -------------------------------------------------------------------------
 
-/// Une demande de `scroll_to`, traitée à la prochaine image.
+/// A `scroll_to` request, handled at the next frame.
 #[derive(Clone, Debug)]
 pub(crate) struct ScrollRequest {
     pub key: Key,
@@ -1825,13 +1833,13 @@ pub(crate) fn has_scroll_requests() -> bool {
     REQUESTS.with(|r| !r.borrow().is_empty())
 }
 
-/// De quoi faire défiler jusqu'à une vue, comme `ScrollViewProxy` de SwiftUI.
+/// What it takes to scroll to a view, as SwiftUI's `ScrollViewProxy`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ScrollViewProxy;
 
 impl ScrollViewProxy {
-    /// Fait défiler les `ScrollView` qui la contiennent jusqu'à la vue qui porte `.id(id)`, alignée sur
-    /// `anchor` (`None` : juste assez pour la voir). Animé dans un `with_animation`.
+    /// Scrolls the `ScrollView`s that contain it to the view that has `.id(id)`, aligned with `anchor`
+    /// (`None`: just enough to see it). Animated in a `with_animation`.
     pub fn scroll_to(&self, id: impl Into<Key>, anchor: Option<UnitPoint>) {
         let animated = crate::state::current_transaction().is_some();
         REQUESTS.with(|r| {
@@ -1845,16 +1853,16 @@ impl ScrollViewProxy {
     }
 }
 
-/// Donne un [`ScrollViewProxy`] au contenu, comme `ScrollViewReader` de SwiftUI.
+/// Gives a [`ScrollViewProxy`] to the content, as SwiftUI's `ScrollViewReader`.
 #[allow(non_snake_case)]
 pub fn ScrollViewReader(content: impl FnOnce(ScrollViewProxy) -> Element) -> Element {
     content(ScrollViewProxy)
 }
 
-/// Le décalage qui montre `target` (un rectangle affiché) dans la `ScrollView` du nœud `sv`.
+/// The offset that shows `target` (a rectangle shown) in the `ScrollView` of the node `sv`.
 pub(crate) fn reveal_offset(st: &ScrollState, target: Rect, anchor: Option<UnitPoint>) -> Vector {
     let o = st.offset();
-    // En coordonnées du contenu.
+    // In content coordinates.
     let r = Rect::new(
         target.x() - st.viewport.x() + o.x,
         target.y() - st.viewport.y() + o.y,

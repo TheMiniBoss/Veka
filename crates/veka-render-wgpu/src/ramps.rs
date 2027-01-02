@@ -1,8 +1,8 @@
-//! Atlas des dégradés : chaque dégradé est précalculé sur le CPU (par `veka-colora`, dans son espace
-//! de couleur) puis rangé ici. Le shader des formes n'a plus qu'à calculer la position `t` et à lire.
+//! Atlas of the gradients: each gradient is computed ahead on the CPU (by `veka-colora`, in its color space)
+//! then stored here. The shader of the shapes only has to compute the position `t` and read.
 //!
-//! - lignes 0 à 255 : rampes de 256 texels, 4 par ligne ;
-//! - lignes 256 à 1023 : images de dégradés maillés de 64 × 64.
+//! - rows 0 to 255: ramps of 256 texels, 4 per row;
+//! - rows 256 to 1023: images of mesh gradients of 64 × 64.
 
 use std::collections::HashMap;
 
@@ -17,11 +17,11 @@ const RAMP_SLOTS: u32 = RAMP_ROWS * RAMPS_PER_ROW;
 const MESH_PER_ROW: u32 = SIZE / MESH;
 const MESH_SLOTS: u32 = MESH_PER_ROW * ((SIZE - RAMP_ROWS) / MESH);
 
-/// L'atlas est plein : il est vidé et l'image est recommencée.
+/// The atlas is full: it is emptied and the frame starts again.
 #[derive(Debug)]
 pub struct RampsFull;
 
-/// Où lire un dégradé, en texels.
+/// Where to read a gradient, in texels.
 #[derive(Clone, Copy, Debug)]
 pub struct Slot {
     pub x: u32,
@@ -38,7 +38,7 @@ pub struct Ramps {
 impl Ramps {
     pub fn new(device: &wgpu::Device) -> Self {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("veka dégradés"),
+            label: Some("veka gradients"),
             size: wgpu::Extent3d {
                 width: SIZE,
                 height: SIZE,
@@ -65,7 +65,7 @@ impl Ramps {
         self.meshes.clear();
     }
 
-    /// La rampe d'un dégradé résolu (calculée et envoyée au GPU la première fois).
+    /// The ramp of a resolved gradient (computed and sent to the GPU the first time).
     pub fn ramp(&mut self, queue: &wgpu::Queue, g: &Gradient) -> Result<Slot, RampsFull> {
         let key = ramp_key(g);
         if let Some(s) = self.ramps.get(&key) {
@@ -84,7 +84,7 @@ impl Ramps {
         Ok(slot)
     }
 
-    /// L'image d'un dégradé maillé résolu.
+    /// The image of a resolved mesh gradient.
     pub fn mesh(&mut self, queue: &wgpu::Queue, m: &MeshGradient) -> Result<Slot, RampsFull> {
         let key = mesh_key(m);
         if let Some(s) = self.meshes.get(&key) {
@@ -134,14 +134,14 @@ impl Ramps {
     }
 }
 
-/// `f32` → demi-précision (IEEE 754 binary16), arrondi au plus proche.
+/// `f32` → half precision (IEEE 754 binary16), rounded to the nearest.
 pub fn f16_bits(x: f32) -> u16 {
     let b = x.to_bits();
     let sign = ((b >> 16) & 0x8000) as u16;
     let exp = ((b >> 23) & 0xFF) as i32;
     let mant = b & 0x7F_FFFF;
     if exp == 0xFF {
-        // Infini ou NaN.
+        // Infinity or NaN.
         return sign | 0x7C00 | if mant != 0 { 0x200 } else { 0 };
     }
     let e = exp - 127 + 15;

@@ -8,7 +8,7 @@ use crate::{cargo, root};
 
 pub fn bump(args: &[String]) -> ExitCode {
     let Some(part) = args.first().map(String::as_str) else {
-        eprintln!("usage : cargo xtask bump minor | patch | major");
+        eprintln!("usage: cargo xtask bump minor | patch | major");
         return ExitCode::FAILURE;
     };
     match run(part) {

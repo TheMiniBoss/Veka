@@ -1,4 +1,4 @@
-//! `.sheet` et `.popover`.
+//! `.sheet` and `.popover`.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -83,14 +83,14 @@ fn la_feuille_s_ouvre_au_centre_et_se_ferme_par_echap() {
         (400.0, 300.0),
         "toute la fenêtre"
     );
-    // Le contenu est au centre.
+    // The content is in the center.
     let bonjour = s.rects_of("Text")[s.texts().iter().position(|t| t == "Bonjour").unwrap()];
     assert!((bonjour.center().x - 200.0).abs() < 30.0 && (bonjour.center().y - 150.0).abs() < 40.0);
-    // Le bouton de la feuille répond.
+    // The button of the sheet answers.
     let p = centre_du_texte(&s, "Dans la feuille");
     click(&mut s, p);
     assert_eq!(clics.get(), 1);
-    // Modale : un clic hors de la feuille ne ferme rien et n'atteint pas le bouton du dessous.
+    // Modal: a click outside the sheet closes nothing and does not reach the button below.
     click(&mut s, Point::new(20.0, 20.0));
     assert!(ouvert.get());
     // Échap ferme.
@@ -109,12 +109,12 @@ fn le_popover_s_ouvre_sous_la_vue_et_se_ferme_d_un_clic_a_cote() {
     let bulle = s.rects_of("Popover")[0];
     let base = s.rects_of("popover")[0];
     assert!(bulle.width() > 0.0 && bulle.y() >= base.y(), "{bulle:?} {base:?}");
-    // Le bouton de la bulle répond sans la fermer.
+    // The button of the bubble answers without closing it.
     let p = centre_du_texte(&s, "Dans la feuille");
     click(&mut s, p);
     assert_eq!(clics.get(), 1);
     assert!(ouvert.get());
-    // Un clic à côté la ferme.
+    // A click outside closes it.
     click(&mut s, Point::new(395.0, 295.0));
     assert!(!ouvert.get());
     assert_eq!(s.rects_of("Popover")[0].width(), 0.0);
@@ -128,7 +128,7 @@ fn le_popover_s_ouvre_sous_la_vue_et_se_ferme_d_un_clic_a_cote() {
 
 #[test]
 fn le_curseur_du_texte_se_signale_pour_placer_une_completion() {
-    // Une complétion : sous le curseur du `TextEditor`.
+    // A completion: under the cursor of the `TextEditor`.
     let pos = Rc::new(Cell::new(None));
     let p2 = pos.clone();
     let mut s = surface(component(move || {
@@ -177,10 +177,10 @@ fn on_appear_et_on_change() {
     s.frame();
     s.frame();
     assert_eq!(*log.borrow(), ["apparu", "change 5"]);
-    // Une image de plus sans changement : rien.
+    // One more frame without a change: nothing.
     s.frame();
     assert_eq!(log.borrow().len(), 2);
-    // La vue disparaît puis revient : elle apparaît de nouveau.
+    // The view disappears then comes back: it appears again.
     let visible = montrer.get().unwrap();
     visible.set(false);
     s.frame();
@@ -196,7 +196,7 @@ fn on_appear_et_on_change() {
 
 #[test]
 fn une_bulle_trop_haute_reste_dans_la_fenetre() {
-    // L'ancre au milieu d'une fenêtre de 300 : ni dessous ni dessus il n'y a 200 points.
+    // The anchor in the middle of a window of 300: there are not 200 points either below or above.
     let s = surface(component(|| {
         let ouvert = State::new(true);
         VStack![

@@ -1,4 +1,4 @@
-//! Fenêtres dessinées par Veka : régions, actions, état de la fenêtre.
+//! Windows drawn by Veka: regions, actions, state of the window.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -47,15 +47,15 @@ fn barre_windows_regions() {
             RegionKind::Control(WindowControl::Close),
         ]
     );
-    // La barre fait toute la largeur, 32 points de haut, en haut de la fenêtre.
+    // The bar takes the whole width, 32 points high, at the top of the window.
     assert_eq!(regions[0].rect, Rect::new(0.0, 0.0, 480.0, 32.0));
-    // Les trois boutons de 46 × 32 sont collés à droite.
+    // The three buttons of 46 × 32 are against the right edge.
     assert_eq!(regions[3].rect, Rect::new(480.0 - 46.0, 0.0, 46.0, 32.0));
     assert_eq!(regions[2].rect, Rect::new(480.0 - 92.0, 0.0, 46.0, 32.0));
-    // Pas de changement : rien à renvoyer.
+    // No change: nothing to send again.
     s.frame();
     assert!(s.take_regions_if_changed().is_none());
-    // Nouvelle taille : les régions suivent.
+    // New size: the regions follow.
     s.resize(Size::new(600.0, 320.0), 1.0);
     s.frame();
     let regions = s.take_regions_if_changed().expect("nouvelles régions");
@@ -82,7 +82,7 @@ fn boutons_de_fenetre_et_actions() {
     );
     assert!(s.take_window_actions().is_empty());
 
-    // Un clic sur la barre elle-même ne demande rien (c'est le système qui déplace la fenêtre).
+    // A click on the bar itself asks for nothing (the system moves the window).
     clic(&mut s, Point::new(100.0, 16.0));
     assert!(s.take_window_actions().is_empty());
 }
@@ -108,7 +108,7 @@ fn etat_de_la_fenetre() {
     let inactive = s.frame().to_string();
     assert_ne!(agrandie, inactive, "le titre est atténué");
 
-    // Même état : rien à refaire.
+    // Same state: nothing to do again.
     s.set_window_info(WindowInfo {
         maximized: true,
         active: false,
@@ -179,7 +179,7 @@ fn barre_mac() {
             RegionKind::Control(WindowControl::Fullscreen),
         ]
     );
-    // Feux à gauche, 12 points.
+    // Traffic lights on the left, 12 points.
     assert_eq!(s.regions()[1].rect.size, Size::new(12.0, 12.0));
     assert!(s.regions()[1].rect.origin.x < 20.0);
 }
@@ -208,7 +208,7 @@ fn schema_construit_la_barre() {
 
 #[test]
 fn barre_maison_deplace_par_le_vide() {
-    // Comme `fenetre_transparente` : l'espace libre entre le titre et ✕ déplace la fenêtre.
+    // As `fenetre_transparente`: the free space between the title and ✕ moves the window.
     fn vue() -> Element {
         VStack![spacing: 16;
             HStack![
@@ -231,7 +231,7 @@ fn barre_maison_deplace_par_le_vide() {
         .find(|r| r.kind == RegionKind::Drag)
         .expect("zone")
         .rect;
-    // Entre le titre et le bouton, au milieu de la barre.
+    // Between the title and the button, in the middle of the bar.
     let p = Point::new(300.0, barre.y() + barre.height() / 2.0);
     let kind = regions.iter().rev().find(|r| r.rect.contains(p)).map(|r| r.kind);
     assert_eq!(kind, Some(RegionKind::Drag));
@@ -289,11 +289,11 @@ fn feux_regions_et_ordre() {
 fn feux_survol_de_groupe() {
     let mut s = surface(feux);
     let repos = images(&mut s);
-    // Sur le feu rouge : les symboles des trois feux apparaissent.
+    // On the red light: the symbols of the three lights appear.
     survol(&mut s, Point::new(26.0, 26.0));
     let rouge = images(&mut s);
     assert_ne!(repos, rouge);
-    // Sur le feu vert : même dessin, le groupe entier réagit.
+    // On the green light: same drawing, the whole group reacts.
     survol(&mut s, Point::new(66.0, 26.0));
     let vert = images(&mut s);
     assert_eq!(rouge, vert, "les trois symboles restent affichés");

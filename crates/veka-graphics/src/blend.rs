@@ -1,14 +1,14 @@
-//! Modes de fusion (étape 8) : formules de la norme W3C *Compositing and Blending*, celles de SwiftUI,
-//! CSS et Figma.
+//! Blend modes (step 8): formulas of the W3C *Compositing and Blending* standard, those of SwiftUI, CSS and
+//! Figma.
 //!
-//! Le renderer wgpu applique les mêmes formules dans son shader (`group.wgsl`) ; [`composite`] est la
-//! version processeur, qui sert de référence aux tests et aux renderers sans shader.
+//! The wgpu renderer applies the same formulas in its shader (`group.wgsl`); [`composite`] is the CPU
+//! version, the reference for the tests and for renderers without shaders.
 
-/// Comment un groupe se mélange avec ce qui est dessiné derrière lui.
+/// How a group blends with what is drawn behind it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum BlendMode {
-    /// Par-dessus, sans mélange.
+    /// On top, without blending.
     #[default]
     Normal = 0,
     Multiply = 1,
@@ -26,21 +26,21 @@ pub enum BlendMode {
     Saturation = 13,
     Color = 14,
     Luminosity = 15,
-    /// Le groupe ne se dessine que là où le fond est déjà dessiné.
+    /// The group only draws where the background is drawn already.
     SourceAtop = 16,
-    /// Le groupe passe **derrière** ce qui est déjà dessiné.
+    /// The group goes **behind** what is drawn already.
     DestinationOver = 17,
-    /// Le groupe efface le fond (perce un trou à sa forme).
+    /// The group erases the background (cuts a hole of its shape).
     DestinationOut = 18,
     PlusDarker = 19,
     PlusLighter = 20,
-    /// Ce qui est déjà dessiné ne reste que là où le groupe est opaque (`.mask`). Le groupe couvre tout
-    /// ce que son parent a dessiné : ailleurs, le fond s'efface.
+    /// What is drawn already only stays where the group is opaque (`.mask`). The group covers all that its
+    /// parent has drawn: elsewhere, the background goes away.
     DestinationIn = 21,
 }
 
 impl BlendMode {
-    /// Tous les modes, dans l'ordre de leur numéro.
+    /// All the modes, in the order of their number.
     pub const ALL: [BlendMode; 22] = [
         BlendMode::Normal,
         BlendMode::Multiply,
@@ -66,7 +66,7 @@ impl BlendMode {
         BlendMode::DestinationIn,
     ];
 
-    /// Les noms, comme en SwiftUI (`.multiply`, `.colorDodge`…), dans l'ordre de [`ALL`](Self::ALL).
+    /// The names, as in SwiftUI (`.multiply`, `.colorDodge`…), in the order of [`ALL`](Self::ALL).
     pub const NAMES: [&'static str; 22] = [
         "normal",
         "multiply",
@@ -102,20 +102,6 @@ impl BlendMode {
 
     pub fn from_index(i: u32) -> Option<BlendMode> {
         Self::ALL.get(i as usize).copied()
-    }
-
-    /// Un mode qui ne fait que de la composition alpha (normal et découpes) : calculé en lumière
-    /// linéaire, comme le reste du rendu. Les autres mélangent les couleurs en sRGB, comme les outils
-    /// de dessin.
-    pub fn is_alpha_only(self) -> bool {
-        matches!(
-            self,
-            BlendMode::Normal
-                | BlendMode::SourceAtop
-                | BlendMode::DestinationOver
-                | BlendMode::DestinationOut
-                | BlendMode::DestinationIn
-        )
     }
 }
 
@@ -178,7 +164,7 @@ fn set_sat(c: Rgb, s: f32) -> Rgb {
     }
 }
 
-/// B(cb, cs) d'un mode séparable, composante par composante.
+/// B(cb, cs) of a separable mode, component by component.
 fn separable(mode: BlendMode, b: f32, s: f32) -> f32 {
     match mode {
         BlendMode::Multiply => b * s,
@@ -230,7 +216,7 @@ fn separable(mode: BlendMode, b: f32, s: f32) -> f32 {
     }
 }
 
-/// B(cb, cs) pour les couleurs non prémultipliées, en sRGB.
+/// B(cb, cs) for colors that are not premultiplied, in sRGB.
 fn mix(mode: BlendMode, b: Rgb, s: Rgb) -> Rgb {
     match mode {
         BlendMode::Hue => set_lum(set_sat(s, sat(b)), lum(b)),
@@ -241,8 +227,8 @@ fn mix(mode: BlendMode, b: Rgb, s: Rgb) -> Rgb {
     }
 }
 
-/// Compose `source` (le groupe) sur `backdrop` avec `mode`. Les deux sont en lumière linéaire,
-/// prémultipliés, comme les pixels du renderer ; le résultat aussi.
+/// Composites `source` (the group) over `backdrop` with `mode`. Both are in linear light, premultiplied, as
+/// the pixels of the renderer; so is the result.
 pub fn composite(mode: BlendMode, backdrop: [f32; 4], source: [f32; 4]) -> [f32; 4] {
     let (ab, a_s) = (backdrop[3].clamp(0.0, 1.0), source[3].clamp(0.0, 1.0));
     let unpremul = |p: [f32; 4], a: f32| -> Rgb {
@@ -253,7 +239,7 @@ pub fn composite(mode: BlendMode, backdrop: [f32; 4], source: [f32; 4]) -> [f32;
         }
     };
     match mode {
-        // Composition alpha : en linéaire, sur les valeurs prémultipliées.
+        // Alpha compositing: in linear, on the premultiplied values.
         BlendMode::Normal => std::array::from_fn(|i| source[i] + backdrop[i] * (1.0 - a_s)),
         BlendMode::SourceAtop => {
             let mut o: [f32; 4] = std::array::from_fn(|i| source[i] * ab + backdrop[i] * (1.0 - a_s));
@@ -264,7 +250,7 @@ pub fn composite(mode: BlendMode, backdrop: [f32; 4], source: [f32; 4]) -> [f32;
         BlendMode::DestinationOut => backdrop.map(|v| v * (1.0 - a_s)),
         BlendMode::DestinationIn => backdrop.map(|v| v * a_s),
         _ => {
-            // Mélange des couleurs : en sRGB, non prémultipliées.
+            // Blending of the colors: in sRGB, not premultiplied.
             let cb = unpremul(backdrop, ab).map(srgb_encode);
             let cs = unpremul(source, a_s).map(srgb_encode);
             let (rgb, ao): (Rgb, f32) = match mode {
@@ -321,7 +307,7 @@ mod tests {
 
     #[test]
     fn separable_modes_match_the_w3c_values() {
-        // Fond gris moyen (0,5) sous un rouge à 0,8 / vert à 0,2 / bleu à 0,6 (valeurs sRGB).
+        // Middle gray background (0.5) under a red at 0.8 / green at 0.2 / blue at 0.6 (sRGB values).
         let b = opaque(0.5, 0.5, 0.5);
         let s = opaque(0.8, 0.2, 0.6);
         let cases: [(BlendMode, [f32; 3]); 11] = [
@@ -352,14 +338,14 @@ mod tests {
     fn component_modes_keep_the_right_part() {
         let b = opaque(0.2, 0.4, 0.8);
         let s = opaque(0.9, 0.3, 0.1);
-        // La luminosité de la source garde la teinte du fond.
+        // The luminosity of the source keeps the hue of the background.
         let l = srgb(composite(BlendMode::Luminosity, b, s));
         let lum_s = lum([0.9, 0.3, 0.1]);
         assert!((lum(l) - lum_s).abs() < 0.005, "{l:?}");
-        // La couleur de la source garde la luminosité du fond.
+        // The color of the source keeps the luminosity of the background.
         let c = srgb(composite(BlendMode::Color, b, s));
         assert!((lum(c) - lum([0.2, 0.4, 0.8])).abs() < 0.005, "{c:?}");
-        // Sur un fond gris, la teinte et la saturation de la source donnent du gris (saturation nulle).
+        // Over a gray background, the hue and saturation of the source give gray (zero saturation).
         let g = opaque(0.5, 0.5, 0.5);
         let h = srgb(composite(BlendMode::Hue, g, s));
         assert!(
@@ -385,7 +371,7 @@ mod tests {
 
     #[test]
     fn transparent_backdrop_shows_the_source() {
-        // Sans fond, un mode de mélange laisse la source telle quelle (sauf les découpes).
+        // Without a background, a blend mode leaves the source as it is (except for cutouts).
         let s = opaque(0.8, 0.2, 0.6);
         for m in BlendMode::ALL {
             let o = composite(m, [0.0; 4], s);
@@ -402,7 +388,7 @@ mod tests {
     #[test]
     fn alpha_modes() {
         let b = opaque(0.0, 0.0, 1.0);
-        let s = [0.5, 0.0, 0.0, 0.5]; // rouge à 50 %, prémultiplié
+        let s = [0.5, 0.0, 0.0, 0.5]; // red at 50%, premultiplied
         assert_eq!(composite(BlendMode::DestinationOut, b, s)[3], 0.5);
         assert_eq!(composite(BlendMode::DestinationIn, b, s)[3], 0.5);
         assert_eq!(composite(BlendMode::DestinationIn, b, [0.0; 4]), [0.0; 4]);

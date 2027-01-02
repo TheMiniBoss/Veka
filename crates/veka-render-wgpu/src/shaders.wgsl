@@ -1,7 +1,7 @@
-// Shaders du renderer wgpu de Veka. Les formules SDF sont les mêmes que `veka-graphics/src/shape.rs`.
+// Shaders of Veka's wgpu renderer. The SDF formulas are the same as in `veka-graphics/src/shape.rs`.
 
 struct Globals {
-    // Taille de la cible en pixels.
+    // Size of the target in pixels.
     viewport: vec2f,
     _pad: vec2f,
     // The rounded clips, in pixels (`RoundClips`): min.xy, max.xy, then their radii.
@@ -28,13 +28,13 @@ fn corner(vi: u32) -> vec2f {
 // ---------------------------------------------------------------- Formes
 
 struct ShapeIn {
-    @location(0) rect: vec4f,     // x, y, largeur, hauteur (repère local, points)
+    @location(0) rect: vec4f,     // x, y, width, height (local space, points)
     @location(1) radii: vec4f,    // haut-gauche, haut-droite, bas-droite, bas-gauche
-    @location(2) color: vec4f,    // linéaire, prémultiplié
+    @location(2) color: vec4f,    // linear, premultiplied
     @location(3) xform: vec4f,    // a, b, c, d  (local → pixels)
-    @location(4) extra: vec4f,    // tx, ty, sorte (0 boîte, 1 ellipse), épaisseur du trait (0 = remplissage)
-    @location(5) fill: vec4f,     // remplissage (0 uni, 1 linéaire, 2 radial, 3 elliptique, 4 angulaire, 5 maillé), rampe x, rampe v
-    @location(6) geo: vec4f,      // géométrie du dégradé (repère local)
+    @location(4) extra: vec4f,    // tx, ty, kind (0 box, 1 ellipse), width of the stroke (0 = fill)
+    @location(5) fill: vec4f,     // fill (0 plain, 1 linear, 2 radial, 3 elliptical, 4 angular, 5 mesh), ramp x, ramp v
+    @location(6) geo: vec4f,      // geometry of the gradient (local space)
     @location(7) geo2: vec4f,
 };
 
@@ -60,7 +60,7 @@ const TAU: f32 = 6.28318530718;
 @vertex
 fn shape_vs(@builtin(vertex_index) vi: u32, i: ShapeIn) -> ShapeOut {
     let a = i.xform.x; let b = i.xform.y; let c = i.xform.z; let d = i.xform.w;
-    // Marge pour l'antialiasing (≈ 2 px) et la moitié du trait.
+    // Margin for antialiasing (≈ 2 px) and half of the stroke.
     let px_scale = max(sqrt(abs(a * d - b * c)), 1e-4);
     let margin = 2.0 / px_scale + i.extra.w * 0.5;
     let lo = i.rect.xy - vec2f(margin);
@@ -80,7 +80,7 @@ fn shape_vs(@builtin(vertex_index) vi: u32, i: ShapeIn) -> ShapeOut {
     return o;
 }
 
-// Couleur d'un dégradé au point `p` (repère local). Linéaire et prémultipliée, lue dans l'atlas.
+// Color of a gradient at the point `p` (local space). Linear and premultiplied, read in the atlas.
 fn gradient(p: vec2f, fill: vec4f, geo: vec4f, geo2: vec4f) -> vec4f {
     let kind = i32(fill.x + 0.5);
     if (kind == 5) {
@@ -99,7 +99,7 @@ fn gradient(p: vec2f, fill: vec4f, geo: vec4f, geo2: vec4f) -> vec4f {
         t = (r - geo2.x) / max(geo2.y - geo2.x, 1e-4);
     } else if (kind == 4) {
         let d = p - geo.xy;
-        // Sens horaire depuis +X (y vers le bas).
+        // Clockwise from +X (y down).
         let a = atan2(d.y, d.x) - geo.z;
         let turn = a - floor(a / TAU) * TAU;
         t = turn / max(abs(geo.w), 1e-4);
@@ -158,7 +158,7 @@ fn shape_fs(i: ShapeOut) -> @location(0) vec4f {
 // ---------------------------------------------------------------- Chemins (`Canvas`)
 
 struct PathIn {
-    @location(0) position_local: vec4f, // pixels, puis repère du chemin
+    @location(0) position_local: vec4f, // pixels, then space of the path
     @location(1) coverage: vec4f,       // s, k : couverture clamp((1 - |s|) k, 0, 1)
     @location(2) color: vec4f,
     @location(3) fill: vec4f,
@@ -209,7 +209,7 @@ fn path_fs(i: PathOut) -> @location(0) vec4f {
 struct GlyphIn {
     @location(0) rect: vec4f,   // pixels
     @location(1) uv: vec4f,     // u0, v0, u1, v1
-    @location(2) color: vec4f,  // linéaire, prémultiplié
+    @location(2) color: vec4f,  // linear, premultiplied
 };
 
 struct GlyphOut {
@@ -230,7 +230,7 @@ fn glyph_vs(@builtin(vertex_index) vi: u32, i: GlyphIn) -> GlyphOut {
 
 @fragment
 fn image_fs(i: GlyphOut) -> @location(0) vec4f {
-    // L'image est en alpha non prémultiplié ; `color` porte l'opacité (prémultipliée).
+    // The image has a non-premultiplied alpha; `color` holds the opacity (premultiplied).
     let t = textureSample(atlas, atlas_sampler, i.uv);
     return vec4f(t.rgb * t.a, t.a) * i.color * clip_coverage(i.pos.xy);
 }

@@ -209,14 +209,14 @@ fn plugin_views() {
     let bad = surface(&program, "Bad").texts();
     assert!(
         bad.iter()
-            .any(|t| t.contains("`hello.Card` : Card(title:): a text expected")),
+            .any(|t| t.contains("`hello.Card`: Card(title:): a text expected")),
         "{bad:?}"
     );
     let missing = surface(&program, "Missing").texts();
     assert!(
         missing
             .iter()
-            .any(|t| t.contains("le plugin `hello` n'a pas de vue `Nope`")),
+            .any(|t| t.contains("the plugin `hello` has no view `Nope`")),
         "{missing:?}"
     );
 

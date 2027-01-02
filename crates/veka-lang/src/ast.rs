@@ -1,11 +1,11 @@
-//! L'arbre d'un fichier `.vk`. Les positions (`Span`) ne comptent pas dans les comparaisons : deux
-//! arbres égaux décrivent la même chose, où qu'elle soit écrite.
+//! The tree of a `.vk` file. Positions (`Span`) do not count in comparisons: two equal trees describe the
+//! same thing, wherever it is written.
 
 use std::rc::Rc;
 
 use veka_foundation::Color;
 
-/// Une position dans le fichier (ligne et colonne à partir de 1).
+/// A position in the file (line and column from 1).
 #[derive(Clone, Copy, Debug, Default, Eq)]
 pub struct Span {
     pub line: u32,
@@ -28,7 +28,7 @@ impl std::fmt::Display for Span {
     }
 }
 
-/// Un fichier : ses vues et ses thèmes.
+/// A file: its views and its themes.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Module {
     pub items: Vec<Item>,
@@ -135,7 +135,7 @@ pub struct EnvironmentDecl {
     pub span: Span,
 }
 
-/// `import "boutons.vk"`, ou `import "boutons.vk" as B` : ses noms s'écrivent alors `B.Nom`.
+/// `import "buttons.vk"`, or `import "buttons.vk" as B`: its names are then written `B.Name`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImportDecl {
     pub path: String,
@@ -151,8 +151,8 @@ pub struct UseDecl {
     pub span: Span,
 }
 
-/// `window Reglages(title: "Réglages", width: 420, height: 300) { Reglages() }` : une fenêtre
-/// déclarée une fois, ouverte par `openWindow(id: "Reglages")` (comme `Window` de SwiftUI).
+/// `window Settings(title: "Settings", width: 420, height: 300) { Settings() }`: a window declared once,
+/// opened by `openWindow(id: "Settings")` (as SwiftUI's `Window`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct WindowDecl {
     pub name: String,
@@ -164,13 +164,13 @@ pub struct WindowDecl {
     pub document: bool,
 }
 
-/// `func nom(a: Int, b: Float) -> Float { … ; expression }` : une fonction pure.
+/// `func name(a: Int, b: Float) -> Float { … ; expression }`: a pure function.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FuncDecl {
     pub name: String,
     pub params: Vec<(Rc<str>, Option<TypeName>)>,
     pub ret: Option<TypeName>,
-    /// Des `let`, puis l'expression rendue.
+    /// `let`s, then the expression returned.
     pub body: Vec<Stmt>,
     pub span: Span,
 }
@@ -239,7 +239,7 @@ pub struct StorageDecl {
     pub key: String,
 }
 
-/// `@Param var nom: Type = défaut` (sans défaut : l'appelant doit le donner).
+/// `@Param var name: Type = default` (without a default: the caller must give it).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ParamDecl {
     pub name: String,
@@ -248,7 +248,7 @@ pub struct ParamDecl {
     pub span: Span,
 }
 
-/// `@Event nom(Type)` ou `@Event nom`.
+/// `@Event name(Type)` or `@Event name`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct EventDecl {
     pub name: String,
@@ -256,7 +256,7 @@ pub struct EventDecl {
     pub span: Span,
 }
 
-/// Un type écrit dans le fichier : `Int`, `[Int]`…
+/// A type written in the file: `Int`, `[Int]`…
 #[derive(Clone, Debug, PartialEq)]
 pub enum TypeName {
     Named(String),
@@ -281,7 +281,7 @@ pub struct ThemeEntry {
     pub span: Span,
 }
 
-/// Une instruction : dans un corps de vue, elle donne des vues ; dans une action, elle agit.
+/// A statement: in the body of a view, it gives views; in an action, it acts.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Stmt {
     Expr(Expr),
@@ -292,12 +292,12 @@ pub enum Stmt {
         span: Span,
     },
     Let {
-        /// Partagé : poser la variable n'alloue pas.
+        /// Shared: setting the variable does not allocate.
         name: Rc<str>,
         value: Expr,
         span: Span,
     },
-    /// `emit nom(valeur)` (dans une action).
+    /// `emit name(value)` (in an action).
     Emit {
         name: String,
         value: Option<Expr>,
@@ -337,7 +337,7 @@ impl AssignOp {
 pub struct Expr {
     pub kind: ExprKind,
     pub span: Span,
-    /// Ce que l'interpréteur retient de ce nœud d'une évaluation à l'autre (voir [`Cache`]).
+    /// What the interpreter remembers of this node from one evaluation to the next (see [`Cache`]).
     pub cache: Cache,
 }
 
@@ -349,9 +349,9 @@ pub enum ExprKind {
     Str(Vec<StrPart>),
     Color(Color),
     Ident(String),
-    /// `$nom` : un `@State` passé à une vue qui le lit et l'écrit.
+    /// `$name`: a `@State` passed to a view that reads and writes it.
     Binding(String),
-    /// `.nom` : énumération, jeton, animation… selon l'endroit.
+    /// `.name`: enum, token, animation… depending on the place.
     Symbol(String),
     Array(Vec<Expr>),
     /// `{ x: 1, y: 2 }`.
@@ -403,13 +403,14 @@ pub struct Arg {
     pub value: Expr,
 }
 
-/// `{ a, b in … }` après un appel.
+/// `{ a, b in … }` after a call.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Closure {
-    pub params: Vec<Rc<str>>,
-    pub body: Vec<Stmt>,
+    pub params: Rc<[Rc<str>]>,
+    /// Shared: an action or a row keeps it to run it later, each time its view is evaluated.
+    pub body: Rc<Vec<Stmt>>,
     /// `Button { … } label: { … }`: the views the button shows, after its action.
-    pub label: Option<Vec<Stmt>>,
+    pub label: Option<Rc<Vec<Stmt>>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -466,12 +467,12 @@ impl BinaryOp {
     }
 }
 
-/// Ce que l'interpréteur apprend d'un nœud à sa première évaluation et garde pour les suivantes : la
-/// place d'une variable, la valeur d'une expression constante, l'entrée du schéma d'un appel, les
-/// résultats d'une fonction pure. L'arbre est refait à chaque rechargement : le cache repart vide.
+/// What the interpreter learns of a node at its first evaluation and keeps for the next ones: the place of a
+/// variable, the value of a constant expression, the schema entry of a call, the results of a pure function.
+/// The tree is made again at each reload: the cache starts empty again.
 ///
-/// Il ne compte pas dans les comparaisons, et une copie de l'arbre repart vide.
-/// En boîte : l'arbre reste compact (le cache n'est lu qu'à l'évaluation).
+/// It does not count in comparisons, and a copy of the tree starts empty. Boxed: the tree stays compact (the
+/// cache is only read during evaluation).
 #[derive(Default)]
 pub struct Cache(Box<CacheData>);
 
@@ -484,17 +485,17 @@ impl std::ops::Deref for Cache {
 
 #[derive(Default)]
 pub struct CacheData {
-    /// Variable locale : sa distance au sommet de la pile des locales, plus 1 (0 : pas encore vue).
+    /// Local variable: its distance to the top of the stack of locals, plus 1 (0: not seen yet).
     pub(crate) back: std::cell::Cell<u32>,
-    /// Expression constante : sa valeur (`None` : elle ne l'est pas).
+    /// Constant expression: its value (`None`: it is not constant).
     pub(crate) konst: std::cell::OnceCell<Option<crate::value::Val>>,
-    /// Appel d'une vue ou d'un modifier du schéma.
+    /// Call of a view or of a modifier of the schema.
     pub(crate) entry: std::cell::OnceCell<Option<veka_ui::schema::Entry>>,
-    /// Appel d'une fonction du fichier : ses derniers résultats.
+    /// Call of a function of the file: its last results.
     pub(crate) memo: std::cell::RefCell<crate::eval::Memo>,
-    /// Appel par un nom : fonction du fichier (mémorisable ou non) ou fonction de base.
+    /// Call by a name: function of the file (that can be memoized or not) or base function.
     pub(crate) callee: std::cell::OnceCell<crate::eval::Callee>,
-    /// `VkPreview(…)` : le fichier compilé et ses erreurs, gardés d'une évaluation à l'autre.
+    /// `VkPreview(…)`: the compiled file and its errors, kept from one evaluation to the next.
     pub(crate) preview: std::rc::Rc<std::cell::RefCell<Option<Box<crate::program::Preview>>>>,
 }
 

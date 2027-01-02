@@ -1,4 +1,4 @@
-//! Le cœur du renderer : transforme une `DrawList` en lots instanciés et les dessine.
+//! The heart of the renderer: turns a `DrawList` into instanced batches and draws them.
 
 use std::ops::{Deref, DerefMut};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -70,14 +70,14 @@ struct Cut {
 struct ShapeInstance {
     rect: [f32; 4],
     radii: [f32; 4],
-    /// Couleur unie ; pour un dégradé, l'opacité du calque sur les quatre composantes.
+    /// Plain color; for a gradient, the opacity of the layer on the four components.
     color: [f32; 4],
     xform: [f32; 4],
     extra: [f32; 4],
-    /// Sorte de remplissage (0 uni, 1 linéaire, 2 radial, 3 elliptique, 4 angulaire, 5 maillé), puis
-    /// position de la rampe dans l'atlas (texels).
+    /// Kind of fill (0 plain, 1 linear, 2 radial, 3 elliptical, 4 angular, 5 mesh), then position of the ramp
+    /// in the atlas (texels).
     fill: [f32; 4],
-    /// Géométrie du dégradé, en points du repère local.
+    /// Geometry of the gradient, in points of the local space.
     geo: [f32; 4],
     geo2: [f32; 4],
 }
@@ -112,59 +112,59 @@ enum Kind {
     /// Path triangles (`Canvas`): the range is of indices.
     Paths,
     Glyphs,
-    /// Des images : une texture par instance (voir `Painter::image_ids`).
+    /// Images: one texture per instance (see `Painter::image_ids`).
     Images,
     Effects,
     Glass,
     /// Abstract Waves surfaces (Veka Material System).
     Waves,
-    /// Vide un calque avant d'y dessiner un groupe.
+    /// Clears a layer before drawing a group in it.
     Clear,
-    /// Compose un calque sur ce qui est derrière.
+    /// Composites a layer over what is behind.
     Group,
     /// Draws a layer through a shader of the app (the range is its index).
     Shader,
 }
 
-/// Une suite d'instances du même pipeline, avec le même découpage.
+/// A run of instances of the same pipeline, with the same clipping.
 #[derive(Clone, Debug)]
 struct Batch {
     kind: Kind,
     range: std::ops::Range<u32>,
     cut: Cut,
-    /// Capture de l'arrière-plan à faire avant ce lot.
+    /// Capture of the backdrop to make before this batch.
     capture: Option<usize>,
-    /// Où dessiner : 0 la texture intermédiaire, k le calque de profondeur k.
+    /// Where to draw: 0 the intermediate texture, k the layer of depth k.
     target: usize,
 }
 
-/// La texture d'une image et son groupe de liaison.
+/// The texture of an image and its bind group.
 struct ImageGpu {
     _texture: Option<wgpu::Texture>,
     bind_group: wgpu::BindGroup,
     /// The same texture, sampled with sharp pixels (`ImageFilter::Nearest`).
     bind_group_nearest: wgpu::BindGroup,
-    /// La dernière image où elle a servi.
+    /// The last frame that used it.
     last: u64,
     /// A host texture without sRGB format whose bytes are sRGB (an SFML texture, most game textures):
     /// decoded by the shader.
     srgb_bytes: bool,
 }
 
-/// Ce que la dernière image a demandé au GPU (tests, mesures).
+/// What the last frame asked of the GPU (tests, measures).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FrameStats {
-    /// Captures de l'arrière-plan (copie + pyramide de flou).
+    /// Captures of the backdrop (copy + blur pyramid).
     pub captures: u32,
-    /// Effets d'arrière-plan composés.
+    /// Backdrop effects composited.
     pub effects: u32,
-    /// Passes de rendu (dessin, pyramide, copie vers la cible).
+    /// Render passes (drawing, pyramid, copy to the target).
     pub passes: u32,
-    /// Calques composés (`blend_mode`, `compositing_group`).
+    /// Layers composited (`blend_mode`, `compositing_group`).
     pub groups: u32,
 }
 
-/// Pipelines et ressources GPU, pour un format de cible donné.
+/// Pipelines and GPU resources, for a given target format.
 pub struct Painter {
     format: wgpu::TextureFormat,
     /// The format Veka draws in before the final copy: `format` with sRGB when it has a variant.
@@ -187,7 +187,7 @@ pub struct Painter {
     image_pipeline: wgpu::RenderPipeline,
     /// For host textures whose bytes are sRGB in a format without sRGB.
     image_bytes_pipeline: wgpu::RenderPipeline,
-    /// Les textures des images, gardées tant que les images reviennent.
+    /// The textures of the images, kept as long as the images come back.
     textures: std::collections::HashMap<u64, ImageGpu>,
     /// The host's textures (host mode), by the `id` of their `Image::external`.
     external: std::collections::HashMap<u64, ImageGpu>,
@@ -228,9 +228,9 @@ pub struct Painter {
     shaders: Shaders,
     shader_draws: Vec<ShaderDraw>,
     group_instances: Vec<GroupInstance>,
-    /// Profondeur du calque de chaque instance de `group_instances`.
+    /// Depth of the layer of each instance of `group_instances`.
     group_layer: Vec<usize>,
-    /// Plus grande profondeur de calque de l'image.
+    /// Largest layer depth of the frame.
     group_depth: usize,
     stats: FrameStats,
 }
@@ -523,7 +523,7 @@ impl Pipelines {
         };
         let glyph_layout = texture_layout("veka atlas");
         let blit_layout = texture_layout("veka blit");
-        let ramps_layout = texture_layout("veka dégradés");
+        let ramps_layout = texture_layout("veka gradients");
         let shape_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("veka formes"),
             bind_group_layouts: &[Some(&globals_layout), Some(&ramps_layout)],
@@ -660,9 +660,9 @@ impl Pipelines {
 }
 
 impl Painter {
-    /// `target_format` : format de la cible. Veka mélange toujours les couleurs en linéaire, dans une
-    /// texture intermédiaire sRGB ; une cible 8 bits sans sRGB (la texture d'un hôte, lue comme des
-    /// octets sRGB) reçoit les couleurs encodées en sRGB par la copie finale.
+    /// `target_format`: format of the target. Veka always blends colors in linear, in an sRGB intermediate
+    /// texture; an 8-bit target without sRGB (the texture of a host, read as sRGB bytes) receives the colors
+    /// encoded in sRGB by the final copy.
     pub fn new(device: &wgpu::Device, target_format: wgpu::TextureFormat) -> Self {
         Self::with_pipelines(device, &Pipelines::compile(device, target_format))
     }
@@ -696,7 +696,7 @@ impl Painter {
         let groups = OnUse::new(groups, Groups::new);
         let ramps = Ramps::new(device);
         let ramps_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("veka dégradés"),
+            label: Some("veka gradients"),
             layout: &ramps_layout,
             entries: &[
                 wgpu::BindGroupEntry {
@@ -769,7 +769,7 @@ impl Painter {
         }
     }
 
-    /// Ce que la dernière image a demandé au GPU.
+    /// What the last frame asked of the GPU.
     pub fn stats(&self) -> FrameStats {
         self.stats
     }
@@ -814,7 +814,7 @@ impl Painter {
         self.external.remove(&id);
     }
 
-    /// Dessine `list` dans `target` (une vue de texture au format de ce painter).
+    /// Draws `list` in `target` (a texture view in the format of this painter).
     pub fn draw(
         &mut self,
         device: &wgpu::Device,
@@ -839,8 +839,8 @@ impl Painter {
     ) {
         let (w, h) = (frame.width.max(1), frame.height.max(1));
         self.frame_no += 1;
-        // Préparation des instances ; si un atlas déborde, il est agrandi (glyphes) ou vidé (dégradés) et
-        // on recommence une fois.
+        // Preparation of the instances; if an atlas overflows, it is grown (glyphs) or emptied (gradients)
+        // and it starts again once.
         if let Some(b) = &list.behind {
             self.load_image(device, queue, &b.image);
         }
@@ -893,7 +893,7 @@ impl Painter {
             queue,
             &mut self.path_index_buf,
             bytemuck::cast_slice(&self.path_indices),
-            "veka indices des chemins",
+            "veka path indices",
             wgpu::BufferUsages::INDEX,
         );
         let glyph_buf = upload(
@@ -1002,7 +1002,7 @@ impl Painter {
                 "veka calques",
             )
         };
-        let (inter_tex, inter_view, inter_bg) = self.intermediate.as_ref().expect("texture intermédiaire");
+        let (inter_tex, inter_view, inter_bg) = self.intermediate.as_ref().expect("intermediate texture");
         let mut stats = FrameStats {
             captures: self.captures.len() as u32,
             effects: (self.effects.len() + self.glasses.len() + self.waves.len()) as u32,
@@ -1019,8 +1019,8 @@ impl Painter {
         };
 
         let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("veka") });
-        // Le dessin est coupé avant chaque capture de l'arrière-plan, à chaque changement de texture
-        // (calque) et quand un calque est vidé.
+        // The drawing is cut before each capture of the backdrop, at each change of texture (layer) and when
+        // a layer is cleared.
         let n = self.batches.len();
         let mut start = 0;
         let mut main_cleared = false;
@@ -1038,7 +1038,7 @@ impl Painter {
                 clear = b.kind == Kind::Clear;
                 if let Some(c) = b.capture {
                     if !main_cleared {
-                        // Rien n'est encore dessiné : la capture lit une image vide.
+                        // Nothing is drawn yet: the capture reads an empty frame.
                         let _ = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                             label: Some("veka effacement"),
                             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -1138,7 +1138,7 @@ impl Painter {
                     }
                     Kind::Images => {
                         pass.set_vertex_buffer(0, image_buf.as_ref().expect("images").slice(..));
-                        // Une texture par image : un dessin par instance.
+                        // One texture per image: one draw per instance.
                         let mut bytes = None;
                         for k in b.range.clone() {
                             let (id, nearest) = self.image_ids[k as usize];
@@ -1215,7 +1215,7 @@ impl Painter {
                         round = None;
                         continue;
                     }
-                    Kind::Clear => unreachable!("sauté plus haut"),
+                    Kind::Clear => unreachable!("skipped above"),
                 }
                 pass.draw(0..6, b.range.clone());
             }
@@ -1223,7 +1223,7 @@ impl Painter {
             start = end;
         }
         {
-            // Copie vers la cible.
+            // Copy to the target.
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("veka copie"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -1263,7 +1263,7 @@ impl Painter {
             return;
         }
         let tex = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("veka intermédiaire"),
+            label: Some("veka intermediate"),
             size: wgpu::Extent3d {
                 width: w,
                 height: h,
@@ -1296,7 +1296,7 @@ impl Painter {
         self.intermediate = Some((tex, view, bg));
     }
 
-    /// Parcourt la liste : formes et glyphes en instances, regroupées en lots consécutifs.
+    /// Goes through the list: shapes and glyphs as instances, grouped in consecutive batches.
     fn prepare(
         &mut self,
         device: &wgpu::Device,
@@ -1324,8 +1324,7 @@ impl Painter {
         self.group_depth = 0;
         self.shader_draws.clear();
         let (fw, fh) = (frame.width.max(1) as f32, frame.height.max(1) as f32);
-        // Ce qui a été dessiné depuis la dernière capture (pixels), pour savoir si un effet peut la
-        // partager.
+        // What was drawn since the last capture (pixels), to know whether an effect can share it.
         let mut dirty: Vec<[f32; 4]> = Vec::new();
         let mut current: Option<usize> = None;
         let s = frame.scale;
@@ -1339,15 +1338,15 @@ impl Painter {
         self.clips.clear();
         self.clips.push(RoundClips::default());
         let mut opacity = vec![1.0f32];
-        // Groupes ouverts ; `None` : groupe dessiné directement (normal, opaque, ou trop profond).
+        // Open groups; `None`: group drawn directly (normal, opaque, or too deep).
         let mut groups: Vec<Option<OpenGroup>> = Vec::new();
-        // Texture où l'on dessine : 0 l'intermédiaire, k le calque de profondeur k.
+        // Texture drawn in: 0 the intermediate one, k the layer of depth k.
         let mut target = 0usize;
 
         for (i, cmd) in list.commands.iter().enumerate() {
-            let t = *transforms.last().expect("pile");
-            let cut = *clips.last().expect("pile");
-            let alpha = *opacity.last().expect("pile");
+            let t = *transforms.last().expect("stack");
+            let cut = *clips.last().expect("stack");
+            let alpha = *opacity.last().expect("stack");
             match cmd {
                 DrawCommand::FillShape { shape, rect, paint } => {
                     let inst = shape_instance(&mut self.ramps, queue, shape, rect, paint, &t, s, alpha, 0.0)?;
@@ -1418,10 +1417,10 @@ impl Painter {
                         continue;
                     };
                     let data = (*font.data).as_ref();
-                    // Échelle de la transformation (pas de rotation des glyphes à l'étape 1).
+                    // Scale of the transform (no rotation of glyphs).
                     let ts = (t.a * t.d - t.b * t.c).abs().sqrt().max(1e-4);
                     let size_px = run.size * s * ts;
-                    // Texte : couleur unie (moyenne d'un dégradé) pour l'instant.
+                    // Text: plain color (average of a gradient) for now.
                     let color = premul(paint_color(&run.paint), alpha);
                     let variation = GlyphKey::variation_of(&font.coords);
                     for g in &list.glyphs[run.glyphs.start as usize..run.glyphs.end as usize] {
@@ -1542,7 +1541,7 @@ impl Painter {
                         transforms.pop();
                     }
                 }
-                // Étape 1 : l'opacité multiplie chaque élément (pas encore de calque composé à part).
+                // The opacity multiplies each element (no layer composited apart).
                 DrawCommand::PushLayer { opacity: o } => opacity.push(alpha * o),
                 DrawCommand::PopLayer => {
                     if opacity.len() > 1 {
@@ -1555,13 +1554,13 @@ impl Painter {
                     if (*blend == BlendMode::Normal && a >= 1.0 && !isolates(&list.commands[i + 1..]))
                         || depth > group::MAX_DEPTH
                     {
-                        // Rien à mélanger : dessiné directement.
+                        // Nothing to blend: drawn directly.
                         groups.push(None);
                         opacity.push(a);
                         continue;
                     }
                     self.group_depth = self.group_depth.max(depth);
-                    // Le calque est vidé, puis le sous-arbre y est dessiné à pleine opacité.
+                    // The layer is cleared, then the subtree is drawn in it at full opacity.
                     self.batches.push(Batch {
                         kind: Kind::Clear,
                         range: 0..0,
@@ -1579,7 +1578,7 @@ impl Painter {
                     }));
                     target = depth;
                     opacity.push(1.0);
-                    // Une capture lue dans le calque ne peut pas resservir dehors, ni l'inverse.
+                    // A capture read in the layer cannot be used again outside, nor the other way round.
                     current = None;
                     dirty.clear();
                 }
@@ -1724,7 +1723,7 @@ impl Painter {
                         BackdropEffect::Material(m) => (m.blur(), m.low_quality, 0.0),
                         _ => continue,
                     };
-                    // Les formes (un verre de groupe en a plusieurs) et leur boîte.
+                    // The shapes (a group glass has several) and their box.
                     let glass_shapes = match effect {
                         BackdropEffect::Glass(g) => g.shapes_or(*shape, *rect),
                         BackdropEffect::Material(m) => m.shapes_or(*shape, *rect),
@@ -1769,7 +1768,7 @@ impl Painter {
                         lf = lf.round();
                     }
                     let levels = (lf.ceil() as u32).min(backdrop::LEVELS as u32 - 1);
-                    // Partage la capture en cours si rien n'a été dessiné sur cette zone depuis.
+                    // Shares the capture under way if nothing was drawn on this area since.
                     let reuse = current.filter(|_| !dirty.iter().any(|d| overlaps(d, &region)));
                     let (c, capture) = match reuse {
                         Some(c) => {
@@ -1790,7 +1789,7 @@ impl Painter {
                             (c, Some(c))
                         }
                     };
-                    // La composition change ces pixels : un effet suivant dessus devra recapturer.
+                    // Compositing changes these pixels: a next effect over them will have to capture again.
                     mark(&mut dirty, visible);
                     grow(&mut groups, visible, cut.scissor);
                     let lin = |c: veka_foundation::Color| {
@@ -2002,7 +2001,7 @@ impl Painter {
                             self.waves_capture.push(c);
                             (Kind::Waves, self.waves.len() as u32 - 1)
                         }
-                        _ => unreachable!("filtré plus haut"),
+                        _ => unreachable!("filtered above"),
                     };
                     if capture.is_some() {
                         self.batches.push(Batch {
@@ -2018,10 +2017,10 @@ impl Painter {
                 }
             }
         }
-        // Les textures des images qui n'ont pas servi depuis un moment sont rendues.
+        // The textures of images that were not used for a while are given back.
         let keep = self.frame_no.saturating_sub(8);
         self.textures.retain(|_, t| t.last >= keep);
-        // Chaque effet lit toute la zone de sa capture (agrandie par les effets qui la partagent).
+        // Each effect reads the whole area of its capture (grown by the effects that share it).
         for (e, &c) in self.effects.iter_mut().zip(&self.effect_capture) {
             e.region = self.captures[c].region;
         }
@@ -2199,7 +2198,7 @@ impl ImageGpu {
     }
 }
 
-/// Un atlas est plein pendant la préparation.
+/// An atlas is full during the preparation.
 enum Overflow {
     Glyphs,
     Ramps,
@@ -2266,8 +2265,8 @@ fn push(batches: &mut Vec<Batch>, kind: Kind, index: u32, cut: Cut, capture: Opt
     });
 }
 
-/// Un groupe normal et opaque n'a besoin d'un calque que s'il isole quelque chose : un mode de fusion
-/// ou un effet d'arrière-plan avant sa fin (ils ne doivent lire que le contenu du groupe).
+/// A normal and opaque group only needs a layer if it isolates something: a blend mode or a backdrop effect
+/// before its end (they must only read the content of the group).
 fn isolates(rest: &[DrawCommand]) -> bool {
     let mut depth = 0usize;
     for c in rest {
@@ -2292,14 +2291,14 @@ fn isolates(rest: &[DrawCommand]) -> bool {
     false
 }
 
-/// Un groupe en cours de préparation.
+/// A group being prepared.
 struct OpenGroup {
     blend: BlendMode,
-    /// Opacité du groupe (celle des calques autour comprise).
+    /// Opacity of the group (that of the layers around it included).
     alpha: f32,
-    /// Ce que le groupe a dessiné, en pixels.
+    /// What the group drew, in pixels.
     bounds: Option<[f32; 4]>,
-    /// Texture du groupe et de son parent.
+    /// Texture of the group and of its parent.
     target: usize,
     parent: usize,
     /// Drawn through a shader of the app instead of blended.
@@ -2315,7 +2314,7 @@ struct OpenShader {
     margin: [f32; 2],
 }
 
-/// Ajoute `r` (pixels, coupé à `scissor`) à la zone du groupe ouvert le plus proche.
+/// Adds `r` (pixels, clipped to `scissor`) to the area of the nearest open group.
 fn grow(groups: &mut [Option<OpenGroup>], r: [f32; 4], scissor: [u32; 4]) {
     let Some(g) = groups.iter_mut().rev().find_map(Option::as_mut) else {
         return;
@@ -2332,7 +2331,7 @@ fn grow(groups: &mut [Option<OpenGroup>], r: [f32; 4], scissor: [u32; 4]) {
     g.bounds = Some(g.bounds.map_or(c, |b| union(&b, &c)));
 }
 
-/// Ajoute une zone dessinée ; au-delà de 64, elles sont fusionnées (test plus grossier mais borné).
+/// Adds a drawn area; beyond 64, they are merged (a coarser but bounded test).
 fn mark(dirty: &mut Vec<[f32; 4]>, r: [f32; 4]) {
     if dirty.len() >= 64 {
         let all = dirty.iter().fold(r, |acc, d| union(&acc, d));
@@ -2351,7 +2350,7 @@ fn union(a: &[f32; 4], b: &[f32; 4]) -> [f32; 4] {
     [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]
 }
 
-/// Boîte englobante en pixels de `r` agrandi de `margin` points, transformé (quatre coins).
+/// Bounding box in pixels of `r` grown by `margin` points, transformed (four corners).
 fn transform_bounds(t: &Transform2D, r: &Rect, margin: f32, s: f32) -> [f32; 4] {
     let (x0, y0, x1, y1) = (
         r.x() - margin,
@@ -2372,9 +2371,9 @@ fn transform_bounds(t: &Transform2D, r: &Rect, margin: f32, s: f32) -> [f32; 4] 
     b
 }
 
-/// Rectangle, rayons des coins et sorte (0 boîte, 1 ellipse) d'une forme pour les shaders.
+/// Rectangle, radii of the corners and kind (0 box, 1 ellipse) of a shape for the shaders.
 fn geometry(shape: &Shape, rect: &Rect) -> (Rect, [f32; 4], f32) {
-    // Le cercle est dessiné comme une boîte carrée centrée aux coins entièrement arrondis.
+    // The circle is drawn as a centered square box with entirely rounded corners.
     let rect = if matches!(shape, Shape::Circle) {
         rect.centered(veka_foundation::Size::new(
             rect.size.min_side(),
@@ -2394,7 +2393,7 @@ fn geometry(shape: &Shape, rect: &Rect) -> (Rect, [f32; 4], f32) {
 
 fn paint_color(p: &Paint) -> veka_foundation::Color {
     match p {
-        // Un jeton n'aurait pas dû arriver jusqu'ici : bien visible.
+        // A token should not have come this far: easy to see.
         Paint::Token(..) => veka_colora::UNKNOWN,
         p => p.average(),
     }
@@ -2404,7 +2403,7 @@ fn premul(c: veka_foundation::Color, alpha: f32) -> [f32; 4] {
     c.opacity(alpha).to_linear_premultiplied()
 }
 
-/// Position d'une rampe pour le shader : (x du premier texel, v du milieu de la ligne).
+/// Position of a ramp for the shader: (x of the first texel, v of the middle of the row).
 fn ramp_uv(slot: ramps::Slot) -> (f32, f32) {
     (slot.x as f32, (slot.y as f32 + 0.5) / ramps::SIZE as f32)
 }
@@ -2467,7 +2466,7 @@ fn shape_instance(
         Paint::Mesh(m) if m.is_valid() => {
             let slot = atlas.mesh(queue, m)?;
             let n = ramps::SIZE as f32;
-            // Une demi-cellule de marge pour ne pas lire la voisine.
+            // Half a cell of margin so as not to read the neighbor.
             let (x0, y0) = (slot.x as f32 + 0.5, slot.y as f32 + 0.5);
             let (x1, y1) = (
                 (slot.x + ramps::MESH) as f32 - 0.5,
@@ -2513,7 +2512,7 @@ fn intersect(cur: [u32; 4], r: [f32; 4], full: [u32; 4]) -> [u32; 4] {
     [x0, y0, x1.saturating_sub(x0), y1.saturating_sub(y0)]
 }
 
-/// Copie des instances dans un tampon (agrandi si besoin). `None` s'il n'y a rien.
+/// Copy of the instances into a buffer (grown if needed). `None` if there is nothing.
 fn upload(
     device: &wgpu::Device,
     queue: &wgpu::Queue,

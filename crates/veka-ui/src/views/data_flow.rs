@@ -37,6 +37,11 @@ pub trait EnvironmentKey: 'static {
     type Value: Clone + 'static;
     /// The value of a view that has none above it.
     fn default_value() -> Self::Value;
+    /// Two values that are the same: the views that read them may be kept as they are. To write (`a == b`)
+    /// for a value put around many views.
+    fn same(_a: &Self::Value, _b: &Self::Value) -> bool {
+        false
+    }
 }
 
 /// The key of an environment value: a type, or a name (for bindings: C, `.vk`).
@@ -74,7 +79,12 @@ impl Primitive for EnvValue {
     }
 }
 
-type EnvValues = Rc<Vec<(EnvKey, Rc<dyn Any>)>>;
+pub(crate) type EnvValues = Rc<Vec<EnvValue>>;
+
+/// A view that reads `a` shows the same when it reads `b`.
+pub(crate) fn same_values(a: &EnvValues, b: &EnvValues) -> bool {
+    Rc::ptr_eq(a, b) || a == b
+}
 
 thread_local! {
     /// The values above the view being evaluated, the nearest first.
@@ -83,14 +93,14 @@ thread_local! {
 
 /// The environment values above `id` (and on it), the nearest first.
 pub(crate) fn values_above(tree: &Tree, id: NodeId) -> EnvValues {
-    let mut out: Vec<(EnvKey, Rc<dyn Any>)> = Vec::new();
+    let mut out: Vec<EnvValue> = Vec::new();
     let mut n = Some(id);
     while let Some(i) = n {
         let node = &tree.nodes[i];
         if let Some(v) = (node.prim.as_ref() as &dyn Any).downcast_ref::<EnvValue>()
-            && !out.iter().any(|(k, _)| *k == v.key)
+            && !out.iter().any(|o| o.key == v.key)
         {
-            out.push((v.key.clone(), v.value.clone()));
+            out.push(v.clone());
         }
         n = node.parent;
     }
@@ -99,7 +109,16 @@ pub(crate) fn values_above(tree: &Tree, id: NodeId) -> EnvValues {
 
 /// Runs `f` (the code of a view) with the environment values above `id`.
 pub(crate) fn with_values_above<R>(tree: &Tree, id: NodeId, f: impl FnOnce() -> R) -> R {
-    with_values(values_above(tree, id), f)
+    with_values_noted(tree, id, values_above(tree, id), f)
+}
+
+/// Runs `f` (the code of a view that `id` builds during layout) with `values` as the environment values.
+pub(crate) fn with_values_noted<R>(tree: &Tree, id: NodeId, values: EnvValues, f: impl FnOnce() -> R) -> R {
+    let (r, outside) = crate::state::watch_outside(|| with_values(values, f));
+    if outside {
+        tree.note_outside(id);
+    }
+    r
 }
 
 /// Runs `f` (the code of a view) with `values` as the environment values.
@@ -112,13 +131,17 @@ pub(crate) fn with_values<R>(values: EnvValues, f: impl FnOnce() -> R) -> R {
 
 /// Runs `f` with the value of `K` set to `value`, the other values unchanged.
 pub(crate) fn with_value<K: EnvironmentKey, R>(value: K::Value, f: impl FnOnce() -> R) -> R {
-    let mut values: Vec<(EnvKey, Rc<dyn Any>)> = vec![(EnvKey::Type(TypeId::of::<K>()), Rc::new(value))];
+    let mut values = vec![EnvValue {
+        key: EnvKey::Type(TypeId::of::<K>()),
+        value: Rc::new(value),
+        same: same_key::<K>,
+    }];
     VALUES.with(|v| values.extend(v.borrow().iter().cloned()));
     with_values(Rc::new(values), f)
 }
 
 fn lookup(key: &EnvKey) -> Option<Rc<dyn Any>> {
-    VALUES.with(|v| v.borrow().iter().find(|(k, _)| k == key).map(|(_, v)| v.clone()))
+    VALUES.with(|v| v.borrow().iter().find(|v| v.key == *key).map(|v| v.value.clone()))
 }
 
 impl Environment {
@@ -148,6 +171,13 @@ fn same_eq<T: PartialEq + 'static>(a: &dyn Any, b: &dyn Any) -> bool {
     }
 }
 
+fn same_key<K: EnvironmentKey>(a: &dyn Any, b: &dyn Any) -> bool {
+    match (a.downcast_ref::<K::Value>(), b.downcast_ref::<K::Value>()) {
+        (Some(a), Some(b)) => K::same(a, b),
+        _ => false,
+    }
+}
+
 fn never_same(_: &dyn Any, _: &dyn Any) -> bool {
     false
 }
@@ -158,7 +188,7 @@ impl Element {
         self.wrap(EnvValue {
             key: EnvKey::Type(TypeId::of::<K>()),
             value: Rc::new(value),
-            same: never_same,
+            same: same_key::<K>,
         })
     }
 
@@ -174,10 +204,21 @@ impl Element {
 
     /// Puts `value` under `name` in the environment (for bindings: C, `.vk`).
     pub fn environment_named(self, name: &str, value: Rc<dyn Any>) -> Element {
+        self.environment_named_with(name, value, never_same)
+    }
+
+    /// [`environment_named`](Self::environment_named), with what tells whether two values are the same.
+    #[doc(hidden)]
+    pub fn environment_named_with(
+        self,
+        name: &str,
+        value: Rc<dyn Any>,
+        same: fn(&dyn Any, &dyn Any) -> bool,
+    ) -> Element {
         self.wrap(EnvValue {
             key: EnvKey::Named(Rc::from(name)),
             value,
-            same: never_same,
+            same,
         })
     }
 }
@@ -315,16 +356,7 @@ struct SeenPreference(Rc<dyn Any>);
 /// Calls the `.on_preference_change` actions of the tree whose value changed (and the first time). The
 /// actions are returned, to be called once the tree is no longer borrowed.
 pub(crate) fn preference_changes(tree: &mut Tree, root: NodeId) -> Vec<Box<dyn FnOnce()>> {
-    let mut watchers = Vec::new();
-    fn find(tree: &Tree, id: NodeId, out: &mut Vec<NodeId>) {
-        if (tree.nodes[id].prim.as_ref() as &dyn Any).is::<OnPreferenceChange>() {
-            out.push(id);
-        }
-        for c in tree.live_children_iter(id) {
-            find(tree, c, out);
-        }
-    }
-    find(tree, root, &mut watchers);
+    let watchers = tree.marked(root, crate::tree::marks::PREFERENCE);
     let mut calls: Vec<Box<dyn FnOnce()>> = Vec::new();
     for id in watchers {
         let prim = tree.nodes[id].prim.clone();

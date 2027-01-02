@@ -1,5 +1,5 @@
-//! Les menus et les onglets : `veka_menu`, `veka_context_menu`, `veka_toolbar` et `veka_tab_view` ; when
-//! room runs out: `veka_overflow_stack`, `veka_overflow_priority` and `veka_view_that_fits`.
+//! Menus and tabs: `veka_menu`, `veka_context_menu`, `veka_toolbar` and `veka_tab_view`; when room runs out:
+//! `veka_overflow_stack`, `veka_overflow_priority` and `veka_view_that_fits`.
 
 use std::ffi::{c_char, c_void};
 
@@ -9,10 +9,10 @@ use veka_ui::views::{self, Bind};
 use crate::state::state;
 use crate::{VekaContext, VekaElement, VekaState, boxed, context, guard, string, take, take_all};
 
-/// Un bouton qui ouvre un menu. Les `count` éléments sont consommés : les `veka_button` sont les
-/// lignes (avec leur `veka_keyboard_shortcut` affiché à droite), les `veka_divider` des filets, un
-/// `veka_menu` un sous-menu, un `veka_toggle` une ligne cochée, un `veka_picker` un sous-menu de choix,
-/// une `veka_section` un groupe titré, le reste du texte qu'on ne choisit pas.
+/// A button that opens a menu. The `count` elements are consumed: `veka_button`s are the rows (with their
+/// `veka_keyboard_shortcut` shown on the right), `veka_divider`s thin lines, a `veka_menu` a submenu, a
+/// `veka_toggle` a checked row, a `veka_picker` a submenu of choices, a `veka_section` a titled group, the
+/// rest text that cannot be chosen.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_menu(
     title: *const c_char,
@@ -20,14 +20,14 @@ pub unsafe extern "C" fn veka_menu(
     count: usize,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let title = unsafe { string(title, "veka_menu") }?;
         let items = unsafe { take_all(items, count) }?;
         Ok(boxed(views::Menu(title, items)))
     })
 }
 
-/// Donne à `element` (consommé) un menu qui s'ouvre au clic droit. Les `count` éléments sont consommés.
+/// Gives `element` (consumed) a menu that opens with a right click. The `count` elements are consumed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_context_menu(
     element: *mut VekaElement,
@@ -35,16 +35,16 @@ pub unsafe extern "C" fn veka_context_menu(
     count: usize,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let items = unsafe { take_all(items, count) }?;
         let element = unsafe { take(element) }?;
         Ok(boxed(element.context_menu(items)))
     })
 }
 
-/// Ajoute une barre d'outils au-dessus de `element` (consommé). Les `count` éléments sont rangés de gauche
-/// à droite ; un `veka_spacer` pousse les suivants à droite. Consommés eux aussi. Those that do not fit go
-/// into a « … » menu at the end of the bar (see `veka_overflow_stack`).
+/// Adds a toolbar above `element` (consumed). The `count` elements are placed from left to right; a
+/// `veka_spacer` pushes the next ones to the right. Consumed too. Those that do not fit go into a "…" menu at
+/// the end of the bar (see `veka_overflow_stack`).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_toolbar(
     element: *mut VekaElement,
@@ -52,7 +52,7 @@ pub unsafe extern "C" fn veka_toolbar(
     count: usize,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let items = unsafe { take_all(items, count) }?;
         let element = unsafe { take(element) }?;
         Ok(boxed(element.toolbar(items)))
@@ -119,8 +119,8 @@ pub unsafe extern "C" fn veka_view_that_fits(
     })
 }
 
-/// Des onglets : `titles[i]` est le titre de l'onglet dont la vue est `contents[i]` (consommées). `selection`
-/// est un état entier : le numéro de l'onglet choisi.
+/// Tabs: `titles[i]` is the title of the tab whose view is `contents[i]` (consumed). `selection` is an
+/// integer state: the number of the chosen tab.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_tab_view(
     selection: *mut VekaState,
@@ -129,14 +129,14 @@ pub unsafe extern "C" fn veka_tab_view(
     count: usize,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let contents = unsafe { take_all(contents, count) }?;
         if titles.is_null() && count > 0 {
-            return Err("veka_tab_view : titres NULL".into());
+            return Err("veka_tab_view: NULL titles".into());
         }
         let mut names = Vec::with_capacity(count);
         for i in 0..count {
-            // SAFETY : `count` titres valides (contrat de l'API).
+            // SAFETY: `count` valid titles (contract of the API).
             names.push(unsafe { string(*titles.add(i), "veka_tab_view") }?.to_owned());
         }
         let s = state::<i64>(selection)?;
@@ -150,8 +150,8 @@ pub unsafe extern "C" fn veka_tab_view(
     })
 }
 
-/// Une feuille modale au centre de la fenêtre tant que `is_presented` (un état booléen) est vrai. `element`
-/// et `content` sont consommés. Échap la ferme (l'état passe à faux).
+/// A modal sheet in the center of the window as long as `is_presented` (a boolean state) is true. `element`
+/// and `content` are consumed. Escape closes it (the state becomes false).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_sheet(
     element: *mut VekaElement,
@@ -159,7 +159,7 @@ pub unsafe extern "C" fn veka_sheet(
     content: *mut VekaElement,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let content = unsafe { take(content) }?;
         let element = unsafe { take(element) }?;
         let s = state::<bool>(is_presented)?;
@@ -184,8 +184,8 @@ pub unsafe extern "C" fn veka_inspector(
     })
 }
 
-/// Une bulle sous `element` tant que `is_presented` est vrai ; un clic à côté ou Échap la ferme. `element`
-/// et `content` sont consommés.
+/// A bubble under `element` as long as `is_presented` is true; a click outside or Escape closes it. `element`
+/// and `content` are consumed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_popover(
     element: *mut VekaElement,
@@ -193,7 +193,7 @@ pub unsafe extern "C" fn veka_popover(
     content: *mut VekaElement,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let content = unsafe { take(content) }?;
         let element = unsafe { take(element) }?;
         let s = state::<bool>(is_presented)?;
@@ -201,8 +201,8 @@ pub unsafe extern "C" fn veka_popover(
     })
 }
 
-/// Fonction appelée quand le curseur d'un `TextEditor` bouge : `line` et `column` (à partir de 1), `offset`
-/// (octets), et le rectangle du curseur dans la fenêtre.
+/// Function called when the cursor of a `TextEditor` moves: `line` and `column` (from 1), `offset` (bytes),
+/// and the rectangle of the cursor in the window.
 pub type VekaCursorFn = Option<
     unsafe extern "C" fn(
         cx: *mut VekaContext,
@@ -251,8 +251,8 @@ pub unsafe extern "C" fn veka_on_option_click(
     })
 }
 
-/// Appelle `callback` quand le curseur d'un `TextEditor` de `element` (consommé) bouge. `user` doit rester
-/// valide tant que la vue existe.
+/// Calls `callback` when the cursor of a `TextEditor` of `element` (consumed) moves. `user` must stay valid
+/// as long as the view exists.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_on_cursor_change(
     element: *mut VekaElement,
@@ -260,13 +260,13 @@ pub unsafe extern "C" fn veka_on_cursor_change(
     user: *mut c_void,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        let callback = callback.ok_or("veka_on_cursor_change : fonction NULL")?;
-        // SAFETY : contrat de l'API.
+        let callback = callback.ok_or("veka_on_cursor_change: NULL function")?;
+        // SAFETY: contract of the API.
         let element = unsafe { take(element) }?;
-        // Le pointeur `user` n'est jamais déréférencé ici : il repart tel quel dans le rappel.
+        // The pointer `user` is never dereferenced here: it goes back as is into the callback.
         let user = user as usize;
         Ok(boxed(element.on_cursor_change(move |c| {
-            // SAFETY : la fonction et `user` viennent du C (contrat de l'API).
+            // SAFETY: the function and `user` come from C (contract of the API).
             unsafe {
                 callback(
                     context(),
@@ -284,8 +284,8 @@ pub unsafe extern "C" fn veka_on_cursor_change(
     })
 }
 
-/// Un sélecteur de couleur : un libellé et une pastille qui ouvre des couleurs toutes faites et les curseurs
-/// R, V, B. `selection` est un état couleur (`veka_state_new_color`) ; `with_opacity` ajoute le curseur d'opacité.
+/// A color picker: a label and a swatch that opens ready-made colors and the R, G, B sliders. `selection` is
+/// a color state (`veka_state_new_color`); `with_opacity` adds the opacity slider.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_color_picker(
     title: *const c_char,
@@ -293,7 +293,7 @@ pub unsafe extern "C" fn veka_color_picker(
     with_opacity: bool,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let title = unsafe { string(title, "veka_color_picker") }?;
         let s = state::<veka_foundation::Color>(selection)?;
         Ok(boxed(
@@ -304,34 +304,34 @@ pub unsafe extern "C" fn veka_color_picker(
     })
 }
 
-/// Une image à partir de pixels RGBA 8 bits (`width × height × 4` octets, alpha non prémultiplié) : copiés,
-/// le C garde les siens. Sans `veka_modifier(…, "resizable")` elle garde sa taille (un pixel, un point).
+/// An image from 8-bit RGBA pixels (`width × height × 4` bytes, alpha not premultiplied): copied, the C side
+/// keeps its own. Without `veka_modifier(…, "resizable")` it keeps its size (one pixel, one point).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_image_rgba(width: u32, height: u32, pixels: *const u8) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
         if pixels.is_null() {
-            return Err("veka_image_rgba : pixels NULL".into());
+            return Err("veka_image_rgba: NULL pixels".into());
         }
         let n = (width as usize)
             .checked_mul(height as usize)
             .and_then(|n| n.checked_mul(4))
-            .ok_or("veka_image_rgba : image trop grande")?;
-        // SAFETY : `width × height × 4` octets lisibles (contrat de l'API).
+            .ok_or("veka_image_rgba: the image is too large")?;
+        // SAFETY: `width × height × 4` readable bytes (contract of the API).
         let data = unsafe { std::slice::from_raw_parts(pixels, n) }.to_vec();
         let image = veka_ui::ImageData::from_rgba(width, height, data)?;
         Ok(boxed(views::Image(image)))
     })
 }
 
-/// Une image à partir des octets d'un fichier PNG ou JPEG (copiés). NULL (et `veka_last_error`) si le
-/// format n'est pas reconnu ou si le fichier est abîmé.
+/// An image from the bytes of a PNG or JPEG file (copied). NULL (and `veka_last_error`) if the format is not
+/// recognized or if the file is damaged.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_image_decode(data: *const u8, len: usize) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
         if data.is_null() {
-            return Err("veka_image_decode : données NULL".into());
+            return Err("veka_image_decode: NULL data".into());
         }
-        // SAFETY : `len` octets lisibles (contrat de l'API).
+        // SAFETY: `len` readable bytes (contract of the API).
         let bytes = unsafe { std::slice::from_raw_parts(data, len) };
         Ok(boxed(views::Image(veka_ui::ImageData::decode(bytes)?)))
     })
@@ -384,7 +384,7 @@ pub unsafe extern "C" fn veka_on_any_key(
     guard(std::ptr::null_mut(), || {
         // SAFETY: API contract.
         let e = unsafe { take(element) }?;
-        let callback = callback.ok_or("veka_on_any_key: function NULL")?;
+        let callback = callback.ok_or("veka_on_any_key: NULL function")?;
         let user = user as usize;
         Ok(boxed(e.on_any_key_press(move |press| {
             let name = std::ffi::CString::new(press.key.id()).unwrap_or_default();
@@ -419,7 +419,7 @@ pub unsafe extern "C" fn veka_key_label(key: *const c_char, modifiers: u32, mac:
         // SAFETY: API contract.
         let name = unsafe { string(key, "veka_key_label") }?;
         let k = veka_ui::prelude::KeyEquivalent::from_name(name)
-            .ok_or_else(|| format!("unknown key « {name} »"))?;
+            .ok_or_else(|| format!("unknown key \"{name}\""))?;
         let mut m = veka_ui::prelude::Modifiers::from_bits(modifiers as u8);
         if modifiers & crate::keyboard::VEKA_MODIFIER_COMMAND != 0 {
             m |= veka_ui::prelude::Modifiers::COMMAND;
@@ -466,7 +466,7 @@ pub unsafe extern "C" fn veka_on_right_click(
     guard(std::ptr::null_mut(), || {
         // SAFETY: contract of the API.
         let e = unsafe { take(element) }?;
-        let f = f.ok_or("veka_on_right_click : fonction NULL")?;
+        let f = f.ok_or("veka_on_right_click: NULL function")?;
         let user = user as usize;
         // SAFETY: function and `user` given by the C, valid while the view exists.
         Ok(boxed(e.on_right_click(move |p| unsafe {
@@ -505,7 +505,7 @@ pub unsafe extern "C" fn veka_context_menu_accepts(
     guard(std::ptr::null_mut(), || {
         // SAFETY: contract of the API.
         let e = unsafe { take(element) }?;
-        let f = accepts.ok_or("veka_context_menu_accepts : fonction NULL")?;
+        let f = accepts.ok_or("veka_context_menu_accepts: NULL function")?;
         let user = user as usize;
         // SAFETY: function and `user` given by the C, valid while the view exists.
         Ok(boxed(e.context_menu_accepts(move |p| unsafe {

@@ -276,6 +276,9 @@ impl EnvironmentKey for LocaleKey {
     fn default_value() -> Self::Value {
         None
     }
+    fn same(a: &Self::Value, b: &Self::Value) -> bool {
+        a == b
+    }
 }
 
 /// Stands where [`LocaleKey`] is put by a chosen locale (see [`Element::parent_locale`]).

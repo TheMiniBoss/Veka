@@ -1,17 +1,17 @@
-//! La coloration du code dans un `TextEditor` : `.code_highlighting(CodeSyntax::Vk)`.
+//! Code highlighting in a `TextEditor`: `.code_highlighting(CodeSyntax::Vk)`.
 
 use std::ops::Range;
 
 use veka_foundation::{Color, ColorScheme};
 
-/// Le langage du code à colorer.
+/// The language of the code to highlight.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CodeSyntax {
-    /// Le `.vk` de Veka (et, de près, le Swift de SwiftUI).
+    /// Veka's `.vk` (and, closely, SwiftUI's Swift).
     Vk,
 }
 
-/// Ce qu'est un morceau de code.
+/// What a piece of code is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CodeKind {
     Keyword,
@@ -19,11 +19,11 @@ pub enum CodeKind {
     Attribute,
     /// `Text`, `VStack`, `Color`…
     Type,
-    /// Le nom qu'on déclare : `view App`, `func total`, `let x`…
+    /// The name being declared: `view App`, `func total`, `let x`…
     Declaration,
     /// Un appel : `.font(…)`, `.padding(…)`, `joinPath(…)`.
     Function,
-    /// Une valeur ou une propriété : `.title`, `.infinity`, `liste.count`.
+    /// A value or a property: `.title`, `.infinity`, `list.count`.
     Member,
     /// `+`, `==`, `..<`, `?`…
     Operator,
@@ -32,21 +32,21 @@ pub enum CodeKind {
     Comment,
 }
 
-/// Les mots-clés suivis du nom qu'ils déclarent.
+/// The keywords followed by the name that they declare.
 const DECLARES: &[&str] = &[
     "view", "window", "theme", "func", "timeline", "let", "var", "event", "track",
 ];
 
-/// Les caractères des opérateurs.
+/// The characters of operators.
 const OPERATORS: &[u8] = b"+-*/%=<>!&|?^~";
 
-/// Les mots-clés du `.vk`.
+/// The keywords of `.vk`.
 const KEYWORDS: &[&str] = &[
     "view", "window", "theme", "func", "timeline", "import", "as", "let", "var", "if", "else", "in", "emit",
     "true", "false", "track", "event", "return",
 ];
 
-/// La couleur d'un morceau (proche de Xcode, en clair et en sombre).
+/// The color of a piece (close to Xcode's, in light and dark).
 pub fn code_color(kind: CodeKind, scheme: ColorScheme) -> Color {
     let dark = scheme == ColorScheme::Dark;
     let hex = match (kind, dark) {
@@ -74,14 +74,14 @@ pub fn code_color(kind: CodeKind, scheme: ColorScheme) -> Color {
     Color::hex(hex)
 }
 
-/// Les morceaux à colorer, par plage d'octets (le reste garde la couleur du texte).
+/// The pieces to color, by byte range (the rest keeps the color of the text).
 pub fn highlight(syntax: CodeSyntax, text: &str) -> Vec<(Range<usize>, CodeKind)> {
     match syntax {
         CodeSyntax::Vk => vk(text),
     }
 }
 
-/// Les couleurs des morceaux, prêtes pour l'éditeur.
+/// The colors of the pieces, ready for the editor.
 pub fn highlight_colors(syntax: CodeSyntax, text: &str, scheme: ColorScheme) -> Vec<(Range<usize>, Color)> {
     highlight(syntax, text)
         .into_iter()
@@ -95,19 +95,19 @@ fn vk(text: &str) -> Vec<(Range<usize>, CodeKind)> {
     out
 }
 
-/// Colore `text[from..to]` dans `out`.
+/// Colors `text[from..to]` into `out`.
 fn vk_into(text: &str, from: usize, to: usize, out: &mut Vec<(Range<usize>, CodeKind)>) {
     let b = text.as_bytes();
     let mut i = from;
     let ident = |c: u8| c.is_ascii_alphanumeric() || c == b'_' || c >= 0x80;
-    // Fin d'un identifiant (lettres, chiffres, `_` et lettres accentuées).
+    // End of an identifier (letters, digits, `_` and accented letters).
     let word_end = |mut j: usize| {
         while j < to && ident(b[j]) {
             j += 1;
         }
         j
     };
-    // Le prochain identifiant est un nom déclaré (après `view`, `let`…).
+    // The next identifier is a declared name (after `view`, `let`…).
     let mut declares = false;
     while i < to {
         let c = b[i];
@@ -134,7 +134,7 @@ fn vk_into(text: &str, from: usize, to: usize, out: &mut Vec<(Range<usize>, Code
             while j < to && (b[j].is_ascii_digit() || b[j] == b'_') {
                 j += 1;
             }
-            // Une partie décimale, mais pas une plage (`0..<10`).
+            // A decimal part, but not a range (`0..<10`).
             if b.get(j) == Some(&b'.') && b.get(j + 1).is_some_and(u8::is_ascii_digit) {
                 j += 1;
                 while j < to && b[j].is_ascii_digit() {
@@ -173,7 +173,7 @@ fn vk_into(text: &str, from: usize, to: usize, out: &mut Vec<(Range<usize>, Code
             }
             i = end;
         } else if (c == b'.' && b.get(i + 1) == Some(&b'.')) || OPERATORS.contains(&c) {
-            // `..<`, `...`, `==`, `->`, `&&`… en un seul morceau.
+            // `..<`, `...`, `==`, `->`, `&&`… in a single piece.
             let mut j = i;
             while j < to
                 && (OPERATORS.contains(&b[j]) || b[j] == b'.')
@@ -184,7 +184,7 @@ fn vk_into(text: &str, from: usize, to: usize, out: &mut Vec<(Range<usize>, Code
             out.push((i..j, CodeKind::Operator));
             i = j;
         } else {
-            // Un caractère, entier (UTF-8).
+            // A whole character (UTF-8).
             i += text[i..].chars().next().map_or(1, char::len_utf8);
         }
         if !c.is_ascii_whitespace() {
@@ -193,15 +193,15 @@ fn vk_into(text: &str, from: usize, to: usize, out: &mut Vec<(Range<usize>, Code
     }
 }
 
-/// Une chaîne qui commence en `start` (au guillemet), jusqu'au guillemet qui n'est pas échappé (ou la fin de la
-/// ligne). Le code des interpolations `\\(…)` est coloré comme du code. Rend la fin de la chaîne.
+/// A string that starts at `start` (on the quote), up to the quote that is not escaped (or the end of the
+/// line). The code of the `\\(…)` interpolations is colored as code. Returns the end of the string.
 fn string(text: &str, start: usize, to: usize, out: &mut Vec<(Range<usize>, CodeKind)>) -> usize {
     let b = text.as_bytes();
     let mut piece = start;
     let mut j = start + 1;
     while j < to && b[j] != b'"' && b[j] != b'\n' {
         if b[j] == b'\\' && b.get(j + 1) == Some(&b'(') {
-            // La fin de l'interpolation : la `)` qui équilibre.
+            // The end of the interpolation: the `)` that balances.
             let mut depth = 0;
             let mut k = j + 1;
             while k < to && b[k] != b'\n' {

@@ -1,12 +1,12 @@
-//! Veka Editor : l'éditeur `apps/editor/editor.vk`, embarqué dans un exécutable autonome.
+//! Veka Editor: the editor `apps/editor/editor.vk`, embedded in a standalone executable.
 //!
-//! - Windows : `VekaEditor.exe`, sans console, avec son icône ; un `.veka` double-cliqué arrive en argument.
-//! - macOS : `VekaEditor.app` (`cargo xtask bundle`) ; le Finder envoie le `.veka` par événement.
+//! - Windows: `VekaEditor.exe`, without a console, with its icon; a double-clicked `.veka` comes as an
+//!   argument.
+//! - macOS: `VekaEditor.app` (`cargo xtask bundle`); the Finder sends the `.veka` as an event.
 //!
-//! Dans les deux cas, le `.vk` lit les fichiers à ouvrir avec `launchFiles()`.
+//! In both cases, the `.vk` reads the files to open with `launchFiles()`.
 //!
-//! En développement, `cargo run -p veka-run -- apps/editor/editor.vk --size 1280x780` garde le
-//! rechargement à chaud.
+//! During development, `cargo run -p veka-run -- apps/editor/editor.vk --size 1280x780` keeps hot reload.
 
 mod assistance;
 pub mod hub;
@@ -26,7 +26,7 @@ pub use veka_c::install_plugin_views;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-/// Le source de l'éditeur, compilé dans l'exécutable.
+/// The source of the editor, compiled into the executable.
 pub const EDITOR_VK: &str = include_str!("../../../apps/editor/editor.vk");
 
 /// The translations of the editor's interface (`veka strings apps/editor` lists its texts).
@@ -93,16 +93,16 @@ pub fn launch_art(name: &str, args: &[veka::lang::Val]) -> Option<Result<veka::l
     )
 }
 
-/// La vue racine de l'éditeur.
+/// The root view of the editor.
 pub const EDITOR_VIEW: &str = "App";
 /// The view inside it that is the editor (`App` puts it in the language picked, see `editor.vk`): its events
 /// come from there.
 pub const EDITOR_BODY: &str = "Editor";
 
-/// Le titre de la fenêtre.
+/// The title of the window.
 pub const TITLE: &str = "Veka Editor";
 
-/// La taille de la fenêtre au lancement.
+/// The size of the window at launch.
 pub const SIZE: (f32, f32) = (1280.0, 780.0);
 
 /// The smallest window: the three panes at their minimum width (sources 190, code 260, preview 270)
@@ -110,8 +110,8 @@ pub const SIZE: (f32, f32) = (1280.0, 780.0);
 /// would be cut on both sides.
 pub const MIN_SIZE: (f32, f32) = (760.0, 480.0);
 
-/// Les fichiers à ouvrir parmi les arguments : on ignore les options (`-psn_…` que macOS ajoutait,
-/// `--…`), le reste est un chemin.
+/// The files to open among the arguments: options are ignored (`-psn_…` that macOS used to add, `--…`), the
+/// rest is a path.
 pub fn launch_args(args: impl IntoIterator<Item = OsString>) -> Vec<PathBuf> {
     args.into_iter()
         .filter(|a| !a.to_string_lossy().starts_with('-'))

@@ -157,7 +157,7 @@ pub unsafe extern "C" fn veka_navigation_destination(
     guard(std::ptr::null_mut(), || {
         // SAFETY: API contract.
         let e = unsafe { take(element) }?;
-        let page = page.ok_or("veka_navigation_destination : fonction NULL")?;
+        let page = page.ok_or("veka_navigation_destination: NULL function")?;
         Ok(boxed(e.navigation_destination_any(
             std::any::TypeId::of::<String>(),
             move |v| {

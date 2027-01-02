@@ -68,7 +68,7 @@ pub unsafe extern "C" fn veka_draggable(
             TEXT_KIND
         } else {
             // SAFETY: contract of the API.
-            unsafe { string(kind, "veka_draggable : kind") }?
+            unsafe { string(kind, "veka_draggable: kind") }?
         };
         let bytes: &[u8] = if data.is_null() || len == 0 {
             &[]
@@ -95,11 +95,11 @@ pub unsafe extern "C" fn veka_drop_destination(
     guard(std::ptr::null_mut(), || {
         // SAFETY: contract of the API.
         let e = unsafe { take(element) }?;
-        let drop = drop.ok_or("veka_drop_destination : fonction NULL")?;
+        let drop = drop.ok_or("veka_drop_destination: NULL function")?;
         let mut names = Vec::new();
         for i in 0..kind_count {
             // SAFETY: `kind_count` strings at `kinds`, by the contract of the API.
-            names.push(unsafe { string(*kinds.add(i), "veka_drop_destination : kinds") }?);
+            names.push(unsafe { string(*kinds.add(i), "veka_drop_destination: kinds") }?);
         }
         let user = user as usize;
         let on_drop = move |items: Vec<DragItem>, at: veka_foundation::Point| {
@@ -136,7 +136,7 @@ pub unsafe extern "C" fn veka_help(element: *mut VekaElement, text: *const c_cha
         // SAFETY: contract of the API.
         let e = unsafe { take(element) }?;
         // SAFETY: contract of the API.
-        let text = unsafe { string(text, "veka_help : text") }?;
+        let text = unsafe { string(text, "veka_help: text") }?;
         Ok(boxed(e.help(text)))
     })
 }
@@ -152,7 +152,7 @@ pub unsafe extern "C" fn veka_on_move(
     guard(std::ptr::null_mut(), || {
         // SAFETY: contract of the API.
         let e = unsafe { take(element) }?;
-        let callback = callback.ok_or("veka_on_move : fonction NULL")?;
+        let callback = callback.ok_or("veka_on_move: NULL function")?;
         let user = user as usize;
         Ok(boxed(e.on_move(move |keys, target, after| {
             let int = |k: &veka_ui::Key| match k {
@@ -193,7 +193,7 @@ pub unsafe extern "C" fn veka_drop_accepts(
     guard(std::ptr::null_mut(), || {
         // SAFETY: contract of the API.
         let e = unsafe { take(element) }?;
-        let accepts = accepts.ok_or("veka_drop_accepts : fonction NULL")?;
+        let accepts = accepts.ok_or("veka_drop_accepts: NULL function")?;
         let user = user as usize;
         Ok(boxed(e.drop_accepts(move |items, at| {
             let kinds: Vec<CString> = items
@@ -438,7 +438,7 @@ unsafe fn external_event(
             TEXT_KIND
         } else {
             // SAFETY: contract of the API.
-            unsafe { string(item.kind, "veka_host_external_drag : kind") }?
+            unsafe { string(item.kind, "veka_host_external_drag: kind") }?
         };
         let data: &[u8] = if item.data.is_null() || item.len == 0 {
             &[]
@@ -519,7 +519,7 @@ pub unsafe extern "C" fn veka_host_take_drag(
         let Some(payload) = host.surface().take_external_drag() else {
             return Ok(0);
         };
-        let out = out.ok_or("veka_host_take_drag : fonction NULL")?;
+        let out = out.ok_or("veka_host_take_drag: NULL function")?;
         let kinds: Vec<CString> = payload
             .items
             .iter()
@@ -566,7 +566,7 @@ pub unsafe extern "C" fn veka_drop_hint(
     guard(std::ptr::null_mut(), || {
         // SAFETY: contract of the API.
         let e = unsafe { take(element) }?;
-        let hint = hint.ok_or("veka_drop_hint : fonction NULL")?;
+        let hint = hint.ok_or("veka_drop_hint: NULL function")?;
         let user = user as usize;
         Ok(boxed(e.drop_hint(move |items, at| {
             let kinds: Vec<CString> = items
@@ -617,7 +617,7 @@ pub unsafe extern "C" fn veka_on_drop_move(
     guard(std::ptr::null_mut(), || {
         // SAFETY: contract of the API.
         let e = unsafe { take(element) }?;
-        let moved = moved.ok_or("veka_on_drop_move : fonction NULL")?;
+        let moved = moved.ok_or("veka_on_drop_move: NULL function")?;
         let user = user as usize;
         Ok(boxed(e.on_drop_move(move |items, at| {
             let kinds: Vec<CString> = items

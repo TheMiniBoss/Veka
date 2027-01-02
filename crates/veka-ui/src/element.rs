@@ -1,4 +1,4 @@
-//! `Element` : la description légère d'un morceau d'interface.
+//! `Element`: the light description of a piece of interface.
 
 use std::any::{Any, TypeId};
 use std::cell::RefCell;
@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use crate::primitive::Primitive;
 
-/// Identité explicite d'un élément parmi ses frères (listes).
+/// Explicit identity of an element among its siblings (lists).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Key {
     Int(i64),
@@ -35,7 +35,7 @@ impl From<&str> for Key {
     }
 }
 
-/// Une action (clic d'un bouton…). Clonable ; l'appel passe par un `RefCell` (un seul à la fois).
+/// An action (click of a button…). Can be cloned; the call goes through a `RefCell` (one at a time).
 #[derive(Clone)]
 pub struct Action(Rc<RefCell<dyn FnMut()>>);
 
@@ -45,7 +45,7 @@ impl Action {
     }
 
     pub fn call(&self) {
-        // Une action qui se relance elle-même est ignorée plutôt que de paniquer.
+        // An action that starts itself again is ignored rather than panicking.
         if let Ok(mut f) = self.0.try_borrow_mut() {
             f();
         }
@@ -53,7 +53,7 @@ impl Action {
 }
 
 impl PartialEq for Action {
-    /// La même action (le même rappel), pas une action qui fait la même chose.
+    /// The same action (the same callback), not an action that does the same thing.
     fn eq(&self, other: &Action) -> bool {
         Rc::ptr_eq(&self.0, &other.0)
     }
@@ -74,16 +74,56 @@ pub(crate) enum ElementKind {
     Component {
         render: Rc<dyn Fn() -> Element>,
         type_id: TypeId,
-        /// Distingue des vues qui partagent la même fonction (vues d'un fichier `.vk`).
+        /// Tells apart views that share the same function (views of a `.vk` file).
         tag: u64,
         name: &'static str,
-        /// What the code that made the view attached to it ([`component_with_data`]).
-        data: Option<Rc<dyn Any>>,
+        given: Option<Box<Given>>,
     },
 }
 
-/// Description d'un morceau d'interface : un primitive (avec ses enfants) ou une vue composée.
-/// Le cloner est peu coûteux (les primitives et les vues sont partagés).
+/// What few composed views have.
+#[derive(Clone)]
+pub(crate) struct Given {
+    /// What the code that made the view attached to it ([`component_with_data`]).
+    data: Option<Rc<dyn Any>>,
+    /// What the view is made from, when it can be compared.
+    pub props: Option<Props>,
+}
+
+/// What a composed view is made from: made again from the same, it shows the same, so it is not evaluated
+/// again with the view around it.
+#[derive(Clone)]
+pub(crate) struct Props {
+    value: Rc<dyn Any>,
+    same: fn(&dyn Any, &dyn Any) -> bool,
+}
+
+impl Props {
+    fn new<P: ComponentProps>(props: Rc<P>) -> Self {
+        Props {
+            value: props,
+            same: |old, new| match (old.downcast_ref::<P>(), new.downcast_ref::<P>()) {
+                (Some(old), Some(new)) => old.same(new),
+                _ => false,
+            },
+        }
+    }
+
+    pub fn same(&self, new: &Props) -> bool {
+        (self.same)(&*self.value, &*new.value)
+    }
+}
+
+/// See [`component_with_props`].
+#[doc(hidden)]
+pub trait ComponentProps: 'static {
+    /// The view made from `new` shows the same as the one made from `self`, which stays and may take over
+    /// what does not show (the callbacks of `new`).
+    fn same(&self, new: &Self) -> bool;
+}
+
+/// Description of a piece of interface: a primitive (with its children) or a composed view. Cloning it is
+/// cheap (primitives and views are shared).
 #[derive(Clone)]
 pub struct Element {
     pub(crate) kind: ElementKind,
@@ -113,12 +153,20 @@ impl Element {
     /// The data attached to a view made by [`component_with_data`], without building it.
     pub fn component_data(&self) -> Option<&Rc<dyn Any>> {
         match &self.kind {
-            ElementKind::Component { data, .. } => data.as_ref(),
+            ElementKind::Component { given, .. } => given.as_ref()?.data.as_ref(),
             ElementKind::Primitive { .. } => None,
         }
     }
 
-    /// Un primitive et ses enfants.
+    fn set_props<P: ComponentProps>(&mut self, new: Rc<P>) {
+        if let ElementKind::Component { given, .. } = &mut self.kind {
+            let data = given.take().and_then(|g| g.data);
+            let props = Some(Props::new(new));
+            *given = Some(Box::new(Given { data, props }));
+        }
+    }
+
+    /// A primitive and its children.
     pub fn new(prim: impl Primitive, children: Vec<Element>) -> Self {
         Self {
             kind: ElementKind::Primitive {
@@ -131,8 +179,8 @@ impl Element {
         }
     }
 
-    /// Enveloppe cet élément dans `prim` (c'est ainsi que sont faits les modifiers). L'identité
-    /// (`.id()`) passe à l'enveloppe : c'est elle qui est rangée parmi les frères.
+    /// Wraps this element in `prim` (this is how modifiers are made). The identity (`.id()`) moves to the
+    /// wrapper: it is the one placed among the siblings.
     pub fn wrap(mut self, prim: impl Primitive) -> Self {
         let key = self.key.take();
         let site = self.site.take();
@@ -142,17 +190,17 @@ impl Element {
         e
     }
 
-    /// L'identité de la vue (`.id(…)`), s'il y en a une.
+    /// The identity of the view (`.id(…)`), if there is one.
     pub fn id_key(&self) -> Option<&Key> {
         self.key.as_ref()
     }
 
-    /// La vue a une identité (`.id(…)`).
+    /// The view has an identity (`.id(…)`).
     pub fn has_id(&self) -> bool {
         self.key.is_some()
     }
 
-    /// Identité explicite parmi les frères.
+    /// Explicit identity among the siblings.
     pub fn id(mut self, key: impl Into<Key>) -> Self {
         self.key = Some(key.into());
         self.site = None;
@@ -182,7 +230,7 @@ impl Element {
         })
     }
 
-    /// Les enfants d'un élément primitif (rien pour une vue composée).
+    /// The children of a primitive element (nothing for a composed view).
     pub fn children(&self) -> &[Element] {
         match &self.kind {
             ElementKind::Primitive { children, .. } => children,
@@ -190,7 +238,7 @@ impl Element {
         }
     }
 
-    /// Le primitive, s'il y en a un et s'il est du type `P`.
+    /// The primitive, if there is one and if it is of type `P`.
     pub fn primitive<P: Primitive>(&self) -> Option<&P> {
         match &self.kind {
             ElementKind::Primitive { prim, .. } => (prim.as_ref() as &dyn Any).downcast_ref::<P>(),
@@ -198,7 +246,7 @@ impl Element {
         }
     }
 
-    /// Remplace le primitive s'il est du type `P` (sert aux modifiers propres à un type, comme `fill`).
+    /// Replaces the primitive if it is of type `P` (used by the modifiers of one type, such as `fill`).
     pub(crate) fn map_primitive<P: Primitive + Clone>(self, f: impl FnOnce(P) -> P) -> Result<Self, Self> {
         if let Some(p) = self.primitive::<P>() {
             let new = f(p.clone());
@@ -218,7 +266,7 @@ impl Element {
         Err(self)
     }
 
-    /// Noms de tous les primitives de l'arbre (les vues composées ne sont pas déroulées).
+    /// Names of all the primitives of the tree (composed views are not unrolled).
     pub fn primitive_names(&self) -> Vec<&'static str> {
         let mut out = Vec::new();
         fn walk(e: &Element, out: &mut Vec<&'static str>) {
@@ -232,7 +280,7 @@ impl Element {
     }
 }
 
-/// Tout ce qui peut devenir un [`Element`]. Une vue s'écrit `fn ma_vue() -> impl View`.
+/// All that can become an [`Element`]. A view is written `fn my_view() -> impl View`.
 pub trait View {
     fn into_element(self) -> Element;
 }
@@ -243,7 +291,7 @@ impl View for Element {
     }
 }
 
-/// Une vue composée avec son propre état : la fonction est ré-appelée quand cet état change.
+/// A composed view with its own state: the function is called again when this state changes.
 ///
 /// ```
 /// # use veka_ui::prelude::*;
@@ -261,7 +309,7 @@ where
             type_id: TypeId::of::<F>(),
             tag: 0,
             name: std::any::type_name::<F>(),
-            data: None,
+            given: None,
         },
         key: None,
         site: None,
@@ -269,14 +317,14 @@ where
     }
 }
 
-/// Comme [`component`], pour des vues décrites par des données (un fichier `.vk`) : deux vues de même
-/// `tag` sont la même vue (elles gardent leurs états), deux `tag` différents ne le sont jamais.
+/// As [`component`], for views described by data (a `.vk` file): two views with the same `tag` are the same
+/// view (they keep their states), two different `tag`s never are.
 pub fn component_tagged(tag: u64, name: &'static str, render: impl Fn() -> Element + 'static) -> Element {
     component_with_data(tag, name, None, render)
 }
 
-/// Comme [`component_tagged`], avec des données que l'on relit sur l'élément sans construire la vue
-/// ([`Element::component_data`]) : les arguments d'une vue de plugin, lus par la vue qui la contient.
+/// As [`component_tagged`], with data that can be read back on the element without building the view
+/// ([`Element::component_data`]): the arguments of a plugin's view, read by the view that contains it.
 pub fn component_with_data(
     tag: u64,
     name: &'static str,
@@ -289,12 +337,63 @@ pub fn component_with_data(
             type_id: TypeId::of::<ComponentTagged>(),
             tag,
             name,
-            data,
+            given: data.map(|d| {
+                Box::new(Given {
+                    data: Some(d),
+                    props: None,
+                })
+            }),
         },
         key: None,
         site: None,
         source: None,
     }
+}
+
+/// A composed view made from `props`: when the view around it is evaluated again, this one is too only if
+/// its `props` changed. A row of a long list is best made this way. `render` captures nothing: all that it
+/// shows comes from `props`, from its own states and from what it observes.
+///
+/// ```
+/// # use veka_ui::prelude::*;
+/// fn row(number: &usize) -> Element { Text(format!("Row {number}")).padding(8) }
+/// let list = List![ForEach(0..100, |&i| component_with(i, row))];
+/// ```
+pub fn component_with<P, F>(props: P, render: F) -> Element
+where
+    P: PartialEq + 'static,
+    F: Fn(&P) -> Element + 'static,
+{
+    const {
+        assert!(
+            size_of::<F>() == 0,
+            "the function of `component_with` captures a value: give it in the props"
+        );
+    }
+    struct Equal<P>(P);
+    impl<P: PartialEq + 'static> ComponentProps for Equal<P> {
+        fn same(&self, new: &Self) -> bool {
+            self.0 == new.0
+        }
+    }
+    let props = Rc::new(Equal(props));
+    let shown = props.clone();
+    let mut e = component(move || render(&shown.0));
+    e.set_props(props);
+    e
+}
+
+/// [`component_tagged`], with what the view is made from (see [`ComponentProps`]).
+#[doc(hidden)]
+pub fn component_with_props<P: ComponentProps>(
+    tag: u64,
+    name: &'static str,
+    props: Rc<P>,
+    render: impl Fn() -> Element + 'static,
+) -> Element {
+    let mut e = component_tagged(tag, name, render);
+    e.set_props(props);
+    e
 }
 
 struct ComponentTagged;

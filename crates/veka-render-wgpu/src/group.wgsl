@@ -1,5 +1,5 @@
-// Composition d'un calque (étape 8) : le contenu du groupe sur la capture de ce qui est derrière, avec un
-// mode de fusion. Mêmes formules que `veka_graphics::composite` (norme W3C Compositing and Blending).
+// Compositing of a layer (step 8): the content of the group over the capture of what is behind, with a blend
+// mode. Same formulas as `veka_graphics::composite` (W3C Compositing and Blending standard).
 
 struct Globals {
     viewport: vec2f,
@@ -15,7 +15,7 @@ struct Globals {
 
 struct GroupIn {
     @location(0) rect: vec4f,   // pixels : min.xy, max.xy
-    @location(1) params: vec4f, // mode, opacité
+    @location(1) params: vec4f, // mode, opacity
 };
 
 struct GroupOut {
@@ -100,7 +100,7 @@ fn soft1(b: f32, s: f32) -> f32 {
     return b + (2.0 * s - 1.0) * (d - b);
 }
 
-// B(cb, cs) d'un mode de mélange, couleurs non prémultipliées en sRGB.
+// B(cb, cs) of a blend mode, colors not premultiplied in sRGB.
 fn mix_mode(m: i32, b: vec3f, s: vec3f) -> vec3f {
     switch m {
         case 1: { return b * s; }
@@ -132,19 +132,19 @@ fn group_fs(i: GroupOut) -> @location(0) vec4f {
     let p = vec2i(i.pos.xy);
     let src = textureLoad(layer, p, 0) * i.params.y;
     let m = i32(i.params.x + 0.5);
-    // Destination in (`.mask`) : le fond ne reste que sous le masque, il s'efface ailleurs.
+    // Destination in (`.mask`): the background only stays under the mask, it goes away elsewhere.
     if (m == 21) { return textureLoad(backdrop, p, 0) * clamp(src.a, 0.0, 1.0); }
-    // Là où le groupe n'a rien dessiné, le fond reste tel quel (pas de réécriture).
+    // Where the group drew nothing, the background stays as it is (not written again).
     if (src.a <= 0.0) { discard; }
     let dst = textureLoad(backdrop, p, 0);
     let a_s = clamp(src.a, 0.0, 1.0);
     let ab = clamp(dst.a, 0.0, 1.0);
-    // Composition alpha : en linéaire, comme le reste du rendu.
+    // Alpha compositing: in linear, as the rest of the rendering.
     if (m == 0) { return src + dst * (1.0 - a_s); }
     if (m == 16) { return vec4f(src.rgb * ab + dst.rgb * (1.0 - a_s), ab); }
     if (m == 17) { return dst + src * (1.0 - ab); }
     if (m == 18) { return dst * (1.0 - a_s); }
-    // Mélange des couleurs : en sRGB.
+    // Blending of the colors: in sRGB.
     let cb = encode(unpremul(dst));
     let cs = encode(unpremul(src));
     var rgb: vec3f;

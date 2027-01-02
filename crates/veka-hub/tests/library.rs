@@ -334,9 +334,9 @@ fn the_official_add_ons_work() {
                 surface.frame_at(veka::foundation::Instant::from_nanos(1 + i * 50_000_000));
             }
             assert_eq!(veka::lang::Program::take_runtime_error(), None, "{name}");
-            // An error of a view is written in its place: `12:3 : …`.
+            // An error of a view is written in its place: `12:3: …`.
             let texts = surface.texts();
-            assert!(!texts.iter().any(|t| t.contains(" : ")), "{name}: {texts:?}");
+            assert!(!texts.iter().any(|t| is_error_text(t)), "{name}: {texts:?}");
             if reduce_motion {
                 assert!(!surface.is_animating(), "{name} still moves");
             }
@@ -413,4 +413,11 @@ fn an_add_on_is_added_to_a_project_with_its_permissions() {
     assert!(flag(&f.library.in_project("ada/sparks", root, veka), "update"));
     f.library.add_now("ada/sparks", root, veka, &[]).unwrap();
     assert_eq!(added(), "1.1.0");
+}
+
+/// An error of a view, written in its place: `12:3: …`.
+fn is_error_text(t: &str) -> bool {
+    let mut parts = t.splitn(3, ':');
+    let number = |p: Option<&str>| p.is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
+    number(parts.next()) && number(parts.next()) && parts.next().is_some_and(|m| m.starts_with(' '))
 }

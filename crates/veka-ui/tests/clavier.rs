@@ -1,4 +1,4 @@
-//! Clavier et focus (étape 9), sans fenêtre : touches, Tab, `.focused`, raccourcis.
+//! Keyboard and focus (step 9), without a window: keys, Tab, `.focused`, shortcuts.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -59,11 +59,11 @@ fn tab_passe_d_une_vue_a_l_autre() {
     assert_eq!(s.focused_rect(), Some(cases[0]));
     press(&mut s, KeyEquivalent::Tab, Modifiers::NONE);
     assert_eq!(s.focused_rect(), Some(cases[1]));
-    // Maj+Tab revient en arrière, et le tour boucle.
+    // Shift+Tab goes back, and the round loops.
     press(&mut s, KeyEquivalent::Tab, Modifiers::SHIFT);
     press(&mut s, KeyEquivalent::Tab, Modifiers::SHIFT);
     assert_eq!(s.focused_rect(), Some(cases[2]));
-    // L'anneau du focus est dessiné.
+    // The focus ring is drawn.
     assert!(s.draw_list().to_string().contains("stroke"), "{}", s.draw_list());
 }
 
@@ -143,11 +143,11 @@ fn la_touche_remonte_jusqu_a_qui_la_prend() {
             KeyPressResult::Ignored
         })
     }));
-    // Sans focus, la vue la plus profonde la prend.
+    // Without the focus, the deepest view takes it.
     press(&mut s, KeyEquivalent::Character('x'), Modifiers::NONE);
     assert_eq!(*log.borrow(), ["case x"]);
     log.borrow_mut().clear();
-    // Avec le focus sur la case : sa touche, puis celles des parents.
+    // With the focus on the cell: its key, then those of the parents.
     press(&mut s, KeyEquivalent::Tab, Modifiers::NONE);
     log.borrow_mut().clear();
     press(&mut s, KeyEquivalent::Enter, Modifiers::NONE);
@@ -170,7 +170,7 @@ fn focused_relie_le_focus_a_un_etat() {
     }));
     let focus = etat.get().unwrap();
     let cases = s.rects_of("focusable");
-    // L'utilisateur donne le focus : l'état suit.
+    // The user gives the focus: the state follows.
     click(&mut s, cases[1].center());
     assert_eq!(focus.get(), Some(2));
     assert!(
@@ -178,11 +178,11 @@ fn focused_relie_le_focus_a_un_etat() {
         "{:?}",
         s.texts()
     );
-    // Le code donne le focus : la vue suit.
+    // The code gives the focus: the view follows.
     focus.set(Some(1));
     s.frame();
     assert_eq!(s.focused_rect(), Some(cases[0]));
-    // Le code le retire.
+    // The code removes it.
     focus.set(None);
     s.frame();
     assert_eq!(s.focused_rect(), None);
@@ -241,10 +241,10 @@ fn un_raccourci_declenche_le_bouton() {
     }));
     press(&mut s, KeyEquivalent::Character('s'), Modifiers::COMMAND);
     assert_eq!(n.get(), 1);
-    // Sans le bon modificateur : rien.
+    // Without the right modifier: nothing.
     press(&mut s, KeyEquivalent::Character('s'), Modifiers::NONE);
     assert_eq!(n.get(), 1);
-    // Une touche répétée ne relance pas le raccourci.
+    // A repeated key does not trigger the shortcut again.
     s.handle(InputEvent::Key {
         key: KeyEquivalent::Character('s'),
         modifiers: Modifiers::COMMAND,

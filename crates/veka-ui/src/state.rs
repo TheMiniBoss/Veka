@@ -1,15 +1,15 @@
-//! L'état des vues.
+//! The state of views.
 //!
-//! Un [`State<T>`] est une **poignée** (`Copy`) vers une valeur gardée par Veka pour la vue qui l'a
-//! créée. Une vue retrouve ses états par **ordre d'appel** : les `State::new` d'une vue doivent
-//! toujours être appelés dans le même ordre (jamais dans un `if`).
+//! A [`State<T>`] is a **handle** (`Copy`) to a value kept by Veka for the view that created it. A view finds
+//! its states again by **order of call**: the `State::new`s of a view must always be called in the same order
+//! (never in an `if`).
 //!
-//! L'interface vit sur un seul thread : Veka garde ici, dans des variables locales au thread, le
-//! contexte courant. C'est ce qui permet d'écrire `clics += 1` sans contexte à passer.
+//! The interface lives on a single thread: Veka keeps the current context here, in thread-local variables.
+//! This is what makes `clicks += 1` possible without a context to pass.
 
 use std::any::{Any, TypeId};
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::marker::PhantomData;
 use std::ops::{AddAssign, MulAssign, SubAssign};
@@ -22,12 +22,12 @@ use veka_anima::Animation;
 use crate::tree::NodeId;
 
 new_key_type! {
-    /// Identifiant d'une valeur d'état.
+    /// Identifier of a state value.
     pub struct StateKey;
 }
 
-/// Vue propriétaire d'un état : surface + nœud.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// View that owns a state: surface + node.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Owner {
     pub surface: u32,
     pub node: NodeId,
@@ -44,7 +44,7 @@ struct Slot {
     on_write: Option<OnWrite>,
 }
 
-/// Les états d'une vue pendant qu'elle est évaluée.
+/// The states of a view while it is evaluated.
 pub(crate) struct HookFrame {
     pub owner: Owner,
     pub hooks: Vec<StateKey>,
@@ -56,17 +56,19 @@ pub(crate) struct HookFrame {
 thread_local! {
     static STATES: RefCell<SlotMap<StateKey, Slot>> = RefCell::new(SlotMap::with_key());
     static FRAME: RefCell<Option<HookFrame>> = const { RefCell::new(None) };
-    static DIRTY: RefCell<Vec<Owner>> = const { RefCell::new(Vec::new()) };
+    /// The code being run read something that Veka does not watch ([`reads_outside`]).
+    static READS_OUTSIDE: Cell<bool> = const { Cell::new(false) };
+    static DIRTY: RefCell<BTreeSet<Owner>> = const { RefCell::new(BTreeSet::new()) };
     static WAKERS: RefCell<HashMap<u32, Rc<dyn Fn()>>> = RefCell::new(HashMap::new());
     static NEXT_SURFACE: Cell<u32> = const { Cell::new(1) };
-    /// La spec du `with_animation` en cours.
+    /// The spec of the `with_animation` under way.
     static TRANSACTION: Cell<Option<Animation>> = const { Cell::new(None) };
-    /// La spec avec laquelle animer la prochaine image de chaque surface.
+    /// The spec to animate the next frame of each surface with.
     static PENDING: RefCell<HashMap<u32, Animation>> = RefCell::new(HashMap::new());
 }
 
-/// Exécute `f` ; ce que changent les états modifiés dedans s'anime avec `spec` (layout, couleurs,
-/// opacité…, entrées et sorties de vues). Comme `withAnimation` de SwiftUI.
+/// Runs `f`; what the states changed inside change animates with `spec` (layout, colors, opacity…, entrances
+/// and exits of views). As SwiftUI's `withAnimation`.
 ///
 /// ```
 /// # use veka_ui::prelude::*;
@@ -82,12 +84,12 @@ pub fn with_animation<R>(spec: Animation, f: impl FnOnce() -> R) -> R {
     r
 }
 
-/// L'animation du `with_animation` en cours, s'il y en a un.
+/// The animation of the `with_animation` under way, if there is one.
 pub(crate) fn current_transaction() -> Option<Animation> {
     TRANSACTION.with(|t| t.get())
 }
 
-/// Réveille toutes les surfaces (une demande qui ne vient pas d'un état, comme `scroll_to`).
+/// Wakes all the surfaces up (a request that does not come from a state, such as `scroll_to`).
 pub(crate) fn wake_all() {
     let wakers: Vec<Rc<dyn Fn()>> = WAKERS.with(|w| w.borrow().values().cloned().collect());
     for w in wakers {
@@ -95,7 +97,7 @@ pub(crate) fn wake_all() {
     }
 }
 
-/// La spec à appliquer à la prochaine image de `surface` (et l'oublie).
+/// The spec to apply to the next frame of `surface` (and forgets it).
 pub(crate) fn take_transaction(surface: u32) -> Option<Animation> {
     PENDING.with(|p| p.borrow_mut().remove(&surface))
 }
@@ -119,7 +121,22 @@ pub(crate) fn set_waker(surface: u32, waker: Option<Rc<dyn Fn()>>) {
     });
 }
 
-/// Lance l'évaluation d'une vue : ses `State::new` retrouveront `hooks` dans l'ordre.
+/// To call when a view being evaluated reads something that can change without Veka knowing (a file, the
+/// host): the view, and the views around it, are then always evaluated again with what holds them, even
+/// when they are made from the same values.
+#[doc(hidden)]
+pub fn reads_outside() {
+    READS_OUTSIDE.with(|r| r.set(true));
+}
+
+/// Runs `f`, and tells whether it called [`reads_outside`].
+pub(crate) fn watch_outside<R>(f: impl FnOnce() -> R) -> (R, bool) {
+    let prev = READS_OUTSIDE.with(|r| r.replace(false));
+    let r = f();
+    (r, READS_OUTSIDE.with(|o| o.replace(prev)))
+}
+
+/// Starts the evaluation of a view: its `State::new`s will find `hooks` in order.
 pub(crate) fn begin_frame(owner: Owner, hooks: Vec<StateKey>) {
     FRAME.with(|f| {
         let prev = f.borrow_mut().replace(HookFrame {
@@ -128,10 +145,7 @@ pub(crate) fn begin_frame(owner: Owner, hooks: Vec<StateKey>) {
             index: 0,
             by_type: None,
         });
-        assert!(
-            prev.is_none(),
-            "Veka : une vue est évaluée pendant l'évaluation d'une autre"
-        );
+        assert!(prev.is_none(), "Veka: a view is evaluated while another one is");
     });
 }
 
@@ -148,17 +162,17 @@ pub fn match_states_by_type() {
     });
 }
 
-/// Termine l'évaluation ; renvoie les états de la vue.
+/// Ends the evaluation; returns the states of the view.
 pub(crate) fn end_frame() -> Vec<StateKey> {
     let frame = FRAME
         .with(|f| f.borrow_mut().take())
-        .expect("évaluation en cours");
+        .expect("an evaluation under way");
     if frame.by_type.is_none() && frame.index < frame.hooks.len() {
-        // Moins de `State::new` que la dernière fois : un état a été créé dans une condition.
+        // Fewer `State::new`s than the last time: a state was created in a condition.
         debug_assert!(
             false,
-            "Veka : cette vue a appelé State::new {} fois au lieu de {} ; \
-             appelez toujours les State::new dans le même ordre (pas dans un `if`)",
+            "Veka: this view called State::new {} times instead of {}; \
+             always call the State::new in the same order (not in an `if`)",
             frame.index,
             frame.hooks.len()
         );
@@ -166,7 +180,7 @@ pub(crate) fn end_frame() -> Vec<StateKey> {
     frame.hooks
 }
 
-/// Supprime les états d'une vue retirée de l'arbre.
+/// Removes the states of a view removed from the tree.
 pub(crate) fn drop_states(keys: &[StateKey]) {
     STATES.with(|s| {
         let mut s = s.borrow_mut();
@@ -176,16 +190,14 @@ pub(crate) fn drop_states(keys: &[StateKey]) {
     });
 }
 
-/// Vues à ré-évaluer pour une surface (vidé à la lecture).
+/// Views to evaluate again for a surface (emptied when read).
 pub(crate) fn take_dirty(surface: u32) -> Vec<NodeId> {
     DIRTY.with(|d| {
         let mut d = d.borrow_mut();
         let mut out = Vec::new();
         d.retain(|o| {
             if o.surface == surface {
-                if !out.contains(&o.node) {
-                    out.push(o.node);
-                }
+                out.push(o.node);
                 false
             } else {
                 true
@@ -206,14 +218,10 @@ pub(crate) fn current_owner() -> Option<Owner> {
 
 /// Evaluates again every view of `surface` that has a state (what they read changed: their window's id).
 pub(crate) fn mark_surface_dirty(surface: u32) {
-    let owners: Vec<Owner> = STATES.with(|s| {
-        let mut out = Vec::new();
-        for slot in s.borrow().values() {
-            if slot.owner.surface == surface && !out.contains(&slot.owner) {
-                out.push(slot.owner);
-            }
-        }
-        out
+    let owners: BTreeSet<Owner> = STATES.with(|s| {
+        let s = s.borrow();
+        let owners = s.values().map(|slot| slot.owner);
+        owners.filter(|o| o.surface == surface).collect()
     });
     for owner in owners {
         mark_dirty(owner);
@@ -227,20 +235,18 @@ pub(crate) fn mark_dirty(owner: Owner) {
     let first = DIRTY.with(|d| {
         let mut d = d.borrow_mut();
         let first = !d.iter().any(|o| o.surface == owner.surface);
-        if !d.contains(&owner) {
-            d.push(owner);
-        }
+        d.insert(owner);
         first
     });
     if first {
-        // Hors de tout emprunt : la plateforme peut demander une image tout de suite.
+        // Out of any borrow: the platform may ask for a frame at once.
         if let Some(w) = WAKERS.with(|w| w.borrow().get(&owner.surface).cloned()) {
             w();
         }
     }
 }
 
-/// Une valeur d'état d'une vue. Voir le [module](self).
+/// A state value of a view. See the [module](self).
 pub struct State<T> {
     key: StateKey,
     _t: PhantomData<*const T>,
@@ -254,20 +260,20 @@ impl<T> Clone for State<T> {
 impl<T> Copy for State<T> {}
 
 impl<T: 'static> State<T> {
-    /// Crée l'état (la première fois) ou retrouve celui de l'évaluation précédente.
+    /// Creates the state (the first time) or finds that of the previous evaluation.
     ///
-    /// À appeler pendant l'évaluation d'une vue, toujours dans le même ordre.
+    /// To call while a view is evaluated, always in the same order.
     pub fn new(initial: T) -> Self {
         Self::new_with(|| initial)
     }
 
-    /// Comme [`new`](Self::new), la valeur initiale n'étant calculée que la première fois.
+    /// As [`new`](Self::new), with the initial value only computed the first time.
     pub fn new_with(initial: impl FnOnce() -> T) -> Self {
         let (existing, owner, i) = FRAME.with(|f| {
             let mut f = f.borrow_mut();
             let frame = f.as_mut().expect(
-                "Veka : State::new doit être appelé pendant l'évaluation d'une vue \
-                 (dans une fonction passée à `component` ou à la fenêtre)",
+                "Veka: State::new must be called while a view is evaluated \
+                 (in a function given to `component` or to the window)",
             );
             let i = frame.index;
             frame.index += 1;
@@ -294,8 +300,8 @@ impl<T: 'static> State<T> {
             });
             assert!(
                 ok,
-                "Veka : l'état n° {} de cette vue a changé de type ; \
-                 appelez toujours les State::new dans le même ordre (pas dans un `if`)",
+                "Veka: the state number {} of this view changed its type; \
+                 always call the State::new in the same order (not in an `if`)",
                 i + 1
             );
             key
@@ -320,25 +326,25 @@ impl<T: 'static> State<T> {
         Self { key, _t: PhantomData }
     }
 
-    /// Lit la valeur sans la copier.
+    /// Reads the value without copying it.
     pub fn with<R>(&self, f: impl FnOnce(&T) -> R) -> R {
         STATES.with(|s| {
             let s = s.borrow();
             let slot = s
                 .get(self.key)
-                .expect("Veka : cet état appartient à une vue qui n'existe plus");
-            f(slot.value.downcast_ref::<T>().expect("type d'état"))
+                .expect("Veka: this state belongs to a view that no longer exists");
+            f(slot.value.downcast_ref::<T>().expect("state type"))
         })
     }
 
-    /// Modifie la valeur ; la vue propriétaire sera ré-évaluée avant la prochaine image.
+    /// Changes the value; the view that owns it will be evaluated again before the next frame.
     pub fn update<R>(&self, f: impl FnOnce(&mut T) -> R) -> R {
         let (r, owner, on_write) = STATES.with(|s| {
             let mut s = s.borrow_mut();
             let slot = s
                 .get_mut(self.key)
-                .expect("Veka : cet état appartient à une vue qui n'existe plus");
-            let r = f(slot.value.downcast_mut::<T>().expect("type d'état"));
+                .expect("Veka: this state belongs to a view that no longer exists");
+            let r = f(slot.value.downcast_mut::<T>().expect("state type"));
             (r, slot.owner, slot.on_write.clone())
         });
         mark_dirty(owner);
@@ -376,14 +382,14 @@ impl<T: 'static> State<T> {
         self.update_silent(f)
     }
 
-    /// Modifie la valeur sans ré-évaluer la vue (ce qui n'est pas affiché : un rappel…).
+    /// Changes the value without evaluating the view again (what is not shown: a callback…).
     pub(crate) fn update_silent<R>(&self, f: impl FnOnce(&mut T) -> R) -> R {
         STATES.with(|s| {
             let mut s = s.borrow_mut();
             let slot = s
                 .get_mut(self.key)
-                .expect("Veka : cet état appartient à une vue qui n'existe plus");
-            f(slot.value.downcast_mut::<T>().expect("type d'état"))
+                .expect("Veka: this state belongs to a view that no longer exists");
+            f(slot.value.downcast_mut::<T>().expect("state type"))
         })
     }
 
@@ -391,17 +397,17 @@ impl<T: 'static> State<T> {
         self.update(|v| *v = value);
     }
 
-    /// Vrai tant que la vue propriétaire existe.
+    /// True as long as the view that owns it exists.
     pub fn is_alive(&self) -> bool {
         STATES.with(|s| s.borrow().contains_key(self.key))
     }
 
-    /// La surface de la vue propriétaire, si elle existe encore.
+    /// The surface of the view that owns it, if it still exists.
     pub(crate) fn surface(&self) -> Option<u32> {
         STATES.with(|s| s.borrow().get(self.key).map(|slot| slot.owner.surface))
     }
 
-    /// Lit la valeur si l'état existe encore.
+    /// Reads the value if the state still exists.
     pub(crate) fn try_with<R>(&self, f: impl FnOnce(&T) -> R) -> Option<R> {
         STATES.with(|s| {
             s.borrow()
@@ -413,14 +419,14 @@ impl<T: 'static> State<T> {
 }
 
 impl<T> State<T> {
-    /// La poignée sous forme d'entier, pour la passer à travers une interface C.
+    /// The handle as an integer, to pass it through a C interface.
     #[doc(hidden)]
     pub fn to_bits(self) -> u64 {
         slotmap::Key::data(&self.key).as_ffi()
     }
 
-    /// Retrouve une poignée créée par [`to_bits`](Self::to_bits). Une poignée périmée ou d'un autre
-    /// type fait paniquer à l'usage, sans comportement indéfini.
+    /// Finds a handle created by [`to_bits`](Self::to_bits). A handle that is out of date or of another type
+    /// panics when used, without undefined behavior.
     #[doc(hidden)]
     pub fn from_bits(bits: u64) -> Self {
         Self {
@@ -447,7 +453,7 @@ impl<T: fmt::Debug + 'static> fmt::Debug for State<T> {
         if self.is_alive() {
             self.with(|v| f.debug_tuple("State").field(v).finish())
         } else {
-            f.write_str("State(<supprimé>)")
+            f.write_str("State(<removed>)")
         }
     }
 }

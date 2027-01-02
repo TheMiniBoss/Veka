@@ -1,5 +1,5 @@
-//! Le défilement (étape 10), sans fenêtre : molette, pavé tactile, élan, bords élastiques, barres,
-//! `scroll_to`, le focus qui fait défiler et les `ScrollView` imbriquées.
+//! Scrolling (step 10), without a window: wheel, trackpad, momentum, elastic edges, bars, `scroll_to`, the
+//! focus that scrolls and nested `ScrollView`s.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -8,7 +8,7 @@ use veka_foundation::Instant;
 use veka_ui::prelude::*;
 use veka_ui::{InputEvent, PointerButton};
 
-/// 50 lignes de 40 points (2000 points) dans une fenêtre de 300 × 200.
+/// 50 rows of 40 points (2000 points) in a window of 300 × 200.
 fn lignes(n: usize) -> Element {
     let rows = (0..n)
         .map(|i| Text(format!("Ligne {i}")).frame(280, 40).id(i as i64))
@@ -34,7 +34,7 @@ impl T {
         self.s.frame_at(Instant::from_nanos((self.t * 1e9) as u64));
     }
 
-    /// Avance le temps de `secs`, image par image (60 par seconde).
+    /// Moves the time forward by `secs`, frame by frame (60 per second).
     fn run(&mut self, secs: f64) {
         let end = self.t + secs;
         while self.t < end {
@@ -52,7 +52,7 @@ impl T {
         });
     }
 
-    /// Le haut de la ligne `i`, à l'écran.
+    /// The top of the row `i`, on screen.
     fn top(&self, i: usize) -> f32 {
         let rows: Vec<Rect> = self
             .s
@@ -63,7 +63,7 @@ impl T {
         rows[i].y()
     }
 
-    /// Le décalage : de combien la première ligne est montée.
+    /// The offset: how far the first row went up.
     fn offset(&self) -> f32 {
         self.s.rects_of("ScrollView")[0].y() - self.top(0)
     }
@@ -103,13 +103,13 @@ fn des_crans_rapproches_s_additionnent() {
 #[test]
 fn la_molette_s_arrete_au_bout_et_rebondit() {
     let mut t = T::new(component(liste));
-    // Vers le haut, déjà au début : un petit rebond, puis retour à 0.
+    // Upwards, at the start already: a small bounce, then back to 0.
     t.scroll(-60.0, ScrollPhase::Wheel);
     t.run(0.05);
     assert!(t.offset() < 0.0, "le contenu dépasse un peu : {}", t.offset());
     t.run(1.0);
     assert_eq!(t.offset(), 0.0);
-    // Tout en bas : jamais plus loin que le bout une fois arrêté.
+    // At the very bottom: never further than the end once stopped.
     for _ in 0..60 {
         t.scroll(100.0, ScrollPhase::Wheel);
         t.run(0.02);
@@ -139,7 +139,7 @@ fn le_pave_suit_le_doigt_puis_l_elan_continue() {
     t.run(3.0);
     let end = t.offset();
     assert!(end > mid && end <= 1800.0, "{end}");
-    // L'élan finit par s'arrêter.
+    // The momentum ends up stopping.
     t.run(0.5);
     assert_eq!(t.offset(), end);
 }
@@ -223,7 +223,7 @@ fn sans_elastique_le_bord_est_net() {
 
 #[test]
 fn un_pave_sans_phases_finit_seul() {
-    // Windows : que des `Changed`, et le bord revient quand plus rien n'arrive.
+    // Windows: only `Changed`s, and the edge comes back when nothing comes any more.
     let mut t = T::new(component(liste));
     for _ in 0..10 {
         t.t += 1.0 / 60.0;
@@ -252,7 +252,7 @@ fn le_contenu_est_coupe_et_ne_prend_pas_les_clics_hors_de_la_vue() {
         ]
     };
     let mut t = T::new(component(vue));
-    // Le bouton est sous la vue qui défile (y 150..250 dans le contenu, la vue fait 100 de haut).
+    // The button is under the view that scrolls (y 150..250 in the content, the view is 100 high).
     let b = t.s.rects_of("Button")[0];
     assert!(b.y() > 100.0);
     let p = Point::new(b.center().x, b.y() + 10.0);
@@ -265,7 +265,7 @@ fn le_contenu_est_coupe_et_ne_prend_pas_les_clics_hors_de_la_vue() {
         button: PointerButton::Primary,
     });
     assert_eq!(clics.get(), 0, "caché, le bouton ne prend pas le clic");
-    // Le dessin est coupé.
+    // The drawing is clipped.
     assert!(t.s.draw_list().to_string().contains("clip Rectangle"));
 }
 
@@ -290,7 +290,7 @@ fn scroll_to_va_jusqu_a_la_vue() {
         button: PointerButton::Primary,
     });
     t.frame();
-    // Sans animation : tout de suite, la ligne 30 en haut de la vue.
+    // Without an animation: at once, the row 30 at the top of the view.
     let sv = t.s.rects_of("ScrollView")[0];
     assert!((t.top(30) - sv.y()).abs() < 0.5, "{} {}", t.top(30), sv.y());
 }
@@ -354,12 +354,12 @@ fn imbriquees_chaque_vue_garde_son_axe() {
         ScrollView![VStack![spacing: 0; rangee, lignes(50)]]
     };
     let mut t = T::new(component(vue));
-    // Un défilement vertical sur la rangée horizontale passe à la vue verticale.
+    // A vertical scroll over the horizontal row goes to the vertical view.
     t.scroll(60.0, ScrollPhase::Wheel);
     t.run(0.5);
     let views = t.s.rects_of("ScrollView");
     assert!((views[0].y() - t.s.rects_of("ScrollView")[1].y() - 60.0).abs() < 0.5 || views[1].y() < 0.0);
-    // Et un défilement horizontal reste à la rangée.
+    // And a horizontal scroll stays with the row.
     t.s.set_now(Instant::from_nanos((t.t * 1e9) as u64));
     t.t += 1.0;
     t.s.handle(InputEvent::Scroll {
@@ -409,7 +409,7 @@ fn les_barres_apparaissent_en_defilant_puis_s_effacent() {
 #[test]
 fn glisser_la_barre_fait_defiler() {
     let mut t = T::new(component(liste));
-    // La barre verticale est au bord droit ; on la tient et on descend de 90 points.
+    // The vertical bar is on the right edge; it is held and moved down by 90 points.
     let x = 300.0 - 4.0;
     let p = Point::new(x, 10.0);
     t.s.handle(InputEvent::PointerMoved { position: p });
@@ -430,7 +430,7 @@ fn glisser_la_barre_fait_defiler() {
 
 #[test]
 fn page_suivante_va_a_la_liste_meme_avec_une_rangee_de_cote_et_un_bouton_au_dessus() {
-    // Comme l'exemple `liste` : un bouton au-dessus, et une rangée qui défile de côté en tête de liste.
+    // As the `liste` example: a button above, and a row that scrolls sideways at the head of the list.
     let vue = || {
         let rangee = ScrollView![.horizontal; HStack![spacing: 0;
             Rectangle().frame(400, 40), Rectangle().frame(400, 40),
@@ -456,7 +456,7 @@ fn page_suivante_va_a_la_liste_meme_avec_une_rangee_de_cote_et_un_bouton_au_dess
     page(&mut t, KeyEquivalent::PageDown);
     let after = t.top(0);
     assert!(after < first - 50.0, "la liste a défilé : {first} → {after}");
-    // Le bouton du dessus a le focus (Tab) : Fin fait quand même défiler la liste.
+    // The button above has the focus (Tab): End still scrolls the list.
     page(&mut t, KeyEquivalent::Tab);
     page(&mut t, KeyEquivalent::End);
     assert!(t.top(0) < after - 500.0, "Fin : {}", t.top(0));

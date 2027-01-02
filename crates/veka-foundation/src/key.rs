@@ -1,12 +1,12 @@
-//! Clavier (étape 9) : touches logiques et modificateurs, communs à la plateforme et à l'interface.
+//! Keyboard (step 9): logical keys and modifiers, shared by the platform and the interface.
 
 use core::ops::{BitOr, BitOrAssign};
 
-/// Une touche, selon la disposition du clavier (sur un AZERTY, la touche à droite de Tab donne `'a'`).
+/// A key, according to the keyboard layout (on an AZERTY one, the key to the right of Tab gives `'a'`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Key {
-    /// Une touche qui écrit un caractère, en minuscule (`'a'`, `'1'`, `' '`, `'é'`…). Maj ne change pas
-    /// le caractère : elle est dans les [`Modifiers`].
+    /// A key that writes a character, in lowercase (`'a'`, `'1'`, `' '`, `'é'`…). Shift does not change the
+    /// character: it is in the [`Modifiers`].
     Character(char),
     Enter,
     Tab,
@@ -22,7 +22,7 @@ pub enum Key {
     End,
     PageUp,
     PageDown,
-    /// F1 à F24.
+    /// F1 to F24.
     F(u8),
 }
 
@@ -30,8 +30,8 @@ impl Key {
     /// L'espace.
     pub const SPACE: Key = Key::Character(' ');
 
-    /// Le nom de la touche dans le schéma et en `.vk` (`"return"`, `"escape"`, `"a"`…), comme `KeyEquivalent`
-    /// de SwiftUI.
+    /// The name of the key in the schema and in `.vk` (`"return"`, `"escape"`, `"a"`…), as SwiftUI's
+    /// `KeyEquivalent`.
     pub fn name(self) -> &'static str {
         match self {
             Key::Character(_) => "character",
@@ -53,7 +53,7 @@ impl Key {
         }
     }
 
-    /// Une touche à partir de son nom (`"return"`, `"escape"`, `"space"`, `"f5"`) ou d'un caractère seul.
+    /// A key from its name (`"return"`, `"escape"`, `"space"`, `"f5"`) or from a single character.
     pub fn from_name(name: &str) -> Option<Key> {
         let mut chars = name.chars();
         if let (Some(c), None) = (chars.next(), chars.clone().next()) {
@@ -226,7 +226,7 @@ pub fn parse_shortcut_id(text: &str) -> Option<(Key, Modifiers)> {
     Some((Key::from_name(key)?, m))
 }
 
-/// Les touches de modification tenues.
+/// The modifier keys held down.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Modifiers(u8);
 
@@ -234,14 +234,14 @@ impl Modifiers {
     pub const NONE: Modifiers = Modifiers(0);
     pub const SHIFT: Modifiers = Modifiers(1);
     pub const CONTROL: Modifiers = Modifiers(2);
-    /// Alt sur Windows, ⌥ sur le Mac.
+    /// Alt on Windows, ⌥ on the Mac.
     pub const ALT: Modifiers = Modifiers(4);
-    /// ⌘ sur le Mac, touche Windows sur Windows.
+    /// ⌘ on the Mac, Windows key on Windows.
     pub const META: Modifiers = Modifiers(8);
-    /// La touche des raccourcis : ⌘ sur le Mac, Ctrl ailleurs (un seul raccourci pour les deux).
+    /// The key of shortcuts: ⌘ on the Mac, Ctrl elsewhere (a single shortcut for both).
     #[cfg(target_os = "macos")]
     pub const COMMAND: Modifiers = Modifiers::META;
-    /// La touche des raccourcis : ⌘ sur le Mac, Ctrl ailleurs (un seul raccourci pour les deux).
+    /// The key of shortcuts: ⌘ on the Mac, Ctrl elsewhere (a single shortcut for both).
     #[cfg(not(target_os = "macos"))]
     pub const COMMAND: Modifiers = Modifiers::CONTROL;
 
@@ -261,7 +261,7 @@ impl Modifiers {
         Modifiers(bits & 15)
     }
 
-    /// Sans Maj (pour comparer un raccourci quand Maj ne compte pas).
+    /// Without Shift (to compare a shortcut when Shift does not count).
     pub const fn without_shift(self) -> Modifiers {
         Modifiers(self.0 & !1)
     }
@@ -304,16 +304,16 @@ mod tests {
     }
 }
 
-/// La phase d'un défilement (étape 10).
+/// The phase of a scroll (step 10).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ScrollPhase {
-    /// Un cran de molette : Veka l'anime pour qu'il glisse en douceur.
+    /// A notch of the wheel: Veka animates it so that it glides smoothly.
     Wheel,
-    /// Les doigts se posent sur le pavé tactile : l'élan en cours s'arrête.
+    /// The fingers rest on the trackpad: the momentum under way stops.
     Began,
-    /// Le geste continue : le contenu suit le doigt. Un pavé qui ne dit pas quand le geste commence et
-    /// finit (Windows) n'envoie que cette phase.
+    /// The gesture goes on: the content follows the finger. A trackpad that does not tell when the gesture
+    /// starts and ends (Windows) only sends this phase.
     Changed,
-    /// Les doigts se lèvent : Veka lance son élan, puis le ressort des bords.
+    /// The fingers lift: Veka starts its momentum, then the spring of the edges.
     Ended,
 }

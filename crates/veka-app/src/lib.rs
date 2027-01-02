@@ -92,7 +92,7 @@ impl std::fmt::Display for AppError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             AppError::Platform(e) => write!(f, "{e}"),
-            AppError::Render(e) => write!(f, "rendu : {e}"),
+            AppError::Render(e) => write!(f, "rendering: {e}"),
         }
     }
 }
@@ -310,7 +310,7 @@ impl Banner {
         }
         for e in &errors {
             if !self.errors.borrow().contains(e) {
-                eprintln!("Veka .vk : {e}");
+                eprintln!("Veka .vk: {e}");
             }
         }
         *self.errors.borrow_mut() = errors;
@@ -441,7 +441,7 @@ fn vk_window_desc(id: &str, args: &[(Option<String>, Val)]) -> Result<WindowDesc
 /// The settings of the `.vk` window `name`. `window Settings` without a size takes the usual size of a
 /// Settings window, and is not resizable unless it says so.
 fn vk_declared_desc(name: &str, args: &[(Option<String>, Val)]) -> Result<WindowDesc, String> {
-    let mut desc = vk_window_desc(name, args).map_err(|e| format!("`window {name}` : {e}"))?;
+    let mut desc = vk_window_desc(name, args).map_err(|e| format!("`window {name}`: {e}"))?;
     let has = |label: &str| args.iter().any(|(l, _)| l.as_deref() == Some(label));
     if name == VK_SETTINGS_WINDOW && !has("width") && !has("height") {
         desc.size = SETTINGS_SIZE;
@@ -613,7 +613,7 @@ impl App {
             }
             Err(e) => (
                 Program::with_loader("", veka_charts::schema::schema(), loader),
-                vec![format!("{} : {e}", path.display())],
+                vec![format!("{}: {e}", path.display())],
             ),
         };
         errors.splice(0..0, plugin_errors);
@@ -643,7 +643,7 @@ impl App {
         let loader = |p: &str| {
             let path = std::path::Path::new(p);
             if !path.is_absolute() {
-                return Err(format!("`import \"{p}\"` : impossible dans un .vk embarqué"));
+                return Err(format!("`import \"{p}\"`: impossible in an embedded .vk"));
             }
             match p.find("/@") {
                 Some(i) => veka_project::loader_for_file(&std::path::Path::new(&p[..i]).join("_.vk"))
@@ -952,7 +952,7 @@ impl App {
         return self.run_on(veka_platform_macos::MacPlatform::new());
         #[cfg(not(any(windows, target_os = "macos")))]
         Err(AppError::Platform(PlatformError::Unsupported(
-            "pas encore de plateforme Veka pour ce système".into(),
+            "no Veka platform for this system yet".into(),
         )))
     }
 
@@ -1488,7 +1488,7 @@ impl Stats {
         if elapsed >= 1.0 {
             let n = f64::from(self.frames);
             eprintln!(
-                "Veka [fenêtre {}] : {:.0} images/s ; interface {:.2} ms (max {:.2}) ; rendu et présentation {:.2} ms (max {:.2})",
+                "Veka [window {}]: {:.0} frames/s; interface {:.2} ms (max {:.2}); drawing and presentation {:.2} ms (max {:.2})",
                 id.0,
                 n / elapsed,
                 self.ui / n * 1e3,
@@ -1498,7 +1498,7 @@ impl Stats {
             );
             *self = Stats {
                 since: std::time::Instant::now(),
-                ..Stats::from_env().expect("VEKA_STATS est posé")
+                ..Stats::from_env().expect("VEKA_STATS is set")
             };
         }
     }
@@ -1618,7 +1618,7 @@ impl Watch {
                 }
             });
         if spawned.is_err() {
-            eprintln!("Veka .vk : rechargement à chaud indisponible (fil non créé)");
+            eprintln!("Veka .vk: hot reload is unavailable (no thread)");
         }
     }
 
@@ -1643,7 +1643,7 @@ impl Watch {
                     file.update_paths();
                 }
                 Err(e) => {
-                    file.banner.set(vec![format!("{} : {e}", file.path.display())]);
+                    file.banner.set(vec![format!("{}: {e}", file.path.display())]);
                 }
             }
         }
@@ -1869,7 +1869,7 @@ impl Host {
                                 });
                             }
                         }
-                        Err(e) => eprintln!("Veka : floating window `{}` : {e:?}", d.id),
+                        Err(e) => eprintln!("Veka: floating window `{}`: {e:?}", d.id),
                     }
                 }
             }
@@ -2268,14 +2268,14 @@ impl Host {
                         continue;
                     }
                     let Some((mut desc, root)) = self.declared(&id) else {
-                        eprintln!("Veka : `open_window(\"{id}\")` : aucune fenêtre déclarée sous ce nom");
+                        eprintln!("Veka: `open_window(\"{id}\")`: no window is declared under this name");
                         continue;
                     };
                     // Asked for now: `visible: false` is for the launch.
                     desc.visible = true;
                     if let Err(e) = self.open(ctx, desc, root, Some(id.clone()), &id) {
                         eprintln!(
-                            "Veka : `open_window` : {}",
+                            "Veka: `open_window`: {}",
                             match &e {
                                 AppError::Platform(e) => e.to_string(),
                                 AppError::Render(e) => e.to_string(),

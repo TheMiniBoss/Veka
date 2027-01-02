@@ -2,7 +2,7 @@
 
 Le plus récent en premier.
 
-## 0.128.2: Menus leave a window too small for them
+## 0.128.5: Menus leave a window too small for them
 ### Changed
 - A menu, a context menu, a submenu or a popover that does not fit in its window opens out of it, on the screen: the
   menu of a dock is no longer cut. One that fits stays in its window, as before.
@@ -10,6 +10,32 @@ Le plus récent en premier.
 - Veka Guidelines: VG-PLATFORM-06, a small window keeps its real size and its menus leave it.
 ### Known issues
 - The hints of `.help`, and the menus of an interface shown by a game engine, stay in their window.
+
+## 0.128.4: Every message in English
+### Changed
+- Errors of a `.vk`, of a project, of the C API, of `veka` on the command line, of the MCP server and of completion are in
+  English, as the rest of Veka: about 800 of them were still in French. An error reads `12:3: unknown view ...`, without a space
+  before the colon.
+- `ShortcutRecorder` says "No shortcut" and "Type the shortcut…", and the menu that macOS gets when an app declares
+  none is in English. Both are in French on a French system.
+- The README is in English and up to date.
+### Removed
+- Internal functions that nothing called, and compiled Python files.
+
+## 0.128.3: Large apps stay fast
+### Added
+- `component_with(props, render)` in Rust: a view evaluated again only when its `props` change. `EnvironmentKey::same` says
+  when a value of the environment did not change. Example `large_bench`: what a large app costs, in milliseconds.
+- Site: the Large apps guide. Veka Guidelines: VG-LAYOUT-03, keep long lists and large windows fast.
+### Changed
+- A change only lays out again what it may have moved, and only what shows is drawn. Before, any change did the whole window
+  again. In a `.vk` window of 1000 rows that are not lazy, a click or a key takes 1 ms instead of 150, and a scroll 2 ms
+  instead of 30.
+- In `.vk`, a view that receives the same values is no longer evaluated again with the view around it, and actions and rows
+  no longer copy their code each time.
+- A text asks its layout once per change, and is no longer copied to be drawn.
+### Known issues
+- In a `TextEditor`, each key lays out the whole text again: about 30 ms for a document of 3000 lines.
 
 ## 0.128.1: Materials bend the web page under them
 ### Added

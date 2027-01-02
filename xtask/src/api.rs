@@ -454,17 +454,14 @@ fn run(root: &Path, veka_h: &str, check: bool) -> Result<bool, String> {
             .to_string();
         if check {
             if fs::read_to_string(&path).unwrap_or_default() != text {
-                eprintln!(
-                    "✗ {} n'est pas à jour : lancez `cargo xtask header`",
-                    path.display()
-                );
+                eprintln!("✗ {} is out of date: run `cargo xtask header`", path.display());
                 ok = false;
             } else {
-                println!("✓ {name} est à jour");
+                println!("✓ {name} is up to date");
             }
         } else {
             fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
-            println!("✓ {} régénéré", path.display());
+            println!("✓ {} written again", path.display());
         }
     }
     if added {

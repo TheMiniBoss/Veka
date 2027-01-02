@@ -12,22 +12,22 @@ pub const SOURCES_DIR: &str = "Sources";
 pub const RESOURCES_DIR: &str = "Ressources";
 /// The folder of the project's custom symbols (`.vkglyph`), in `Ressources/`.
 pub const SYMBOLS_DIR: &str = "Symbols";
-/// Les sous-dossiers de `Ressources/` créés avec un projet.
+/// The subfolders of `Ressources/` created with a project.
 pub const RESOURCE_DIRS: [&str; 5] = ["Images", "Audio", "Video", "Icones", "Polices"];
-/// Le nom du manifeste dans un paquet macOS.
+/// The name of the manifest in a macOS package.
 const PACKAGE_MANIFEST: &str = "projet.veka";
 
-/// Où est le manifeste.
+/// Where the manifest is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layout {
-    /// `MonApp/MonApp.veka` : un dossier et un fichier marqueur (Windows, Linux).
+    /// `MyApp/MyApp.veka`: a folder and a marker file (Windows, Linux).
     Folder,
-    /// `MonApp.veka/projet.veka` : un dossier-paquet (macOS).
+    /// `MyApp.veka/projet.veka`: a folder package (macOS).
     Package,
 }
 
 impl Layout {
-    /// La présentation de l'OS courant.
+    /// The layout of the current OS.
     pub fn native() -> Self {
         if cfg!(target_os = "macos") {
             Layout::Package
@@ -40,11 +40,11 @@ impl Layout {
 #[derive(Debug)]
 pub enum ProjectError {
     Io(std::io::Error),
-    /// Pas de manifeste trouvé à ce chemin.
+    /// No manifest found at this path.
     NotAProject(PathBuf),
-    /// Le manifeste a des erreurs.
+    /// The manifest has errors.
     Manifest(Vec<Diagnostic>),
-    /// Le nom ne peut pas servir de nom de dossier.
+    /// The name cannot be used as a folder name.
     BadName(String),
     AlreadyExists(PathBuf),
 }
@@ -53,23 +53,19 @@ impl fmt::Display for ProjectError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io(e) => write!(f, "{e}"),
-            Self::NotAProject(p) => write!(
-                f,
-                "{} n'est pas un projet Veka (pas de fichier .veka)",
-                p.display()
-            ),
+            Self::NotAProject(p) => write!(f, "{} is not a Veka project (no .veka file)", p.display()),
             Self::Manifest(d) => {
-                write!(f, "manifeste invalide : ")?;
+                write!(f, "invalid manifest: ")?;
                 for (i, e) in d.iter().filter(|e| e.is_error()).enumerate() {
                     if i > 0 {
-                        write!(f, " ; ")?;
+                        write!(f, "; ")?;
                     }
                     write!(f, "{e}")?;
                 }
                 Ok(())
             }
-            Self::BadName(n) => write!(f, "« {n} » ne peut pas servir de nom de projet"),
-            Self::AlreadyExists(p) => write!(f, "{} existe déjà", p.display()),
+            Self::BadName(n) => write!(f, "\"{n}\" cannot be the name of a project"),
+            Self::AlreadyExists(p) => write!(f, "{} already exists", p.display()),
         }
     }
 }
@@ -82,10 +78,10 @@ impl From<std::io::Error> for ProjectError {
     }
 }
 
-/// Un défaut de structure, avec une phrase pour un débutant.
+/// A structure problem, with a sentence for a beginner.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Problem {
-    /// Le fichier concerné, relatif à la racine.
+    /// The file concerned, relative to the root.
     pub file: String,
     pub message: String,
 }
@@ -98,7 +94,7 @@ pub struct Project {
 }
 
 impl Project {
-    /// Crée un projet `nom` dans `parent` : `Hello`, les dossiers, le manifeste.
+    /// Creates a project `nom` in `parent`: `Hello`, the folders, the manifest.
     pub fn create(parent: &Path, nom: &str, layout: Layout) -> Result<Self, ProjectError> {
         let nom = nom.trim();
         if nom.is_empty()
@@ -137,7 +133,7 @@ impl Project {
         Ok(project)
     }
 
-    /// Ouvre un projet : le fichier `.veka`, le dossier qui le contient, ou le paquet.
+    /// Opens a project: the `.veka` file, the folder that contains it, or the package.
     pub fn open(path: &Path) -> Result<Self, ProjectError> {
         let manifest_path =
             find_manifest(path).ok_or_else(|| ProjectError::NotAProject(path.to_path_buf()))?;
@@ -151,7 +147,7 @@ impl Project {
         })
     }
 
-    /// Écrit le manifeste.
+    /// Writes the manifest.
     pub fn save(&self) -> Result<(), ProjectError> {
         fs::write(&self.manifest_path, self.manifest.to_source())?;
         Ok(())
@@ -185,7 +181,7 @@ impl Project {
         }
     }
 
-    /// Le chemin absolu d'un chemin du projet (écrit avec des `/`).
+    /// The absolute path of a path of the project (written with `/`).
     pub fn resolve(&self, relative: &str) -> PathBuf {
         relative.split('/').fold(self.root.clone(), |p, s| p.join(s))
     }
@@ -210,7 +206,7 @@ impl Project {
         out.iter().map(|p| self.resolve(p)).collect()
     }
 
-    /// Tous les `.vk` de `Sources/`, triés, en chemins relatifs à la racine.
+    /// All the `.vk` of `Sources/`, sorted, as paths relative to the root.
     pub fn sources(&self) -> Vec<String> {
         let mut out = Vec::new();
         walk(&self.root.join(SOURCES_DIR), &self.root, &mut out);
@@ -280,12 +276,6 @@ impl Project {
         library.resolve(&self.manifest.plugins, &lock)
     }
 
-    /// The `.vk` prefixes of the plugins the project activates (`sfml` for `sfml.loadTexture(…)`),
-    /// read from their manifests without loading them: for the tools that check a `.vk`.
-    pub fn plugin_prefixes(&self) -> Vec<String> {
-        self.plugin_views().into_iter().map(|(p, _)| p).collect()
-    }
-
     /// The prefix of each plugin it activates, with the names of its views (`views` of `plugin.vk`), for
     /// `use prefix` in its `.vk` files.
     pub fn plugin_views(&self) -> Vec<(String, Vec<String>)> {
@@ -349,8 +339,8 @@ impl Project {
         AddonLoader::new(dir, resolved, library)
     }
 
-    /// Vérifie la structure : fichiers cités qui existent, `Sources/` présent. La syntaxe des `.vk`
-    /// est vérifiée par le cœur partagé (`veka-tooling`), pas ici.
+    /// Checks the structure: files named that exist, `Sources/` present. The syntax of the `.vk` files is
+    /// checked by the shared core (`veka-tooling`), not here.
     pub fn check_structure(&self) -> Vec<Problem> {
         let mut out = Vec::new();
         let mut need = |file: &str, what: &str| {
@@ -411,7 +401,7 @@ pub fn string_catalogs_for_file(file: &Path) -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
-/// Trouve le manifeste à partir d'un fichier, d'un dossier ou d'un paquet.
+/// Finds the manifest from a file, a folder or a package.
 fn find_manifest(path: &Path) -> Option<PathBuf> {
     if path.is_file() {
         return path
@@ -431,7 +421,7 @@ fn find_manifest(path: &Path) -> Option<PathBuf> {
     if named.is_file() {
         return Some(named);
     }
-    // Un seul `.veka` dans le dossier : c'est lui.
+    // A single `.veka` in the folder: this is the one.
     let mut found = fs::read_dir(path)
         .ok()?
         .filter_map(Result::ok)
@@ -521,7 +511,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(errs.len(), 2, "{errs:?}");
         assert!(errs[0].message.contains("nom"));
-        assert!(errs[1].message.contains("plateforme"));
+        assert!(errs[1].message.contains("platform"));
         assert!(Manifest::parse("[1]").is_err());
         assert!(Manifest::parse("{ nom: ").is_err());
     }
@@ -554,7 +544,7 @@ mod tests {
         assert!(dir.join("Autre.veka/projet.veka").is_file());
         assert_eq!(b.layout(), Layout::Package);
 
-        // Ouvrir par le marqueur, le dossier ou le paquet.
+        // Open by the marker, the folder or the package.
         for p in [
             dir.join("MonApp/MonApp.veka"),
             dir.join("MonApp"),

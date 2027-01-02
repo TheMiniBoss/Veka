@@ -1,4 +1,4 @@
-//! Anima, image par image : layout animé, couleurs, opacité, transitions, interruptions.
+//! Anima, frame by frame: animated layout, colors, opacity, transitions, interruptions.
 
 use std::cell::Cell;
 
@@ -47,7 +47,7 @@ fn layout_anime() {
     assert!(s.is_animating());
     at(&mut s, 10.5);
     assert!((width(&s) - 150.0).abs() < 0.01, "{}", width(&s));
-    // Centré dans la fenêtre : la position s'anime aussi.
+    // Centered in the window: the position animates too.
     assert!((s.rects_of("Rectangle")[0].x() - 125.0).abs() < 0.01);
     at(&mut s, 11.0);
     assert_eq!(width(&s), 200.0);
@@ -72,8 +72,8 @@ fn ressort_interrompu_sans_a_coup() {
     at(&mut s, 10.1);
     let w1 = width(&s);
     assert!(w1 > 100.0 && w1 < 300.0);
-    // Nouvelle cible en plein vol : le ressort garde sa vitesse, la largeur continue de grandir un
-    // instant au lieu de repartir d'un coup.
+    // New target in flight: the spring keeps its velocity, the width goes on growing for a moment instead of
+    // starting again at once.
     with_animation(Animation::snappy(), || largeur().set(100.0));
     at(&mut s, 10.1);
     assert!((width(&s) - w1).abs() < 0.01, "pas de saut");
@@ -105,7 +105,7 @@ fn vue_couleur() -> impl View {
             Color::hex(0x0000FF)
         })
         .frame(10, 10)
-        // Animé chaque fois que la couleur change, sans with_animation.
+        // Animated each time the color changes, without with_animation.
         .animation(Animation::linear(1.0), rouge.get())
 }
 
@@ -121,7 +121,7 @@ fn couleur_en_oklab_avec_animation_valeur() {
     );
     at(&mut s, 10.5);
     let c = fills(&s)[1].solid().unwrap();
-    // Le milieu en Oklab (≈ #8C53A2) est un violet bien plus clair que le milieu sRGB (#800080).
+    // The middle in Oklab (≈ #8C53A2) is a much lighter purple than the sRGB middle (#800080).
     assert!(
         (c.r - 0.55).abs() < 0.02 && (c.g - 0.33).abs() < 0.02 && (c.b - 0.64).abs() < 0.02,
         "{c:?}"
@@ -210,7 +210,7 @@ fn transitions_d_entree_et_de_sortie() {
     let n = || LISTE.with(|c| c.get()).unwrap();
     assert_eq!(s.texts(), ["Élément 1", "Élément 2"]);
 
-    // Entrée : la nouvelle ligne arrive en fondu, d'en bas.
+    // Entrance: the new row fades in, from below.
     with_animation(Animation::linear(1.0), || n().set(3));
     at(&mut s, 10.0);
     assert_eq!(s.texts().len(), 3);
@@ -227,7 +227,7 @@ fn transitions_d_entree_et_de_sortie() {
     at(&mut s, 11.0);
     assert!(opacites(&s).is_empty());
 
-    // Sortie : la ligne n'est plus dans l'arbre logique mais reste dessinée le temps de sortir.
+    // Exit: the row is no longer in the logical tree but stays drawn for the time it takes to go out.
     with_animation(Animation::linear(1.0), || n().set(1));
     at(&mut s, 12.0);
     at(&mut s, 12.5);
@@ -241,7 +241,7 @@ fn transitions_d_entree_et_de_sortie() {
     assert_eq!(glyph_runs(&s), 1);
     assert!(!s.is_animating());
 
-    // Sans animation : la sortie est immédiate.
+    // Without an animation: the exit is immediate.
     n().set(0);
     at(&mut s, 14.0);
     assert_eq!(glyph_runs(&s), 0);
@@ -307,7 +307,7 @@ fn timeline_lecture_evenement_retour() {
     assert!(!s.is_animating());
     assert!(!s.needs_frame(), "0 % CPU au bout");
 
-    // À l'envers depuis la fin : l'événement est franchi une seconde fois.
+    // Backwards from the end: the event is crossed a second time.
     t.reverse();
     t.play();
     at(&mut s, 12.0);
@@ -315,7 +315,7 @@ fn timeline_lecture_evenement_retour() {
     assert!((width(&s) - 125.0).abs() < 0.01, "{}", width(&s));
     assert_eq!(EVENEMENTS.with(|e| e.get()), 2);
 
-    // Pause puis déplacement à la main.
+    // Pause then move by hand.
     t.pause();
     t.seek(0.1);
     at(&mut s, 13.0);
@@ -377,7 +377,7 @@ fn geometrie_liee_et_fin_d_animation() {
     assert_eq!(s.rects_of("Circle").len(), 1);
     let t = transforms(&s);
     assert_eq!(t.len(), 1, "{t:?}");
-    // Le milieu : le centre à mi-chemin, 30 points de large.
+    // The middle: the center halfway, 30 points wide.
     let c = t[0].apply(apres.center());
     let attendu = veka_foundation::Point::new(
         (avant.center().x + apres.center().x) / 2.0,
@@ -407,7 +407,7 @@ fn reduire_les_animations() {
     assert_eq!(width(&s), 200.0, "le layout ne s'anime pas");
     assert!(!s.is_animating());
 
-    // Les transitions ne gardent que le fondu.
+    // Transitions only keep the fade.
     let mut s = surface(component(vue_liste));
     s.set_reduce_motion(true);
     at(&mut s, 10.0);
@@ -417,7 +417,7 @@ fn reduire_les_animations() {
     assert_eq!(opacites(&s).len(), 1, "le fondu reste");
     assert!(transforms(&s).is_empty(), "pas de glissement");
 
-    // `.ignore_reduce_motion()` : animé quand même.
+    // `.ignore_reduce_motion()`: animated anyway.
     fn vue() -> impl View {
         component(vue_largeur).ignore_reduce_motion()
     }
@@ -493,8 +493,8 @@ fn anima_dans_le_schema() {
 
 #[test]
 fn timeline_avant_la_premiere_heure() {
-    // L'hôte dessine (ou reçoit un événement) avant de donner l'heure, puis donne une heure très
-    // grande (le temps depuis le démarrage du PC) : la timeline part de là, sans rattraper.
+    // The host draws (or receives an event) before it gives the time, then gives a very large time (since the
+    // PC started): the timeline starts from there, without catching up.
     thread_local! {
         static BATTEMENTS: Cell<u32> = const { Cell::new(0) };
     }
@@ -515,15 +515,14 @@ fn timeline_avant_la_premiere_heure() {
     at(&mut s, 1_000_000.0);
     at(&mut s, 1_000_000.6);
     assert_eq!(BATTEMENTS.with(|b| b.get()), 1);
-    // Un long saut (veille) : au plus un tour rejoué.
+    // A long jump (sleep): one round replayed at most.
     at(&mut s, 1_000_500.0);
     assert!(BATTEMENTS.with(|b| b.get()) <= 3);
 }
 
 #[test]
 fn insertion_suit_le_parent_qui_bouge() {
-    // La pile se recentre en grandissant : la nouvelle ligne part avec elle et ne chevauche pas
-    // la ligne affichée au-dessus.
+    // The stack centers again as it grows: the new row goes with it and does not overlap the row shown above.
     fn vue() -> impl View {
         let n = State::new(2u32);
         LISTE.with(|c| c.set(Some(n)));
@@ -584,8 +583,8 @@ fn an_identity_insertion_is_at_once_in_its_place() {
     );
 }
 
-/// L'eau de `liquid_distortion` avance avec le temps, à vitesse constante (elle restait figée : la
-/// courbe de son horloge était posée sur la mauvaise clé).
+/// The water of `liquid_distortion` moves with the time, at a constant speed (it used to stay frozen: the
+/// curve of its clock was set on the wrong key).
 #[test]
 fn liquid_distortion_avance_avec_le_temps() {
     use veka_graphics::{BackdropEffect, DrawCommand};

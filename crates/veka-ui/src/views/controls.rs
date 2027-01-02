@@ -290,6 +290,14 @@ pub(crate) fn rtl_event(env: &crate::env::Environment, rect: Rect, event: Pointe
 }
 
 impl Primitive for TogglePrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn accessibility(
         &self,
         _: &dyn std::any::Any,
@@ -575,7 +583,7 @@ pub struct SliderPrim {
 
 impl std::fmt::Debug for SliderPrim {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Slider({} dans {}..={})", (self.value.get)(), self.lo, self.hi)
+        write!(f, "Slider({} in {}..={})", (self.value.get)(), self.lo, self.hi)
     }
 }
 
@@ -614,6 +622,14 @@ pub struct SliderState {
 }
 
 impl Primitive for SliderPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn accessibility(
         &self,
         _: &dyn std::any::Any,
@@ -1054,6 +1070,14 @@ impl StepperPrim {
 }
 
 impl Primitive for StepperPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn accessibility(
         &self,
         _: &dyn std::any::Any,
@@ -1269,7 +1293,7 @@ impl Primitive for StepperPrim {
 /// Le style d'un `Picker`, comme `.pickerStyle` de SwiftUI.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PickerStyle {
-    /// Des segments côte à côte.
+    /// Segments side by side.
     #[default]
     Segmented,
     /// Un bouton qui ouvre un menu (dessiné par Veka, au-dessus de la fenêtre).
@@ -2729,6 +2753,14 @@ pub struct DividerPrim;
 pub const DIVIDER_THICKNESS: f32 = 1.0;
 
 impl Primitive for DividerPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "Divider"
     }

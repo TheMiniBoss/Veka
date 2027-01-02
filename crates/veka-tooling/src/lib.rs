@@ -1,13 +1,13 @@
-//! Outils sans fenêtre autour du `.vk`, partagés par le serveur MCP et l'éditeur Veka.
+//! Windowless tools around `.vk`, shared by the MCP server and the Veka editor.
 //!
-//! - [`components`] : les composants et modificateurs de Veka, avec leurs paramètres (tirés du schéma,
-//!   donc toujours à jour).
-//! - [`render_png`] : l'aperçu d'une vue en PNG, sans fenêtre (demande un GPU, même logiciel).
-//! - [`check_project`] : un projet `.veka` (structure, ressources citées, chaque `.vk` de `Sources/`).
+//! - [`components`]: Veka's components and modifiers, with their parameters (taken from the schema, so always
+//!   up to date).
+//! - [`render_png`]: the preview of a view as a PNG, without a window (needs a GPU, even a software one).
+//! - [`check_project`]: a `.veka` project (structure, resources named, each `.vk` of `Sources/`).
 //! - [`DesignEdit`] / [`design_edit_file`]: the edits of Veka Editor's Design mode (insert, move, set an
 //!   argument or a modifier, add a state…), made on the text without rewriting the rest.
 //! - [`strings`]: `veka strings`, the texts of a project in its `.vktrad` catalog.
-//! - [`check`] / [`check_file`] : les erreurs d'un fichier `.vk`, avec ligne et colonne, imports compris.
+//! - [`check`] / [`check_file`]: the errors of a `.vk` file, with line and column, imports included.
 
 mod check;
 mod complete;

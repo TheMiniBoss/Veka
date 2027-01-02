@@ -1,8 +1,8 @@
-//! Courbes à durée : la progression (0 à 1) en fonction du temps (0 à 1).
+//! Curves with a duration: the progress (0 to 1) as a function of the time (0 to 1).
 
 use crate::animation::Curve;
 
-/// Progression adoucie en `t` (0 à 1). Un ressort n'est pas une courbe à durée : renvoie `t`.
+/// Eased progress at `t` (0 to 1). A spring is not a curve with a duration: returns `t`.
 pub fn ease(curve: &Curve, t: f64) -> f64 {
     let t = t.clamp(0.0, 1.0);
     match *curve {
@@ -25,12 +25,12 @@ pub fn ease(curve: &Curve, t: f64) -> f64 {
     }
 }
 
-/// `cubic-bezier(x1, y1, x2, y2)` de CSS en `x` : on cherche le paramètre dont l'abscisse vaut `x`
-/// (Newton, puis dichotomie si besoin), et on renvoie son ordonnée.
+/// CSS `cubic-bezier(x1, y1, x2, y2)` at `x`: finds the parameter whose abscissa is `x` (Newton, then
+/// bisection if needed), and returns its ordinate.
 pub fn cubic_bezier(x1: f64, y1: f64, x2: f64, y2: f64, x: f64) -> f64 {
     let x1 = x1.clamp(0.0, 1.0);
     let x2 = x2.clamp(0.0, 1.0);
-    // B(s) = 3(1-s)²s p1 + 3(1-s)s² p2 + s³, en polynôme : a s³ + b s² + c s.
+    // B(s) = 3(1-s)²s p1 + 3(1-s)s² p2 + s³, as a polynomial: a s³ + b s² + c s.
     let coef = |p1: f64, p2: f64| {
         let c = 3.0 * p1;
         let b = 3.0 * (p2 - p1) - c;
@@ -90,18 +90,18 @@ mod tests {
         }
         assert!((ease(&Curve::EaseInOut, 0.5) - 0.5).abs() < 1e-6);
         assert!((ease(&Curve::CircEaseInOut, 0.5) - 0.5).abs() < 1e-6);
-        // Ease in : lent au début.
+        // Ease in: slow at the start.
         assert!(ease(&Curve::EaseIn, 0.25) < 0.25);
         assert!(ease(&Curve::EaseOut, 0.25) > 0.25);
     }
 
     #[test]
     fn bezier_comme_css() {
-        // cubic-bezier(0.25, 0.1, 0.25, 1) (« ease » de CSS) à 50 % ≈ 0,8024.
+        // cubic-bezier(0.25, 0.1, 0.25, 1) (CSS "ease") at 50% ≈ 0.8024.
         assert!((cubic_bezier(0.25, 0.1, 0.25, 1.0, 0.5) - 0.8024).abs() < 1e-3);
-        // Diagonale = linéaire.
+        // Diagonal = linear.
         assert!((cubic_bezier(1.0 / 3.0, 1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0, 0.3) - 0.3).abs() < 1e-5);
-        // Dépassement (y hors de 0..1) permis.
+        // Overshoot (y out of 0..1) is allowed.
         assert!(cubic_bezier(0.3, 1.6, 0.6, 1.0, 0.6) > 1.0);
     }
 }

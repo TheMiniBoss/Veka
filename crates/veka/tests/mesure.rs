@@ -1,12 +1,13 @@
-//! Mesure du temps par image des exemples `.vk` animés, hors GPU (évaluation, layout, liste de dessin).
+//! Measure of the time per frame of the animated `.vk` examples, without the GPU (evaluation, layout, draw
+//! list).
 //!
-//! `cargo test -p veka --release --test mesure -- --ignored --nocapture` (ou sans `--release` pour le
-//! debug). La CI l'affiche sans seuil : ses machines sont trop variables pour en juger.
+//! `cargo test -p veka --release --test mesure -- --ignored --nocapture` (or without `--release` for debug).
+//! The CI prints it without a threshold: its machines vary too much to judge.
 
 use veka::lang::Program;
 use veka::prelude::*;
 
-/// Temps moyen d'une image (ms) sur `n` images à 60 images/s, après 10 images de mise en route.
+/// Average time of a frame (ms) over `n` frames at 60 frames/s, after 10 warm-up frames.
 fn mesure(nom: &str, source: &str, vue: &str, taille: Size, n: u32) -> f64 {
     let p = Program::new(source);
     assert!(p.errors().is_empty(), "{nom} : {:?}", p.errors());

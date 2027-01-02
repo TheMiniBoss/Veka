@@ -1,4 +1,4 @@
-// Copie de la texture intermédiaire vers la fenêtre.
+// Copy of the intermediate texture to the window.
 
 
 @group(0) @binding(0) var blit_src: texture_2d<f32>;
@@ -11,7 +11,7 @@ struct BlitOut {
 
 @vertex
 fn blit_vs(@builtin(vertex_index) vi: u32) -> BlitOut {
-    // Un seul triangle qui couvre l'écran.
+    // A single triangle that covers the screen.
     let uv = vec2f(f32((vi << 1u) & 2u), f32(vi & 2u));
     var o: BlitOut;
     o.pos = vec4f(uv * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0), 0.0, 1.0);

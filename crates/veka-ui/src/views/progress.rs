@@ -118,6 +118,14 @@ const LABEL_GAP: f32 = 6.0;
 const BAR_WIDTH: f32 = 160.0;
 
 impl Primitive for ProgressPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn accessibility(
         &self,
         _: &dyn std::any::Any,
@@ -393,6 +401,14 @@ impl GaugePrim {
 }
 
 impl Primitive for GaugePrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "Gauge"
     }

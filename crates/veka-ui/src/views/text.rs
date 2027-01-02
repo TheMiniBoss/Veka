@@ -96,10 +96,11 @@ struct Request {
     fit: TextFit,
 }
 
-/// Cache de mise en page d'un `Text` : quelques largeurs récentes + celle retenue au placement.
+/// Layout cache of a `Text`: a few recent widths + the one kept at placement.
 #[derive(Default)]
 pub struct TextState {
-    cache: Vec<(Request, Option<u32>, Rc<TextLayout>)>,
+    cache: Vec<(Rc<Request>, Option<u32>, Rc<TextLayout>)>,
+    asked: Option<Asked>,
     placed: Option<Rc<TextLayout>>,
     /// The link pressed (until the button is released).
     pressed_link: Option<u32>,
@@ -109,6 +110,14 @@ pub struct TextState {
     numeric_value: Option<f64>,
     /// The transition playing from the old text to `placed`.
     change: Option<Change>,
+}
+
+/// What was asked last, and the text and environment it comes from: a view is measured several times with
+/// the same ones.
+struct Asked {
+    prim: Rc<dyn Primitive>,
+    env: Rc<Environment>,
+    request: Rc<Request>,
 }
 
 /// A `content_transition` playing.
@@ -187,7 +196,7 @@ impl TextState {
     fn layout(
         &mut self,
         text: &mut veka_text::TextSystem,
-        req: &Request,
+        req: &Rc<Request>,
         width: Option<f32>,
     ) -> Rc<TextLayout> {
         // Widths rounded to 1/64 of a point, to find the layouts already made. Upwards: a text given the
@@ -195,7 +204,11 @@ impl TextState {
         let w = width
             .filter(|w| w.is_finite())
             .map(|w| ((w.max(0.0) + FIT_TOLERANCE) * 64.0).ceil() as u32);
-        if let Some((.., l)) = self.cache.iter().find(|(r, cw, _)| r == req && *cw == w) {
+        if let Some((.., l)) = self
+            .cache
+            .iter()
+            .find(|(r, cw, _)| *cw == w && (Rc::ptr_eq(r, req) || r == req))
+        {
             return l.clone();
         }
         let width = w.map(|w| w as f32 / 64.0);
@@ -218,30 +231,61 @@ impl TextState {
     fn fitted(
         &mut self,
         text: &mut veka_text::TextSystem,
-        req: &Request,
+        req: &Rc<Request>,
         width: Option<f32>,
     ) -> Rc<TextLayout> {
         let natural = self.layout(text, req, None);
         match width {
-            // Tolérance : la largeur rendue par le parent peut différer d'un arrondi.
+            // Tolerance: the width given back by the parent may differ by a rounding.
             Some(w) if w + FIT_TOLERANCE < natural.size.width => self.layout(text, req, Some(w)),
             _ => natural,
         }
     }
 }
 
-/// Écart de largeur (en points) en dessous duquel un texte reste sur une ligne.
+/// Difference of width (in points) under which a text stays on one line.
 const FIT_TOLERANCE: f32 = 0.01;
 
-/// The ideal sizes of the views in the text.
-fn inline_sizes(cx: &mut LayoutCx<'_>) -> Vec<Size> {
-    cx.children()
-        .into_iter()
-        .map(|c| cx.measure(c, Proposal::new(None, None)))
-        .collect()
+impl TextPrim {
+    /// What to lay out for this view, with the ideal sizes of the views in the text.
+    fn asked(&self, cx: &mut LayoutCx<'_>) -> Rc<Request> {
+        let inline: Vec<Size> = cx
+            .children()
+            .into_iter()
+            .map(|c| cx.measure(c, Proposal::new(None, None)))
+            .collect();
+        let node = &mut cx.tree.nodes[cx.node];
+        let (prim, env) = (node.shown().clone(), node.env.clone());
+        let st = node
+            .state
+            .downcast_mut::<TextState>()
+            .expect("the state of a text");
+        if inline.is_empty()
+            && let Some(a) = &st.asked
+            && Rc::ptr_eq(&a.prim, &prim)
+            && Rc::ptr_eq(&a.env, &env)
+        {
+            return a.request.clone();
+        }
+        let req = Rc::new(self.request(&env, &inline));
+        st.asked = Some(Asked {
+            prim,
+            env,
+            request: req.clone(),
+        });
+        req
+    }
 }
 
 impl Primitive for TextPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn accessibility(
         &self,
         _: &dyn std::any::Any,
@@ -260,17 +304,13 @@ impl Primitive for TextPrim {
     }
 
     fn size_that_fits(&self, cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
-        let sizes = inline_sizes(cx);
-        cx.state_and_text(|st: &mut TextState, text, env| {
-            let req = self.request(env, &sizes);
-            st.fitted(text, &req, p.width).size
-        })
+        let req = self.asked(cx);
+        cx.state_and_text(|st: &mut TextState, text, _| st.fitted(text, &req, p.width).size)
     }
 
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
-        let sizes = inline_sizes(cx);
+        let req = self.asked(cx);
         let (l, changed) = cx.state_and_text(|st: &mut TextState, text, env| {
-            let req = self.request(env, &sizes);
             let l = st.fitted(text, &req, Some(rect.width()));
             let changed = st.begin_change(&self.content, &l, env);
             st.placed = Some(l.clone());
@@ -329,13 +369,14 @@ impl Primitive for TextPrim {
             return;
         }
         let st = cx.state::<TextState>();
-        let frames = match (&st.placed, &st.change) {
-            (Some(l), Some(c)) => c.frames(l),
-            (Some(l), None) => vec![(**l).clone()],
-            _ => Vec::new(),
-        };
-        for l in frames {
-            l.draw(cx.list(), rect.origin);
+        match (st.placed.clone(), &st.change) {
+            (Some(l), Some(c)) => {
+                for l in c.frames(&l) {
+                    l.draw(cx.list(), rect.origin);
+                }
+            }
+            (Some(l), None) => l.draw(cx.list(), rect.origin),
+            _ => {}
         }
         cx.paint_children();
     }

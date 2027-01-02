@@ -114,7 +114,7 @@ pub struct ParamSpec {
     pub doc: &'static str,
 }
 
-/// Enfants acceptés.
+/// Children accepted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Children {
     None,
@@ -290,16 +290,16 @@ pub enum SchemaError {
 impl fmt::Display for SchemaError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            SchemaError::Unknown(n) => write!(f, "composant ou modifier inconnu : `{n}`"),
+            SchemaError::Unknown(n) => write!(f, "unknown component or modifier: `{n}`"),
             SchemaError::MissingParam { entry, param } => {
-                write!(f, "`{entry}` : paramètre `{param}` manquant")
+                write!(f, "`{entry}`: the parameter `{param}` is missing")
             }
-            SchemaError::WrongType { entry, param } => write!(f, "`{entry}` : mauvais type pour `{param}`"),
+            SchemaError::WrongType { entry, param } => write!(f, "`{entry}`: wrong type for `{param}`"),
             SchemaError::UnknownParam { entry, param } => {
-                write!(f, "`{entry}` : paramètre inconnu `{param}`")
+                write!(f, "`{entry}`: unknown parameter `{param}`")
             }
             SchemaError::Children { entry, expected, got } => {
-                write!(f, "`{entry}` : enfants attendus {expected:?}, reçus {got}")
+                write!(f, "`{entry}`: {expected:?} children expected, {got} received")
             }
         }
     }
@@ -553,7 +553,7 @@ const CHANNEL_RANGES: &[&str] = &["byte", "unit"];
 
 /// `TextField("X", value: $x, format: .number)`.
 fn number_field(p: &Params) -> Element {
-    let b = p.binding("value").expect("vérifié par l'appelant");
+    let b = p.binding("value").expect("checked by the caller");
     let mut format = match p.enumeration("format") {
         Some("percent") => views::NumberFormat::percent(),
         Some("integer") => views::NumberFormat::integer(),
@@ -609,7 +609,7 @@ fn selection_bind(b: Binding) -> views::Bind<Option<std::ops::Range<usize>>> {
 /// `TextEditor(text: $notes, markdown: true)`.
 fn markdown_editor(p: &Params) -> Element {
     let Some(b) = p.binding("text") else {
-        return views::Text("TextEditor : `text:` attendu");
+        return views::Text("TextEditor: `text:` is expected");
     };
     let (get, set) = (b.get.clone(), b.set.clone());
     let text = views::Bind::new(
@@ -628,7 +628,7 @@ fn markdown_editor(p: &Params) -> Element {
 
 fn text_field(p: &Params, secure: bool, multiline: bool) -> Element {
     let Some(b) = p.binding("text") else {
-        return views::Text("TextField : `text:` ou `value:` attendu");
+        return views::Text("TextField: `text:` or `value:` is expected");
     };
     let get = b.get.clone();
     let set = b.set.clone();
@@ -1051,7 +1051,7 @@ fn number_bind(b: Binding) -> views::Bind<f64> {
 /// Le `Picker` du schéma : chaque enfant est un choix, son texte est le libellé et son `.tag(…)` (ou
 /// `.id(…)`) la valeur ; sans étiquette, la valeur est le libellé.
 fn picker(p: &Params, children: Vec<Element>) -> Element {
-    let b = p.binding("selection").expect("vérifié par le schéma");
+    let b = p.binding("selection").expect("checked by the schema");
     let mut values = Vec::new();
     for c in &children {
         let label = views::menu::text_of(c);
@@ -1086,7 +1086,7 @@ fn picker(p: &Params, children: Vec<Element>) -> Element {
 /// Le `TabView` du schéma : chaque enfant est un onglet, son titre vient de `.tabItem("…")` et sa valeur
 /// de `.tag(…)` (sinon sa place).
 fn tab_view(p: &Params, children: Vec<Element>) -> Element {
-    let b = p.binding("selection").expect("vérifié par le schéma");
+    let b = p.binding("selection").expect("checked by the schema");
     let mut titles = Vec::new();
     let mut values = Vec::new();
     for (i, c) in children.iter().enumerate() {
@@ -1318,7 +1318,7 @@ fn bool_bind_named(p: &Params, name: &str) -> views::Bind<bool> {
 }
 
 fn bool_bind(p: &Params) -> views::Bind<bool> {
-    let b = p.binding("isPresented").expect("vérifié par le schéma");
+    let b = p.binding("isPresented").expect("checked by the schema");
     let (get, set) = (b.get.clone(), b.set.clone());
     views::Bind::new(
         move || matches!(get(), Value::Bool(true)),
@@ -1338,7 +1338,7 @@ fn one(children: Vec<Element>) -> Element {
     children
         .into_iter()
         .next()
-        .expect("un enfant (vérifié par le schéma)")
+        .expect("one child (checked by the schema)")
 }
 
 fn builtin_entries() -> Vec<Entry> {
@@ -1570,7 +1570,7 @@ fn builtin_entries() -> Vec<Entry> {
                 ]
             },
             build: |p, _| {
-                let b = p.binding("isOn").expect("vérifié par le schéma");
+                let b = p.binding("isOn").expect("checked by the schema");
                 let (get, set) = (b.get.clone(), b.set.clone());
                 let bind = views::Bind::new(
                     move || matches!(get(), Value::Bool(true)),
@@ -2014,7 +2014,7 @@ fn builtin_entries() -> Vec<Entry> {
                 ]
             },
             build: |p, _| {
-                let b = p.binding("selection").expect("vérifié par le schéma");
+                let b = p.binding("selection").expect("checked by the schema");
                 let current = match (b.get)() {
                     Value::String(s) => s.to_string(),
                     _ => String::new(),
@@ -2067,7 +2067,7 @@ fn builtin_entries() -> Vec<Entry> {
                 ]
             },
             build: |p, _| {
-                let b = p.binding("value").expect("vérifié par le schéma");
+                let b = p.binding("value").expect("checked by the schema");
                 let (lo, hi) = range_param(p, "in").unwrap_or((0.0, 1.0));
                 let e = views::Slider(number_bind(b), lo..=hi);
                 let e = match p.number("step") {
@@ -2091,7 +2091,7 @@ fn builtin_entries() -> Vec<Entry> {
                 ]
             },
             build: |p, _| {
-                let b = p.binding("value").expect("vérifié par le schéma");
+                let b = p.binding("value").expect("checked by the schema");
                 let (lo, hi) = range_param(p, "in").unwrap_or((f64::MIN, f64::MAX));
                 Element::new(
                     views::StepperPrim {
@@ -2755,7 +2755,7 @@ fn builtin_entries() -> Vec<Entry> {
                 ]
             },
             build: |p, c| {
-                let b = p.binding("text").expect("vérifié par le schéma").clone();
+                let b = p.binding("text").expect("checked by the schema").clone();
                 let (get, set) = (b.get.clone(), b.set.clone());
                 let text = views::Bind::new(
                     move || match get() {
@@ -2919,7 +2919,7 @@ fn builtin_entries() -> Vec<Entry> {
             children: None,
             doc: "a label and a swatch; a click opens ready-made colors and the R, G, B sliders (`ColorPicker(\"Background\", selection: $background)`)",
             build: |p, _| {
-                let b = p.binding("selection").expect("vérifié par le schéma");
+                let b = p.binding("selection").expect("checked by the schema");
                 let (get, set) = (b.get.clone(), b.set.clone());
                 let bind = views::Bind::new(
                     move || match get() {
@@ -3335,7 +3335,7 @@ fn builtin_entries() -> Vec<Entry> {
                 ]
             },
             build: |p, c| {
-                let action = p.action("action").expect("vérifié par le schéma");
+                let action = p.action("action").expect("checked by the schema");
                 let label = match (p.string("title"), p.string("systemImage")) {
                     (Some(t), Some(symbol)) => views::Label(t, symbol),
                     (Some(t), Option::None) => views::Text(t),
@@ -4968,7 +4968,7 @@ fn builtin_entries() -> Vec<Entry> {
             doc: "action when the view enters the interface",
             params: const { &[p("action", ValueType::Action, true, "action")] },
             build: |p, c| {
-                let a = p.action("action").expect("vérifié par le schéma");
+                let a = p.action("action").expect("checked by the schema");
                 one(c).wrap(views::OnAppearPrim { action: a })
             },
         },
@@ -4979,7 +4979,7 @@ fn builtin_entries() -> Vec<Entry> {
             doc: "action when the user wants to close the window (it stays open; `dismissWindow()` closes it)",
             params: const { &[p("action", ValueType::Action, true, "action")] },
             build: |p, c| {
-                let a = p.action("action").expect("vérifié par le schéma");
+                let a = p.action("action").expect("checked by the schema");
                 one(c).wrap(views::OnCloseRequestPrim { action: a })
             },
         },
@@ -4990,7 +4990,7 @@ fn builtin_entries() -> Vec<Entry> {
             doc: "action when the animations of the subtree are over",
             params: const { &[p("action", ValueType::Action, true, "action")] },
             build: |p, c| {
-                let a = p.action("action").expect("vérifié par le schéma");
+                let a = p.action("action").expect("checked by the schema");
                 one(c).wrap(views::AnimationEndPrim { action: a })
             },
         },
@@ -5011,7 +5011,7 @@ fn builtin_entries() -> Vec<Entry> {
                 ]
             },
             build: |p, c| {
-                let a = p.action("action").expect("vérifié par le schéma");
+                let a = p.action("action").expect("checked by the schema");
                 match p.number("count").map(|n| n.round() as u32) {
                     Some(n) if n > 1 => one(c).gesture(
                         views::SpatialTapGesture::new()
@@ -5078,7 +5078,7 @@ fn builtin_entries() -> Vec<Entry> {
                 ]
             },
             build: |p, c| {
-                let b = p.binding("binding").expect("vérifié par le schéma");
+                let b = p.binding("binding").expect("checked by the schema");
                 one(c).wrap(focus_binding(b, p.get("equals").cloned()))
             },
         },
@@ -5190,7 +5190,7 @@ fn builtin_entries() -> Vec<Entry> {
                 )]
             },
             build: |p, c| {
-                let b = p.binding("selection").expect("vérifié par le schéma");
+                let b = p.binding("selection").expect("checked by the schema");
                 one(c).text_selection(selection_bind(b))
             },
         },
@@ -5335,7 +5335,7 @@ fn builtin_entries() -> Vec<Entry> {
             doc: "action when Return is pressed in a text field of the subtree",
             params: const { &[p("action", ValueType::Action, true, "action")] },
             build: |p, c| {
-                let a = p.action("action").expect("vérifié par le schéma");
+                let a = p.action("action").expect("checked by the schema");
                 one(c).wrap(views::FieldEnv::OnSubmit(a))
             },
         },
@@ -5426,7 +5426,7 @@ fn builtin_entries() -> Vec<Entry> {
                 ]
             },
             build: |p, c| {
-                let text = p.binding("text").expect("vérifié par le schéma");
+                let text = p.binding("text").expect("checked by the schema");
                 let (get, set) = (text.get.clone(), text.set.clone());
                 let text = views::Bind::new(
                     move || match get() {
@@ -5435,7 +5435,7 @@ fn builtin_entries() -> Vec<Entry> {
                     },
                     move |s: String| set(Value::String(s.into())),
                 );
-                let selection = selection_bind(p.binding("selection").expect("vérifié par le schéma"));
+                let selection = selection_bind(p.binding("selection").expect("checked by the schema"));
                 crate::document::set_editor_document(Some(crate::document::EditorDocument {
                     text,
                     selection,
@@ -5465,7 +5465,7 @@ fn builtin_entries() -> Vec<Entry> {
                 ]
             },
             build: |p, c| {
-                let a = p.action("action").expect("vérifié par le schéma");
+                let a = p.action("action").expect("checked by the schema");
                 let Some(key) = p.key("key") else { return one(c) };
                 one(c).wrap(views::KeyPressPrim {
                     key: Some(key),
@@ -5748,7 +5748,7 @@ fn backdrop_params(p: &Params, base: crate::views::BackdropBlur) -> crate::views
     b
 }
 
-/// Un réglage de couleur : un seul paramètre `amount`.
+/// A color adjustment: a single parameter `amount`.
 fn adjust(name: &'static str, doc: &'static str) -> Entry {
     // Le schéma veut une `fn` sans capture : chaque réglage a la sienne.
     let build: BuildFn = match name {

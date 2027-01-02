@@ -40,7 +40,10 @@ impl Surface {
     pub fn set_overlay_area(&mut self, area: Option<Rect>) {
         if self.tree.overlay_area != area {
             self.tree.overlay_area = area;
-            self.needs_layout |= !self.open_overlays().is_empty();
+            if !self.open_overlays().is_empty() {
+                self.needs_layout = true;
+                self.tree.layout_all = true;
+            }
         }
     }
 

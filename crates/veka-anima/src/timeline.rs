@@ -1,12 +1,11 @@
-//! Timelines : des pistes à images clés et des événements nommés, pour les animations écrites à
-//! l'avance. Une vue lit la valeur de ses pistes pendant la lecture (voir `TimelineState` dans
-//! veka-ui), ce qui permet de piloter n'importe quelle propriété ou de changer un état à un instant
-//! donné.
+//! Timelines: tracks with keyframes and named events, for animations written ahead. A view reads the value of
+//! its tracks during playback (see `TimelineState` in veka-ui), which can drive any property or change a
+//! state at a given moment.
 
 use crate::animation::Curve;
 use crate::curve::ease;
 
-/// Une image clé : une valeur à un instant (secondes) ; `curve` adoucit le segment qui part d'ici.
+/// A keyframe: a value at a moment (seconds); `curve` eases the segment that starts here.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Keyframe {
     pub time: f32,
@@ -29,7 +28,7 @@ impl Keyframe {
     }
 }
 
-/// Une piste nommée, ses images clés triées par temps.
+/// A named track, its keyframes sorted by time.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Track {
     pub name: String,
@@ -37,7 +36,7 @@ pub struct Track {
 }
 
 impl Track {
-    /// La valeur en `t` (avant la première clé : sa valeur ; après la dernière : la sienne).
+    /// The value at `t` (before the first key: its value; after the last one: its own).
     pub fn evaluate(&self, t: f32) -> f32 {
         let Some(first) = self.keys.first() else {
             return 0.0;
@@ -60,19 +59,19 @@ impl Track {
     }
 }
 
-/// Un événement nommé à un instant.
+/// A named event at a moment.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TimelineEvent {
     pub time: f32,
     pub name: String,
 }
 
-/// Des pistes et des événements.
+/// Tracks and events.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Timeline {
     pub tracks: Vec<Track>,
     pub events: Vec<TimelineEvent>,
-    /// Secondes ; 0 = jusqu'à la dernière clé ou au dernier événement.
+    /// Seconds; 0 = up to the last key or the last event.
     pub length: f32,
     pub looping: bool,
     pub speed: f32,
@@ -86,7 +85,7 @@ impl Timeline {
         }
     }
 
-    /// Ajoute une piste (les clés sont triées).
+    /// Adds a track (the keys are sorted).
     pub fn track(mut self, name: impl Into<String>, keys: impl IntoIterator<Item = Keyframe>) -> Self {
         let mut keys: Vec<Keyframe> = keys.into_iter().collect();
         keys.sort_by(|a, b| a.time.total_cmp(&b.time));
@@ -121,7 +120,7 @@ impl Timeline {
         self
     }
 
-    /// La durée : `length`, sinon la dernière clé ou le dernier événement.
+    /// The duration: `length`, or the last key or the last event.
     pub fn duration(&self) -> f32 {
         if self.length > 0.0 {
             return self.length;
@@ -131,7 +130,7 @@ impl Timeline {
         keys.chain(events).fold(0.0, f32::max)
     }
 
-    /// La valeur d'une piste en `t` (0 si elle n'existe pas).
+    /// The value of a track at `t` (0 if it does not exist).
     pub fn value(&self, track: &str, t: f32) -> f32 {
         self.tracks
             .iter()
@@ -139,8 +138,7 @@ impl Timeline {
             .map_or(0.0, |tr| tr.evaluate(t))
     }
 
-    /// Les événements franchis en allant de `from` à `to` (dans un sens ou dans l'autre ; `from`
-    /// exclu, `to` inclus).
+    /// The events crossed going from `from` to `to` (either way; `from` excluded, `to` included).
     pub fn crossed(&self, from: f32, to: f32) -> Vec<&str> {
         let (lo, hi) = if from <= to { (from, to) } else { (to, from) };
         let mut out: Vec<&TimelineEvent> = self
@@ -161,13 +159,14 @@ impl Timeline {
     }
 }
 
-/// La lecture d'une timeline : temps, sens, en cours ou non. Avance avec [`advance`](Self::advance).
+/// The playback of a timeline: time, direction, running or not. Moves forward with
+/// [`advance`](Self::advance).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Playback {
     pub timeline: Timeline,
     pub time: f32,
     pub playing: bool,
-    /// 1 en avant, -1 à l'envers.
+    /// 1 forward, -1 backwards.
     pub direction: f32,
 }
 
@@ -185,7 +184,7 @@ impl Playback {
         self.timeline.value(track, self.time)
     }
 
-    /// Avance de `dt` secondes ; renvoie les événements franchis. S'arrête au bout (sauf en boucle).
+    /// Moves forward by `dt` seconds; returns the events crossed. Stops at the end (unless it loops).
     pub fn advance(&mut self, dt: f32) -> Vec<String> {
         if !self.playing || dt <= 0.0 {
             return Vec::new();
@@ -212,12 +211,12 @@ impl Playback {
                 self.playing = false;
                 break;
             }
-            // Boucle : on repart du début (ou de la fin, à l'envers).
-            // Un grand saut (application en veille…) ne rejoue pas chaque tour manqué : au plus un.
+            // Loop: starts again from the beginning (or from the end, backwards). A large jump (the app was
+            // asleep…) does not replay each missed round: one at most.
             let rest = (to - end) % len;
             from = if self.direction > 0.0 { 0.0 } else { len };
             to = from + rest;
-            // Un événement à 0 (ou à la fin) est rejoué à chaque tour.
+            // An event at 0 (or at the end) plays again each round.
             if let Some(e) = self.timeline.events.iter().find(|e| e.time == from) {
                 events.push(e.name.clone());
             }
@@ -227,7 +226,7 @@ impl Playback {
 
     pub fn play(&mut self) {
         let len = self.timeline.duration();
-        // Relancée au bout : repart du début.
+        // Started again at the end: starts from the beginning.
         if self.direction > 0.0 && self.time >= len {
             self.time = 0.0;
         } else if self.direction < 0.0 && self.time <= 0.0 {
@@ -240,7 +239,7 @@ impl Playback {
         self.playing = false;
     }
 
-    /// Met en pause et revient au début.
+    /// Pauses and goes back to the beginning.
     pub fn stop(&mut self) {
         self.playing = false;
         self.time = 0.0;
@@ -251,7 +250,7 @@ impl Playback {
         self.time = time.clamp(0.0, self.timeline.duration());
     }
 
-    /// Repart dans l'autre sens depuis l'instant présent.
+    /// Goes the other way from the present moment.
     pub fn reverse(&mut self) {
         self.direction = -self.direction;
     }
@@ -301,7 +300,7 @@ mod tests {
 
         let mut p = Playback::new(tl().looping(true));
         p.play();
-        // Deux tours d'un coup : le tour manqué n'est pas rejoué.
+        // Two rounds at once: the missed round is not replayed.
         let ev = p.advance(4.6);
         assert_eq!(ev, ["milieu", "fin", "milieu"]);
         assert!(p.playing && (p.time - 0.6).abs() < 1e-4);

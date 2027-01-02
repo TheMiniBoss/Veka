@@ -1,6 +1,6 @@
-//! Rendu hors écran des dégradés : chaque pixel doit valoir ce que calcule `veka-colora`.
+//! Offscreen rendering of gradients: each pixel must be what `veka-colora` computes.
 //!
-//! Sans GPU (ni logiciel), le test s'arrête sans échouer.
+//! Without a GPU (not even a software one), the test stops without failing.
 
 use veka::prelude::*;
 use veka_colora::mesh_image;
@@ -70,7 +70,7 @@ fn lineaire_radial_angulaire() {
     assert!(proche(px(&img, 0, 0), srgb8(Color::Blue), 3), "radial coin");
 
     let img = render(&gpu, AngularGradient::with(g.clone()).into());
-    // Juste sous le centre (90°, sens horaire depuis +X) : un quart du tour.
+    // Just under the center (90°, clockwise from +X): a quarter of the turn.
     let attendu = srgb8(g.sample(0.25));
     assert!(
         proche(px(&img, 128, 250), attendu, 6),
@@ -89,7 +89,7 @@ fn oklab_par_defaut() {
             .space(ColorSpace::Srgb)
             .into(),
     );
-    // Au milieu, Oklab est plus lumineux que sRGB (pas de gris terne).
+    // In the middle, Oklab is brighter than sRGB (no dull gray).
     let lum = |p: [u8; 4]| p[0] as u32 + p[1] as u32 + p[2] as u32;
     assert!(lum(px(&ok, 128, 10)) > lum(px(&srgb, 128, 10)) + 30);
 }

@@ -1,4 +1,4 @@
-//! Les valeurs du langage, et leur conversion vers les valeurs du schéma de Veka.
+//! The values of the language, and their conversion to the values of Veka's schema.
 
 use std::fmt;
 use std::rc::Rc;
@@ -13,7 +13,7 @@ use veka_foundation::Color;
 use veka_ui::TimelineState;
 use veka_ui::schema::{Value, ValueType};
 
-/// Une valeur `.vk` : ce que calculent les expressions, et les données de l'hôte (`model`).
+/// A `.vk` value: what expressions compute, and the data of the host (`model`).
 ///
 /// ```
 /// use veka_lang::Val;
@@ -31,19 +31,19 @@ pub enum Val {
     Str(Rc<str>),
     Color(Color),
     Paint(Paint),
-    /// `.nom`, `.nom(args)`, `.nom.autre(…)` : interprété selon ce qu'attend l'endroit où il va.
+    /// `.name`, `.name(args)`, `.name.other(…)`: interpreted according to what the place it goes to expects.
     Sym(Rc<Sym>),
     Array(Rc<Vec<Val>>),
     /// `lo..<hi` (fin exclue).
     Range(i64, i64),
     Theme(Arc<Theme>),
-    /// `{ nom: valeur, … }`, dans l'ordre d'écriture.
+    /// `{ name: value, … }`, in the order it is written.
     Record(Rc<Vec<(Rc<str>, Val)>>),
-    /// Une `@Timeline` (ou une `@Clock`) de la vue.
+    /// A `@Timeline` (or a `@Clock`) of the view.
     Timeline(TimelineState),
-    /// `$nom` : un `@State` lu et écrit par une vue (`.focused($focus)`, `TextField(text: $nom)`).
+    /// `$name`: a `@State` read and written by a view (`.focused($focus)`, `TextField(text: $name)`).
     Binding(veka_ui::schema::Binding),
-    /// Une image décodée (`loadImage("logo.png")`).
+    /// A decoded image (`loadImage("logo.png")`).
     Image(veka_ui::ImageData),
     /// Lines and curves to draw in a `Canvas` (`Path.circle(…)`, `Path.polygon(…)`).
     Path(Arc<veka_ui::Path>),
@@ -94,17 +94,17 @@ impl Obj {
         let i = {
             let mut fields = self.0.fields.borrow_mut();
             let Some(i) = fields.iter().position(|(k, _)| &**k == name) else {
-                return Err(format!("`{}` n'a pas de champ `{name}`", self.0.class));
+                return Err(format!("`{}` has no field `{name}`", self.0.class));
             };
             let old = &fields[i].1;
-            // Un `Float` reste un `Float` quand on lui donne un entier.
+            // A `Float` stays a `Float` when it is given an integer.
             let v = match (old, v) {
                 (Val::Float(_), Val::Int(n)) => Val::Float(n as f64),
                 (_, v) => v,
             };
             if std::mem::discriminant(old) != std::mem::discriminant(&v) {
                 return Err(format!(
-                    "`{}.{name}` est un {}, on ne peut pas lui donner un {}",
+                    "`{}.{name}` is a {}, it cannot take a {}",
                     self.0.class,
                     old.type_name(),
                     v.type_name()
@@ -151,7 +151,7 @@ impl Val {
         Val::Record(Rc::new(fields.into_iter().map(|(k, v)| (k.into(), v)).collect()))
     }
 
-    /// Le champ `name` d'un enregistrement.
+    /// The field `name` of a record.
     pub fn get(&self, name: &str) -> Option<Val> {
         match self {
             Val::Record(r) => r.iter().find(|(k, _)| &**k == name).map(|(_, v)| v.clone()),
@@ -159,7 +159,16 @@ impl Val {
         }
     }
 
-    /// L'élément `i` d'un tableau.
+    /// How many elements an array or a range has.
+    pub fn count(&self) -> Option<usize> {
+        match self {
+            Val::Array(a) => Some(a.len()),
+            Val::Range(lo, hi) => Some(hi.saturating_sub(*lo).max(0) as usize),
+            _ => None,
+        }
+    }
+
+    /// The element `i` of an array.
     pub fn index(&self, i: usize) -> Option<Val> {
         match self {
             Val::Array(a) => a.get(i).cloned(),
@@ -170,7 +179,7 @@ impl Val {
         }
     }
 
-    /// Un enregistrement avec le champ `name` remplacé (ou ajouté).
+    /// A record with the field `name` replaced (or added).
     pub fn with(&self, name: &str, value: Val) -> Val {
         let mut fields = match self {
             Val::Record(r) => (**r).clone(),
@@ -230,13 +239,68 @@ impl From<Vec<Val>> for Val {
     }
 }
 
-/// Un symbole et ce qu'on lui a appliqué.
+/// A symbol and what was applied to it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sym {
     pub name: String,
     pub args: Option<Vec<(Option<String>, Val)>>,
     /// `.combined(…)`, `.delay(…)`, `.secondary`…
     pub chain: Vec<(String, Option<ArgList>)>,
+}
+
+impl Val {
+    /// A view given `other` in place of `self` shows the same. Stricter than `==`: `1` and `1.0` are not
+    /// written the same way, and what a view reads through its value (a binding, a timeline) may have
+    /// changed since.
+    pub(crate) fn shows_same(&self, other: &Val) -> bool {
+        use Val::*;
+        let same_args = |a: &ArgList, b: &ArgList| {
+            a.len() == b.len()
+                && a.iter()
+                    .zip(b)
+                    .all(|((la, a), (lb, b))| la == lb && a.shows_same(b))
+        };
+        let same_opt = |a: &Option<ArgList>, b: &Option<ArgList>| match (a, b) {
+            (Some(a), Some(b)) => same_args(a, b),
+            (None, None) => true,
+            _ => false,
+        };
+        match (self, other) {
+            (Int(a), Int(b)) => a == b,
+            (Float(a), Float(b)) => a.to_bits() == b.to_bits(),
+            (Int(_) | Float(_), _) | (Timeline(_) | Binding(_) | Gesture(_), _) => false,
+            (Array(a), Array(b)) => {
+                Rc::ptr_eq(a, b) || (a.len() == b.len() && a.iter().zip(&**b).all(|(a, b)| a.shows_same(b)))
+            }
+            (Record(a), Record(b)) => {
+                Rc::ptr_eq(a, b)
+                    || (a.len() == b.len()
+                        && a.iter()
+                            .zip(&**b)
+                            .all(|((ka, a), (kb, b))| ka == kb && a.shows_same(b)))
+            }
+            (Sym(a), Sym(b)) => {
+                Rc::ptr_eq(a, b)
+                    || (a.name == b.name
+                        && same_opt(&a.args, &b.args)
+                        && a.chain.len() == b.chain.len()
+                        && a.chain
+                            .iter()
+                            .zip(&b.chain)
+                            .all(|((na, a), (nb, b))| na == nb && same_opt(a, b)))
+            }
+            _ => self == other,
+        }
+    }
+}
+
+/// Puts `obj` in the environment of `view`, under `key`.
+pub(crate) fn give_object(view: veka_ui::Element, key: &str, obj: Obj) -> veka_ui::Element {
+    view.environment_named_with(
+        key,
+        Rc::new(Val::Object(obj)),
+        |a, b| matches!((a.downcast_ref::<Val>(), b.downcast_ref::<Val>()), (Some(a), Some(b)) if a == b),
+    )
 }
 
 impl PartialEq for Val {
@@ -294,13 +358,13 @@ impl fmt::Display for Val {
                 f.write_str("]")
             }
             Val::Range(a, b) => write!(f, "{a}..<{b}"),
-            Val::Paint(_) => f.write_str("<peinture>"),
+            Val::Paint(_) => f.write_str("<paint>"),
             Val::Image(i) => write!(f, "<image {}×{}>", i.width, i.height),
             Val::Object(o) => write!(f, "<{}>", o.class()),
             Val::Path(p) => write!(f, "<path {}>", p.elements.len()),
             Val::Gesture(g) => write!(f, "<{g:?}>"),
             Val::Effect(_) => f.write_str("<effect>"),
-            Val::Theme(t) => write!(f, "<thème {}>", t.name),
+            Val::Theme(t) => write!(f, "<theme {}>", t.name),
             Val::Record(r) => {
                 f.write_str("{ ")?;
                 for (i, (k, v)) in r.iter().enumerate() {
@@ -318,7 +382,7 @@ impl fmt::Display for Val {
 }
 
 impl Val {
-    /// Le nom du type, pour les messages et `@State var x: Type`.
+    /// The name of the type, for messages and `@State var x: Type`.
     pub fn type_name(&self) -> &'static str {
         match self {
             Val::Unit => "Void",
@@ -358,7 +422,7 @@ impl Val {
         }
     }
 
-    /// Les éléments d'une collection (`ForEach`).
+    /// The elements of a collection (`ForEach`).
     pub fn items(&self) -> Option<Vec<Val>> {
         match self {
             Val::Array(a) => Some(a.to_vec()),
@@ -374,7 +438,7 @@ impl Val {
         }
     }
 
-    /// Le nom d'un symbole simple (`.leading`) ou une chaîne.
+    /// The name of a simple symbol (`.leading`) or a string.
     pub fn enum_name(&self) -> Option<&str> {
         match self {
             Val::Sym(s) if s.args.is_none() && s.chain.is_empty() => Some(&s.name),
@@ -385,7 +449,7 @@ impl Val {
 }
 
 pub type Args = [(Option<String>, Val)];
-/// Des arguments évalués : `(étiquette, valeur)`.
+/// Evaluated arguments: `(label, value)`.
 pub type ArgList = Vec<(Option<String>, Val)>;
 
 fn arg<'a>(args: &'a Args, i: usize, label: &str) -> Option<&'a Val> {
@@ -409,7 +473,7 @@ fn hierarchy(name: &str) -> Option<Hierarchy> {
     })
 }
 
-/// Les couleurs fixes (`.blue`), comme `Color::Blue` en Rust : elles ne suivent pas le thème.
+/// Fixed colors (`.blue`), as `Color::Blue` in Rust: they do not follow the theme.
 pub fn fixed_color(name: &str) -> Option<Color> {
     Some(match name {
         "clear" => Color::Clear,
@@ -429,10 +493,10 @@ pub fn fixed_color(name: &str) -> Option<Color> {
     })
 }
 
-/// Un jeton Colora : `.Accent`, `.Blue.secondary`, `.Marque.Fond` ; ou une couleur fixe : `.blue`.
+/// A Colora token: `.Accent`, `.Blue.secondary`, `.Brand.Background`; or a fixed color: `.blue`.
 fn token_ink(s: &Sym) -> Result<Ink, String> {
     if s.args.is_some() {
-        return Err(format!("`.{}(…)` n'est pas une couleur", s.name));
+        return Err(format!("`.{}(…)` is not a color", s.name));
     }
     // The `.opacity(…)` at the end, on any color (several multiply).
     let mut chain = s.chain.as_slice();
@@ -440,13 +504,13 @@ fn token_ink(s: &Sym) -> Result<Ink, String> {
     while let [rest @ .., (m, Some(a))] = chain
         && m == "opacity"
     {
-        opacity *= num(a, 0, "opacity").ok_or("`.opacity(…)` attend un nombre")?;
+        opacity *= num(a, 0, "opacity").ok_or("`.opacity(…)` takes a number")?;
         chain = rest;
     }
     if let Some(c) = fixed_color(&s.name) {
         if !chain.is_empty() {
             return Err(format!(
-                "`.{}` est une couleur fixe : seul `.opacity(…)` la suit",
+                "`.{}` is a fixed color: only `.opacity(…)` follows it",
                 s.name
             ));
         }
@@ -462,7 +526,7 @@ fn token_ink(s: &Sym) -> Result<Ink, String> {
     for (i, (part, args)) in chain.iter().enumerate() {
         if args.is_some() {
             return Err(format!(
-                "`.{part}(…)` : seul `.opacity(…)`, à la fin, suit une couleur"
+                "`.{part}(…)`: only `.opacity(…)`, at the end, follows a color"
             ));
         }
         match hierarchy(part) {
@@ -475,7 +539,7 @@ fn token_ink(s: &Sym) -> Result<Ink, String> {
     }
     if !name.chars().next().is_some_and(char::is_uppercase) {
         return Err(format!(
-            "`.{name}` : un jeton de couleur commence par une majuscule (`.Accent`, `.Blue`)"
+            "`.{name}`: a color token starts with a capital (`.Accent`, `.Blue`)"
         ));
     }
     Ok(Token::named(&name).hierarchy(h).opacity(opacity))
@@ -485,7 +549,7 @@ pub fn to_ink(v: &Val) -> Result<Ink, String> {
     match v {
         Val::Color(c) => Ok(Ink::Color(*c)),
         Val::Sym(s) => token_ink(s),
-        _ => Err(format!("couleur ou jeton attendu, trouvé {}", v.type_name())),
+        _ => Err(format!("a color or a token is expected, found {}", v.type_name())),
     }
 }
 
@@ -495,7 +559,7 @@ pub fn to_paint(v: &Val) -> Result<Paint, String> {
         Val::Color(c) => Ok(Paint::Solid(*c)),
         Val::Sym(s) => token_ink(s).map(Paint::from),
         _ => Err(format!(
-            "couleur, jeton ou dégradé attendu, trouvé {}",
+            "a color, a token or a gradient is expected, found {}",
             v.type_name()
         )),
     }
@@ -511,8 +575,8 @@ pub fn to_unit_point(v: &Val) -> Result<UnitPoint, String> {
     }
     let name = v
         .enum_name()
-        .ok_or("point attendu (`.topLeading`, `.center`, `[0.2, 1]`…)")?;
-    unit_point(name).ok_or_else(|| format!("point inconnu `.{name}`"))
+        .ok_or("a point is expected (`.topLeading`, `.center`, `[0.2, 1]`…)")?;
+    unit_point(name).ok_or_else(|| format!("unknown point `.{name}`"))
 }
 
 /// The point of a name (`topLeading`).
@@ -532,19 +596,21 @@ pub fn unit_point(name: &str) -> Option<UnitPoint> {
 }
 
 fn to_edge(v: &Val) -> Result<Edge, String> {
-    Ok(match v.enum_name().ok_or("bord attendu (`.top`, `.leading`…)")? {
-        "top" => Edge::Top,
-        "bottom" => Edge::Bottom,
-        "leading" => Edge::Leading,
-        "trailing" => Edge::Trailing,
-        n => return Err(format!("bord inconnu `.{n}`")),
-    })
+    Ok(
+        match v.enum_name().ok_or("an edge is expected (`.top`, `.leading`…)")? {
+            "top" => Edge::Top,
+            "bottom" => Edge::Bottom,
+            "leading" => Edge::Leading,
+            "trailing" => Edge::Trailing,
+            n => return Err(format!("unknown edge `.{n}`")),
+        },
+    )
 }
 
 pub fn to_animation(v: &Val) -> Result<Animation, String> {
     let s = v
         .sym()
-        .ok_or_else(|| format!("animation attendue (`.smooth`…), trouvé {}", v.type_name()))?;
+        .ok_or_else(|| format!("an animation is expected (`.smooth`…), found {}", v.type_name()))?;
     let a: &Args = s.args.as_deref().unwrap_or(&[]);
     let d = |i| num(a, i, "duration").unwrap_or(0.35);
     let mut anim = match s.name.as_str() {
@@ -575,7 +641,7 @@ pub fn to_animation(v: &Val) -> Result<Animation, String> {
             num(a, 1, "stiffness").unwrap_or(170.0),
             num(a, 2, "damping").unwrap_or(15.0),
         ),
-        n => return Err(format!("animation inconnue `.{n}`")),
+        n => return Err(format!("unknown animation `.{n}`")),
     };
     for (m, args) in &s.chain {
         let a: &Args = args.as_deref().unwrap_or(&[]);
@@ -587,7 +653,7 @@ pub fn to_animation(v: &Val) -> Result<Animation, String> {
             "repeatForever" => {
                 anim.repeat_forever(arg(a, 0, "autoreverses").and_then(Val::as_bool).unwrap_or(false))
             }
-            n => return Err(format!("`.{n}` : inconnu sur une animation")),
+            n => return Err(format!("unknown `.{n}` on an animation")),
         };
     }
     Ok(anim)
@@ -766,10 +832,11 @@ pub fn to_material(v: &Val) -> Result<veka_ui::views::Material, String> {
 pub fn to_transition(v: &Val) -> Result<Transition, String> {
     let s = v
         .sym()
-        .ok_or_else(|| format!("transition attendue (`.opacity`…), trouvé {}", v.type_name()))?;
+        .ok_or_else(|| format!("a transition is expected (`.opacity`…), found {}", v.type_name()))?;
     let a: &Args = s.args.as_deref().unwrap_or(&[]);
-    let need =
-        |i: usize, label: &str| arg(a, i, label).ok_or_else(|| format!("`.{}` : `{label}` manquant", s.name));
+    let need = |i: usize, label: &str| {
+        arg(a, i, label).ok_or_else(|| format!("`.{}`: `{label}` is missing", s.name))
+    };
     let mut t = match s.name.as_str() {
         "opacity" => Transition::opacity(),
         "identity" => Transition::identity(),
@@ -784,21 +851,21 @@ pub fn to_transition(v: &Val) -> Result<Transition, String> {
             to_transition(need(0, "insertion")?)?,
             to_transition(need(1, "removal")?)?,
         ),
-        n => return Err(format!("transition inconnue `.{n}`")),
+        n => return Err(format!("unknown transition `.{n}`")),
     };
     for (m, args) in &s.chain {
         let a: &Args = args.as_deref().unwrap_or(&[]);
         t = match m.as_str() {
             "combined" => t.combined(to_transition(
-                arg(a, 0, "with").ok_or("`.combined` : une transition attendue")?,
+                arg(a, 0, "with").ok_or("`.combined`: a transition is expected")?,
             )?),
-            n => return Err(format!("`.{n}` : inconnu sur une transition")),
+            n => return Err(format!("unknown `.{n}` on a transition")),
         };
     }
     Ok(t)
 }
 
-/// Les dégradés de Colora : `LinearGradient([.Blue, .Teal], from: .top, to: .bottom)`…
+/// Colora's gradients: `LinearGradient([.Blue, .Teal], from: .top, to: .bottom)`…
 pub fn gradient(name: &str, a: &Args) -> Option<Result<Paint, String>> {
     if !matches!(
         name,
@@ -807,15 +874,15 @@ pub fn gradient(name: &str, a: &Args) -> Option<Result<Paint, String>> {
         return None;
     }
     let inks = || -> Result<Vec<Ink>, String> {
-        let list = arg(a, 0, "colors").ok_or("une liste de couleurs attendue")?;
+        let list = arg(a, 0, "colors").ok_or("a list of colors is expected")?;
         list.items()
-            .ok_or("une liste de couleurs attendue")?
+            .ok_or("a list of colors is expected")?
             .iter()
             .map(to_ink)
             .collect()
     };
     let point = |label: &str| arg(a, usize::MAX, label).map(to_unit_point).transpose();
-    // Les valeurs par défaut sont celles de Rust : un argument absent ne change rien.
+    // The default values are those of Rust: a missing argument changes nothing.
     let r = (|| -> Result<Paint, String> {
         Ok(match name {
             "LinearGradient" => {
@@ -857,15 +924,15 @@ pub fn gradient(name: &str, a: &Args) -> Option<Result<Paint, String>> {
                 g.into()
             }
             "MeshGradient" => {
-                let w = num(a, 0, "width").ok_or("`width` manquant")? as usize;
-                let h = num(a, 1, "height").ok_or("`height` manquant")? as usize;
+                let w = num(a, 0, "width").ok_or("`width` is missing")? as usize;
+                let h = num(a, 1, "height").ok_or("`height` is missing")? as usize;
                 let list = arg(a, 2, "colors")
                     .and_then(Val::items)
-                    .ok_or("une liste de couleurs attendue")?;
+                    .ok_or("a list of colors is expected")?;
                 let inks: Vec<Ink> = list.iter().map(to_ink).collect::<Result<_, _>>()?;
                 let m = MeshGradient::grid(w, h, inks);
                 if !m.is_valid() {
-                    return Err(format!("MeshGradient : {w} × {h} points attendus"));
+                    return Err(format!("MeshGradient: {w} × {h} points are expected"));
                 }
                 m.into()
             }
@@ -875,7 +942,7 @@ pub fn gradient(name: &str, a: &Args) -> Option<Result<Paint, String>> {
     Some(r)
 }
 
-/// Une valeur simple du schéma (pour un `$nom`) : booléen, nombre, texte, couleur.
+/// A simple value of the schema (for a `$name`): boolean, number, text, color.
 pub(crate) fn to_simple(v: &Val) -> Value {
     match v {
         Val::Bool(b) => Value::Bool(*b),
@@ -909,7 +976,7 @@ impl Val {
     }
 }
 
-/// L'inverse de [`to_simple`], au type de l'ancienne valeur (`None` : type différent).
+/// The inverse of [`to_simple`], with the type of the old value (`None`: different type).
 pub(crate) fn from_simple(v: &Value, old: &Val) -> Option<Val> {
     let new = match v {
         Value::Bool(b) => Val::Bool(*b),
@@ -937,7 +1004,7 @@ pub(crate) fn from_simple(v: &Value, old: &Val) -> Option<Val> {
     (std::mem::discriminant(&new) == std::mem::discriminant(old)).then_some(new)
 }
 
-/// Convertit une valeur pour un paramètre du schéma de type `ty`.
+/// Converts a value for a schema parameter of type `ty`.
 pub fn to_param(
     v: &Val,
     entry: &veka_ui::schema::Entry,
@@ -952,7 +1019,7 @@ pub fn to_param(
     to_schema(v, spec.ty)
 }
 pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
-    let wrong = || format!("{} attendu, trouvé {} ({v})", type_label(ty), v.type_name());
+    let wrong = || format!("{} is expected, found {} ({v})", type_label(ty), v.type_name());
     Ok(match ty {
         ValueType::Bool => Value::Bool(v.as_bool().ok_or_else(wrong)?),
         ValueType::Number => match v {
@@ -998,16 +1065,16 @@ pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
                     Some([(Some(k), b)]) if k == "countsDown" => match b.as_bool() {
                         Some(true) => "numericText.countsDown".to_owned(),
                         Some(false) => "numericText".to_owned(),
-                        Option::None => return Err(format!("`countsDown:` attend un booléen, trouvé {b}")),
+                        Option::None => return Err(format!("`countsDown:` takes a boolean, found {b}")),
                     },
                     Some([(Some(k), n)]) if k == "value" => match n {
                         Val::Int(i) => format!("numericText.value:{i}"),
                         Val::Float(f) => format!("numericText.value:{f}"),
-                        _ => return Err(format!("`value:` attend un nombre, trouvé {n}")),
+                        _ => return Err(format!("`value:` takes a number, found {n}")),
                     },
                     _ => {
                         return Err(
-                            "`.numericText()`, `.numericText(countsDown:)` ou `.numericText(value:)` attendu"
+                            "`.numericText()`, `.numericText(countsDown:)` or `.numericText(value:)` is expected"
                                 .to_owned(),
                         );
                     }
@@ -1029,7 +1096,7 @@ pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
             };
             if !names.contains(&n) {
                 return Err(format!(
-                    "`.{n}` inconnu ; possibles : {}",
+                    "unknown `.{n}`; possible: {}",
                     names
                         .iter()
                         .map(|n| format!(".{n}"))
@@ -1072,12 +1139,12 @@ pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
             Val::Float(f) => Value::Float(*f),
             _ => to_schema(v, ValueType::Enum(veka_ui::schema::WEIGHTS))?,
         },
-        ValueType::Action => return Err("une action s'écrit entre `{ }`".into()),
+        ValueType::Action => return Err("an action is written between `{ }`".into()),
         ValueType::Binding => match v {
             Val::Binding(b) => Value::Binding(b.clone()),
             _ => {
                 return Err(format!(
-                    "un état attendu (`$nom`), trouvé {} ({v})",
+                    "a state is expected (`$name`), found {} ({v})",
                     v.type_name()
                 ));
             }
@@ -1098,20 +1165,20 @@ pub fn to_schema(v: &Val, ty: ValueType) -> Result<Value, String> {
 
 fn type_label(ty: ValueType) -> &'static str {
     match ty {
-        ValueType::Bool => "un booléen",
-        ValueType::Number => "un nombre",
-        ValueType::String => "une chaîne",
-        ValueType::Color => "une couleur",
-        ValueType::Paint => "une peinture",
-        ValueType::Theme => "un thème",
-        ValueType::Enum(_) => "un nom (`.leading`…)",
-        ValueType::Action => "une action",
-        ValueType::Animation => "une animation",
-        ValueType::Transition => "une transition",
+        ValueType::Bool => "a boolean",
+        ValueType::Number => "a number",
+        ValueType::String => "a string",
+        ValueType::Color => "a color",
+        ValueType::Paint => "a paint",
+        ValueType::Theme => "a theme",
+        ValueType::Enum(_) => "a name (`.leading`…)",
+        ValueType::Action => "an action",
+        ValueType::Animation => "an animation",
+        ValueType::Transition => "a transition",
         ValueType::Material => "a material (`.regular`, `.panel` or `.abstractWaves(...)`)",
         ValueType::Weight => "a weight (`.bold` or a number from 1 to 1000)",
-        ValueType::Binding => "un état (`$nom`)",
-        ValueType::Any => "une valeur",
+        ValueType::Binding => "a state (`$name`)",
+        ValueType::Any => "a value",
     }
 }
 

@@ -1,4 +1,4 @@
-//! Rendu dans une fenêtre : surface wgpu créée depuis les handles de la plateforme.
+//! Rendering in a window: wgpu surface created from the handles of the platform.
 
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use veka_graphics::DrawList;
@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use crate::{Gpu, Painter, Pipelines};
 use veka_foundation::startup::mark;
 
-/// Pour passer une fenêtre de taille inconnue (`&dyn PlatformWindow`) à wgpu, qui veut un type sized.
+/// To pass a window of unknown size (`&dyn PlatformWindow`) to wgpu, which wants a sized type.
 struct ByRef<'a, W: ?Sized>(&'a W);
 
 impl<W: HasWindowHandle + ?Sized> HasWindowHandle for ByRef<'_, W> {
@@ -39,15 +39,15 @@ enum Target<'a> {
 trait Handles: HasWindowHandle + HasDisplayHandle {}
 impl<T: HasWindowHandle + HasDisplayHandle> Handles for T {}
 
-/// Options de la surface d'une fenêtre.
+/// Options of the surface of a window.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SurfaceOptions {
-    /// La fenêtre laisse voir ce qui est derrière là où rien n'est dessiné (alpha prémultiplié).
-    /// Sur Windows, la présentation passe par DirectComposition.
+    /// The window shows what is behind it where nothing is drawn (premultiplied alpha). On Windows,
+    /// presentation goes through DirectComposition.
     pub transparent: bool,
 }
 
-/// Renderer d'une fenêtre.
+/// Renderer of a window.
 pub struct WindowRenderer {
     gpu: Gpu,
     surface: wgpu::Surface<'static>,
@@ -78,20 +78,20 @@ impl Drop for WindowRenderer {
 }
 
 impl WindowRenderer {
-    /// Crée le renderer d'une fenêtre (bloque le temps d'ouvrir le GPU).
+    /// Creates the renderer of a window (blocks for the time it takes to open the GPU).
     ///
     /// # Safety
     ///
-    /// La fenêtre désignée par `window` doit rester valide tant que ce renderer existe.
+    /// The window given by `window` must stay valid as long as this renderer exists.
     pub unsafe fn new<W: HasWindowHandle + HasDisplayHandle + ?Sized>(
         window: &W,
         frame: FrameInfo,
     ) -> Result<Self, RenderError> {
-        // SAFETY : garanti par l'appelant (la fenêtre vit plus longtemps que le renderer).
+        // SAFETY: guaranteed by the caller (the window lives longer than the renderer).
         unsafe { Self::with_options(window, frame, SurfaceOptions::default()) }
     }
 
-    /// Comme [`new`](Self::new), avec des options.
+    /// As [`new`](Self::new), with options.
     ///
     /// # Safety
     ///
@@ -111,7 +111,7 @@ impl WindowRenderer {
         // On the web, the GPU objects are not `Send`: each window opens its own.
         #[cfg(target_arch = "wasm32")]
         let shared = None;
-        // SAFETY : garanti par l'appelant.
+        // SAFETY: guaranteed by the caller.
         unsafe { pollster::block_on(Self::open(Target::Window(&ByRef(window)), frame, options, shared)) }
     }
 
@@ -140,7 +140,7 @@ impl WindowRenderer {
         }
     }
 
-    /// Version asynchrone (nécessaire sur le web).
+    /// Async version (needed on the web).
     ///
     /// # Safety
     ///
@@ -149,11 +149,11 @@ impl WindowRenderer {
         window: &W,
         frame: FrameInfo,
     ) -> Result<Self, RenderError> {
-        // SAFETY : comme ci-dessus.
+        // SAFETY: as above.
         unsafe { Self::new_async_with(window, frame, SurfaceOptions::default()).await }
     }
 
-    /// Version asynchrone de [`with_options`](Self::with_options).
+    /// Async version of [`with_options`](Self::with_options).
     ///
     /// # Safety
     ///
@@ -163,7 +163,7 @@ impl WindowRenderer {
         frame: FrameInfo,
         options: SurfaceOptions,
     ) -> Result<Self, RenderError> {
-        // SAFETY : comme ci-dessus.
+        // SAFETY: as above.
         unsafe { Self::open(Target::Window(&ByRef(window)), frame, options, None).await }
     }
 
@@ -186,7 +186,7 @@ impl WindowRenderer {
         }
         let reused = match shared.as_deref() {
             Some(Some(s)) => {
-                // SAFETY : la fenêtre reste valide tant que le renderer existe (contrat de la fonction).
+                // SAFETY: the window stays valid as long as the renderer exists (contract of the function).
                 let surface = unsafe { create_surface(&s.gpu.instance, window) }?;
                 s.gpu
                     .adapter
@@ -198,7 +198,7 @@ impl WindowRenderer {
         let reusing = reused.is_some();
         let (gpu, surface) = match reused {
             Some(found) => found,
-            // SAFETY : comme ci-dessus.
+            // SAFETY: as above.
             None => unsafe { open_gpu(window, options) }.await?,
         };
         mark("gpu ready");
@@ -226,8 +226,8 @@ impl WindowRenderer {
             width: frame.width.max(1),
             height: frame.height.max(1),
             present_mode: wgpu::PresentMode::AutoVsync,
-            // Une seule image d'avance : un clic se voit une image plus tôt (une interface dessine
-            // peu, le GPU n'a pas besoin de file d'attente).
+            // A single frame ahead: a click shows one frame sooner (an interface draws little, the GPU needs
+            // no queue).
             desired_maximum_frame_latency: 1,
             alpha_mode,
             view_formats: vec![],
@@ -336,7 +336,7 @@ impl WindowRenderer {
     }
 }
 
-/// Le painter produit de l'alpha prémultiplié.
+/// The painter produces premultiplied alpha.
 fn see_through_mode(caps: &wgpu::SurfaceCapabilities) -> Result<wgpu::CompositeAlphaMode, RenderError> {
     [
         wgpu::CompositeAlphaMode::PreMultiplied,
@@ -344,7 +344,7 @@ fn see_through_mode(caps: &wgpu::SurfaceCapabilities) -> Result<wgpu::CompositeA
     ]
     .into_iter()
     .find(|m| caps.alpha_modes.contains(m))
-    .ok_or_else(|| RenderError::Other("surface transparente non prise en charge".into()))
+    .ok_or_else(|| RenderError::Other("transparent surface not supported".into()))
 }
 
 /// A GPU opened for windows, kept for the next ones.

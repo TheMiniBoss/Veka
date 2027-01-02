@@ -1,10 +1,10 @@
-//! Le presse-papiers (étape 9). L'hôte (l'app native) branche celui du système ; sans lui, un
-//! presse-papiers interne au fil sert (tests, moteurs de jeu qui n'en donnent pas).
+//! The clipboard (step 9). The host (the native app) connects that of the system; without it, a clipboard
+//! internal to the thread is used (tests, game engines that give none).
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
-/// Un presse-papiers de texte, et de données typées si le système les garde.
+/// A clipboard of text, and of typed data if the system keeps them.
 pub trait Clipboard {
     fn get(&self) -> Option<String>;
     fn set(&self, text: &str);
@@ -64,18 +64,18 @@ thread_local! {
     static TYPED: RefCell<Option<ClipboardContent>> = const { RefCell::new(None) };
 }
 
-/// Branche le presse-papiers du système pour ce fil.
+/// Connects the system clipboard for this thread.
 pub fn set_clipboard(clipboard: Rc<dyn Clipboard>) {
     CLIPBOARD.with(|c| *c.borrow_mut() = clipboard);
 }
 
-/// Le texte du presse-papiers.
+/// The text of the clipboard.
 pub fn clipboard_text() -> Option<String> {
     let c = CLIPBOARD.with(|c| c.borrow().clone());
     c.get()
 }
 
-/// Met du texte dans le presse-papiers.
+/// Puts text in the clipboard.
 pub fn set_clipboard_text(text: &str) {
     let c = CLIPBOARD.with(|c| c.borrow().clone());
     c.set(text);

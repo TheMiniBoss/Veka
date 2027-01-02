@@ -1,4 +1,4 @@
-//! `Image` en `.vk`.
+//! `Image` in `.vk`.
 
 use std::rc::Rc;
 
@@ -6,7 +6,7 @@ use veka_graphics::DrawCommand;
 use veka_lang::{Program, System, Val};
 use veka_ui::prelude::*;
 
-/// Un hôte qui sait « charger » une image de 40 × 20.
+/// A host that can "load" an image of 40 × 20.
 struct Fichiers;
 
 impl System for Fichiers {

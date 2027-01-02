@@ -1,4 +1,4 @@
-//! Clavier et focus (étape 9) : `.focusable`, `.focused`, `.on_key_press`, `.keyboard_shortcut`.
+//! Keyboard and focus (step 9): `.focusable`, `.focused`, `.on_key_press`, `.keyboard_shortcut`.
 
 use std::rc::Rc;
 
@@ -9,18 +9,18 @@ use crate::element::{Action, Element};
 use crate::primitive::{EventCx, EventResult, KeyEvent, PaintCx, PointerEvent, Primitive};
 use crate::state::State;
 
-/// Ce que renvoie un `.on_key_press` : la touche est prise, ou laissée aux vues au-dessus.
+/// What an `.on_key_press` returns: the key is taken, or left to the views above.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeyPressResult {
     Handled,
     Ignored,
 }
 
-/// Une touche, telle que la reçoit `.on_key_press`.
+/// A key, as `.on_key_press` receives it.
 pub type KeyPress = KeyEvent;
 
-/// Le primitive de `.focusable()` : la vue prend le focus et l'anneau d'accent l'entoure. The ring is for
-/// the keyboard: a click gives the focus without it, until a key is used.
+/// The primitive of `.focusable()`: the view takes the focus and the accent ring surrounds it. The ring is
+/// for the keyboard: a click gives the focus without it, until a key is used.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Focusable;
 
@@ -33,7 +33,7 @@ impl Primitive for Focusable {
         true
     }
 
-    // Le clic sur la vue lui donne le focus, sans prendre le pointeur à ce qui est dedans.
+    // A click on the view gives it the focus, without taking the pointer from what is inside.
     fn hit_shape(&self) -> Option<Shape> {
         Some(Shape::Rectangle)
     }
@@ -86,8 +86,8 @@ fn shape_radius(cx: &PaintCx<'_>, rect: Rect) -> Option<f32> {
     }
 }
 
-/// L'anneau du focus, comme sur macOS : la couleur d'accent autour de la vue, séparé d'elle par un
-/// petit espace (il se voit aussi autour d'une vue de la couleur d'accent).
+/// The focus ring, as on macOS: the accent color around the view, apart from it by a small space (it also
+/// shows around a view of the accent color).
 ///
 /// In Abstract Waves it is a ring of the spectrum, rounded as the controls.
 pub fn paint_focus_ring(cx: &mut PaintCx<'_>, rect: Rect) {
@@ -120,12 +120,12 @@ fn ring(cx: &mut PaintCx<'_>, rect: Rect, radius: f32) {
     );
 }
 
-/// Le primitive de `.focused(…)` : relie le focus du sous-arbre à un état.
+/// The primitive of `.focused(…)`: binds the focus of the subtree to a state.
 #[derive(Clone)]
 pub struct FocusBinding {
-    /// L'état demande-t-il le focus pour ce sous-arbre ?
+    /// Does the state ask for the focus for this subtree?
     pub is_on: Rc<dyn Fn() -> bool>,
-    /// Le sous-arbre prend (`true`) ou perd (`false`) le focus.
+    /// The subtree takes (`true`) or loses (`false`) the focus.
     pub set: Rc<dyn Fn(bool)>,
 }
 
@@ -141,7 +141,7 @@ impl Primitive for FocusBinding {
     }
 }
 
-/// Le primitive de `.on_key_press`.
+/// The primitive of `.on_key_press`.
 #[derive(Clone)]
 pub struct KeyPressPrim {
     /// La touche attendue (`None` : toutes).
@@ -164,7 +164,7 @@ impl Primitive for KeyPressPrim {
         if self.key.is_some_and(|k| k != event.key) {
             return EventResult::default();
         }
-        // L'action peut changer un état : elle tourne tout de suite (rien n'est emprunté ici).
+        // The action may change a state: it runs at once (nothing is borrowed here).
         let handled = (self.action)(*event) == KeyPressResult::Handled;
         EventResult {
             handled,
@@ -173,7 +173,7 @@ impl Primitive for KeyPressPrim {
     }
 }
 
-/// Le primitive de `.keyboard_shortcut`.
+/// The primitive of `.keyboard_shortcut`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct KeyboardShortcut {
     pub key: Key,
@@ -200,15 +200,15 @@ impl Primitive for KeyboardShortcut {
 }
 
 impl Element {
-    /// La vue peut prendre le focus du clavier (clic, Tab), et reçoit alors les touches de
-    /// `.on_key_press`. Un anneau à la couleur d'accent l'entoure tant qu'elle l'a.
+    /// The view can take the keyboard focus (click, Tab), and then receives the keys of `.on_key_press`. A
+    /// ring of the accent color surrounds it as long as it has it.
     pub fn focusable(self) -> Element {
         self.wrap(Focusable)
     }
 
-    /// Relie le focus à un booléen, comme `.focused($estActif)` de SwiftUI : il passe à `true` quand
-    /// le sous-arbre prend le focus, et le mettre à `true` donne le focus à la première vue du sous-arbre
-    /// qui peut le prendre.
+    /// Binds the focus to a boolean, as SwiftUI's `.focused($isActive)`: it becomes `true` when the subtree
+    /// takes the focus, and setting it to `true` gives the focus to the first view of the subtree that can
+    /// take it.
     pub fn focused(self, state: State<bool>) -> Element {
         self.wrap(FocusBinding {
             is_on: Rc::new(move || state.try_with(|v| *v).unwrap_or(false)),
@@ -220,8 +220,8 @@ impl Element {
         })
     }
 
-    /// Relie le focus à une valeur, comme `.focused($focus, equals: .nom)` de SwiftUI : `state` vaut
-    /// `Some(value)` quand le sous-arbre a le focus, `None` quand plus rien de relié ne l'a.
+    /// Binds the focus to a value, as SwiftUI's `.focused($focus, equals: .name)`: `state` is `Some(value)`
+    /// when the subtree has the focus, `None` when nothing bound has it any more.
     pub fn focused_equals<T: Clone + PartialEq + 'static>(
         self,
         state: State<Option<T>>,
@@ -241,8 +241,8 @@ impl Element {
         })
     }
 
-    /// Réagit à une touche, comme `.onKeyPress(.return) { … }` de SwiftUI. La touche vient de la vue qui
-    /// a le focus et remonte jusqu'à la racine ; `KeyPressResult::Handled` l'arrête là.
+    /// Reacts to a key, as SwiftUI's `.onKeyPress(.return) { … }`. The key comes from the view that has the
+    /// focus and goes up to the root; `KeyPressResult::Handled` stops it there.
     pub fn on_key_press(self, key: Key, action: impl Fn(KeyPress) -> KeyPressResult + 'static) -> Element {
         self.wrap(KeyPressPrim {
             key: Some(key),
@@ -250,7 +250,7 @@ impl Element {
         })
     }
 
-    /// Comme [`on_key_press`](Self::on_key_press), pour toutes les touches.
+    /// As [`on_key_press`](Self::on_key_press), for all keys.
     pub fn on_any_key_press(self, action: impl Fn(KeyPress) -> KeyPressResult + 'static) -> Element {
         self.wrap(KeyPressPrim {
             key: None,
@@ -258,16 +258,16 @@ impl Element {
         })
     }
 
-    /// Déclenche le bouton (ou le `.on_tap_gesture`) de n'importe où dans la fenêtre, comme
-    /// `.keyboardShortcut` de SwiftUI : `Key::Enter` pour le bouton par défaut, `Key::Escape` pour
-    /// annuler, `(Key::Character('s'), Modifiers::COMMAND)` pour ⌘S / Ctrl+S.
+    /// Triggers the button (or the `.on_tap_gesture`) from anywhere in the window, as SwiftUI's
+    /// `.keyboardShortcut`: `Key::Enter` for the default button, `Key::Escape` to cancel,
+    /// `(Key::Character('s'), Modifiers::COMMAND)` for ⌘S / Ctrl+S.
     pub fn keyboard_shortcut(self, key: Key, modifiers: Modifiers) -> Element {
         self.wrap(KeyboardShortcut { key, modifiers })
     }
 }
 
-/// Une action sans valeur de retour, prise comme rappel de touche qui traite toujours la touche
-/// (`.onKeyPress` du schéma et du `.vk`).
+/// An action without a return value, taken as a key callback that always handles the key (`.onKeyPress` of
+/// the schema and of `.vk`).
 pub(crate) fn handled(action: Action) -> Rc<dyn Fn(KeyPress) -> KeyPressResult> {
     Rc::new(move |_| {
         action.call();

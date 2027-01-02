@@ -1,8 +1,8 @@
-//! `Animation` : comment une valeur va de l'ancienne à la nouvelle.
+//! `Animation`: how a value goes from the old one to the new one.
 
 use crate::spring::SpringParams;
 
-/// La forme du mouvement.
+/// The shape of the motion.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Curve {
     Linear,
@@ -12,9 +12,9 @@ pub enum Curve {
     CircEaseIn,
     CircEaseOut,
     CircEaseInOut,
-    /// Bézier cubique (x1, y1, x2, y2), comme `cubic-bezier` en CSS.
+    /// Cubic Bézier (x1, y1, x2, y2), as `cubic-bezier` in CSS.
     Bezier(f32, f32, f32, f32),
-    /// Ressort physique : la durée est ignorée, il s'arrête de lui-même.
+    /// Physical spring: the duration is ignored, it stops by itself.
     Spring {
         mass: f32,
         stiffness: f32,
@@ -22,7 +22,7 @@ pub enum Curve {
     },
 }
 
-/// Combien de fois l'animation se joue.
+/// How many times the animation plays.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Repeat {
     #[default]
@@ -32,22 +32,22 @@ pub enum Repeat {
     Forever,
 }
 
-/// Une animation : courbe, durée, délai, vitesse, répétition.
+/// An animation: curve, duration, delay, speed, repetition.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Animation {
     pub curve: Curve,
-    /// Secondes (ignorée par un ressort).
+    /// Seconds (ignored by a spring).
     pub duration: f32,
     pub delay: f32,
-    /// Multiplie le temps.
+    /// Multiplies the time.
     pub speed: f32,
     pub repeat: Repeat,
-    /// Une itération sur deux se joue à l'envers.
+    /// Every other iteration plays backwards.
     pub autoreverse: bool,
 }
 
 impl Default for Animation {
-    /// Le ressort `smooth`, comme SwiftUI.
+    /// The `smooth` spring, as in SwiftUI.
     fn default() -> Self {
         Self::smooth()
     }
@@ -87,18 +87,18 @@ impl Animation {
         Self::timed(Curve::CircEaseInOut, duration)
     }
 
-    /// Bézier cubique, comme `cubic-bezier(x1, y1, x2, y2)` en CSS.
+    /// Cubic Bézier, as `cubic-bezier(x1, y1, x2, y2)` in CSS.
     pub fn timing_curve(x1: f32, y1: f32, x2: f32, y2: f32, duration: f32) -> Self {
         Self::timed(Curve::Bezier(x1, y1, x2, y2), duration)
     }
 
-    /// Ressort façon SwiftUI : `response` = période (s), `damping_fraction` = 1 sans rebond.
+    /// Spring as in SwiftUI: `response` = period (s), `damping_fraction` = 1 without a bounce.
     pub fn spring(response: f32, damping_fraction: f32) -> Self {
         let p = SpringParams::from_response(response as f64, damping_fraction as f64);
         Self::interpolating_spring(p.mass as f32, p.stiffness as f32, p.damping as f32)
     }
 
-    /// Ressort aux paramètres physiques.
+    /// Spring with physical parameters.
     pub fn interpolating_spring(mass: f32, stiffness: f32, damping: f32) -> Self {
         Self::timed(
             Curve::Spring {
@@ -114,7 +114,7 @@ impl Animation {
     pub fn smooth() -> Self {
         Self::spring(0.5, 1.0)
     }
-    /// Un léger rebond.
+    /// A slight bounce.
     pub fn snappy() -> Self {
         Self::spring(0.5, 0.85)
     }
@@ -133,7 +133,7 @@ impl Animation {
         self
     }
 
-    /// Joue `count` fois en tout.
+    /// Plays `count` times in all.
     pub fn repeat(mut self, count: u32, autoreverse: bool) -> Self {
         self.repeat = Repeat::Count(count.max(1));
         self.autoreverse = autoreverse;

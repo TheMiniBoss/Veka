@@ -8,8 +8,8 @@ publish.workspace = true
 description = "Interface C de Veka : veka.dll / libveka.dylib et include/veka.h."
 
 [lib]
-# `veka.dll` / `libveka.dylib` / `libveka.so`, et la version statique. `rlib` : les apps de Veka en Rust
-# (l'éditeur, `veka run`) le contiennent pour donner la table `VekaApi` aux plugins.
+# `veka.dll` / `libveka.dylib` / `libveka.so`, and the static version. `rlib`: Veka's apps in Rust (the
+# editor, `veka run`) contain it to give the `VekaApi` table to plugins.
 name = "veka"
 crate-type = ["cdylib", "staticlib", "rlib"]
 

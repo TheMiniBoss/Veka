@@ -64,7 +64,7 @@ fn les_sous_commandes() {
     assert_eq!(run(&["--version"]).unwrap(), Command::Version);
     assert_eq!(run(&["help"]).unwrap(), Command::Help);
     assert!(run(&[]).unwrap_err().contains("veka editor"));
-    assert!(run(&["bonjour"]).unwrap_err().contains("inconnue"));
+    assert!(run(&["bonjour"]).unwrap_err().contains("unknown"));
 }
 
 #[test]

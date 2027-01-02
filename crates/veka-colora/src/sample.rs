@@ -1,5 +1,5 @@
-//! Échantillonnage des dégradés pour les renderers : rampes et images de dégradés maillés, en
-//! composantes **linéaires prémultipliées**.
+//! Sampling of gradients for the renderers: ramps and images of mesh gradients, in **premultiplied linear**
+//! components.
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -8,7 +8,7 @@ use veka_foundation::Color;
 use crate::paint::{Gradient, Ink, MeshGradient};
 use crate::space::{ColorSpace, from_space, to_space};
 
-/// Rampe de `n` texels de 0 à 1.
+/// Ramp of `n` texels from 0 to 1.
 pub fn ramp(gradient: &Gradient, n: usize) -> Vec<[f32; 4]> {
     let n = n.max(2);
     (0..n)
@@ -20,7 +20,7 @@ pub fn ramp(gradient: &Gradient, n: usize) -> Vec<[f32; 4]> {
         .collect()
 }
 
-/// Clé stable du contenu d'une rampe (pour les caches des renderers).
+/// Stable key of the content of a ramp (for the renderers' caches).
 pub fn ramp_key(gradient: &Gradient) -> u64 {
     let mut h = DefaultHasher::new();
     0u8.hash(&mut h);
@@ -32,7 +32,7 @@ pub fn ramp_key(gradient: &Gradient) -> u64 {
     h.finish()
 }
 
-/// Clé stable du contenu d'un dégradé maillé.
+/// Stable key of the content of a mesh gradient.
 pub fn mesh_key(mesh: &MeshGradient) -> u64 {
     let mut h = DefaultHasher::new();
     1u8.hash(&mut h);
@@ -52,14 +52,14 @@ fn hash_ink(ink: &Ink, h: &mut DefaultHasher) {
     }
 }
 
-/// Image `size × size` d'un dégradé maillé résolu, ligne par ligne (repère de la forme : (0, 0) en haut à
-/// gauche). Les zones que le maillage ne couvre pas prennent la couleur moyenne.
+/// `size × size` image of a resolved mesh gradient, row by row (in the space of the shape: (0, 0) at the top
+/// left). Areas that the mesh does not cover take the average color.
 pub fn mesh_image(mesh: &MeshGradient, size: usize) -> Vec<[f32; 4]> {
     let size = size.max(1);
     if !mesh.is_valid() {
         return vec![[0.0; 4]; size * size];
     }
-    // Les teintes (OkLCH) ne s'interpolent pas en deux dimensions : Oklab à la place.
+    // Hues (OkLCH) do not interpolate in two dimensions: Oklab instead.
     let space = match mesh.space {
         ColorSpace::OkLch => ColorSpace::Oklab,
         s => s,
@@ -74,7 +74,7 @@ pub fn mesh_image(mesh: &MeshGradient, size: usize) -> Vec<[f32; 4]> {
 
     let mut acc = vec![[0.0f32; 4]; size * size];
     let mut hit = vec![false; size * size];
-    // Chaque cellule du maillage découpée en SUB × SUB quadrilatères, deux triangles chacun.
+    // Each cell of the mesh is cut into SUB × SUB quads, two triangles each.
     const SUB: usize = 8;
     let (gw, gh) = ((w - 1) * SUB + 1, (h - 1) * SUB + 1);
     let mut grid_p = Vec::with_capacity(gw * gh);
@@ -169,7 +169,7 @@ fn raster(p: [[f32; 2]; 3], c: [[f32; 4]; 3], size: usize, acc: &mut [[f32; 4]],
     }
 }
 
-/// Valeur de la grille en (u, v), en coordonnées de points (0 à w - 1, 0 à h - 1).
+/// Value of the grid at (u, v), in point coordinates (0 to w - 1, 0 to h - 1).
 fn eval<const N: usize>(v: &[[f32; N]], w: usize, h: usize, u: f32, t: f32, smooth: bool) -> [f32; N] {
     let at = |x: isize, y: isize| {
         v[(y.clamp(0, h as isize - 1) as usize) * w + x.clamp(0, w as isize - 1) as usize]

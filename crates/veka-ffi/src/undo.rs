@@ -43,7 +43,7 @@ pub unsafe extern "C" fn veka_undo_register(
 ) {
     guard((), || {
         let owned = Owned {
-            callback: callback.ok_or("veka_undo_register : fonction NULL")?,
+            callback: callback.ok_or("veka_undo_register: NULL function")?,
             user,
             free,
         };

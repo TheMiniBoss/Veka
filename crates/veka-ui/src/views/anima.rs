@@ -1,6 +1,5 @@
-//! Anima dans les vues : modifiers visuels animables (`opacity`, `offset`, `scale_effect`,
-//! `rotation_effect`), `.animation(spec, valeur)`, `.transition()`, et les valeurs animables des
-//! peintures.
+//! Anima in views: animatable visual modifiers (`opacity`, `offset`, `scale_effect`, `rotation_effect`),
+//! `.animation(spec, value)`, `.transition()`, and the animatable values of paints.
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -40,7 +39,7 @@ fn read_gradient(g: &mut Gradient, r: &mut AnimatableReader<'_>) {
     }
 }
 
-/// Les valeurs animables d'une peinture **résolue** (sans jeton) : couleurs, arrêts, points.
+/// The animatable values of a **resolved** paint (without tokens): colors, stops, points.
 pub(crate) fn push_paint(d: &mut AnimatableData, p: &Paint) {
     match p {
         Paint::Solid(c) => {
@@ -86,7 +85,7 @@ pub(crate) fn push_paint(d: &mut AnimatableData, p: &Paint) {
     }
 }
 
-/// Relit une peinture écrite par [`push_paint`] ; `template` donne sa forme (la cible).
+/// Reads a paint written by [`push_paint`] back; `template` gives its shape (the target).
 pub(crate) fn read_paint(template: &Paint, r: &mut AnimatableReader<'_>) -> Paint {
     let mut p = template.clone();
     match &mut p {
@@ -125,7 +124,7 @@ pub(crate) fn read_paint(template: &Paint, r: &mut AnimatableReader<'_>) -> Pain
     p
 }
 
-/// Les rayons d'une forme (les autres n'ont rien d'animable).
+/// The radii of a shape (the others have nothing to animate).
 pub(crate) fn push_shape(d: &mut AnimatableData, s: &Shape) {
     match s {
         Shape::Rectangle => d.mark(20),
@@ -188,7 +187,7 @@ macro_rules! visual {
     };
 }
 
-/// Opacité du contenu (0 à 1). Ne refait pas le layout.
+/// Opacity of the content (0 to 1). Does not do the layout again.
 #[derive(Clone, Debug, PartialEq)]
 pub struct OpacityPrim {
     pub opacity: f32,
@@ -196,6 +195,14 @@ pub struct OpacityPrim {
 visual!(OpacityPrim, "opacity", [opacity]);
 
 impl Primitive for OpacityPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "opacity"
     }
@@ -219,7 +226,7 @@ impl Primitive for OpacityPrim {
     }
 }
 
-/// Décalage du contenu, en points (sa place dans le layout ne bouge pas). The pointer finds it where it is
+/// Offset of the content, in points (its place in the layout does not move). The pointer finds it where it is
 /// drawn.
 #[derive(Clone, Debug, PartialEq)]
 pub struct OffsetPrim {
@@ -229,6 +236,14 @@ pub struct OffsetPrim {
 visual!(OffsetPrim, "offset", [x, y]);
 
 impl Primitive for OffsetPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "offset"
     }
@@ -254,7 +269,7 @@ impl Primitive for OffsetPrim {
     }
 }
 
-/// Échelle du contenu autour de son centre.
+/// Scale of the content around its center.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScaleEffectPrim {
     pub x: f32,
@@ -263,6 +278,14 @@ pub struct ScaleEffectPrim {
 visual!(ScaleEffectPrim, "scaleEffect", [x, y]);
 
 impl Primitive for ScaleEffectPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "scaleEffect"
     }
@@ -288,7 +311,7 @@ impl Primitive for ScaleEffectPrim {
     }
 }
 
-/// Rotation du contenu autour de son centre, en degrés (sens horaire).
+/// Rotation of the content around its center, in degrees (clockwise).
 #[derive(Clone, Debug, PartialEq)]
 pub struct RotationPrim {
     pub degrees: f32,
@@ -296,6 +319,14 @@ pub struct RotationPrim {
 visual!(RotationPrim, "rotationEffect", [degrees]);
 
 impl Primitive for RotationPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "rotationEffect"
     }
@@ -318,74 +349,114 @@ impl Primitive for RotationPrim {
     }
 }
 
-// --- Animation et transition -------------------------------------------------------------------
+// --- Animation and transition ------------------------------------------------------------------
 
-/// `.animation(spec, valeur)` : quand `value` change, le sous-arbre s'anime avec `spec`.
+/// `.animation(spec, value)`: when `value` changes, the subtree animates with `spec`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AnimationPrim {
     pub duration: Option<crate::DurationToken>,
     pub spec: Option<Animation>,
-    /// Empreinte de la valeur surveillée.
+    /// Fingerprint of the watched value.
     pub value: u64,
 }
 
 impl Primitive for AnimationPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "animation"
     }
 }
 
-/// `.transition(t)` : comment la vue entre et sort quand c'est animé.
+/// `.transition(t)`: how the view comes in and goes out when it is animated.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TransitionPrim {
     pub transition: Transition,
 }
 
 impl Primitive for TransitionPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "transition"
     }
 }
 
-/// `.matched_geometry_effect(id)` : quand une vue portant `key` apparaît pendant qu'une autre portant
-/// la même clé disparaît, la nouvelle part de la place de l'ancienne.
+/// `.matched_geometry_effect(id)`: when a view with `key` appears while another one with the same key
+/// disappears, the new one starts from the place of the old one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MatchedGeometryPrim {
     pub key: u64,
 }
 
 impl Primitive for MatchedGeometryPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "matchedGeometryEffect"
     }
 }
 
-/// `.on_animation_end(f)` : `f` est appelé quand les animations de ce sous-arbre sont finies.
+/// `.on_animation_end(f)`: `f` is called when the animations of this subtree are over.
 #[derive(Debug)]
 pub struct AnimationEndPrim {
     pub action: Action,
 }
 
 impl Primitive for AnimationEndPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn name(&self) -> &'static str {
         "onAnimationEnd"
     }
 }
 
-/// `.on_appear(f)` : `f` est appelé quand la vue entre dans l'interface.
+/// `.on_appear(f)`: `f` is called when the view enters the interface.
 #[derive(Debug)]
 pub struct OnAppearPrim {
     pub action: Action,
 }
 
 impl Primitive for OnAppearPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn name(&self) -> &'static str {
         "onAppear"
     }
 }
 
-/// `.on_close_request(f)` : `f` est appelé quand l'utilisateur veut fermer la fenêtre ; la fenêtre
-/// reste ouverte jusqu'à un `dismiss_window()`.
+/// `.on_close_request(f)`: `f` is called when the user wants to close the window; the window stays open until
+/// a `dismiss_window()`.
 #[derive(Debug)]
 pub struct OnCloseRequestPrim {
     pub action: Action,
@@ -397,7 +468,7 @@ impl Primitive for OnCloseRequestPrim {
     }
 }
 
-/// `.on_change(valeur, f)` : `f` est appelé quand l'empreinte de la valeur change (pas au premier affichage).
+/// `.on_change(value, f)`: `f` is called when the fingerprint of the value changes (not when it first shows).
 #[derive(Debug)]
 pub struct OnChangePrim {
     pub key: u64,
@@ -405,12 +476,20 @@ pub struct OnChangePrim {
 }
 
 impl Primitive for OnChangePrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn name(&self) -> &'static str {
         "onChange"
     }
 }
 
-/// L'empreinte d'une valeur (pour `.animation`).
+/// The fingerprint of a value (for `.animation`).
 pub fn value_key(value: &impl Hash) -> u64 {
     let mut h = DefaultHasher::new();
     value.hash(&mut h);
@@ -418,17 +497,17 @@ pub fn value_key(value: &impl Hash) -> u64 {
 }
 
 impl Element {
-    /// Opacité (0 à 1), animable.
+    /// Opacity (0 to 1), animatable.
     pub fn opacity(self, opacity: f32) -> Element {
         self.wrap(OpacityPrim { opacity })
     }
 
-    /// Décale le dessin de (x, y) points, sans changer le layout. Animable.
+    /// Moves the drawing by (x, y) points, without changing the layout. Animatable.
     pub fn offset(self, x: f32, y: f32) -> Element {
         self.wrap(OffsetPrim { x, y })
     }
 
-    /// Agrandit ou réduit le dessin autour de son centre, sans changer le layout. Animable.
+    /// Enlarges or shrinks the drawing around its center, without changing the layout. Animatable.
     pub fn scale_effect(self, scale: f32) -> Element {
         self.scale_effect_xy(scale, scale)
     }
@@ -437,13 +516,13 @@ impl Element {
         self.wrap(ScaleEffectPrim { x, y })
     }
 
-    /// Tourne le dessin autour de son centre (degrés, sens horaire), sans changer le layout. Animable.
+    /// Turns the drawing around its center (degrees, clockwise), without changing the layout. Animatable.
     pub fn rotation_effect(self, degrees: f32) -> Element {
         self.wrap(RotationPrim { degrees })
     }
 
-    /// Anime ce sous-arbre avec `spec` chaque fois que `value` change, même hors de
-    /// `with_animation`. `None` : ne pas animer (même dans un `with_animation`).
+    /// Animates this subtree with `spec` each time `value` changes, even outside `with_animation`. `None`: do
+    /// not animate (even in a `with_animation`).
     pub fn animation(self, spec: impl Into<Option<Animation>>, value: impl Hash) -> Element {
         self.wrap(AnimationPrim {
             spec: spec.into(),
@@ -465,13 +544,13 @@ impl Element {
             value: value_key(&value),
         })
     }
-    /// Comment la vue entre dans l'arbre et en sort pendant une animation (fondu par défaut).
+    /// How the view enters the tree and leaves it during an animation (fade by default).
     pub fn transition(self, transition: Transition) -> Element {
         self.wrap(TransitionPrim { transition })
     }
 
-    /// Anime ce sous-arbre normalement même si le système demande de réduire les animations (à
-    /// réserver aux mouvements qui portent du sens, comme une jauge).
+    /// Animates this subtree normally even if the system asks to reduce motion (to keep for motion that has a
+    /// meaning, such as a gauge).
     pub fn ignore_reduce_motion(self) -> Element {
         self.wrap(super::EnvModifier::IgnoreReduceMotion)
     }
@@ -498,30 +577,30 @@ impl Element {
         self.wrap(super::EnvModifier::ButtonStyle(style))
     }
 
-    /// Relie cette vue aux autres vues de même `id` : quand l'une disparaît et qu'une autre apparaît
-    /// dans la même animation, la nouvelle part de la place et de la taille de l'ancienne (qui est
-    /// retirée tout de suite). Comme `matchedGeometryEffect` de SwiftUI, sans espace de noms.
+    /// Links this view to the other views with the same `id`: when one disappears and another one appears in
+    /// the same animation, the new one starts from the place and size of the old one (which is removed at
+    /// once). As SwiftUI's `matchedGeometryEffect`, without a namespace.
     pub fn matched_geometry_effect(self, id: impl Hash) -> Element {
         self.wrap(MatchedGeometryPrim { key: value_key(&id) })
     }
 
-    /// Appelle `f` quand la vue entre dans l'interface, comme `.onAppear` de SwiftUI.
+    /// Calls `f` when the view enters the interface, as SwiftUI's `.onAppear`.
     pub fn on_appear(self, f: impl FnMut() + 'static) -> Element {
         self.wrap(OnAppearPrim {
             action: Action::new(f),
         })
     }
 
-    /// Appelle `f` quand l'utilisateur demande la fermeture de la fenêtre (croix, ⌘W, ⌘Q, Alt+F4) et
-    /// la garde ouverte : `f` décide, et appelle `dismiss_window()` pour fermer pour de bon.
+    /// Calls `f` when the user asks to close the window (close button, ⌘W, ⌘Q, Alt+F4) and keeps it open: `f`
+    /// decides, and calls `dismiss_window()` to close for good.
     pub fn on_close_request(self, f: impl FnMut() + 'static) -> Element {
         self.wrap(OnCloseRequestPrim {
             action: Action::new(f),
         })
     }
 
-    /// Appelle `f` quand `value` change, comme `.onChange(of:)` de SwiftUI (pas au premier affichage).
-    /// `f` est créée avec la nouvelle valeur : elle peut la capturer.
+    /// Calls `f` when `value` changes, as SwiftUI's `.onChange(of:)` (not when it first shows). `f` is
+    /// created with the new value: it can capture it.
     pub fn on_change(self, value: impl Hash, f: impl FnMut() + 'static) -> Element {
         self.wrap(OnChangePrim {
             key: value_key(&value),
@@ -529,8 +608,7 @@ impl Element {
         })
     }
 
-    /// Appelle `f` quand les animations de ce sous-arbre (layout, valeurs, entrées et sorties) se
-    /// terminent.
+    /// Calls `f` when the animations of this subtree (layout, values, entrances and exits) end.
     pub fn on_animation_end(self, f: impl FnMut() + 'static) -> Element {
         self.wrap(AnimationEndPrim {
             action: Action::new(f),

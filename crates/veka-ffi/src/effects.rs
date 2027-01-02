@@ -1,4 +1,4 @@
-//! Effets qui lisent l'arrière-plan : flou et verre dépoli.
+//! Effects that read the backdrop: blur and frosted glass.
 
 use veka_ui::schema::{Params, Value};
 
@@ -6,36 +6,35 @@ use crate::app::VekaApp;
 use crate::colora::{VekaPaint, take_paint};
 use crate::{VekaElement, build_boxed, guard, take};
 
-/// Forme découpée par un effet.
+/// Shape cut out by an effect.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaBackdropShape {
     Rectangle,
-    /// Coins arrondis de `corner_radius`.
+    /// Corners rounded by `corner_radius`.
     RoundedRectangle,
     Capsule,
     Circle,
     Ellipse,
 }
 
-/// Réglages d'un flou d'arrière-plan. Partir de `veka_backdrop_default` ou de
-/// `veka_frosted_glass_default`.
+/// Settings of a backdrop blur. Start from `veka_backdrop_default` or `veka_frosted_glass_default`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct VekaBackdrop {
-    /// Rayon du flou, en points.
+    /// Radius of the blur, in points.
     pub radius: f32,
     pub shape: VekaBackdropShape,
     pub corner_radius: f32,
-    /// Part de la teinte, de 0 à 1.
+    /// Share of the tint, from 0 to 1.
     pub tint_amount: f32,
-    /// 1 = inchangée.
+    /// 1 = unchanged.
     pub saturation: f32,
-    /// Grain, de 0 à 1.
+    /// Grain, from 0 to 1.
     pub noise: f32,
 }
 
-/// Flou d'arrière-plan : rayon 20, rectangle, teinte du fond de la fenêtre à 15 %, saturation 1,4.
+/// Backdrop blur: radius 20, rectangle, tint of the window background at 15%, saturation 1.4.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_backdrop_default() -> VekaBackdrop {
     VekaBackdrop {
@@ -48,7 +47,7 @@ pub extern "C" fn veka_backdrop_default() -> VekaBackdrop {
     }
 }
 
-/// Verre dépoli : rayon 30, coins de 16, teinte à 35 %, saturation 1,6, un peu de grain.
+/// Frosted glass: radius 30, corners of 16, tint at 35%, saturation 1.6, a little grain.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_frosted_glass_default() -> VekaBackdrop {
     VekaBackdrop {
@@ -85,8 +84,8 @@ fn backdrop_params(b: &VekaBackdrop) -> Params {
         .with("noise", num(b.noise))
 }
 
-/// Floute ce qui est dessiné derrière `element` (consommé). `tint` (consommée) peut être NULL : teinte
-/// du fond de la fenêtre.
+/// Blurs what is drawn behind `element` (consumed). `tint` (consumed) may be NULL: tint of the window
+/// background.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_backdrop(
     element: *mut VekaElement,
@@ -94,14 +93,14 @@ pub unsafe extern "C" fn veka_backdrop(
     tint: *mut VekaPaint,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API. Élément et peinture repris avant toute erreur.
+        // SAFETY: contract of the API. Element and paint taken back before any error.
         let child = unsafe { take(element) };
         let tint = (!tint.is_null()).then(|| unsafe { take_paint(tint) });
         let child = child?;
         if blur.is_null() {
-            return Err("veka_backdrop : réglages NULL".into());
+            return Err("veka_backdrop: NULL settings".into());
         }
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let mut params = backdrop_params(unsafe { &*blur });
         if let Some(t) = tint {
             params = params.with("tint", Value::Paint(t?));
@@ -110,49 +109,48 @@ pub unsafe extern "C" fn veka_backdrop(
     })
 }
 
-/// Flou d'arrière-plan de rayon `radius` (rectangle, réglages par défaut).
+/// Backdrop blur of radius `radius` (rectangle, default settings).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_backdrop_blur(element: *mut VekaElement, radius: f32) -> *mut VekaElement {
     let b = VekaBackdrop {
         radius,
         ..veka_backdrop_default()
     };
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { veka_backdrop(element, &b, std::ptr::null_mut()) }
 }
 
-/// Verre dépoli avec ses réglages par défaut.
+/// Frosted glass with its default settings.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_frosted_glass(element: *mut VekaElement) -> *mut VekaElement {
     let b = veka_frosted_glass_default();
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { veka_backdrop(element, &b, std::ptr::null_mut()) }
 }
 
-/// Réglages d'un verre liquide (façon Liquid Glass 27). Partir de `veka_glass_regular` ou de
-/// `veka_glass_clear`.
+/// Settings of a liquid glass (as Liquid Glass 27). Start from `veka_glass_regular` or `veka_glass_clear`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct VekaGlass {
-    /// De 0 (teinté) à 1 (clair).
+    /// From 0 (tinted) to 1 (clear).
     pub clarity: f32,
-    /// Non nul : le reflet suit le pointeur.
+    /// Not zero: the highlight follows the pointer.
     pub interactive: i32,
     pub shape: VekaBackdropShape,
     pub corner_radius: f32,
-    /// Déplacement du fond au bord, en points.
+    /// Displacement of the background at the edge, in points.
     pub refraction: f32,
-    /// Largeur du bord courbe, en points.
+    /// Width of the curved edge, in points.
     pub bezel: f32,
-    /// Séparation des couleurs au bord, de 0 à 1.
+    /// Separation of colors at the edge, from 0 to 1.
     pub aberration: f32,
-    /// Reflet du bord, de 0 à 1.
+    /// Highlight of the edge, from 0 to 1.
     pub highlight: f32,
-    /// Ombre portée, de 0 à 1.
+    /// Drop shadow, from 0 to 1.
     pub shadow: f32,
 }
 
-/// Le réglage « Par défaut » : clarté 0,4, capsule, réfraction 22, bord 18.
+/// The "Default" setting: clarity 0.4, capsule, refraction 22, edge 18.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_glass_regular() -> VekaGlass {
     let g = veka_ui::views::Glass::regular();
@@ -169,7 +167,7 @@ pub extern "C" fn veka_glass_regular() -> VekaGlass {
     }
 }
 
-/// Le réglage « Clair » : comme `veka_glass_regular`, clarté 0,9.
+/// The "Clear" setting: as `veka_glass_regular`, clarity 0.9.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_glass_clear() -> VekaGlass {
     VekaGlass {
@@ -191,8 +189,8 @@ fn glass_params(g: &VekaGlass) -> Params {
         .with("shadow", num(g.shadow))
 }
 
-/// Construit `name` (verre ou groupe) autour de `element` (consommé), avec `tint` (consommée, NULL :
-/// teinte du fond de la fenêtre).
+/// Builds `name` (glass or group) around `element` (consumed), with `tint` (consumed, NULL: tint of the
+/// window background).
 fn glass_like(
     name: &str,
     element: *mut VekaElement,
@@ -201,14 +199,14 @@ fn glass_like(
     extra: Option<(&str, f32)>,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API. Élément et peinture repris avant toute erreur.
+        // SAFETY: contract of the API. Element and paint taken back before any error.
         let child = unsafe { take(element) };
         let tint = (!tint.is_null()).then(|| unsafe { take_paint(tint) });
         let child = child?;
         let mut params = if glass.is_null() {
             Params::new()
         } else {
-            // SAFETY : contrat de l'API.
+            // SAFETY: contract of the API.
             glass_params(unsafe { &*glass })
         };
         if let Some(t) = tint {
@@ -221,8 +219,8 @@ fn glass_like(
     })
 }
 
-/// Pose un verre liquide sous `element` (consommé). `glass` NULL : `veka_glass_regular`. `tint`
-/// (consommée) peut être NULL. Dans un `veka_glass_group`, l'élément donne seulement sa forme au groupe.
+/// Puts a liquid glass under `element` (consumed). `glass` NULL: `veka_glass_regular`. `tint` (consumed) may
+/// be NULL. In a `veka_glass_group`, the element only gives its shape to the group.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_glass(
     element: *mut VekaElement,
@@ -232,8 +230,8 @@ pub unsafe extern "C" fn veka_glass(
     glass_like("glass", element, glass, tint, None)
 }
 
-/// Un seul verre pour tous les `veka_glass` de `element` (consommé) : leurs formes fusionnent comme des
-/// gouttes à moins de `smoothness` points. `glass` (NULL : par défaut) et `tint` règlent ce verre.
+/// A single glass for all the `veka_glass` of `element` (consumed): their shapes merge like drops within
+/// `smoothness` points. `glass` (NULL: by default) and `tint` set this glass.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_glass_group(
     element: *mut VekaElement,
@@ -250,8 +248,8 @@ pub unsafe extern "C" fn veka_glass_group(
     )
 }
 
-/// Le fond ondule dans la forme d'`element` (consommé) : `strength` points de déplacement, vagues de
-/// `scale` points, `speed` 1 = normal, 0 = figé.
+/// The background ripples in the shape of `element` (consumed): `strength` points of displacement, waves of
+/// `scale` points, `speed` 1 = normal, 0 = frozen.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_liquid_distortion(
     element: *mut VekaElement,
@@ -262,7 +260,7 @@ pub unsafe extern "C" fn veka_liquid_distortion(
     corner_radius: f32,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let child = unsafe { take(element) }?;
         let params = Params::new()
             .with("strength", num(strength))
@@ -274,18 +272,18 @@ pub unsafe extern "C" fn veka_liquid_distortion(
     })
 }
 
-/// Qualité des effets d'arrière-plan.
+/// Quality of the backdrop effects.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaBackdropQuality {
-    /// Aucun effet : une teinte unie à la place.
+    /// No effect: a plain tint instead.
     Off,
-    /// Un seul niveau de flou, sans grain.
+    /// A single level of blur, without grain.
     Low,
     High,
 }
 
-/// Règle la qualité des effets d'arrière-plan de toutes les fenêtres (par défaut : `HIGH`).
+/// Sets the quality of the backdrop effects of all windows (by default: `HIGH`).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_app_set_backdrop_quality(
     app: *mut VekaApp,
@@ -295,7 +293,7 @@ pub unsafe extern "C" fn veka_app_set_backdrop_quality(
         if app.is_null() {
             return Err("application NULL".into());
         }
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let app = unsafe { &mut *app };
         let q = match quality {
             VekaBackdropQuality::Off => veka_ui::BackdropQuality::Off,
@@ -307,7 +305,7 @@ pub unsafe extern "C" fn veka_app_set_backdrop_quality(
     })
 }
 
-/// Comment une vue se mélange avec ce qui est dessiné derrière elle (mêmes noms qu'en SwiftUI).
+/// How a view blends with what is drawn behind it (same names as in SwiftUI).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaBlendMode {
@@ -327,24 +325,24 @@ pub enum VekaBlendMode {
     Saturation,
     Color,
     Luminosity,
-    /// Le groupe ne se dessine que là où le fond est déjà dessiné.
+    /// The group only draws where the background is drawn already.
     SourceAtop,
-    /// Le groupe passe derrière ce qui est déjà dessiné.
+    /// The group goes behind what is drawn already.
     DestinationOver,
-    /// Le groupe efface le fond (perce un trou à sa forme).
+    /// The group erases the background (cuts a hole of its shape).
     DestinationOut,
     PlusDarker,
     PlusLighter,
-    /// Ce qui est déjà dessiné ne reste que là où le groupe est opaque (un masque).
+    /// What is drawn already only stays where the group is opaque (a mask).
     DestinationIn,
 }
 
-/// Mélange `element` avec ce qui est dessiné derrière lui, d'un bloc (le sous-arbre est d'abord
-/// dessiné à part). Reprend `element`.
+/// Blends `element` with what is drawn behind it, as a whole (the subtree is first drawn apart). Takes
+/// `element` back.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_blend_mode(element: *mut VekaElement, mode: VekaBlendMode) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let child = unsafe { take(element) }?;
         let name = veka_ui::BlendMode::NAMES[mode as usize];
         build_boxed(
@@ -355,12 +353,12 @@ pub unsafe extern "C" fn veka_blend_mode(element: *mut VekaElement, mode: VekaBl
     })
 }
 
-/// Dessine `element` à part avant de le composer : une opacité appliquée ensuite le rend transparent
-/// d'un bloc. Reprend `element`.
+/// Draws `element` apart before compositing it: an opacity applied afterwards makes it transparent as a
+/// whole. Takes `element` back.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_compositing_group(element: *mut VekaElement) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let child = unsafe { take(element) }?;
         build_boxed("compositingGroup", Params::new(), vec![child])
     })

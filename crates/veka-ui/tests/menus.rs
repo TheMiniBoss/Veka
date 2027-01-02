@@ -1,4 +1,4 @@
-//! `Menu`, `.contextMenu`, `.toolbar` et `TabView`.
+//! `Menu`, `.contextMenu`, `.toolbar` and `TabView`.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -68,7 +68,7 @@ fn menu_s_ouvre_et_lance_l_action_choisie() {
     );
     click(&mut s, bouton.center());
     assert!(s.rects_of("Menu")[0].width() > 0.0, "ouvert");
-    // Deux lignes à choisir ; le filet n'en est pas une.
+    // Two rows to choose from; the thin line is not one.
     let items = s.rects_of("MenuItem");
     assert_eq!(items.len(), 2);
     assert!(
@@ -229,11 +229,11 @@ fn le_menu_contextuel_s_ouvre_au_clic_droit() {
     ];
     let mut s = surface(v, 300.0, 300.0);
     assert_eq!(s.rects_of("Menu")[0].width(), 0.0);
-    // Un clic gauche n'ouvre rien.
+    // A left click opens nothing.
     let cible = s.rects_of("contextMenu")[0];
     click(&mut s, cible.center());
     assert_eq!(s.rects_of("Menu")[0].width(), 0.0);
-    // Le clic droit l'ouvre, au point du clic.
+    // The right click opens it, at the point of the click.
     let p = Point::new(cible.x() + 10.0, cible.y() + 10.0);
     right_click(&mut s, p);
     let menu = s.rects_of("Menu")[0];
@@ -247,7 +247,7 @@ fn le_menu_contextuel_s_ouvre_au_clic_droit() {
     click(&mut s, items[1].center());
     assert_eq!(*log.borrow(), ["supprimer"]);
     assert_eq!(s.rects_of("Menu")[0].width(), 0.0);
-    // Un clic à côté ferme sans rien lancer.
+    // A click outside closes without running anything.
     right_click(&mut s, p);
     click(&mut s, Point::new(290.0, 290.0));
     assert_eq!(s.rects_of("Menu")[0].width(), 0.0);
@@ -314,7 +314,7 @@ fn les_onglets_montrent_celui_qui_est_choisi() {
         !texts.contains(&"sortie".to_string()),
         "seul l'onglet choisi est construit"
     );
-    // On clique sur le titre « Console ».
+    // A click on the title "Console".
     let titre = |s: &Surface, nom: &str| {
         let i = s.texts().iter().position(|x| x == nom).unwrap();
         s.rects_of("Text")[i].center()
@@ -324,7 +324,7 @@ fn les_onglets_montrent_celui_qui_est_choisi() {
     assert_eq!(t.get(), 1);
     let texts = s.texts();
     assert!(texts.contains(&"sortie".to_string()) && !texts.contains(&"liste des fichiers".to_string()));
-    // Changer l'état depuis le code change aussi l'onglet.
+    // Changing the state from the code also changes the tab.
     t.set(2);
     s.frame();
     assert!(s.texts().contains(&"options".to_string()));

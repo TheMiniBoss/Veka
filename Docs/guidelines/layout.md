@@ -52,3 +52,7 @@ Use `.padding(horizontal: .large, vertical: .medium)` when the two axes need dif
 Give the content room to grow. Use `Spacer` to distribute spare space, `ViewThatFits` for a compact arrangement and `OverflowStack` for commands that can move into a menu. Switch a row of long field labels to a vertical layout before labels or values collide.
 
 Use a `ZStack` for layers that share bounds. Check that a loading overlay leaves Cancel reachable. At the smallest supported window size, try the longest translated title and the largest supported text size together.
+
+### VG-LAYOUT-03 (should) Keep long lists and large windows fast.
+
+Show more than a few hundred rows in a `List` or a `LazyVStack`, never in a `VStack`. Put each row in a view of its own (a `view` in `.vk`, `component_with` in Rust), so that a change elsewhere leaves it as it is. Keep a state in the smallest view that shows it: a search field should not evaluate the whole window at each key. The Large apps guide of the website explains why.

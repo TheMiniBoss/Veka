@@ -1,14 +1,15 @@
-//! Les imports nommés : `import "boutons.vk" as B`.
+//! Named imports: `import "buttons.vk" as B`.
 //!
-//! Les noms du fichier importé (vues, fonctions, timelines) prennent le préfixe `B.` ; ses appels
-//! à ses propres noms sont réécrits de même. Chez l'importeur, `B.Bouton(…)` devient un appel au
-//! nom `B.Bouton`. Les thèmes restent communs à tous les fichiers.
+//! The names of the imported file (views, functions, timelines) take the prefix `B.`; its calls to its own
+//! names are rewritten in the same way. In the importing file, `B.Button(…)` becomes a call to the name
+//! `B.Button`. Themes stay shared by all the files.
 
 use std::collections::HashSet;
+use std::rc::Rc;
 
 use crate::ast::{Expr, ExprKind, Item, Module, Stmt, StrPart};
 
-/// Chez l'importeur : `B.Nom(…)` (ou `B.Nom` seul) devient un appel à `B.Nom`.
+/// In the importing file: `B.Name(…)` (or `B.Name` alone) becomes a call to `B.Name`.
 pub(crate) fn resolve_aliases(module: &mut Module) {
     let aliases: HashSet<String> = module.imports().filter_map(|i| i.alias.clone()).collect();
     if aliases.is_empty() {
@@ -36,7 +37,7 @@ pub(crate) fn resolve_aliases(module: &mut Module) {
     });
 }
 
-/// Dans le fichier importé sous `alias` : ses noms et les appels à ses noms prennent le préfixe.
+/// In the file imported as `alias`: its names and the calls to its names take the prefix.
 pub(crate) fn prefix(module: &mut Module, alias: &str) {
     let mut local = HashSet::new();
     for item in &mut module.items {
@@ -45,7 +46,7 @@ pub(crate) fn prefix(module: &mut Module, alias: &str) {
             Item::Func(f) => &mut f.name,
             Item::Timeline(t) => &mut t.name,
             Item::Class(c) => &mut c.name,
-            // Les thèmes et les fenêtres restent communs : `openWindow(id: "Reglages")`.
+            // Themes and windows stay shared: `openWindow(id: "Settings")`.
             Item::Theme(_) | Item::Import(_) | Item::Use(_) | Item::Window(_) => continue,
         };
         local.insert(name.clone());
@@ -62,7 +63,7 @@ pub(crate) fn prefix(module: &mut Module, alias: &str) {
                 rename(n);
             }
         }
-        // Une vue sans parenthèses : `Titre`.
+        // A view without parentheses: `Title`.
         ExprKind::Ident(n) if n.starts_with(char::is_uppercase) => rename(n),
         _ => {}
     });
@@ -97,7 +98,7 @@ pub fn nested_path(parent: &str, path: &str) -> String {
     }
 }
 
-/// Chaque expression du fichier, une fois (les parents avant leurs enfants).
+/// Each expression of the file, once (parents before their children).
 fn each_expr(module: &mut Module, f: &mut dyn FnMut(&mut Expr)) {
     each_item_expr(&mut module.items, f);
 }
@@ -228,9 +229,9 @@ fn expr(e: &mut Expr, f: &mut dyn FnMut(&mut Expr)) {
                 expr(&mut a.value, f);
             }
             if let Some(c) = trailing {
-                stmts(&mut c.body, f);
+                stmts(Rc::make_mut(&mut c.body).as_mut_slice(), f);
                 if let Some(label) = &mut c.label {
-                    stmts(label, f);
+                    stmts(Rc::make_mut(label).as_mut_slice(), f);
                 }
             }
         }

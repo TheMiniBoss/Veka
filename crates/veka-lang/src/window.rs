@@ -16,22 +16,22 @@ pub fn window_settings(id: &str, args: &[(Option<String>, Val)]) -> Result<Previ
     let num = |l: &str, v: &Val| {
         v.as_f64()
             .map(|n| n as f32)
-            .ok_or_else(|| format!("`{l}:` : un nombre attendu"))
+            .ok_or_else(|| format!("`{l}:`: a number is expected"))
     };
     let sym = |l: &str, v: &Val| match v {
         Val::Sym(s) => Ok(s.name.clone()),
-        _ => Err(format!("`{l}:` : un `.nom` attendu")),
+        _ => Err(format!("`{l}:`: a `.name` is expected")),
     };
-    let flag = |l: &str, v: &Val| v.as_bool().ok_or_else(|| format!("`{l}:` : `true` ou `false`"));
+    let flag = |l: &str, v: &Val| v.as_bool().ok_or_else(|| format!("`{l}:`: `true` or `false`"));
     let (mut x, mut y) = (None, None);
     for (label, v) in args {
         let Some(l) = label.as_deref() else {
-            return Err("chaque réglage a un nom (`title: \"…\"`)".into());
+            return Err("each setting has a name (`title: \"…\"`)".into());
         };
         match l {
             "title" => match v {
                 Val::Str(t) => w.title = t.to_string(),
-                _ => return Err("`title:` : un texte attendu".into()),
+                _ => return Err("`title:`: a text is expected".into()),
             },
             "width" => w.size.width = num(l, v)?,
             "height" => w.size.height = num(l, v)?,
@@ -51,7 +51,7 @@ pub fn window_settings(id: &str, args: &[(Option<String>, Val)]) -> Result<Previ
                     "floating" => WindowLevel::Floating,
                     n => {
                         return Err(format!(
-                            "`level: .{n}` inconnu (`.desktop`, `.normal`, `.floating`)"
+                            "unknown `level: .{n}` (`.desktop`, `.normal`, `.floating`)"
                         ));
                     }
                 }
@@ -64,7 +64,7 @@ pub fn window_settings(id: &str, args: &[(Option<String>, Val)]) -> Result<Previ
                     "transparent" => PreviewChrome::Transparent,
                     n => {
                         return Err(format!(
-                            "`chrome: .{n}` inconnu (`.system`, `.hidden`, `.custom`, `.transparent`)"
+                            "unknown `chrome: .{n}` (`.system`, `.hidden`, `.custom`, `.transparent`)"
                         ));
                     }
                 }
@@ -77,14 +77,14 @@ pub fn window_settings(id: &str, args: &[(Option<String>, Val)]) -> Result<Previ
                     "acrylic" => PreviewBackdrop::Acrylic,
                     n => {
                         return Err(format!(
-                            "`backdrop: .{n}` inconnu (`.none`, `.mica`, `.micaAlt`, `.acrylic`)"
+                            "unknown `backdrop: .{n}` (`.none`, `.mica`, `.micaAlt`, `.acrylic`)"
                         ));
                     }
                 }
             }
             _ => {
                 return Err(format!(
-                    "réglage `{l}:` inconnu (`title`, `width`, `height`, `minWidth`, `minHeight`, `resizable`, `chrome`, `backdrop`, `x`, `y`, `level`, `activates`, `inTaskSwitcher`, `visible`, `captureBehind`)"
+                    "unknown setting `{l}:` (`title`, `width`, `height`, `minWidth`, `minHeight`, `resizable`, `chrome`, `backdrop`, `x`, `y`, `level`, `activates`, `inTaskSwitcher`, `visible`, `captureBehind`)"
                 ));
             }
         }
@@ -92,7 +92,7 @@ pub fn window_settings(id: &str, args: &[(Option<String>, Val)]) -> Result<Previ
     w.position = match (x, y) {
         (None, None) => None,
         (Some(x), Some(y)) => Some(Point::new(x, y)),
-        _ => return Err("`x:` et `y:` vont ensemble".into()),
+        _ => return Err("`x:` and `y:` go together".into()),
     };
     Ok(w)
 }

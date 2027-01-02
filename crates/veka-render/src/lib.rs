@@ -1,13 +1,13 @@
 //! # Veka Render
 //!
-//! Le contrat d'un renderer : dessiner une [`DrawList`]. Le premier renderer est `veka-render-wgpu` ;
-//! Unreal et Unity auront le leur, qui lira la même liste.
+//! The contract of a renderer: draw a [`DrawList`]. The first renderer is `veka-render-wgpu`; Unreal and
+//! Unity will have their own, which will read the same list.
 
 use std::fmt;
 
 pub use veka_graphics::DrawList;
 
-/// Taille de la cible en pixels physiques et échelle d'affichage (points logiques → pixels).
+/// Size of the target in physical pixels and display scale (logical points → pixels).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FrameInfo {
     pub width: u32,
@@ -15,12 +15,12 @@ pub struct FrameInfo {
     pub scale: f32,
 }
 
-/// Erreur de rendu.
+/// Rendering error.
 #[derive(Debug)]
 pub enum RenderError {
-    /// La cible a été perdue (fenêtre fermée, surface à reconfigurer) : l'image est sautée.
+    /// The target was lost (window closed, surface to configure again): the frame is skipped.
     Lost,
-    /// Pas de GPU utilisable.
+    /// No usable GPU.
     NoAdapter(String),
     Other(String),
 }
@@ -29,7 +29,7 @@ impl fmt::Display for RenderError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             RenderError::Lost => f.write_str("cible de rendu perdue"),
-            RenderError::NoAdapter(e) => write!(f, "aucun GPU utilisable : {e}"),
+            RenderError::NoAdapter(e) => write!(f, "no usable GPU: {e}"),
             RenderError::Other(e) => f.write_str(e),
         }
     }
@@ -37,11 +37,11 @@ impl fmt::Display for RenderError {
 
 impl std::error::Error for RenderError {}
 
-/// Un renderer : dessine une liste de dessin dans sa cible.
+/// A renderer: draws a draw list in its target.
 pub trait Renderer {
-    /// Adapte la cible à une nouvelle taille.
+    /// Adapts the target to a new size.
     fn resize(&mut self, frame: FrameInfo);
 
-    /// Dessine `list` et présente l'image.
+    /// Draws `list` and presents the frame.
     fn render(&mut self, list: &DrawList) -> Result<(), RenderError>;
 }

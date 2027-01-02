@@ -1,19 +1,19 @@
-//! Le lexer : texte → jetons, avec leur position.
+//! The lexer: text → tokens, with their position.
 
 use crate::{Diagnostic, Span};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Tok {
     Ident(String),
-    /// `@State`, `@Param`… (sans le `@`).
+    /// `@State`, `@Param`… (without the `@`).
     Attr(String),
-    /// `$nom` : un état passé à une vue qui le lit et l'écrit (sans le `$`).
+    /// `$name`: a state passed to a view that reads and writes it (without the `$`).
     Binding(String),
     Int(i64),
     Float(f64),
-    /// Une chaîne : morceaux de texte et expressions `\( … )` (leur source et sa position).
+    /// A string: pieces of text and `\( … )` expressions (their source and its position).
     Str(Vec<StrPiece>),
-    /// `#RRGGBB` ou `#RRGGBBAA`.
+    /// `#RRGGBB` or `#RRGGBBAA`.
     Color(u32, bool),
     Punct(&'static str),
     Newline,
@@ -32,7 +32,7 @@ pub(crate) struct Token {
     pub span: Span,
 }
 
-/// Du plus long au plus court : le premier qui correspond gagne.
+/// From the longest to the shortest: the first one that matches wins.
 const PUNCTS: &[&str] = &[
     "..<", "...", "->", "==", "!=", "<=", ">=", "&&", "||", "+=", "-=", "*=", "/=", "(", ")", "{", "}", "[",
     "]", ",", ":", ".", ";", "+", "-", "*", "/", "%", "=", "<", ">", "!", "?", "\\",
@@ -46,12 +46,12 @@ struct Lexer<'a> {
     col: u32,
     out: Vec<Token>,
     errors: Vec<Diagnostic>,
-    /// Parenthèses ouvertes : 1 pour `(` et `[` (retours à la ligne ignorés), 0 pour `{`.
+    /// Open parentheses: 1 for `(` and `[` (line breaks ignored), 0 for `{`.
     depth: Vec<u8>,
     locations: Option<&'a mut Locations>,
 }
 
-/// Découpe `text` ; `base` : position de son premier caractère.
+/// Cuts `text`; `base`: position of its first character.
 pub(crate) fn lex(text: &str, base: Span) -> (Vec<Token>, Vec<Diagnostic>) {
     scan(text, base, None)
 }
@@ -124,7 +124,7 @@ impl Lexer<'_> {
             match c {
                 b'\n' => {
                     self.bump();
-                    // Dans `( )` et `[ ]` on ignore les retours à la ligne ; dans `{ }` ils comptent.
+                    // In `( )` and `[ ]` line breaks are ignored; in `{ }` they count.
                     if self.depth.last() != Some(&1)
                         && !matches!(self.out.last().map(|t| &t.tok), Some(Tok::Newline) | None)
                     {
@@ -148,7 +148,7 @@ impl Lexer<'_> {
                     loop {
                         match self.peek(0) {
                             None => {
-                                self.error(start, "commentaire `/*` sans `*/`");
+                                self.error(start, "comment `/*` without `*/`");
                                 break;
                             }
                             Some(b'*') if self.peek(1) == Some(b'/') => {
@@ -168,7 +168,7 @@ impl Lexer<'_> {
                     self.bump();
                     let name = self.ident_text();
                     if name.is_empty() {
-                        self.error(start, "`@` doit être suivi d'un nom (`@State`…)");
+                        self.error(start, "`@` must be followed by a name (`@State`…)");
                     }
                     self.push(Tok::Attr(name), start);
                 }
@@ -176,7 +176,7 @@ impl Lexer<'_> {
                     self.bump();
                     let mut name = self.ident_text();
                     if name.is_empty() {
-                        self.error(start, "`$` doit être suivi du nom d'un `@State` (`$nom`)");
+                        self.error(start, "`$` must be followed by the name of a `@State` (`$name`)");
                     }
                     // `$doc.text`: a field of an `@Observable` object.
                     while self.text[self.pos..].starts_with('.')
@@ -215,7 +215,7 @@ impl Lexer<'_> {
                         }
                         None => {
                             let ch = self.bump().unwrap_or('?');
-                            self.error(start, format!("caractère inattendu `{ch}`"));
+                            self.error(start, format!("unexpected character `{ch}`"));
                         }
                     }
                 }
@@ -249,7 +249,7 @@ impl Lexer<'_> {
             self.bump();
         }
         let mut float = false;
-        // `1.5` mais pas `0..<10` ni `1.foo`.
+        // `1.5` but not `0..<10` nor `1.foo`.
         if self.peek(0) == Some(b'.') && self.peek(1).is_some_and(|c| c.is_ascii_digit()) {
             float = true;
             self.bump();
@@ -273,12 +273,12 @@ impl Lexer<'_> {
         if float {
             match text.parse() {
                 Ok(v) => self.push(Tok::Float(v), start),
-                Err(_) => self.error(start, format!("nombre invalide `{text}`")),
+                Err(_) => self.error(start, format!("invalid number `{text}`")),
             }
         } else {
             match text.parse() {
                 Ok(v) => self.push(Tok::Int(v), start),
-                Err(_) => self.error(start, format!("entier trop grand `{text}`")),
+                Err(_) => self.error(start, format!("the integer `{text}` is too large")),
             }
         }
     }
@@ -295,7 +295,7 @@ impl Lexer<'_> {
             (8, Ok(v)) => self.push(Tok::Color(v, true), start),
             _ => self.error(
                 start,
-                format!("couleur `#{hex}` : 6 ou 8 chiffres hexadécimaux attendus"),
+                format!("color `#{hex}`: 6 or 8 hexadecimal digits are expected"),
             ),
         }
     }
@@ -307,7 +307,7 @@ impl Lexer<'_> {
         loop {
             match self.peek(0) {
                 None | Some(b'\n') => {
-                    self.error(start, "chaîne sans `\"` de fin");
+                    self.error(start, "string without a closing `\"`");
                     break;
                 }
                 Some(b'"') => {
@@ -332,7 +332,7 @@ impl Lexer<'_> {
                             loop {
                                 match self.peek(0) {
                                     None | Some(b'\n') => {
-                                        self.error(esc, "`\\(` sans `)` de fin");
+                                        self.error(esc, "`\\(` without a closing `)`");
                                         break;
                                     }
                                     Some(b'(') => depth += 1,
@@ -350,7 +350,7 @@ impl Lexer<'_> {
                             self.bump();
                             pieces.push(StrPiece::Code(code, code_start));
                         }
-                        Some(c) => self.error(esc, format!("échappement inconnu `\\{c}`")),
+                        Some(c) => self.error(esc, format!("unknown escape `\\{c}`")),
                         None => {}
                     }
                 }
