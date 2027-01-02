@@ -2055,6 +2055,7 @@ dependencies = [
  "webview2-com",
  "wgpu",
  "windows",
+ "windows-numerics",
  "zip",
 ]
 

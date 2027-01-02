@@ -968,6 +968,7 @@ impl Painter {
                         layout: &self.glyph_layout,
                         rect,
                         srgb_bytes: i.srgb_bytes,
+                        around: b.around.map_or([0.0; 4], |c| c.to_linear_premultiplied()),
                     };
                     self.backdrop.under(device, queue, drawn, &picture)
                 })

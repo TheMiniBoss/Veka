@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use veka_colora::Token;
-use veka_foundation::{Key, Modifiers, Rect, Size};
+use veka_foundation::{Insets, Key, Modifiers, Rect, Size};
 use veka_graphics::{BlendMode, DrawCommand, Image, Paint, Shape};
 
 use crate::element::{Element, View, component};
@@ -58,6 +58,7 @@ pub fn WebView(page: &WebPage) -> Element {
             WebViewPrim {
                 page: page.clone(),
                 ready: info.is_ready,
+                picture: info.picture,
             },
             Vec::new(),
         )
@@ -108,6 +109,29 @@ pub(crate) fn holes(commands: &[DrawCommand]) -> Vec<DrawCommand> {
         }
     }
     out
+}
+
+/// How far past its edge a material bends what is behind it, in points.
+const REACH: f32 = 64.0;
+
+/// Whether a material of `commands` bends what is at `rect`.
+pub(crate) fn covered(commands: &[DrawCommand], rect: Rect) -> bool {
+    let first = commands
+        .windows(3)
+        .position(|c| matches!(&c[1], DrawCommand::FillShape { rect, .. } if c == hole(*rect)));
+    let mut moved = 0;
+    commands[first.unwrap_or(commands.len())..].iter().any(|c| {
+        match c {
+            DrawCommand::PushTransform(_) => moved += 1,
+            DrawCommand::PopTransform => moved -= 1,
+            // Under a transform, its place is not known here.
+            DrawCommand::Backdrop { rect: r, .. } => {
+                return moved > 0 || r.inset(Insets::all(-REACH)).intersection(&rect).is_some();
+            }
+            _ => {}
+        }
+        false
+    })
 }
 
 /// One opaque pixel of `color`, kept: what the materials over a page see of it.
@@ -185,6 +209,8 @@ pub struct WebViewPrim {
     pub page: WebPage,
     /// The engine shows the page: until then, its place is painted.
     pub ready: bool,
+    /// What the materials over the page bend: a new one paints the window again.
+    pub picture: Option<Image>,
 }
 
 impl Primitive for WebViewPrim {

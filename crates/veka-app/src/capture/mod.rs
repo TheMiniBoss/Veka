@@ -18,6 +18,8 @@ mod system;
 #[cfg(windows)]
 #[path = "windows.rs"]
 mod system;
+#[cfg(windows)]
+pub(crate) use system::{Gpu, Kind};
 
 #[cfg(not(any(windows, target_os = "macos")))]
 mod system {

@@ -56,6 +56,9 @@ pub struct WebPageInfo {
     pub error: Option<String>,
     /// The engine shows the page: its view leaves it visible.
     pub is_ready: bool,
+    /// What the page looks like, kept up to date by the engine while a material is over it
+    /// ([`WebPlace::covered`](crate::WebPlace::covered)), which bends it. Never drawn itself.
+    pub picture: Option<veka_graphics::Image>,
 }
 
 struct PageInner {
@@ -245,6 +248,11 @@ impl WebPage {
 
     pub fn has_commands(&self) -> bool {
         !self.0.commands.borrow().is_empty()
+    }
+
+    /// Reads what is known of the page, without evaluating the view again when it changes.
+    pub(crate) fn untracked_info<R>(&self, f: impl FnOnce(&WebPageInfo) -> R) -> R {
+        self.0.info.with_untracked(f)
     }
 
     /// The engine learned something of the page. The views that read it are evaluated again if it changed.
