@@ -280,8 +280,8 @@ pub struct Environment {
     pub toolbar_depth: u8,
     /// `.control_tuning`: how the controls of the subtree are adapted (Abstract Waves).
     pub control_tuning: crate::control_tuning::SharedTuning,
-    /// In a `glass_group`: glasses give their shape to the group.
-    pub in_glass_group: bool,
+    /// In a `material_group` or a `backdrop_effect_group`: the surfaces give their shape to the group.
+    pub in_surface_group: bool,
     /// Materials between this node and its group (`material_group`): 1, the member that gives its shape
     /// to the group; more, a material drawn over that member (a slider over a panel), on its own.
     pub material_depth: u8,
@@ -388,7 +388,7 @@ pub struct Environment {
     pub form_label_column: bool,
 }
 
-/// Quality of the effects that read the backdrop (blur, glass).
+/// Quality of the effects that read the backdrop (blur, materials, shaders).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum BackdropQuality {
     /// No effect: a plain tint instead.
@@ -448,7 +448,7 @@ impl Default for Environment {
             destructive: false,
             toolbar_depth: 0,
             control_tuning: Default::default(),
-            in_glass_group: false,
+            in_surface_group: false,
             material_depth: 0,
             on_submit: None,
             on_cancel: None,

@@ -1,0 +1,45 @@
+// The manifest of the `veka/glass` plugin. Build it (`cargo build -p veka-plugin-glass --release`), then put
+// this file and the library in `bin/` in the project's `Plugins/veka/glass/` folder.
+{
+    id: "veka/glass",
+    name: "Glass",
+    version: "1.0.0",
+    abi: "1.1",
+    kind: "runtime",
+    description: "Liquid glass that bends what is behind it, drops that merge, and frosted glass.",
+    author: "Veka",
+    license: "MIT",
+    category: "effects",
+    binaries: {
+        windows: "bin/veka_plugin_glass.dll",
+        macos: "bin/libveka_plugin_glass.dylib",
+        linux: "bin/libveka_plugin_glass.so",
+    },
+    provides: ["views"],
+    // What the editor suggests while typing.
+    signatures: {
+        Glass: {
+            doc: "Its content over liquid glass. In a GlassGroup, it gives its shape to the group.",
+            params: {
+                style: "\"regular\" or \"clear\"", clarity: "0 (tinted) to 1 (clear)", tint: "\"Pink\" or \"#RRGGBB\"",
+                interactive: "true or false", shape: "\"capsule\", \"circle\", \"rectangle\"...", cornerRadius: "points",
+                refraction: "points", bezel: "points", aberration: "0 to 1", highlight: "0 to 1", shadow: "0 to 1",
+            },
+        },
+        GlassGroup: {
+            doc: "One glass for the Glass views of its content, whose shapes merge like drops.",
+            params: {
+                smoothness: "points", style: "\"regular\" or \"clear\"", clarity: "0 (tinted) to 1 (clear)",
+                tint: "\"Pink\" or \"#RRGGBB\"", interactive: "true or false", refraction: "points", bezel: "points",
+                aberration: "0 to 1", highlight: "0 to 1", shadow: "0 to 1",
+            },
+        },
+        FrostedGlass: {
+            doc: "Its content over frosted glass: a strong blur, a tint and a little grain.",
+            params: {
+                radius: "points", tint: "\"Pink\" or \"#RRGGBB\"", tintAmount: "0 to 1", saturation: "1 = unchanged",
+                noise: "0 to 1", shape: "\"roundedRectangle\", \"capsule\"...", cornerRadius: "points",
+            },
+        },
+    },
+}

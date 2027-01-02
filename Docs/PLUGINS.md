@@ -307,6 +307,8 @@ view the plugin registers only when `is_editor(host)` says it runs in the editor
 `veka/dock` (`plugins/dock`, see its README): panels in zones, splits and tabs, rearranged by dragging their
 tabs.
 
+`veka/glass` (`plugins/glass`, see its README): liquid glass, drops of glass that merge, and frosted glass.
+
 `veka/lyoka` (`plugins/lyoka`, see its README): 3D scenes, on Windows and macOS. Its code is in the
 [TheMiniBoss/Lyoka](https://github.com/TheMiniBoss/Lyoka) repository; Veka ships the published release that
 `plugins/lyoka/release.json` names.

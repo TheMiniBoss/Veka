@@ -34,33 +34,40 @@ const EFFECT_ATTRS: [wgpu::VertexAttribute; 7] = wgpu::vertex_attr_array![
     4 => Float32x4, 5 => Float32x4, 6 => Float32x4
 ];
 
-/// A liquid glass to composite (its shapes are in [`GlassShapeGpu`]).
+/// A backdrop shader to draw (its shapes and its arguments are in [`ShapeGpu`]).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
-pub(crate) struct GlassInstance {
+pub(crate) struct BackdropShaderInstance {
     /// Box of all the shapes, local space.
     pub rect: [f32; 4],
     pub xform: [f32; 4],
     /// tx, ty, first shape, number of shapes.
     pub extra: [f32; 4],
-    /// Blur level, refraction (px), width of the edge (px), aberration.
-    pub p1: [f32; 4],
-    /// Highlight, merging (local space), saturation, opacity.
-    pub p2: [f32; 4],
-    pub tint: [f32; 4],
     pub region: [f32; 4],
-    /// Pointer (px), pointer present (1), reduced quality (1).
-    pub light: [f32; 4],
-    /// Dark edge, inner light, shadow, radius of the shadow (px).
-    pub p3: [f32; 4],
+    /// Highest blur level, merging (local space), opacity, reduced quality (1).
+    pub settings: [f32; 4],
+    /// Pointer (local space, from the corner of the box), pointer present (1), margin (local space).
+    pub pointer: [f32; 4],
+    /// Linear tint; a = share of the tint.
+    pub tint: [f32; 4],
 }
 
-const GLASS_ATTRS: [wgpu::VertexAttribute; 9] = wgpu::vertex_attr_array![
+const SHADER_ATTRS: [wgpu::VertexAttribute; 7] = wgpu::vertex_attr_array![
     0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4,
-    4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4, 8 => Float32x4
+    4 => Float32x4, 5 => Float32x4, 6 => Float32x4
 ];
 
-/// An Abstract Waves surface to compose (its shapes are in [`GlassShapeGpu`], like a glass).
+impl BackdropShaderInstance {
+    pub fn layout() -> wgpu::VertexBufferLayout<'static> {
+        wgpu::VertexBufferLayout {
+            array_stride: std::mem::size_of::<Self>() as u64,
+            step_mode: wgpu::VertexStepMode::Instance,
+            attributes: &SHADER_ATTRS,
+        }
+    }
+}
+
+/// An Abstract Waves surface to compose (its shapes are in [`ShapeGpu`]).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub(crate) struct WavesInstance {
@@ -99,10 +106,10 @@ const WAVES_ATTRS: [wgpu::VertexAttribute; 15] = wgpu::vertex_attr_array![
     13 => Float32x4, 14 => Float32x4
 ];
 
-/// A shape of a glass, read by the shader in a storage buffer.
+/// A shape of a surface, read by the shader in a storage buffer.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
-pub(crate) struct GlassShapeGpu {
+pub(crate) struct ShapeGpu {
     pub rect: [f32; 4],
     pub radii: [f32; 4],
     pub kind: [f32; 4],
@@ -171,9 +178,9 @@ pub(crate) struct BackdropPipelines {
     down_pipeline: wgpu::RenderPipeline,
     gauss_pipeline: wgpu::RenderPipeline,
     effect_pipeline: wgpu::RenderPipeline,
-    glass_pipeline: wgpu::RenderPipeline,
     waves_pipeline: wgpu::RenderPipeline,
     shapes_layout: wgpu::BindGroupLayout,
+    surface_layout: wgpu::PipelineLayout,
     sampler: wgpu::Sampler,
 }
 
@@ -186,12 +193,14 @@ pub(crate) struct Backdrop {
     down_pipeline: wgpu::RenderPipeline,
     gauss_pipeline: wgpu::RenderPipeline,
     pub effect_pipeline: wgpu::RenderPipeline,
-    pub glass_pipeline: wgpu::RenderPipeline,
     pub waves_pipeline: wgpu::RenderPipeline,
     pub waves_buf: Option<wgpu::Buffer>,
     shapes_layout: wgpu::BindGroupLayout,
+    /// Layout of the pipelines that read the pyramid and the shapes.
+    pub surface_layout: wgpu::PipelineLayout,
     shapes: Option<(wgpu::Buffer, wgpu::BindGroup)>,
-    pub glass_buf: Option<wgpu::Buffer>,
+    /// Of the backdrop shaders.
+    pub shader_buf: Option<wgpu::Buffer>,
     sampler: wgpu::Sampler,
     pass_buf: Option<(wgpu::Buffer, wgpu::BindGroup)>,
     pyramid: Option<Pyramid>,
@@ -240,9 +249,10 @@ impl BackdropPipelines {
         });
         let effect_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("veka effets"),
-            // The materials (`waves.wgsl`) share the composition code of the glass.
             source: wgpu::ShaderSource::Wgsl(
                 concat!(
+                    include_str!("backdrop_common.wgsl"),
+                    "\n",
                     include_str!("backdrop_effect.wgsl"),
                     "\n",
                     include_str!("waves.wgsl")
@@ -300,7 +310,7 @@ impl BackdropPipelines {
             immediate_size: 0,
         });
         let shapes_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("veka glass: shapes"),
+            label: Some("veka surfaces: shapes"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
                 visibility: wgpu::ShaderStages::FRAGMENT,
@@ -312,29 +322,15 @@ impl BackdropPipelines {
                 count: None,
             }],
         });
-        let glass_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("veka verre"),
+        let surface_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("veka surfaces"),
             bind_group_layouts: &[Some(globals_layout), Some(&levels_layout), Some(&shapes_layout)],
             immediate_size: 0,
         });
-        let glass_pipeline = crate::painter::pipeline(
-            device,
-            &effect_module,
-            &glass_pl,
-            "glass_vs",
-            "glass_fs",
-            &[Some(wgpu::VertexBufferLayout {
-                array_stride: std::mem::size_of::<GlassInstance>() as u64,
-                step_mode: wgpu::VertexStepMode::Instance,
-                attributes: &GLASS_ATTRS,
-            })],
-            format,
-            Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-        );
         let waves_pipeline = crate::painter::pipeline(
             device,
             &effect_module,
-            &glass_pl,
+            &surface_layout,
             "waves_vs",
             "waves_fs",
             &[Some(wgpu::VertexBufferLayout {
@@ -377,9 +373,9 @@ impl BackdropPipelines {
             down_pipeline: down_pipeline.get(),
             gauss_pipeline: gauss_pipeline.get(),
             effect_pipeline: effect_pipeline.get(),
-            glass_pipeline: glass_pipeline.get(),
             waves_pipeline: waves_pipeline.get(),
             shapes_layout,
+            surface_layout,
             sampler,
         }
     }
@@ -395,9 +391,9 @@ impl Backdrop {
             down_pipeline,
             gauss_pipeline,
             effect_pipeline,
-            glass_pipeline,
             waves_pipeline,
             shapes_layout,
+            surface_layout,
             sampler,
         } = compiled;
         Self {
@@ -408,12 +404,12 @@ impl Backdrop {
             down_pipeline,
             gauss_pipeline,
             effect_pipeline,
-            glass_pipeline,
             waves_pipeline,
             waves_buf: None,
             shapes_layout,
+            surface_layout,
             shapes: None,
-            glass_buf: None,
+            shader_buf: None,
             sampler,
             pass_buf: None,
             pyramid: None,
@@ -770,8 +766,8 @@ impl Backdrop {
         }
     }
 
-    /// Sends the shapes of the glasses of the frame.
-    pub fn upload_shapes(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, shapes: &[GlassShapeGpu]) {
+    /// Sends the shapes of the surfaces of the frame.
+    pub fn upload_shapes(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, shapes: &[ShapeGpu]) {
         if shapes.is_empty() {
             return;
         }
@@ -782,13 +778,13 @@ impl Backdrop {
             .is_none_or(|(b, _)| b.size() < bytes.len() as u64)
         {
             let buf = device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("veka glass: shapes"),
+                label: Some("veka surfaces: shapes"),
                 size: (bytes.len() as u64).next_power_of_two().max(1024),
                 usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             });
             let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("veka glass: shapes"),
+                label: Some("veka surfaces: shapes"),
                 layout: &self.shapes_layout,
                 entries: &[wgpu::BindGroupEntry {
                     binding: 0,

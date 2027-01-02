@@ -604,7 +604,9 @@ impl Pass<'_> {
                 None,
             );
         }
-        if matches!(name, "glass" | "glassGroup" | "frostedGlass" | "backdropBlur") {
+        if matches!(name, "backdropBlur" | "backdropEffect" | "backdropEffectGroup")
+            || recv.is_some_and(|r| matches!(&r.kind, E::Ident(n) if n == "glass"))
+        {
             self.warn(
                 "VG-MODERN-09",
                 at,

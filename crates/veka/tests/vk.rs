@@ -255,7 +255,7 @@ view Verre {
     VStack(spacing: 12) {
         Text("Dépoli")
             .padding(20)
-            .frostedGlass()
+            .backdropBlur()
         Text("Barre")
             .padding(12)
             .backdropBlur(radius: 16, shape: .capsule, tint: .Blue, tintAmount: 0.3)
@@ -267,7 +267,7 @@ view Verre {
     );
     let vk = surface(p.view("Verre"));
     let rs = surface(VStack![spacing: 12;
-        Text("Dépoli").padding(20).frosted_glass(),
+        Text("Dépoli").padding(20).backdrop(BackdropBlur::default()),
         Text("Barre").padding(12).backdrop(
             BackdropBlur::default()
                 .radius(16.0)
@@ -284,26 +284,30 @@ view Verre {
     assert_eq!(rs.draw_list().to_string().matches("backdrop").count(), 3);
 }
 
-const VERRE: &str = include_str!("../examples/vk/verre.vk");
-
-#[path = "../examples/verre.rs"]
+#[path = "../examples/backdrop.rs"]
 #[allow(dead_code)]
-mod verre_rs;
+mod backdrop_rs;
 
 #[test]
-fn verre_meme_dessin_que_rust() {
-    let p = program(VERRE);
-    let mut vk = Surface::new(p.view("Verre"));
-    let mut rs = Surface::new(component(verre_rs::vue));
+fn backdrop_draws_like_rust() {
+    let p = Program::with_loader(
+        include_str!("../examples/vk/backdrop.vk"),
+        veka::charts::schema::schema(),
+        |path| match path {
+            "lens.wgsl" => Ok(include_str!("../examples/vk/lens.wgsl").into()),
+            _ => Err(format!("{path}: not found")),
+        },
+    );
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    let mut vk = Surface::new(p.view("Backdrop"));
+    let mut rs = Surface::new(component(backdrop_rs::view));
     for s in [&mut vk, &mut rs] {
-        s.resize(Size::new(900.0, 560.0), 2.0);
+        s.resize(Size::new(720.0, 420.0), 2.0);
         at(s, 0.0);
-        at(s, 1.5);
     }
     same(&vk, &rs);
     let d = rs.draw_list().to_string();
-    assert_eq!(d.matches("Glass(").count(), 3, "{d}");
-    assert!(!d.contains("GlassMember"), "{d}");
+    assert_eq!(d.matches("Shader(").count(), 1, "{d}");
 }
 
 #[test]
@@ -895,37 +899,17 @@ fn les_reglages_des_exemples() {
         Size::new(420.0, 520.0),
     );
     assert_eq!(s.rects_of("TextField")[0].width(), 200.0);
-    // Anima and glass: the settings are accepted and the view draws.
-    for (src, vue, params, taille) in [
-        (
-            ANIMA,
-            "Anima",
-            vec![("vitesse", Val::Float(2.0)), ("rebond", Val::Float(1.0))],
-            Size::new(860.0, 720.0),
-        ),
-        (
-            VERRE,
-            "Verre",
-            vec![
-                ("flou", Val::Float(12.0)),
-                ("fusion", Val::Bool(true)),
-                ("clarte", Val::Float(0.5)),
-                ("fondAnime", Val::Bool(false)),
-            ],
-            Size::new(900.0, 560.0),
-        ),
-    ] {
+    // Anima: the settings are accepted and the view draws.
+    for (src, vue, params, taille) in [(
+        ANIMA,
+        "Anima",
+        vec![("vitesse", Val::Float(2.0)), ("rebond", Val::Float(1.0))],
+        Size::new(860.0, 720.0),
+    )] {
         let s = avec(src, vue, params, taille);
         assert!(!s.texts().iter().any(|t| is_error_text(t)), "{:?}", s.texts());
         assert!(!s.texts().is_empty());
     }
-    let s = avec(
-        VERRE,
-        "Verre",
-        vec![("fusion", Val::Bool(true))],
-        Size::new(900.0, 560.0),
-    );
-    assert!(s.texts().contains(&"Écarter".to_string()), "{:?}", s.texts());
 }
 
 #[test]

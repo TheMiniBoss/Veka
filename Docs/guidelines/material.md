@@ -12,7 +12,7 @@ Check reduced transparency as well as both appearances. Apply a corner clip afte
 
 Let a toolbar, an inspector or a transient menu float above a plain reading surface. Start with one expressive material per region. If a window already shows two or three distinct surfaces, try removing one before adding another. A long document or table benefits from a stable background. A still panel (VG-MATERIAL-05) is not an expressive material: it does not count against that one.
 
-Use glass when the main cue is separation from the background. Use Abstract Waves when a press, drag or change in focus should be felt across a surface. A quiet backdrop gives refraction something to reveal without competing with the label.
+Use a blur (`.backdropBlur`, or the glass of the `veka/glass` plugin) when the main cue is separation from the background. Use Abstract Waves when a press, drag or change in focus should be felt across a surface. A quiet backdrop gives refraction something to reveal without competing with the label.
 
 ### VG-MATERIAL-03 (must) Keep text legible as the background changes.
 

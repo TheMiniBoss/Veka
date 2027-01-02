@@ -74,7 +74,7 @@ Rules inspect syntax in a view or window without running the app. Sheets, alerts
 | [VG-MODERN-04](guidelines/modern-apps.md) | A fourth titled button side by side in an `HStack` |
 | [VG-MODERN-05](guidelines/modern-apps.md) | A `Divider` in the rows of a `ForEach`, or a third one in a `VStack` |
 | [VG-MODERN-06](guidelines/modern-apps.md) | A stack on a plain gray background |
-| [VG-MODERN-09](guidelines/modern-apps.md) | `.glass`, `.glassGroup`, `.frostedGlass` or `.backdropBlur`. Allow the rule when the app asks for that look. |
+| [VG-MODERN-09](guidelines/modern-apps.md) | `.backdropBlur`, `.backdropEffect`, `.backdropEffectGroup` or a view of the `veka/glass` plugin. Allow the rule when the app asks for that look. |
 | [VG-MOTION-01](guidelines/motion.md) | An indefinite animation or an unguarded repeating symbol effect |
 | [VG-MOTION-02](guidelines/motion.md) | Multiple bounces triggered by the same value |
 | [VG-MOTION-03](guidelines/motion.md) | An explicit override of reduced motion |

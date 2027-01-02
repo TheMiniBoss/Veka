@@ -1,4 +1,4 @@
-//! The `verre` example rendered offscreen: the frosted panel does blur the background, and the "Reduce
+//! Glass rendered offscreen: the frosted panel does blur the background, and the "Reduce
 //! transparency" fallback gives a plain tint.
 //!
 //! `VEKA_DUMP=path` writes the raw images (`path.rgba` and `path-repli.rgba`, 1800 × 1120).
@@ -6,9 +6,7 @@
 use veka::prelude::*;
 use veka_render_wgpu::{FrameInfo, Gpu, render_to_rgba_with_stats};
 
-#[path = "../../veka/examples/verre.rs"]
-#[allow(dead_code)]
-mod verre;
+mod glass;
 
 #[test]
 fn verre_hors_ecran() {
@@ -25,7 +23,7 @@ fn verre_hors_ecran() {
         height: 1120,
         scale,
     };
-    let mut surface = Surface::new(component(verre::vue));
+    let mut surface = Surface::new(component(glass::vue));
     surface.resize(Size::new(900.0, 560.0), scale);
     let list = surface.frame().clone();
     let (img, stats) = render_to_rgba_with_stats(&gpu, &list, frame);

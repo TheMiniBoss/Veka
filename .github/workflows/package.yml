@@ -149,14 +149,14 @@ jobs:
           $zip = Get-ChildItem target/package/VekaEditor-*-windows-x64.zip | Select-Object -First 1
           $editor = "$data\Editors\current"
           Expand-Archive $zip.FullName $editor
-          foreach ($f in 'VekaEditor.exe','VekaPlayer.exe','bin\veka.exe','plugins\veka\dock\plugin.vk','plugins\veka\dock\bin\veka_plugin_dock.dll','plugins\veka\lyoka\plugin.vk','plugins\veka\lyoka\bin\veka_plugin_lyoka.dll') {
+          foreach ($f in 'VekaEditor.exe','VekaPlayer.exe','bin\veka.exe','plugins\veka\dock\plugin.vk','plugins\veka\dock\bin\veka_plugin_dock.dll','plugins\veka\glass\plugin.vk','plugins\veka\glass\bin\veka_plugin_glass.dll','plugins\veka\lyoka\plugin.vk','plugins\veka\lyoka\bin\veka_plugin_lyoka.dll') {
             if (-not (Test-Path "$editor\$f")) { throw "missing from the archive: $f" }
           }
           if (Test-Path "$editor\sdk") { throw "the SDK is in the editor's archive" }
           # The veka command on its own.
           $cli = "$data\CLI\current"
           Expand-Archive (Get-ChildItem target/package/VekaCLI-*-windows-x64-cli.zip | Select-Object -First 1).FullName $cli
-          foreach ($f in 'bin\veka.exe','plugins\veka\dock\plugin.vk','plugins\veka\dock\bin\veka_plugin_dock.dll','plugins\veka\lyoka\plugin.vk') {
+          foreach ($f in 'bin\veka.exe','plugins\veka\dock\plugin.vk','plugins\veka\dock\bin\veka_plugin_dock.dll','plugins\veka\glass\plugin.vk','plugins\veka\glass\bin\veka_plugin_glass.dll','plugins\veka\lyoka\plugin.vk') {
             if (-not (Test-Path "$cli\$f")) { throw "missing from the command's archive: $f" }
           }
           & "$cli\plugins\veka\lyoka\bin\lyoka.exe" --version
@@ -232,6 +232,8 @@ jobs:
           lipo -info $app/Contents/MacOS/VekaPlayer | grep -q arm64
           test -f $app/Contents/Resources/plugins/veka/dock/plugin.vk
           lipo -info $app/Contents/Resources/plugins/veka/dock/bin/libveka_plugin_dock.dylib | grep -q arm64
+          test -f $app/Contents/Resources/plugins/veka/glass/plugin.vk
+          lipo -info $app/Contents/Resources/plugins/veka/glass/bin/libveka_plugin_glass.dylib | grep -q arm64
           lyoka=$app/Contents/Resources/plugins/veka/lyoka
           test -f $lyoka/plugin.vk
           codesign --verify --verbose $lyoka/bin/libveka_plugin_lyoka.dylib $lyoka/bin/lyoka
@@ -248,6 +250,7 @@ jobs:
           codesign --verify --verbose build/parts/cli/bin/veka
           build/parts/cli/bin/veka --version
           test -f build/parts/cli/plugins/veka/dock/plugin.vk
+          test -f build/parts/cli/plugins/veka/glass/plugin.vk
           build/parts/cli/plugins/veka/lyoka/bin/lyoka --version
           sdk=$PWD/build/parts/sdk
           otool -D $sdk/lib/libveka.dylib | grep -q '@rpath/libveka.dylib'

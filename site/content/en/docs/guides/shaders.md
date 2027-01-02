@@ -70,6 +70,50 @@ In `.vk`, `source("wave.wgsl")` reads the file next to yours and watches it: sav
 
 `max_sample_offset` (`maxSampleOffset:`) says how far around the view the effect can draw. Without it, a wave is cut at the edge of the view.
 
+## Draw from what is behind the view
+
+`backdrop_effect` (`backdropEffect`) draws a surface behind a view, from what is already drawn there: glass, water, a lens. Its function is `fn effect(position: vec2f, …) -> vec4f`, and it may call:
+
+| Function | What it gives |
+| --- | --- |
+| `behind(position, blur)` | what is drawn behind, blurred by `blur` points |
+| `shape_distance(position)` | the distance to the edge of the shape, negative inside |
+| `pointer()` | the pointer, and 1 in `z` when it is over the window (with `interactive`) |
+| `tint()` | the tint, and its share in `a` |
+| `view_size()`, `pixel()` | the size of the view, the side of a pixel |
+
+```wgsl
+// lens.wgsl: a magnifier.
+fn effect(position: vec2f, zoom: f32) -> vec4f {
+    let middle = view_size() * 0.5;
+    let inside = clamp(0.5 - shape_distance(position) / pixel(), 0.0, 1.0);
+    return behind(middle + (position - middle) / zoom, 0.0) * inside;
+}
+```
+
+```rust tab
+use veka::prelude::*;
+
+fn lens() -> impl View {
+    let shader = Shader::new(include_str!("lens.wgsl")).float(1.6);
+    Text("")
+        .frame(150, 150)
+        .backdrop_effect(BackdropShader::new(shader).reach(75.0).shape(Shape::Circle))
+}
+```
+
+```vk tab
+view Lens {
+    Text("")
+        .frame(150, 150)
+        .backdropEffect(source("lens.wgsl"), args: [1.6], reach: 75, shape: .circle)
+}
+```
+
+`blur` and `reach` say how much the function blurs and how far from the pixel it reads: Veka captures no more than that. `margin` leaves room around the shape for a shadow. In a `backdropEffectGroup`, the shapes of the `backdropEffect` views merge like drops, closer than `smoothness` points, in a single surface. When the system reduces transparency, the shape is filled with its tint.
+
+The `veka/glass` plugin, which ships with Veka, is made this way.
+
 ## When a shader does not compile
 
 The app goes on and the view is drawn without the effect. The message, with the faulty line, goes to the terminal, and to the error banner for a `.vk` app.

@@ -2,6 +2,21 @@
 
 Le plus récent en premier.
 
+## 0.131.0: Glass becomes a plugin
+### Added
+- The `veka/glass` plugin, which ships with Veka: `glass.Glass`, `glass.GlassGroup` and `glass.FrostedGlass`, drawn as before.
+- `.backdropEffect(source("lens.wgsl"), …)` and `.backdropEffectGroup`: a shader of the app draws a surface from what is behind
+  a view, blurred or not. In Rust `.backdrop_effect(BackdropShader::new(…))`, in C `veka_backdrop_effect`. The plugin is made
+  with it, and the site's Shaders guide explains it.
+- The example `backdrop`: a blur and a magnifier.
+### Changed
+- VG-MODERN-09 also looks at the views of the `veka/glass` plugin.
+### Removed
+- `.glass`, `.glassGroup` and `.frostedGlass` in `.vk`, `Glass`, `.glass()`, `.glass_with()`, `.glass_group()`, `.frosted_glass()` and
+  `BackdropBlur::frosted()` in Rust, `veka_glass`, `veka_glass_group` and `veka_frosted_glass` in C: activate `veka/glass`.
+  `.backdropBlur` stays in Veka.
+- The example `verre`, now the plugin's `example.vk`.
+
 ## 0.130.0: One look and fewer old features
 ### Added
 - The tokens of a theme now color the controls in Abstract Waves: `ToggleBackground`, `ToggleAccent`, `SliderBackground`,

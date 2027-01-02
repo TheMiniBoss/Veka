@@ -1,7 +1,6 @@
 // Abstract Waves (Veka Material System). Port of the Flow 6.0 prototype (`Flow-v6.0.frag`).
 //
-// Compiled in the same module as `backdrop_effect.wgsl`: it reuses `globals`, the blur pyramid (`level`,
-// `blurred`), the shape buffer (`glass_shapes`), `glass_field` and `smooth_min`.
+// Compiled after `backdrop_common.wgsl`, whose blur pyramid, shapes and clips it uses.
 //
 // Conventions:
 // - The wave field lives in window points (`px / scale`), y down, like the CSS pixels of the prototype: it
@@ -56,9 +55,9 @@ fn waves_vs(@builtin(vertex_index) vi: u32, i: WavesIn) -> WavesOut {
     let margin = (2.0 + i.m4.x) / px_scale;
     let lo = i.rect.xy - vec2f(margin);
     let size = i.rect.zw + vec2f(2.0 * margin);
-    let local = lo + corner(vi) * size;
+    let local = lo + veka_corner(vi) * size;
     let px = vec2f(a * local.x + c * local.y + i.extra.x, b * local.x + d * local.y + i.extra.y);
-    let n = px / globals.viewport * 2.0 - 1.0;
+    let n = px / veka_globals.viewport * 2.0 - 1.0;
     var o: WavesOut;
     o.pos = vec4f(n.x, -n.y, 0.0, 1.0);
     o.rect = i.rect;
@@ -128,7 +127,7 @@ var<private> k_fold: vec4f;     // fold light, edge lens on (1), edge light, leg
 fn w_field(p: vec2f) -> f32 {
     let v = p * s_scale - s_t;
     let local = s_inv0 * v.x + s_inv1 * v.y;
-    return glass_field(local, s_first, s_count, s_merge) * s_ps / s_scale;
+    return veka_surface_field(local, s_first, s_count, s_merge) * s_ps / s_scale;
 }
 
 // The continuous wave field (`phase`).
@@ -177,7 +176,7 @@ fn w_within(v: vec2f, most: f32) -> vec2f {
 // The backdrop at window point `q`, encoded sRGB (`sceneAt`), and its alpha.
 fn w_scene(q: vec2f, s: f32, lf: f32, region: vec4f) -> vec4f {
     let k = i32(floor(lf));
-    let b = blurred(q * s, k, lf - floor(lf), region);
+    let b = veka_blurred(q * s, k, lf - floor(lf), region);
     return vec4f(srgb_encode(b.rgb / max(b.a, 1e-4)), b.a);
 }
 
@@ -234,13 +233,13 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
     s_pulse_origin = i.f2.xy;
     s_pulse_age = i.f2.z;
     let tk = u32(i.f3.w + 0.5);
-    k_wave = glass_shapes[tk].rect;
-    k_relief = glass_shapes[tk].radii;
-    k_pulse = glass_shapes[tk].kind;
-    k_light = glass_shapes[tk + 1u].rect;
-    k_paint = glass_shapes[tk + 1u].radii;
-    k_more = glass_shapes[tk + 1u].kind;
-    k_fold = glass_shapes[tk + 2u].rect;
+    k_wave = veka_surface_shapes[tk].rect;
+    k_relief = veka_surface_shapes[tk].radii;
+    k_pulse = veka_surface_shapes[tk].kind;
+    k_light = veka_surface_shapes[tk + 1u].rect;
+    k_paint = veka_surface_shapes[tk + 1u].radii;
+    k_more = veka_surface_shapes[tk + 1u].kind;
+    k_fold = veka_surface_shapes[tk + 2u].rect;
     let flags = u32(i.f2.w + 0.5);
     let interactive = (flags & 1u) != 0u;
     let focus_mode = (flags & 2u) != 0u;
@@ -374,5 +373,5 @@ fn waves_fs(i: WavesOut) -> @location(0) vec4f {
     // The backdrop may be transparent (a window over Mica or vibrancy): the surface keeps some body.
     let body = mix(center_sample.a, 1.0, 0.25);
     let alpha = mask * body;
-    return vec4f(srgb_decode(col) * alpha, alpha) * clip_coverage(i.pos.xy);
+    return vec4f(srgb_decode(col) * alpha, alpha) * veka_clip_coverage(i.pos.xy);
 }
