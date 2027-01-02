@@ -4,7 +4,7 @@ members = ["crates/*", "xtask", "examples/plugin-rust", "plugins/dock", "plugins
 default-members = ["crates/*"]
 
 [workspace.package]
-version = "0.132.3"
+version = "0.132.4"
 edition = "2024"
 rust-version = "1.90"
 authors = ["TheMiniBoss"]
@@ -96,6 +96,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
     "NSColor",
     "NSColorSpace",
     "NSControl",
+    "NSCursor",
     "NSDragging",
     "NSDraggingItem",
     "NSDraggingSession",

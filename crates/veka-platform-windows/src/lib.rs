@@ -62,7 +62,7 @@ pub use spell::{spell_check, spell_learn, spell_suggestions};
 #[cfg(windows)]
 pub use text::{clipboard_rtf, clipboard_text, open_url, set_clipboard_rtf, set_clipboard_text};
 #[cfg(windows)]
-pub use win::{Win32Window, WindowsPlatform, held_modifiers, key_of, set_cursor, wheel_units};
+pub use win::{Win32Window, WindowsPlatform, held_modifiers, key_of, set_page_cursor, wheel_units};
 
 #[cfg(windows)]
 pub use access::NativeAccess;

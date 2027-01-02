@@ -36,3 +36,7 @@ Place a dock or a bar from `screens()`, with `set_window_frame_on`, and place it
 ### VG-PLATFORM-06 (must) Give a small window its real size, and let its menus leave it.
 
 A dock, a bar or a palette is as large as what it always shows. Never enlarge it, or keep an empty transparent margin around it, to make room for a menu: `Menu`, `Picker`, `.context_menu` and `.popover` open out of the window when they do not fit in it, and stay in it when they do. Keep the hints of `.help` short there, because they stay in the window. Inside a game engine or another host, everything stays in the view, so leave the room.
+
+### VG-PLATFORM-07 (should) Let the cursor say what the pointer can do.
+
+Fields, links, dividers and the edges of columns already show the right cursor. Add `.cursor` only to what a person moves or draws by hand: a handle, a canvas, a crosshair. Keep the arrow over buttons, menus, switches and rows, as the system does, and the hand that points for links. While a handle is dragged, its cursor stays. Never make the cursor the only hint that a view can be moved: give the handle a shape that shows too.

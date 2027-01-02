@@ -12,9 +12,9 @@ pub use accesskit;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 pub use veka_foundation::menu;
 pub use veka_foundation::{
-    Color, ColorScheme, DropOffer, DropOperation, DropOperations, Instant, Key, Modifiers, Notification,
-    NotificationAction, NotificationResponse, Point, Rect, RegionKind, Screen, ScrollPhase, Size, Vector,
-    WindowAction, WindowControl, WindowInfo, WindowLevel, WindowRegion,
+    Color, ColorScheme, Cursor, DropOffer, DropOperation, DropOperations, Instant, Key, Modifiers,
+    Notification, NotificationAction, NotificationResponse, Point, Rect, RegionKind, Screen, ScrollPhase,
+    Size, Vector, WindowAction, WindowControl, WindowInfo, WindowLevel, WindowRegion,
 };
 
 /// The appearance chosen in the system's settings.
@@ -590,6 +590,11 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     /// takes text, and the IME can be turned off.
     fn set_ime_area(&self, area: Option<Rect>) {
         let _ = area;
+    }
+    /// The cursor of the mouse over the content, while the pointer is in the window. Over a web page, the
+    /// page's own one shows.
+    fn set_cursor(&self, cursor: Cursor) {
+        let _ = cursor;
     }
     /// Starts a drag of `items` to other apps, from the press in progress in the window (the pointer left
     /// the window while dragging a view); a drop can do one of `operations`, and

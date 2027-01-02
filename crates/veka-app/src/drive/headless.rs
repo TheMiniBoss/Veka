@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use raw_window_handle::{DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, WindowHandle};
 use veka_platform::{
-    Instant, Platform, PlatformApp, PlatformContext, PlatformEvent, PlatformWindow, Point, Rect, Result,
-    Screen, Size, Waker, WindowAction, WindowDesc, WindowId, WindowInfo, WindowRegion,
+    Cursor, Instant, Platform, PlatformApp, PlatformContext, PlatformEvent, PlatformWindow, Point, Rect,
+    Result, Screen, Size, Waker, WindowAction, WindowDesc, WindowId, WindowInfo, WindowRegion,
 };
 
 /// Pixels per point: as on a Retina screen.
@@ -25,6 +25,7 @@ struct Window {
     /// Its content's top-left corner on the screen.
     at: Cell<Point>,
     visible: Cell<bool>,
+    cursor: Cell<Cursor>,
     redraw: Rc<Cell<bool>>,
     /// Waits for the event in progress.
     events: mpsc::Sender<PlatformEvent>,
@@ -86,6 +87,9 @@ impl PlatformWindow for Window {
             height,
         });
     }
+    fn set_cursor(&self, cursor: Cursor) {
+        self.cursor.set(cursor);
+    }
     fn set_visible(&self, visible: bool) {
         self.visible.set(visible);
         self.redraw.set(self.redraw.get() || visible);
@@ -144,6 +148,7 @@ impl PlatformContext for Ctx {
             min_size: desc.min_size.unwrap_or(Size::new(1.0, 1.0)),
             at: Cell::new(desc.position.unwrap_or(Point::ZERO)),
             visible: Cell::new(desc.visible),
+            cursor: Cell::default(),
             redraw: Rc::new(Cell::new(true)),
             events: self.events.clone(),
         };
@@ -265,6 +270,10 @@ impl Driven<'_> {
             )
         })
         .collect()
+    }
+    /// The cursor the app shows over this window.
+    pub(crate) fn cursor(&self, window: WindowId) -> Cursor {
+        self.ctx.windows[&window].cursor.get()
     }
     /// Whether the app asked to know about the presses out of its windows.
     pub(crate) fn watches_presses(&self) -> bool {

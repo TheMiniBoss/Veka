@@ -61,3 +61,39 @@ fn un_curseur_sur_une_vue_sans_pointeur() {
         Cursor::Arrow
     );
 }
+
+#[test]
+fn a_held_handle_keeps_its_cursor_away_from_it() {
+    let mut s = Surface::new(component(|| {
+        let text = State::new(String::new());
+        let handle = Rectangle()
+            .frame(20, 20)
+            .cursor(Cursor::ResizeHorizontal)
+            .gesture(DragGesture::new());
+        VStack![handle, TextField("Name", text).frame(200, 30), Spacer()].padding(20)
+    }));
+    s.resize(Size::new(400.0, 300.0), 1.0);
+    s.frame();
+    let (at, field) = (
+        s.rects_of("cursorAt")[0].center(),
+        s.rects_of("TextField")[0].center(),
+    );
+    assert_eq!(moved(&mut s, field), Cursor::Text);
+    moved(&mut s, at);
+    let button = veka_ui::PointerButton::Primary;
+    s.handle(InputEvent::PointerDown { position: at, button });
+    assert_eq!(moved(&mut s, field), Cursor::ResizeHorizontal);
+    s.handle(InputEvent::PointerUp {
+        position: field,
+        button,
+    });
+    assert_eq!(s.cursor(), Cursor::Text);
+    // And the other way: a selection that leaves its field stays one.
+    s.handle(InputEvent::PointerDown {
+        position: field,
+        button,
+    });
+    assert_eq!(moved(&mut s, at), Cursor::Text);
+    s.handle(InputEvent::PointerUp { position: at, button });
+    assert_eq!(s.cursor(), Cursor::ResizeHorizontal);
+}

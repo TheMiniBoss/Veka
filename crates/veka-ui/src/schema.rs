@@ -1945,6 +1945,24 @@ fn builtin_entries() -> Vec<Entry> {
             },
         },
         Entry {
+            name: "cursor",
+            kind: Modifier,
+            children: One,
+            doc: "the cursor of the mouse over the view, unless a view inside asks for another one; fields, links and dividers already show theirs",
+            params: const {
+                &[p(
+                    "cursor",
+                    ValueType::Enum(veka_foundation::Cursor::NAMES),
+                    true,
+                    "`.arrow`, `.text`, `.pointingHand`, `.openHand`, `.closedHand`, `.notAllowed`, `.crosshair`, `.resizeHorizontal`, `.resizeVertical`, `.resizeAll`, `.resizeNwse` or `.resizeNesw`",
+                )]
+            },
+            build: |p, c| {
+                let cursor = p.enumeration("cursor").and_then(veka_foundation::Cursor::named);
+                one(c).cursor(cursor.unwrap_or_default())
+            },
+        },
+        Entry {
             name: "controlGroupStyle",
             kind: Modifier,
             children: One,

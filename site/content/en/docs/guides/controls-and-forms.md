@@ -125,3 +125,9 @@ VekaElement *settings_view(void) {
 - `Link("Help", "https://…")` opens the address in the system's browser. `.on_open_url(|url| …)` around the link decides instead. In C, a host that opens addresses itself gives its function with `veka_set_open_url`.
 - In a `.vk`, `openURL("https://…")` opens an address as a step of an action (the closure of a `Button`, `.onTapGesture`…): `Link` is the visible link, `openURL` the step. Only `http`, `https` and `mailto` addresses open.
 - `.label_style(LabelStyle::IconOnly)` only shows the icon of the `Label`s of a subtree (`TitleOnly` only the title), as in a toolbar. `LabelWith(title, icon)` takes any two views.
+
+## The cursor of the mouse
+
+- Fields, links, the dividers of an `HSplitView` and the edges of table columns show their own cursor. Elsewhere it is the arrow.
+- `.cursor(Cursor::Crosshair)` (`.cursor(.crosshair)` in `.vk`) gives a view another one, unless a view inside asks for its own. While the button is held, the view that was pressed keeps its cursor.
+- `.cursor_at(|p| …)` chooses it for each point of a view, such as the handles drawn in a `Canvas`. In C, `veka_cursor_at`.
