@@ -2893,8 +2893,10 @@ dependencies = [
  "serde_json",
  "sha2",
  "syn 2.0.119",
+ "veka-charts",
  "veka-install",
  "veka-project",
+ "veka-ui",
  "zip",
 ]
 

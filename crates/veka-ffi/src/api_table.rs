@@ -5,7 +5,7 @@
 #[repr(C)]
 pub struct VekaApiTable {
     pub size: usize,
-    pub functions: [*const (); 682usize],
+    pub functions: [*const (); 688usize],
 }
 unsafe impl Sync for VekaApiTable {}
 #[doc = r" The table given to plugins."]
@@ -694,5 +694,11 @@ pub static VEKA_API: VekaApiTable = VekaApiTable {
         crate::effects::veka_backdrop_shader_default as *const (),
         crate::effects::veka_backdrop_effect as *const (),
         crate::effects::veka_backdrop_effect_group as *const (),
+        crate::owned::veka_view_owned as *const (),
+        crate::owned::veka_state_object as *const (),
+        crate::owned::veka_id_named as *const (),
+        crate::owned::veka_binding_owned as *const (),
+        crate::owned::veka_array as *const (),
+        crate::owned::veka_material_value as *const (),
     ],
 };

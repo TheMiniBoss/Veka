@@ -19,10 +19,10 @@ use quote::{ToTokens, quote};
 use syn::visit_mut::VisitMut;
 
 /// A function of `veka-ffi`.
-struct Func {
-    name: String,
+pub struct Func {
+    pub name: String,
     module: String,
-    item: syn::ItemFn,
+    pub item: syn::ItemFn,
 }
 
 /// The name of the field of the table: the function without `veka_` (a keyword of C, C++ or Rust gets a
@@ -54,7 +54,7 @@ fn is_no_mangle(attrs: &[syn::Attribute]) -> bool {
     })
 }
 
-fn docs(attrs: &[syn::Attribute]) -> Vec<syn::Attribute> {
+pub fn docs(attrs: &[syn::Attribute]) -> Vec<syn::Attribute> {
     attrs
         .iter()
         .filter(|a| a.path().is_ident("doc"))
@@ -464,6 +464,7 @@ fn run(root: &Path, veka_h: &str, check: bool) -> Result<bool, String> {
             println!("✓ {} written again", path.display());
         }
     }
+    ok &= crate::csharp::generate(root, &funcs, &types, check)?;
     if added {
         println!("  (new functions added at the end of VekaApi)");
     }

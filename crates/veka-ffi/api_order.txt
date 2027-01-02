@@ -681,3 +681,9 @@ veka_web_clear_data
 veka_backdrop_shader_default
 veka_backdrop_effect
 veka_backdrop_effect_group
+veka_view_owned
+veka_state_object
+veka_id_named
+veka_binding_owned
+veka_array
+veka_material_value

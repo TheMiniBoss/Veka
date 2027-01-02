@@ -10,6 +10,9 @@ cbindgen = { version = "0.29", default-features = false }
 syn = { version = "2", features = ["full", "visit-mut", "printing", "parsing", "clone-impls"] }
 quote = "1"
 proc-macro2 = "1"
+# The C# bindings: the schema of the views and modifiers.
+veka-ui.workspace = true
+veka-charts.workspace = true
 # `cargo xtask site`: Markdown to HTML for the website.
 # `cargo xtask symbols`: the JSON of the Tabler Icons package.
 serde_json = "1"

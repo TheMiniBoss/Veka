@@ -93,6 +93,21 @@ pub enum VekaValueKind {
     OwnedAction,
     /// A state read and changed by the view (`veka_state_value`), like `$name` in `.vk`.
     State,
+    /// Simple values (`veka_array`).
+    Array,
+    /// A value read and changed through two functions (`veka_binding_owned`): consumed by the element it is
+    /// given to.
+    OwnedBinding,
+    /// A material (`VekaMaterial*`, copied: the C side keeps it).
+    Material,
+}
+
+/// Simple values, read during the call only (`veka_array`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct VekaValueArray {
+    pub items: *const VekaValue,
+    pub count: usize,
 }
 
 /// Content of a [`VekaValue`], according to its type.
@@ -111,6 +126,9 @@ pub union VekaValueData {
     pub transition: *const VekaTransition,
     pub owned_action: *mut VekaOwnedAction,
     pub state: VekaStateValue,
+    pub array: VekaValueArray,
+    pub owned_binding: *mut crate::VekaOwnedBinding,
+    pub material: *const crate::VekaMaterial,
 }
 
 /// The type of a state (`veka_state_value`).
@@ -317,56 +335,90 @@ pub(crate) unsafe fn params(params: *const VekaParam, count: usize) -> Result<Pa
     for p in unsafe { std::slice::from_raw_parts(params, count) } {
         // SAFETY: valid C string (contract of the API).
         let name = unsafe { string(p.name, "name of the parameter") }?;
-        // SAFETY: only the field told by `kind` is read.
-        let value = unsafe {
-            match p.value.kind {
-                VekaValueKind::Bool => Value::Bool(p.value.data.boolean),
-                VekaValueKind::Int => Value::Int(p.value.data.integer),
-                VekaValueKind::Number => Value::Float(p.value.data.number),
-                VekaValueKind::String => Value::String(Rc::from(string(p.value.data.string, name)?)),
-                VekaValueKind::Color => Value::Color(p.value.data.color.into()),
-                VekaValueKind::Enum => Value::Enum(Rc::from(string(p.value.data.string, name)?)),
-                VekaValueKind::Action => {
-                    let a = p.value.data.action;
-                    Value::Action(action(a.callback, a.user)?)
-                }
-                VekaValueKind::Paint => {
-                    let p = p.value.data.paint;
-                    if p.is_null() {
-                        return Err(format!("{name}: NULL paint"));
-                    }
-                    Value::Paint((*p).paint.clone())
-                }
-                VekaValueKind::Theme => {
-                    let t = p.value.data.theme;
-                    if t.is_null() {
-                        return Err(format!("{name}: NULL theme"));
-                    }
-                    Value::Theme((*t).theme.clone())
-                }
-                VekaValueKind::Animation => Value::Animation(p.value.data.animation.into()),
-                VekaValueKind::Transition => {
-                    let t = p.value.data.transition;
-                    if t.is_null() {
-                        return Err(format!("{name}: NULL transition"));
-                    }
-                    Value::Transition((*t).transition.clone())
-                }
-                VekaValueKind::OwnedAction => {
-                    let o = p.value.data.owned_action;
-                    if o.is_null() {
-                        return Err(format!("{name}: NULL action"));
-                    }
-                    // Consumed here (contract of `veka_action_owned`): freed with the action.
-                    let o = Box::from_raw(o);
-                    Value::Action(Action::new(move || (o.callback)(context(), o.user)))
-                }
-                VekaValueKind::State => Value::Binding(
-                    crate::state::binding(p.value.data.state).map_err(|e| format!("{name}: {e}"))?,
-                ),
-            }
-        };
-        out = out.with(name, value);
+        // SAFETY: contract of the API.
+        out = out.with(name, unsafe { value(&p.value, name) }?);
     }
     Ok(out)
+}
+
+/// A value of the C as one of the schema.
+pub(crate) unsafe fn value(v: &VekaValue, name: &str) -> Result<Value, String> {
+    // SAFETY: only the field told by `kind` is read.
+    Ok(unsafe {
+        match v.kind {
+            VekaValueKind::Bool => Value::Bool(v.data.boolean),
+            VekaValueKind::Int => Value::Int(v.data.integer),
+            VekaValueKind::Number => Value::Float(v.data.number),
+            VekaValueKind::String => Value::String(Rc::from(string(v.data.string, name)?)),
+            VekaValueKind::Color => Value::Color(v.data.color.into()),
+            VekaValueKind::Enum => Value::Enum(Rc::from(string(v.data.string, name)?)),
+            VekaValueKind::Action => {
+                let a = v.data.action;
+                Value::Action(action(a.callback, a.user)?)
+            }
+            VekaValueKind::Paint => {
+                let p = v.data.paint;
+                if p.is_null() {
+                    return Err(format!("{name}: NULL paint"));
+                }
+                Value::Paint((*p).paint.clone())
+            }
+            VekaValueKind::Theme => {
+                let t = v.data.theme;
+                if t.is_null() {
+                    return Err(format!("{name}: NULL theme"));
+                }
+                Value::Theme((*t).theme.clone())
+            }
+            VekaValueKind::Animation => Value::Animation(v.data.animation.into()),
+            VekaValueKind::Transition => {
+                let t = v.data.transition;
+                if t.is_null() {
+                    return Err(format!("{name}: NULL transition"));
+                }
+                Value::Transition((*t).transition.clone())
+            }
+            VekaValueKind::OwnedAction => {
+                let o = v.data.owned_action;
+                if o.is_null() {
+                    return Err(format!("{name}: NULL action"));
+                }
+                // Consumed here (contract of `veka_action_owned`): freed with the action.
+                let o = Box::from_raw(o);
+                Value::Action(Action::new(move || (o.callback)(context(), o.user)))
+            }
+            VekaValueKind::Array => {
+                let a = v.data.array;
+                let items = match a.count {
+                    0 => &[][..],
+                    _ if a.items.is_null() => return Err(format!("{name}: NULL array")),
+                    n => std::slice::from_raw_parts(a.items, n),
+                };
+                let items = items
+                    .iter()
+                    .map(|v| value(v, name))
+                    .collect::<Result<Vec<_>, _>>()?;
+                Value::Array(items.into())
+            }
+            VekaValueKind::OwnedBinding => {
+                let b = v.data.owned_binding;
+                if b.is_null() {
+                    return Err(format!("{name}: NULL binding"));
+                }
+                // Consumed here (contract of `veka_binding_owned`).
+                Value::Binding(crate::owned::binding(Box::from_raw(b)))
+            }
+            VekaValueKind::Material => {
+                let m = v
+                    .data
+                    .material
+                    .as_ref()
+                    .ok_or_else(|| format!("{name}: NULL material"))?;
+                Value::Material(Rc::new(m.waves.clone().into()))
+            }
+            VekaValueKind::State => {
+                Value::Binding(crate::state::binding(v.data.state).map_err(|e| format!("{name}: {e}"))?)
+            }
+        }
+    })
 }

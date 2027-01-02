@@ -20,6 +20,7 @@ use std::process::{Command, ExitCode};
 mod api;
 mod bump;
 mod bundle;
+mod csharp;
 mod drive;
 mod package;
 mod published;
