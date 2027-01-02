@@ -1,4 +1,4 @@
-//! The counter of `examples/c/compteur.c`, written with the same functions, from Rust.
+//! The counter of `examples/c/counter.c`, written with the same functions, from Rust.
 
 use std::ffi::{CStr, c_void};
 
@@ -610,7 +610,7 @@ fn modes_de_fusion_en_c() {
     }
 }
 
-/// The form of `examples/c/formulaire.c`, from Rust: typing in the fields (Tab goes from one to the next),
+/// The form of `examples/c/sign_up_form.c`, from Rust: typing in the fields (Tab goes from one to the next),
 /// Enter submits, Escape clears, and the keys and the focus in C.
 mod formulaire {
     use super::*;

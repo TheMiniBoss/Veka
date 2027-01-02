@@ -171,14 +171,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "veka --version : $LASTEXITCODE" }
           $init = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | & "$editor\bin\veka.exe" mcp
           if ("$init" -notlike '*serverInfo*') { throw "veka mcp : $init" }
-          cmake -S "$sdk\examples\compteur" -B build/sdk -DCMAKE_PREFIX_PATH="$sdk"
+          cmake -S "$sdk\examples\counter" -B build/sdk -DCMAKE_PREFIX_PATH="$sdk"
           cmake --build build/sdk
           $env:VEKA_EXIT_AFTER_FIRST_FRAME = "1"
           # The editor first: once Veka has run, an editor opened without a project opens Veka.
           & "$editor\VekaEditor.exe" | Out-Null
           & "$app\Veka.exe" | Out-Null
-          & build/sdk/Debug/compteur.exe
-          if ($LASTEXITCODE -ne 0) { throw "compteur : $LASTEXITCODE" }
+          & build/sdk/Debug/counter.exe
+          if ($LASTEXITCODE -ne 0) { throw "counter : $LASTEXITCODE" }
           Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
           Start-Sleep -Seconds 10
           if (Test-Path "$app\Veka.exe") { throw "Veka.exe left after uninstalling" }
@@ -255,7 +255,7 @@ jobs:
           build/parts/cli/plugins/veka/lyoka/bin/lyoka --version
           sdk=$PWD/build/parts/sdk
           otool -D $sdk/lib/libveka.dylib | grep -q '@rpath/libveka.dylib'
-          cmake -S $sdk/examples/compteur -B build/sdk -DCMAKE_PREFIX_PATH=$sdk
+          cmake -S $sdk/examples/counter -B build/sdk -DCMAKE_PREFIX_PATH=$sdk
           cmake --build build/sdk
           hub=target/package/Veka.app
           plutil -lint $hub/Contents/Info.plist

@@ -8,7 +8,7 @@ use veka::prelude::*;
 
 /// 100 last names × 100 first names × 10 towns: the contact `i` has the last name `i / 1000`, the first name
 /// `i / 10 % 100` and the town `i % 10`. Last names and first names are in alphabetical order.
-pub const NOMS: [&str; 100] = [
+pub const NAMES: [&str; 100] = [
     "Adam",
     "Aubert",
     "Bailly",
@@ -110,7 +110,7 @@ pub const NOMS: [&str; 100] = [
     "Yildiz",
     "Zimmermann",
 ];
-pub const PRENOMS: [&str; 100] = [
+pub const FIRST_NAMES: [&str; 100] = [
     "Adèle",
     "Agathe",
     "Alice",
@@ -212,7 +212,7 @@ pub const PRENOMS: [&str; 100] = [
     "Yasmine",
     "Zoé",
 ];
-pub const VILLES: [&str; 10] = [
+pub const CITIES: [&str; 10] = [
     "Bordeaux",
     "Brest",
     "Lille",
@@ -224,69 +224,69 @@ pub const VILLES: [&str; 10] = [
     "Rennes",
     "Toulouse",
 ];
-const LETTRES: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const LETTERS: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 fn contact(i: i64) -> Element {
     let i = i as usize;
     VStack![alignment: Alignment::Leading, spacing: 2;
-        Text(format!("{} {}", PRENOMS[i / 10 % 100], NOMS[i / 1000])),
-        Text(VILLES[i % 10]).font(Font::Caption),
+        Text(format!("{} {}", FIRST_NAMES[i / 10 % 100], NAMES[i / 1000])),
+        Text(CITIES[i % 10]).font(Font::Caption),
     ]
     .id(i as i64)
 }
 
 /// The contacts with the last name `n` that remain.
-fn lignes(n: usize, effaces: &HashSet<i64>) -> Vec<i64> {
+fn rows(n: usize, erased: &HashSet<i64>) -> Vec<i64> {
     let base = (n * 1000) as i64;
-    (base..base + 1000).filter(|i| !effaces.contains(i)).collect()
+    (base..base + 1000).filter(|i| !erased.contains(i)).collect()
 }
 
-pub fn vue() -> impl View {
-    let recherche = State::new(String::new());
-    let choix = State::new(HashSet::<Key>::new());
-    let effaces = State::new(HashSet::<i64>::new());
-    let q = recherche.get().to_lowercase();
-    let shown: Vec<usize> = (0..NOMS.len())
-        .filter(|&n| NOMS[n].to_lowercase().contains(&q))
+pub fn view() -> impl View {
+    let query = State::new(String::new());
+    let choice = State::new(HashSet::<Key>::new());
+    let erased = State::new(HashSet::<i64>::new());
+    let q = query.get().to_lowercase();
+    let shown: Vec<usize> = (0..NAMES.len())
+        .filter(|&n| NAMES[n].to_lowercase().contains(&q))
         .collect();
-    let partis = effaces.get();
+    let gone = erased.get();
     let total = shown.len() * 1000
-        - partis
+        - gone
             .iter()
             .filter(|&&e| shown.contains(&((e / 1000) as usize)))
             .count();
-    let sections: Vec<Section> = LETTRES
+    let sections: Vec<Section> = LETTERS
         .chars()
-        .filter(|l| shown.iter().any(|&n| NOMS[n].starts_with(*l)))
+        .filter(|l| shown.iter().any(|&n| NAMES[n].starts_with(*l)))
         .map(|l| {
             let rows = shown
                 .iter()
-                .filter(|&&n| NOMS[n].starts_with(l))
-                .map(|&n| ForEach(lignes(n, &partis), |&i| contact(i)))
+                .filter(|&&n| NAMES[n].starts_with(l))
+                .map(|&n| ForEach(rows(n, &gone), |&i| contact(i)))
                 .collect();
             Section(l.to_string(), rows)
         })
         .collect();
     VStack![spacing: 12;
         Text("Contacts").font(Font::Title),
-        TextField("Rechercher un nom", recherche),
-        List![selection: choix; sections]
+        TextField("Search a name", query),
+        List![selection: choice; sections]
             .on_delete(move |ids| {
-                effaces.update(|e| e.extend(ids.iter().filter_map(|k| match k {
+                erased.update(|e| e.extend(ids.iter().filter_map(|k| match k {
                     Key::Int(i) => Some(*i),
                     Key::Str(_) => None,
                 })))
             }),
-        Text(format!("{total} contacts, {} choisis", choix.get().len())).font(Font::Caption),
+        Text(format!("{total} contacts, {} selected", choice.get().len())).font(Font::Caption),
     ]
     .padding(24)
 }
 
 #[allow(dead_code)]
 fn main() {
-    let fenetre = Window::new("Contacts").size(Size::new(420.0, 640.0));
-    if let Err(e) = App::new().window_with(fenetre, vue).run() {
-        eprintln!("Veka : {e}");
+    let window = Window::new("Contacts").size(Size::new(420.0, 640.0));
+    if let Err(e) = App::new().window_with(window, view).run() {
+        eprintln!("Veka: {e}");
         std::process::exit(1);
     }
 }

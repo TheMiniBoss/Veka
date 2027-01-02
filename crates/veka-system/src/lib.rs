@@ -675,10 +675,10 @@ mod tests {
         fs::create_dir(d.join("Sources")).unwrap();
         let file = d.join("note.txt").to_string_lossy().replace('\\', "/");
         let dir = d.to_string_lossy().replace('\\', "/");
-        let p = Program::new(include_str!("../../veka/examples/vk/fichiers.vk"));
+        let p = Program::new(include_str!("../../veka/examples/vk/files.vk"));
         assert!(p.errors().is_empty(), "{:?}", p.errors());
         p.set_system(Rc::new(FsSystem::with_dialogs(Rc::new(Fixed(file, dir)))));
-        let mut s = veka_ui::Surface::new(p.view("Fichiers"));
+        let mut s = veka_ui::Surface::new(p.view("Files"));
         s.resize(veka_ui::prelude::Size::new(640.0, 560.0), 1.0);
         s.frame();
         let click = |s: &mut veka_ui::Surface, i: usize| {
@@ -696,7 +696,7 @@ mod tests {
         click(&mut s, 0);
         assert!(Program::take_runtime_error().is_none());
         assert!(
-            s.texts().iter().any(|t| t == "note.txt : 7 octets"),
+            s.texts().iter().any(|t| t == "note.txt: 7 bytes"),
             "{:?}",
             s.texts()
         );

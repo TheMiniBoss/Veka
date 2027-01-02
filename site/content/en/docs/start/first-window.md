@@ -72,18 +72,18 @@ int main(void) {
 From the root of the repository, run the command that matches your example. For the `.vk` command, first save the code in `counter.vk`.
 
 ```sh
-cargo run --example compteur
+cargo run --example counter
 cargo run -p veka-run -- counter.vk --view Counter --size 480x320
 ```
 
-To try the repository's C version, build the `compteur` target with CMake from the root of the repository.
+To try the repository's C version, build the `counter` target with CMake from the root of the repository.
 
 ```sh
 cmake -S examples/c -B build/c
-cmake --build build/c --config Debug --target compteur
+cmake --build build/c --config Debug --target counter
 ```
 
-Open `build/c/compteur` on macOS, or `build/c/Debug/compteur.exe` on Windows with the Visual Studio generator.
+Open `build/c/counter` on macOS, or `build/c/Debug/counter.exe` on Windows with the Visual Studio generator.
 
 ## What happens
 
@@ -94,7 +94,7 @@ Open `build/c/compteur` on macOS, or `build/c/Debug/compteur.exe` on Windows wit
 > [!TIP]
 > With `.vk`, save the file while the window is open: it reloads without losing the state.
 
-To check the state model without opening a window: `cargo run --example compteur_sans_fenetre`.
+To check the state model without opening a window: `cargo run --example headless_counter`.
 
 ## Go further than a counter
 

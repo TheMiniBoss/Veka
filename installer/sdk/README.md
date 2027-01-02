@@ -5,8 +5,8 @@
 - `lib/`: the dynamic library (`veka.dll` and `veka.dll.lib`, or `libveka.dylib`) and the static one
   (`veka.lib`, `libveka.a`).
 - `cmake/VekaConfig.cmake`: `find_package(Veka)`, then `Veka::veka`.
-- `examples/compteur`: a whole example.
+- `examples/counter`: a whole example.
 
 Installed by Veka, this folder is `%LOCALAPPDATA%\Veka\SDK\current` (the installer sets `VEKA_SDK` to it) or
 `~/Library/Application Support/Veka/SDK/current`. Downloaded by hand, give it to CMake:
-`cmake -S examples/compteur -B build -DCMAKE_PREFIX_PATH=<this folder>`.
+`cmake -S examples/counter -B build -DCMAKE_PREFIX_PATH=<this folder>`.

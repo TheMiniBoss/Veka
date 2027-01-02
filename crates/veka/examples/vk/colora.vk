@@ -1,21 +1,21 @@
-// Colora en .vk : jetons, les cinq dégradés, un thème maison, le mode clair / sombre et les
-// réglages de couleur. `cargo run --example vk -- colora` (même dessin que `colora.rs`, testé).
+// Colora in .vk: tokens, the five gradients, a theme of our own, light and dark mode and the color
+// adjustments. `cargo run --example vk -- colora` (the same drawing as `colora.rs`, tested).
 
-theme Marque {
+theme Brand {
     Tint: #FF6A00 / #FF8A33
-    Marque.Bandeau: LinearGradient([#FF6A00, #FF2D55]) / LinearGradient([#7A2E00, #4A0018])
+    Brand.Banner: LinearGradient([#FF6A00, #FF2D55]) / LinearGradient([#7A2E00, #4A0018])
 }
 
 view Colora {
-    // 0 = comme le système, 1 = clair, 2 = sombre.
+    // 0 = as the system, 1 = light, 2 = dark.
     @Param var schema = 0
-    @Param var gris = false
-    // Les boutons : -1 tant qu'on n'a pas cliqué (le réglage s'applique), puis le choix fait ici.
-    @State var choixMode = -1
-    @State var choixGris = -1
+    @Param var gray = false
+    // The buttons: -1 until the first click (the setting applies), then the choice made here.
+    @State var modeChoice = -1
+    @State var grayChoice = -1
 
-    let mode = choixMode < 0 ? schema : choixMode
-    let enGris = choixGris < 0 ? gris : choixGris == 1
+    let mode = modeChoice < 0 ? schema : modeChoice
+    let inGray = grayChoice < 0 ? gray : grayChoice == 1
 
     ZStack {
         Rectangle()
@@ -24,56 +24,56 @@ view Colora {
             Text("Colora")
                 .font(.largeTitle)
             VStack(spacing: 8) {
-                Text("Jetons")
+                Text("Tokens")
                     .font(.headline)
                 HStack(spacing: 8) {
-                    ForEach([.Red, .Orange, .Yellow, .Green, .Mint, .Teal, .Cyan, .Blue, .Indigo, .Purple, .Pink, .Brown]) { jeton in
+                    ForEach([.Red, .Orange, .Yellow, .Green, .Mint, .Teal, .Cyan, .Blue, .Indigo, .Purple, .Pink, .Brown]) { token in
                         Circle()
-                            .fill(jeton)
+                            .fill(token)
                             .frame(28, 28)
                     }
                 }
             }
             VStack(spacing: 8) {
-                Text("Dégradés (Oklab)")
+                Text("Gradients (Oklab)")
                     .font(.headline)
-                Degrades
+                Gradients
             }
             VStack(spacing: 8) {
-                Text("Thème « Marque » sur cette partie")
+                Text("\"Brand\" theme on this part")
                     .font(.headline)
                 HStack(spacing: 12) {
-                    Button("Valider") {
+                    Button("Submit") {
                     }
                     Capsule()
-                        .fill(.Marque.Bandeau)
+                        .fill(.Brand.Banner)
                         .frame(160, 36)
                 }
-                .theme(Marque)
+                .theme(Brand)
             }
             HStack(spacing: 12) {
-                Button(mode == 0 ? "Mode : système" : mode == 1 ? "Mode : clair" : "Mode : sombre") {
-                    choixMode = (mode + 1) % 3
+                Button(mode == 0 ? "Mode: system" : mode == 1 ? "Mode: light" : "Mode: dark") {
+                    modeChoice = (mode + 1) % 3
                 }
-                Button(enGris ? "Couleurs" : "Niveaux de gris") {
-                    choixGris = enGris ? 0 : 1
+                Button(inGray ? "Colors" : "Grayscale") {
+                    grayChoice = inGray ? 0 : 1
                 }
             }
         }
         .padding(24)
-        .grayscale(enGris ? 1 : 0)
+        .grayscale(inGray ? 1 : 0)
     }
-    // Toute la fenêtre suit le mode choisi, barre de titre du système comprise.
+    // The whole window follows the chosen mode, the system's title bar included.
     .preferredColorScheme(mode == 1 ? .light : mode == 2 ? .dark : .system)
 }
 
-view Degrades {
+view Gradients {
     HStack(spacing: 12) {
         VStack(spacing: 6) {
             RoundedRectangle(14)
                 .fill(LinearGradient([.Blue, .Purple], from: .topLeading, to: .bottomTrailing))
                 .frame(112, 84)
-            Text("Linéaire")
+            Text("Linear")
                 .font(.footnote)
         }
         VStack(spacing: 6) {
@@ -87,21 +87,21 @@ view Degrades {
             RoundedRectangle(14)
                 .fill(EllipticalGradient([.white, #5AC8FA, #0040DD]))
                 .frame(112, 84)
-            Text("Elliptique")
+            Text("Elliptical")
                 .font(.footnote)
         }
         VStack(spacing: 6) {
             RoundedRectangle(14)
                 .fill(AngularGradient([.Red, .Yellow, .Green, .Cyan, .Blue, .Purple, .Red]))
                 .frame(112, 84)
-            Text("Angulaire")
+            Text("Angular")
                 .font(.footnote)
         }
         VStack(spacing: 6) {
             RoundedRectangle(14)
                 .fill(MeshGradient(3, 3, [#FF2D55, #FF9500, #FFCC00, #AF52DE, #FFFFFF, #34C759, #5856D6, #007AFF, #00C7BE]))
                 .frame(112, 84)
-            Text("Maillé")
+            Text("Mesh")
                 .font(.footnote)
         }
     }

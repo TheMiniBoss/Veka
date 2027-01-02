@@ -3,7 +3,7 @@
 
 #[allow(dead_code)]
 #[path = "../../veka/examples/colora.rs"]
-mod exemple;
+mod example;
 
 use veka::prelude::*;
 use veka_render_wgpu::{FrameInfo, Gpu, render_to_rgba};
@@ -19,7 +19,7 @@ fn colora_clair_et_sombre() {
     };
     let (w, h, scale) = (680u32, 520u32, 1.0);
     for (nom, scheme) in [("clair", ColorScheme::Light), ("sombre", ColorScheme::Dark)] {
-        let mut s = Surface::new(component(exemple::vue));
+        let mut s = Surface::new(component(example::view));
         s.set_system_appearance(scheme, None);
         s.resize(Size::new(w as f32, h as f32), scale);
         let list = s.frame().clone();
