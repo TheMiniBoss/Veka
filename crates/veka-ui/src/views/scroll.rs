@@ -175,6 +175,9 @@ fn collect_targets(tree: &crate::tree::Tree, id: NodeId, inside: bool, out: &mut
         if node.state.is::<ScrollState>() {
             continue;
         }
+        if !inside && !tree.may_hold(c, crate::tree::marks::SCROLL_TARGETS) {
+            continue;
+        }
         if inside {
             // A `ForEach` of a lazy stack holds the rows.
             if node.prim.name() == "ForEach" {
@@ -197,6 +200,10 @@ fn collect_targets(tree: &crate::tree::Tree, id: NodeId, inside: bool, out: &mut
 
 /// Forgets the sizes measured under `id`: the container they may depend on changed.
 fn clear_measures(tree: &mut crate::tree::Tree, id: NodeId) {
+    // What depends only on itself does not read the container.
+    if tree.nodes[id].local {
+        return;
+    }
     tree.nodes[id].cache.clear();
     let kids: Vec<NodeId> = tree.live_children_iter(id).collect();
     for c in kids {
@@ -1048,6 +1055,7 @@ impl Primitive for ScrollViewPrim {
                 shape: Shape::Rectangle,
                 rect,
             });
+            cx.tree.view.set(Some(rect));
             cx.paint_children();
             cx.list().push(DrawCommand::PopClip);
         }

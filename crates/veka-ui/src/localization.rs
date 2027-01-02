@@ -145,6 +145,9 @@ impl crate::views::EnvironmentKey for StringTableKey {
     fn default_value() -> Self::Value {
         None
     }
+    fn same(a: &Self::Value, b: &Self::Value) -> bool {
+        a == b
+    }
 }
 
 impl crate::Element {

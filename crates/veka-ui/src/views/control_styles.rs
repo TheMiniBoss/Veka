@@ -213,6 +213,14 @@ impl ControlSize {
 pub struct ControlSizePrim(pub ControlSize);
 
 impl Primitive for ControlSizePrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "controlSize"
     }
@@ -244,6 +252,14 @@ pub enum StyleModifier {
 }
 
 impl Primitive for StyleModifier {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         match self {
             StyleModifier::Progress(_) => "progressViewStyle",
@@ -307,5 +323,8 @@ impl super::EnvironmentKey for DatePickerStyleKey {
     type Value = DatePickerStyle;
     fn default_value() -> DatePickerStyle {
         DatePickerStyle::default()
+    }
+    fn same(a: &DatePickerStyle, b: &DatePickerStyle) -> bool {
+        a == b
     }
 }

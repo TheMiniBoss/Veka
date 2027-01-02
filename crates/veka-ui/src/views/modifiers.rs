@@ -86,6 +86,14 @@ impl EnvModifier {
 }
 
 impl Primitive for EnvModifier {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         self.schema_name()
     }
@@ -181,6 +189,14 @@ pub struct Background {
 }
 
 impl Primitive for Background {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "background"
     }
@@ -221,6 +237,14 @@ impl Primitive for Background {
 pub struct Clipped;
 
 impl Primitive for Clipped {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "clipped"
     }
@@ -264,6 +288,14 @@ struct TapState {
 }
 
 impl Primitive for TapGesture {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn name(&self) -> &'static str {
         "onTapGesture"
     }
@@ -558,6 +590,14 @@ pub struct DisabledPrim {
 pub const DISABLED_OPACITY: f32 = 0.4;
 
 impl Primitive for DisabledPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "disabled"
     }
@@ -655,6 +695,14 @@ impl CornerRadius {
     }
 }
 impl Primitive for CornerRadius {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "cornerRadius"
     }

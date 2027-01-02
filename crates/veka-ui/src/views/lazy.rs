@@ -11,7 +11,7 @@ use crate::element::{Element, Key};
 use crate::layout::{Alignment, Axis, DEFAULT_SPACING};
 use crate::primitive::{LayoutCx, Primitive, Proposal};
 use crate::tree::NodeId;
-use crate::views::data_flow::{values_above, with_values};
+use crate::views::data_flow::{values_above, with_values_noted};
 
 /// Longueur supposée d'une ligne quand aucune n'a encore été mesurée.
 const FIRST_ESTIMATE: f32 = 44.0;
@@ -317,7 +317,7 @@ impl Primitive for LazyStack {
                 rows.push((i, id, n));
                 continue;
             }
-            let element = with_values(values.clone(), || (self.rows.build)(i));
+            let element = with_values_noted(cx.tree, cx.node, values.clone(), || (self.rows.build)(i));
             let id = row_id(&element, i);
             let node = match by_id.remove(&id) {
                 Some(n) => cx.update_child(n, element),

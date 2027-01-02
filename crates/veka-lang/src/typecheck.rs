@@ -159,7 +159,7 @@ impl Known {
         {
             self.names.extend(c.params.iter().map(|p| p.to_string()));
             self.stmts(&c.body);
-            self.stmts(c.label.as_deref().unwrap_or_default());
+            self.stmts(c.label.as_deref().map_or(&[], Vec::as_slice));
         }
     }
 }

@@ -313,6 +313,14 @@ impl Stack {
 }
 
 impl Primitive for Stack {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         match self.axis {
             Axis::Horizontal => "HStack",
@@ -463,6 +471,14 @@ pub struct Spacer {
 }
 
 impl Primitive for Spacer {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "Spacer"
     }
@@ -503,6 +519,14 @@ impl Padding {
 }
 
 impl Primitive for Padding {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "padding"
     }
@@ -608,6 +632,14 @@ pub struct FlexFrame {
 }
 
 impl Primitive for FlexFrame {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "frame"
     }
@@ -642,6 +674,14 @@ pub struct Frame {
 }
 
 impl Primitive for Frame {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "frame"
     }

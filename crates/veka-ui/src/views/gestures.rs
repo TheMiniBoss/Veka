@@ -420,6 +420,14 @@ impl GesturePrim {
 }
 
 impl Primitive for GesturePrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn name(&self) -> &'static str {
         "gesture"
     }
@@ -572,6 +580,14 @@ impl HoverPrim {
 }
 
 impl Primitive for HoverPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn name(&self) -> &'static str {
         "onHover"
     }
@@ -612,6 +628,14 @@ impl ScrollWheelPrim {
 }
 
 impl Primitive for ScrollWheelPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn name(&self) -> &'static str {
         "onScrollWheel"
     }
@@ -636,6 +660,14 @@ impl GeometryChangePrim {
 }
 
 impl Primitive for GeometryChangePrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn name(&self) -> &'static str {
         "onGeometryChange"
     }
@@ -649,6 +681,14 @@ pub struct ContentShapePrim {
 }
 
 impl Primitive for ContentShapePrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn name(&self) -> &'static str {
         "contentShape"
     }
@@ -666,6 +706,14 @@ pub struct HitTestingPrim {
 }
 
 impl Primitive for HitTestingPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn name(&self) -> &'static str {
         "allowsHitTesting"
     }

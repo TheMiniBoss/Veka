@@ -406,10 +406,11 @@ pub struct Arg {
 /// `{ a, b in … }` après un appel.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Closure {
-    pub params: Vec<Rc<str>>,
-    pub body: Vec<Stmt>,
+    pub params: Rc<[Rc<str>]>,
+    /// Shared: an action or a row keeps it to run it later, each time its view is evaluated.
+    pub body: Rc<Vec<Stmt>>,
     /// `Button { … } label: { … }`: the views the button shows, after its action.
-    pub label: Option<Vec<Stmt>>,
+    pub label: Option<Rc<Vec<Stmt>>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

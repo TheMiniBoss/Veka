@@ -45,6 +45,14 @@ impl ShapePrim {
 const IDEAL: f32 = 10.0;
 
 impl Primitive for ShapePrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         Self::name_of(&self.shape)
     }

@@ -9,7 +9,7 @@
 
 use std::any::{Any, TypeId};
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::marker::PhantomData;
 use std::ops::{AddAssign, MulAssign, SubAssign};
@@ -27,7 +27,7 @@ new_key_type! {
 }
 
 /// Vue propriétaire d'un état : surface + nœud.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Owner {
     pub surface: u32,
     pub node: NodeId,
@@ -56,7 +56,9 @@ pub(crate) struct HookFrame {
 thread_local! {
     static STATES: RefCell<SlotMap<StateKey, Slot>> = RefCell::new(SlotMap::with_key());
     static FRAME: RefCell<Option<HookFrame>> = const { RefCell::new(None) };
-    static DIRTY: RefCell<Vec<Owner>> = const { RefCell::new(Vec::new()) };
+    /// The code being run read something that Veka does not watch ([`reads_outside`]).
+    static READS_OUTSIDE: Cell<bool> = const { Cell::new(false) };
+    static DIRTY: RefCell<BTreeSet<Owner>> = const { RefCell::new(BTreeSet::new()) };
     static WAKERS: RefCell<HashMap<u32, Rc<dyn Fn()>>> = RefCell::new(HashMap::new());
     static NEXT_SURFACE: Cell<u32> = const { Cell::new(1) };
     /// La spec du `with_animation` en cours.
@@ -117,6 +119,21 @@ pub(crate) fn set_waker(surface: u32, waker: Option<Rc<dyn Fn()>>) {
             w.borrow_mut().remove(&surface);
         }
     });
+}
+
+/// To call when a view being evaluated reads something that can change without Veka knowing (a file, the
+/// host): the view, and the views around it, are then always evaluated again with what holds them, even
+/// when they are made from the same values.
+#[doc(hidden)]
+pub fn reads_outside() {
+    READS_OUTSIDE.with(|r| r.set(true));
+}
+
+/// Runs `f`, and tells whether it called [`reads_outside`].
+pub(crate) fn watch_outside<R>(f: impl FnOnce() -> R) -> (R, bool) {
+    let prev = READS_OUTSIDE.with(|r| r.replace(false));
+    let r = f();
+    (r, READS_OUTSIDE.with(|o| o.replace(prev)))
 }
 
 /// Lance l'évaluation d'une vue : ses `State::new` retrouveront `hooks` dans l'ordre.
@@ -183,9 +200,7 @@ pub(crate) fn take_dirty(surface: u32) -> Vec<NodeId> {
         let mut out = Vec::new();
         d.retain(|o| {
             if o.surface == surface {
-                if !out.contains(&o.node) {
-                    out.push(o.node);
-                }
+                out.push(o.node);
                 false
             } else {
                 true
@@ -206,14 +221,10 @@ pub(crate) fn current_owner() -> Option<Owner> {
 
 /// Evaluates again every view of `surface` that has a state (what they read changed: their window's id).
 pub(crate) fn mark_surface_dirty(surface: u32) {
-    let owners: Vec<Owner> = STATES.with(|s| {
-        let mut out = Vec::new();
-        for slot in s.borrow().values() {
-            if slot.owner.surface == surface && !out.contains(&slot.owner) {
-                out.push(slot.owner);
-            }
-        }
-        out
+    let owners: BTreeSet<Owner> = STATES.with(|s| {
+        let s = s.borrow();
+        let owners = s.values().map(|slot| slot.owner);
+        owners.filter(|o| o.surface == surface).collect()
     });
     for owner in owners {
         mark_dirty(owner);
@@ -227,9 +238,7 @@ pub(crate) fn mark_dirty(owner: Owner) {
     let first = DIRTY.with(|d| {
         let mut d = d.borrow_mut();
         let first = !d.iter().any(|o| o.surface == owner.surface);
-        if !d.contains(&owner) {
-            d.push(owner);
-        }
+        d.insert(owner);
         first
     });
     if first {

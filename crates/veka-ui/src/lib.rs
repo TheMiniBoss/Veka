@@ -71,7 +71,11 @@ pub use date::{
     Date, DateTime, LocalNowFn, MONTH_NAMES, Time, Weekday, days_in_month, is_leap_year, set_local_now,
 };
 pub use design_check::DesignWarning;
-pub use element::{Action, Element, Key, View, component, component_tagged, component_with_data};
+pub use element::{
+    Action, Element, Key, View, component, component_tagged, component_with, component_with_data,
+};
+#[doc(hidden)]
+pub use element::{ComponentProps, component_with_props};
 pub use env::{BackdropQuality, ControlStyle, DynamicTypeSize, Environment, Font, ThemeRef, Vibrance};
 pub use file_dialogs::{
     ExportRequest, FileDialogRequest, ImportRequest, has_file_dialog_requests, take_file_dialog_requests,
@@ -116,9 +120,9 @@ pub use spell::{
     SpellChecker, SpellMenu, SpellTarget, WordListChecker, ignore_spelling, learn_spelling, misspelled,
     set_spell_checker, spell_checker, suggestions as spelling_suggestions,
 };
-#[doc(hidden)]
-pub use state::match_states_by_type;
 pub use state::{State, with_animation};
+#[doc(hidden)]
+pub use state::{match_states_by_type, reads_outside};
 pub use storage::{
     AppStorage, DefaultAppStorageKey, SceneStorage, Storable, StorageBackend, StorageValue, UserDefaults,
     app_data_dir, app_id, set_app_id, set_standard_defaults,
@@ -168,7 +172,7 @@ pub mod prelude {
         Point, RadialGradient, Radius, Rect, SceneStorage, Screen, Shader, Shape, ShareItem, Shared, Size,
         Spacing, State, Stop, StrokeStyle, Surface, Theme, Thickness, Time, Token, UndoManager, UnitPoint,
         UserDefaults, Verbatim, View, Weekday, Weight, WindowAction, WindowControl, WindowInfo, WindowLevel,
-        component,
+        component, component_with,
     };
     pub use crate::{Animation, Curve, Edge, Keyframe, Timeline, TimelineState, Transition, with_animation};
     pub use crate::{

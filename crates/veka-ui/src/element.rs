@@ -77,9 +77,49 @@ pub(crate) enum ElementKind {
         /// Distingue des vues qui partagent la même fonction (vues d'un fichier `.vk`).
         tag: u64,
         name: &'static str,
-        /// What the code that made the view attached to it ([`component_with_data`]).
-        data: Option<Rc<dyn Any>>,
+        given: Option<Box<Given>>,
     },
+}
+
+/// What few composed views have.
+#[derive(Clone)]
+pub(crate) struct Given {
+    /// What the code that made the view attached to it ([`component_with_data`]).
+    data: Option<Rc<dyn Any>>,
+    /// What the view is made from, when it can be compared.
+    pub props: Option<Props>,
+}
+
+/// What a composed view is made from: made again from the same, it shows the same, so it is not evaluated
+/// again with the view around it.
+#[derive(Clone)]
+pub(crate) struct Props {
+    value: Rc<dyn Any>,
+    same: fn(&dyn Any, &dyn Any) -> bool,
+}
+
+impl Props {
+    fn new<P: ComponentProps>(props: Rc<P>) -> Self {
+        Props {
+            value: props,
+            same: |old, new| match (old.downcast_ref::<P>(), new.downcast_ref::<P>()) {
+                (Some(old), Some(new)) => old.same(new),
+                _ => false,
+            },
+        }
+    }
+
+    pub fn same(&self, new: &Props) -> bool {
+        (self.same)(&*self.value, &*new.value)
+    }
+}
+
+/// See [`component_with_props`].
+#[doc(hidden)]
+pub trait ComponentProps: 'static {
+    /// The view made from `new` shows the same as the one made from `self`, which stays and may take over
+    /// what does not show (the callbacks of `new`).
+    fn same(&self, new: &Self) -> bool;
 }
 
 /// Description d'un morceau d'interface : un primitive (avec ses enfants) ou une vue composée.
@@ -113,8 +153,16 @@ impl Element {
     /// The data attached to a view made by [`component_with_data`], without building it.
     pub fn component_data(&self) -> Option<&Rc<dyn Any>> {
         match &self.kind {
-            ElementKind::Component { data, .. } => data.as_ref(),
+            ElementKind::Component { given, .. } => given.as_ref()?.data.as_ref(),
             ElementKind::Primitive { .. } => None,
+        }
+    }
+
+    fn set_props<P: ComponentProps>(&mut self, new: Rc<P>) {
+        if let ElementKind::Component { given, .. } = &mut self.kind {
+            let data = given.take().and_then(|g| g.data);
+            let props = Some(Props::new(new));
+            *given = Some(Box::new(Given { data, props }));
         }
     }
 
@@ -261,7 +309,7 @@ where
             type_id: TypeId::of::<F>(),
             tag: 0,
             name: std::any::type_name::<F>(),
-            data: None,
+            given: None,
         },
         key: None,
         site: None,
@@ -289,12 +337,63 @@ pub fn component_with_data(
             type_id: TypeId::of::<ComponentTagged>(),
             tag,
             name,
-            data,
+            given: data.map(|d| {
+                Box::new(Given {
+                    data: Some(d),
+                    props: None,
+                })
+            }),
         },
         key: None,
         site: None,
         source: None,
     }
+}
+
+/// A composed view made from `props`: when the view around it is evaluated again, this one is too only if
+/// its `props` changed. A row of a long list is best made this way. `render` captures nothing: all that it
+/// shows comes from `props`, from its own states and from what it observes.
+///
+/// ```
+/// # use veka_ui::prelude::*;
+/// fn row(number: &usize) -> Element { Text(format!("Row {number}")).padding(8) }
+/// let list = List![ForEach(0..100, |&i| component_with(i, row))];
+/// ```
+pub fn component_with<P, F>(props: P, render: F) -> Element
+where
+    P: PartialEq + 'static,
+    F: Fn(&P) -> Element + 'static,
+{
+    const {
+        assert!(
+            size_of::<F>() == 0,
+            "the function of `component_with` captures a value: give it in the props"
+        );
+    }
+    struct Equal<P>(P);
+    impl<P: PartialEq + 'static> ComponentProps for Equal<P> {
+        fn same(&self, new: &Self) -> bool {
+            self.0 == new.0
+        }
+    }
+    let props = Rc::new(Equal(props));
+    let shown = props.clone();
+    let mut e = component(move || render(&shown.0));
+    e.set_props(props);
+    e
+}
+
+/// [`component_tagged`], with what the view is made from (see [`ComponentProps`]).
+#[doc(hidden)]
+pub fn component_with_props<P: ComponentProps>(
+    tag: u64,
+    name: &'static str,
+    props: Rc<P>,
+    render: impl Fn() -> Element + 'static,
+) -> Element {
+    let mut e = component_tagged(tag, name, render);
+    e.set_props(props);
+    e
 }
 
 struct ComponentTagged;

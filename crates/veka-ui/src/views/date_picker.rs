@@ -39,6 +39,9 @@ impl EnvironmentKey for FirstWeekday {
     fn default_value() -> Weekday {
         crate::format::first_weekday(&crate::locale::current_locale())
     }
+    fn same(a: &Weekday, b: &Weekday) -> bool {
+        a == b
+    }
 }
 
 /// What a `DatePicker` shows: the date, the time (hour and minute), or both.

@@ -98,6 +98,14 @@ impl Decoration {
 }
 
 impl Primitive for Decoration {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         match self.kind {
             DecorationKind::Overlay => "overlay",
@@ -173,6 +181,14 @@ impl FixedSize {
 }
 
 impl Primitive for FixedSize {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "fixedSize"
     }
@@ -199,6 +215,14 @@ impl Primitive for FixedSize {
 pub struct LayoutPriority(pub f32);
 
 impl Primitive for LayoutPriority {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "layoutPriority"
     }
@@ -216,6 +240,14 @@ pub struct Position {
 }
 
 impl Primitive for Position {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "position"
     }
@@ -253,6 +285,14 @@ impl Primitive for Position {
 pub struct ZIndex(pub f32);
 
 impl Primitive for ZIndex {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        crate::primitive::same(self, new)
+    }
+
     fn name(&self) -> &'static str {
         "zIndex"
     }

@@ -197,6 +197,14 @@ pub struct AccessibilityPrim {
 }
 
 impl Primitive for AccessibilityPrim {
+    fn local_layout(&self) -> bool {
+        true
+    }
+
+    fn same_layout(&self, new: &dyn Primitive) -> bool {
+        (new as &dyn std::any::Any).is::<Self>()
+    }
+
     fn name(&self) -> &'static str {
         "accessibility"
     }

@@ -580,6 +580,9 @@ impl EnvironmentKey for UndoManagerKey {
     fn default_value() -> Self::Value {
         None
     }
+    fn same(a: &Self::Value, b: &Self::Value) -> bool {
+        a == b
+    }
 }
 
 impl Environment {

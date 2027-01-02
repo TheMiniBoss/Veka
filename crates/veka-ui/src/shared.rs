@@ -3,7 +3,7 @@
 
 use std::any::Any;
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::marker::PhantomData;
 use std::rc::Rc;
@@ -18,7 +18,7 @@ use crate::state::{self, Owner};
 /// [`Shared`] uses one; a binding that keeps its data elsewhere (C, `.vk`) uses it directly.
 #[derive(Default)]
 pub struct ObservationRegistrar {
-    readers: RefCell<Vec<(Owner, Option<u32>)>>,
+    readers: RefCell<BTreeSet<(Owner, Option<u32>)>>,
 }
 
 impl ObservationRegistrar {
@@ -30,10 +30,10 @@ impl ObservationRegistrar {
     /// does nothing.
     pub fn access(&self, key: Option<u32>) {
         if let Some(owner) = state::current_owner() {
-            let mut r = self.readers.borrow_mut();
-            if !r.contains(&(owner, key)) {
-                r.push((owner, key));
-            }
+            self.readers.borrow_mut().insert((owner, key));
+        } else {
+            // Read while the layout builds a view: nobody is noted, so that view follows the one around it.
+            state::reads_outside();
         }
     }
 
@@ -45,7 +45,8 @@ impl ObservationRegistrar {
             let mut out = Vec::new();
             r.retain(|&(owner, k)| {
                 let hit = key.is_none() || k.is_none() || k == key;
-                if hit && !out.contains(&owner) {
+                // In order: the entries of a view follow each other.
+                if hit && out.last() != Some(&owner) {
                     out.push(owner);
                 }
                 !hit
