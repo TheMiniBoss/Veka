@@ -268,6 +268,18 @@ veka_app_on_screens_change(app, place, NULL);
 - Give the screen with the frame: `set_window_frame_on`. On Windows, each screen counts its points with its own scale, so a point alone may be on two screens.
 - `on_screens_change` is called when a screen is plugged in or unplugged, changes its resolution or scale, or when the taskbar moves. It also reaches a hidden window.
 
+## Find the windows where they were left
+
+An ordinary window opens with the size, the place and the maximized state it was left with. There is nothing to write. Until someone moves it, it follows the size written in the app. A window that does not resize only finds its place.
+
+- A window that the app places (`.position`), a dock (`.activates(false)`) and a window of another level stay where the app puts them. `.restores_frame(true)` restores one of them too, and its position is then only the first one.
+- `.restores_frame(false)` (`restoresFrame: false` in `.vk`) always opens a window with the size given by the app. `App::new().restore_windows(false)`, or `veka_app_restore_windows(app, false)` in C, does it for all of them.
+- The windows of documents find their size, and the system places them side by side.
+- When the screen got smaller, the window fits in it. When its screen is gone, the system places it.
+- `.maximized(true)` opens a window maximized the first time.
+
+The places are in `windows.json`, beside the [settings](settings-storage.md), by the name of each window, or by its order of declaration. Give a name to a window you may later move in the list.
+
 ## Bend what is behind the window
 
 In a transparent window, a material bends the views under it, but it does not see the desktop: the system only offers its own blur. An app that has the picture of the desktop, because it draws it or captures it, gives it with `.behind_window`. Glass, Abstract Waves and the blurred materials then bend it like the rest.

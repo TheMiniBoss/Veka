@@ -1008,6 +1008,43 @@ typedef enum VekaTipFrequency {
   VEKA_TIP_FREQUENCY_MONTHLY = 4,
 } VekaTipFrequency;
 
+// Where a video is.
+typedef enum VekaVideoStatus {
+  // Not shown nor played yet.
+  VEKA_VIDEO_STATUS_IDLE = 0,
+  VEKA_VIDEO_STATUS_LOADING = 1,
+  VEKA_VIDEO_STATUS_READY = 2,
+  // It cannot be played.
+  VEKA_VIDEO_STATUS_FAILED = 3,
+} VekaVideoStatus;
+
+// How the picture of a video is projected.
+typedef enum VekaVideoProjection {
+  // What the name of the file says (`dive_360_TB.mp4`, `talk_180_SBS.mp4`).
+  VEKA_VIDEO_PROJECTION_AUTOMATIC = 0,
+  // An ordinary video.
+  VEKA_VIDEO_PROJECTION_FLAT = 1,
+  // Half a sphere in front, equirectangular: the usual VR180.
+  VEKA_VIDEO_PROJECTION_VR180 = 2,
+  // The whole sphere, equirectangular.
+  VEKA_VIDEO_PROJECTION_VR360 = 3,
+  // A round lens that sees 180 degrees.
+  VEKA_VIDEO_PROJECTION_FISHEYE180 = 4,
+  VEKA_VIDEO_PROJECTION_FISHEYE190 = 5,
+  VEKA_VIDEO_PROJECTION_FISHEYE200 = 6,
+  VEKA_VIDEO_PROJECTION_FISHEYE220 = 7,
+} VekaVideoProjection;
+
+// Where the pictures of the two eyes are. On a screen, the left one is shown.
+typedef enum VekaVideoStereo {
+  // What the name of the file and the shape of its frames say.
+  VEKA_VIDEO_STEREO_AUTOMATIC = 0,
+  // One picture.
+  VEKA_VIDEO_STEREO_MONO = 1,
+  VEKA_VIDEO_STEREO_SIDE_BY_SIDE = 2,
+  VEKA_VIDEO_STEREO_TOP_BOTTOM = 3,
+} VekaVideoStereo;
+
 // The kind of a `VekaData`.
 typedef enum VekaDataKind {
   VEKA_DATA_KIND_NONE,
@@ -1104,6 +1141,9 @@ typedef struct VekaTimeline VekaTimeline;
 
 // A transition in and out. Opaque, consumed when it is passed to a function.
 typedef struct VekaTransition VekaTransition;
+
+// A video being played. Free it with `veka_video_free`: it closes once no view shows it either.
+typedef struct VekaVideo VekaVideo;
 
 // A loaded `.vk` file. Opaque; to free with `veka_vk_free`.
 typedef struct VekaVk VekaVk;
@@ -5184,6 +5224,79 @@ struct VekaValue veka_animation_value(struct VekaAnimation animation);
 
 // A transition as a parameter value (copied when used: the C side keeps it).
 struct VekaValue veka_transition_value(const struct VekaTransition *transition);
+
+// The video at `url` (UTF-8): a path, `file://`, `http://` or `https://`. It opens when a view shows it, or when
+// it plays. Keep it as long as the view: made in a body, it would start again at each evaluation.
+struct VekaVideo *veka_video_new(const char *url);
+
+void veka_video_free(struct VekaVideo *video);
+
+// The video with its controls. Dragging looks around a VR one, the wheel or a pinch zooms.
+struct VekaElement *veka_video_player(const struct VekaVideo *video);
+
+// The picture of the video alone, to make one's own player.
+struct VekaElement *veka_video_view(const struct VekaVideo *video);
+
+// Plays, from the start again once it reached its end.
+void veka_video_play(struct VekaVideo *video);
+
+void veka_video_pause(struct VekaVideo *video);
+
+// Opens it again after a failure.
+void veka_video_reload(struct VekaVideo *video);
+
+// Whether it plays. A body that reads it, or any other value of the video, is evaluated again when it changes.
+bool veka_video_is_playing(const struct VekaVideo *video);
+
+enum VekaVideoStatus veka_video_status(const struct VekaVideo *video);
+
+// Where it is, in seconds.
+double veka_video_time(const struct VekaVideo *video);
+
+// How long it lasts, in seconds; 0 when it is not known (it loads, or it is a live stream).
+double veka_video_duration(const struct VekaVideo *video);
+
+// Goes to `seconds`, within its length.
+void veka_video_seek(struct VekaVideo *video, double seconds);
+
+// From 0 to 1.
+double veka_video_volume(const struct VekaVideo *video);
+
+void veka_video_set_volume(struct VekaVideo *video, double volume);
+
+void veka_video_set_muted(struct VekaVideo *video, bool muted);
+
+// Its speed, from 0.25 to 4; 1 is normal.
+void veka_video_set_rate(struct VekaVideo *video, double rate);
+
+// Starts again at its end.
+void veka_video_set_loops(struct VekaVideo *video, bool loops);
+
+// How its frames are read, when its name does not say it.
+void veka_video_set_mode(struct VekaVideo *video,
+                         enum VekaVideoProjection projection,
+                         enum VekaVideoStereo stereo);
+
+// Looks elsewhere in a VR video: `yaw` to the right and `pitch` up, in degrees. `zoom`: 1 is the usual angle. In a
+// flat one, only `zoom` counts. 0, 0, 1 looks straight ahead again.
+void veka_video_look(struct VekaVideo *video,
+                     float yaw,
+                     float pitch,
+                     float zoom);
+
+// Adds subtitles to those found beside the file: their name in the menu, and the text of a `.srt` or `.vtt`.
+void veka_video_add_subtitles(struct VekaVideo *video,
+                              const char *name,
+                              const char *text);
+
+// The subtitles shown, by their place among those of the video; -1: none.
+void veka_video_show_subtitles(struct VekaVideo *video, int32_t index);
+
+// Calls `f` each time the video reaches its end and stops there, instead of the one given before. NULL: nothing.
+// `user` must stay valid as long as the video.
+void veka_video_on_ended(struct VekaVideo *video,
+                         void (*f)(void *user),
+                         void *user);
 
 // Loads a `.vk` file from its text. NULL if the text has errors (`veka_last_error` gives them, one per line,
 // with their position).

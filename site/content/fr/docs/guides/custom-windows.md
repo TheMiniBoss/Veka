@@ -268,6 +268,18 @@ veka_app_on_screens_change(app, place, NULL);
 - Donnez l'écran avec le cadre : `set_window_frame_on`. Sur Windows, chaque écran compte ses points avec sa propre échelle, et un point seul peut donc être sur deux écrans.
 - `on_screens_change` est appelé quand un écran est branché ou débranché, change de définition ou d'échelle, ou quand la barre des tâches bouge. Il atteint aussi une fenêtre cachée.
 
+## Retrouver les fenêtres où on les a laissées
+
+Une fenêtre ordinaire s'ouvre avec la taille, la place et l'état agrandi qu'elle avait. Il n'y a rien à écrire. Tant que personne ne la bouge, elle suit la taille écrite dans l'app. Une fenêtre qui ne se redimensionne pas retrouve seulement sa place.
+
+- Une fenêtre que l'app place (`.position`), un Dock (`.activates(false)`) et une fenêtre d'un autre niveau restent où l'app les met. `.restores_frame(true)` en restaure une aussi, et sa position n'est alors que la première.
+- `.restores_frame(false)` (`restoresFrame: false` en `.vk`) ouvre toujours une fenêtre avec la taille donnée par l'app. `App::new().restore_windows(false)`, ou `veka_app_restore_windows(app, false)` en C, le fait pour toutes.
+- Les fenêtres de documents retrouvent leur taille, et le système les place côte à côte.
+- Quand l'écran est devenu plus petit, la fenêtre y tient. Quand son écran n'est plus là, le système la place.
+- `.maximized(true)` ouvre une fenêtre agrandie la première fois.
+
+Les places sont dans `windows.json`, à côté des [réglages](settings-storage.md), sous le nom de chaque fenêtre, ou selon son ordre de déclaration. Donnez un nom à une fenêtre que vous pourriez déplacer dans la liste.
+
 ## Déformer ce qui est derrière la fenêtre
 
 Dans une fenêtre transparente, un matériau déforme les vues placées dessous, mais il ne voit pas le bureau : le système ne propose que son propre flou. Une app qui a l'image du bureau, parce qu'elle le dessine ou le capture, la donne avec `.behind_window`. Le verre, les Abstract Waves et les matériaux flous la déforment alors comme le reste.

@@ -40,3 +40,7 @@ A dock, a bar or a palette is as large as what it always shows. Never enlarge it
 ### VG-PLATFORM-07 (should) Let the cursor say what the pointer can do.
 
 Fields, links, dividers and the edges of columns already show the right cursor. Add `.cursor` only to what a person moves or draws by hand: a handle, a canvas, a crosshair. Keep the arrow over buttons, menus, switches and rows, as the system does, and the hand that points for links. While a handle is dragged, its cursor stays. Never make the cursor the only hint that a view can be moved: give the handle a shape that shows too.
+
+### VG-PLATFORM-08 (should) Open a window where it was left.
+
+Veka keeps the size and the place of ordinary windows. Leave that on, and do not place a window in the code, unless its place is its purpose, as for a dock, a palette or a panel against an edge. Give each window a name, so that it finds its own place. Choose a first size that shows the whole task on a laptop, and a minimum size under which nothing is lost. Turn the restoration off only for a window that must always look the same, such as an installer or an opening screen.
