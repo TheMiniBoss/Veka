@@ -24,6 +24,7 @@ use veka_install::installs::Part;
 use crate::bundle::{
     copy, file_version, hub_plist, info_plist, release_build, release_name, report, run, version,
 };
+use crate::signing::{self, SignTool, codesign as sign};
 use crate::{cargo, published, root};
 
 /// The binaries to build.
@@ -196,7 +197,13 @@ fn archive_name(part: Part, version: &str) -> String {
 
 /// The archives of the parts installed without the editor, in `out`: the veka command, and the C and C++
 /// SDK.
-fn separate_parts(out: &Path, products: &Path, libs: &[&str], static_libs: &str) -> Result<(), String> {
+fn separate_parts(
+    out: &Path,
+    products: &Path,
+    libs: &[&str],
+    static_libs: &str,
+    signtool: Option<&SignTool>,
+) -> Result<(), String> {
     let cli = out.join("cli");
     fresh_dir(&cli)?;
     command_line(&cli, products)?;
@@ -217,17 +224,18 @@ fn separate_parts(out: &Path, products: &Path, libs: &[&str], static_libs: &str)
             sign(&code)?;
         }
     }
+    if let Some(tool) = signtool {
+        tool.sign_dir(&cli)?;
+        tool.sign_dir(&c_sdk)?;
+    }
     for (part, stage) in [(Part::Cli, cli), (Part::Sdk, c_sdk)] {
-        zip_dir(&stage, &out.join(archive_name(part, &file_version())), "")?;
+        let zip = out.join(archive_name(part, &file_version()));
+        zip_dir(&stage, &zip, "")?;
+        if cfg!(target_os = "macos") {
+            signing::notarize(&zip)?;
+        }
     }
     Ok(())
-}
-
-/// Ad hoc signature (required on Apple Silicon).
-fn sign(code: &Path) -> Result<(), String> {
-    run(Command::new("codesign")
-        .args(["--force", "--sign", "-"])
-        .arg(code))
 }
 
 fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
@@ -293,6 +301,8 @@ pub fn zip_dir(dir: &Path, zip: &Path, prefix: &str) -> Result<(), String> {
 
 fn windows_setup() -> Result<PathBuf, String> {
     let root = root();
+    let signtool = SignTool::from_env()?;
+    let signtool = signtool.as_ref();
     let products = build(None)?;
     let static_libs = native_static_libs(None)?;
     let out = root.join("target/package");
@@ -304,6 +314,9 @@ fn windows_setup() -> Result<PathBuf, String> {
     copy(&products.join("VekaEditor.exe"), &editor.join("VekaEditor.exe"))?;
     // The player of exported apps (`veka_project::export`), next to the editor.
     copy(&products.join("VekaPlayer.exe"), &editor.join("VekaPlayer.exe"))?;
+    if let Some(tool) = signtool {
+        tool.sign_dir(&editor)?;
+    }
     zip_dir(
         &editor,
         &out.join(archive_name(Part::Editor, &file_version())),
@@ -314,6 +327,7 @@ fn windows_setup() -> Result<PathBuf, String> {
         &products,
         &["veka.dll", "veka.dll.lib", "veka.lib"],
         &static_libs,
+        signtool,
     )?;
     // What the setup installs: Veka, and the icons of the setup and of projects.
     let stage = out.join("stage");
@@ -322,6 +336,9 @@ fn windows_setup() -> Result<PathBuf, String> {
     let assets = root.join("crates/veka-editor/assets");
     for icon in ["VekaEditor.ico", "VekaProject.ico"] {
         copy(&assets.join(icon), &stage.join(icon))?;
+    }
+    if let Some(tool) = signtool {
+        tool.sign_dir(&stage)?;
     }
     let version = version();
     let file_version = file_version();
@@ -336,6 +353,8 @@ fn windows_setup() -> Result<PathBuf, String> {
     std::fs::create_dir_all(&engine).map_err(|e| e.to_string())?;
     let filename = format!("VekaSetup-{file_version}-x64.exe");
     run(Command::new(iscc)
+        .args(signtool.map(SignTool::inno))
+        .args(signtool.map(|_| "/DSign"))
         .arg(format!("/DVersion={version}"))
         .arg(format!("/DFileVersion={file_version}"))
         .arg(format!("/DVerName=Veka {ver_name}"))
@@ -347,17 +366,23 @@ fn windows_setup() -> Result<PathBuf, String> {
         .env("VEKA_SETUP_ENGINE", engine.join(&filename)))?;
     let setup = out.join(filename);
     copy(&products.join("VekaSetup.exe"), &setup)?;
-    opengl_plugin(&out, &products)?;
+    if let Some(tool) = signtool {
+        tool.sign(&setup)?;
+    }
+    opengl_plugin(&out, &products, signtool)?;
     Ok(setup)
 }
 
 /// The `veka/opengl` plugin, that a host program links instead of the SDK's library. Built last: it writes
 /// `veka.dll` again, with OpenGL.
-fn opengl_plugin(out: &Path, products: &Path) -> Result<(), String> {
+fn opengl_plugin(out: &Path, products: &Path, signtool: Option<&SignTool>) -> Result<(), String> {
     run(cargo().args(["build", "--release", "-p", "veka-ffi", "--features", "opengl"]))?;
     let package = out.join("opengl");
     fresh_dir(&package)?;
     opengl_package(&package, products)?;
+    if let Some(tool) = signtool {
+        tool.sign_dir(&package)?;
+    }
     let name = format!("VekaOpenGL-{}-windows-x64-opengl.zip", file_version());
     zip_dir(&package, &out.join(name), "")
 }
@@ -469,7 +494,7 @@ fn mac_editor(products: &Path) -> Result<PathBuf, String> {
     )
     .map_err(|e| e.to_string())?;
     std::fs::write(contents.join("PkgInfo"), "APPL????").map_err(|e| e.to_string())?;
-    // Ad hoc signature (required on Apple Silicon): first the nested code, then the app.
+    // First the nested code, then the app.
     for code in [bin.join("veka"), macos.join("VekaPlayer")]
         .into_iter()
         .chain(plugin_code(&resources.join("plugins")))
@@ -514,12 +539,20 @@ fn mac_dmg(universal: bool) -> Result<PathBuf, String> {
     let editor = mac_editor(&products)?;
     let hub = mac_hub(universal)?;
     let out = root().join("target/package");
-    zip_dir(
-        &editor,
-        &out.join(archive_name(Part::Editor, &file_version())),
-        "VekaEditor.app",
+    let zip = out.join(archive_name(Part::Editor, &file_version()));
+    zip_dir(&editor, &zip, "VekaEditor.app")?;
+    if signing::notarize(&zip)? {
+        // Apple's answer goes in the app, not in the archive: zipped again with it.
+        signing::staple(&editor)?;
+        zip_dir(&editor, &zip, "VekaEditor.app")?;
+    }
+    separate_parts(
+        &out,
+        &products,
+        &["libveka.dylib", "libveka.a"],
+        &static_libs,
+        None,
     )?;
-    separate_parts(&out, &products, &["libveka.dylib", "libveka.a"], &static_libs)?;
     let stage = out.join("dmg");
     fresh_dir(&stage)?;
     run(Command::new("ditto").arg(&hub).arg(stage.join("Veka.app")))?;
@@ -540,6 +573,10 @@ fn mac_dmg(universal: bool) -> Result<PathBuf, String> {
         ])
         .arg(&stage)
         .arg(&dmg))?;
+    signing::codesign_image(&dmg)?;
+    if signing::notarize(&dmg)? {
+        signing::staple(&dmg)?;
+    }
     Ok(dmg)
 }
 

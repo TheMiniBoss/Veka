@@ -119,6 +119,20 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      # The command of `signtool` that knows the certificate (Docs/SIGNING.md): the repository variable for a
+      # Release, and elsewhere a throwaway certificate, so that every PR goes through the signature.
+      - name: Certificate
+        shell: pwsh
+        env:
+          RELEASE_ARGS: ${{ vars.WINDOWS_SIGNTOOL_ARGS }}
+        run: |
+          if ('${{ needs.version.outputs.publish }}' -eq 'true') {
+            $signArgs = $env:RELEASE_ARGS
+          } else {
+            $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Veka CI' -CertStoreLocation Cert:\CurrentUser\My
+            $signArgs = "/sha1 $($cert.Thumbprint)"
+          }
+          "VEKA_SIGNTOOL_ARGS=$signArgs" >> $env:GITHUB_ENV
       - run: cargo xtask package
       - name: Silent install, checks, uninstall
         shell: pwsh
@@ -145,12 +159,24 @@ jobs:
           if ($path -notlike "*Veka\bin*") { throw "PATH: $path" }
           $sdk = (Get-ItemProperty 'HKCU:\Environment').VEKA_SDK
           if ($sdk -notlike "*Veka\SDK\current") { throw "VEKA_SDK: $sdk" }
+          function Signed($file) { [bool](Get-AuthenticodeSignature $file).SignerCertificate }
+          if ($env:VEKA_SIGNTOOL_ARGS) {
+            foreach ($f in $setup.FullName, "$app\Veka.exe", "$app\unins000.exe") {
+              if (-not (Signed $f)) { throw "not signed: $f" }
+            }
+          }
           # The archives, where Veka unpacks them.
           $zip = Get-ChildItem target/package/VekaEditor-*-windows-x64.zip | Select-Object -First 1
           $editor = "$data\Editors\current"
           Expand-Archive $zip.FullName $editor
           foreach ($f in 'VekaEditor.exe','VekaPlayer.exe','bin\veka.exe','plugins\veka\dock\plugin.vk','plugins\veka\dock\bin\veka_plugin_dock.dll','plugins\veka\glass\plugin.vk','plugins\veka\glass\bin\veka_plugin_glass.dll','plugins\veka\lyoka\plugin.vk','plugins\veka\lyoka\bin\veka_plugin_lyoka.dll') {
             if (-not (Test-Path "$editor\$f")) { throw "missing from the archive: $f" }
+          }
+          if ($env:VEKA_SIGNTOOL_ARGS) {
+            foreach ($f in 'VekaEditor.exe','bin\veka.exe','plugins\veka\dock\bin\veka_plugin_dock.dll') {
+              if (-not (Signed "$editor\$f")) { throw "not signed: $f" }
+            }
+            if (Signed "$editor\VekaPlayer.exe") { throw "signed, and exported apps are copies of it: VekaPlayer.exe" }
           }
           if (Test-Path "$editor\sdk") { throw "the SDK is in the editor's archive" }
           # The veka command on its own.
@@ -221,7 +247,45 @@ jobs:
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
         if: runner.environment == 'github-hosted'
+      # Only for a Release, with the secrets of Docs/SIGNING.md: a keychain of its own, removed at the end.
+      - name: Certificate
+        if: needs.version.outputs.publish == 'true'
+        env:
+          CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.MACOS_NOTARY_ISSUER }}
+        run: |
+          [ -n "$CERTIFICATE" ] || { echo "No certificate: ad hoc signature."; exit 0; }
+          umask 077
+          keychain="$RUNNER_TEMP/veka-signing.keychain-db"
+          password=$(openssl rand -hex 24)
+          echo "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/veka.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/veka.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/veka.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          # The keychains already in the list stay: this Mac is also used by its owner.
+          security list-keychains -d user | tr -d '"' | sed 's/^ *//' > "$RUNNER_TEMP/keychains"
+          (cat "$RUNNER_TEMP/keychains"; echo "$keychain") | tr '\n' '\0' | xargs -0 security list-keychains -d user -s
+          identity=$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)
+          [ -n "$identity" ] || { echo "::error::MACOS_CERTIFICATE holds no Developer ID Application certificate"; exit 1; }
+          echo "VEKA_MAC_IDENTITY=$identity" >> "$GITHUB_ENV"
+          if [ -n "$NOTARY_KEY" ]; then
+            printf '%s\n' "$NOTARY_KEY" > "$RUNNER_TEMP/veka-notary.p8"
+            echo "VEKA_NOTARY_KEY=$RUNNER_TEMP/veka-notary.p8" >> "$GITHUB_ENV"
+            echo "VEKA_NOTARY_KEY_ID=$NOTARY_KEY_ID" >> "$GITHUB_ENV"
+            echo "VEKA_NOTARY_ISSUER=$NOTARY_ISSUER" >> "$GITHUB_ENV"
+          fi
       - run: cargo xtask package --universal
+      - name: Remove the certificate
+        if: always() && needs.version.outputs.publish == 'true'
+        run: |
+          security delete-keychain "$RUNNER_TEMP/veka-signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/veka.p12" "$RUNNER_TEMP/veka-notary.p8" "$RUNNER_TEMP/keychains"
       - name: Check the app and the SDK
         run: |
           app=target/package/VekaEditor.app
@@ -264,6 +328,11 @@ jobs:
           lipo -info $hub/Contents/MacOS/Veka | grep -q arm64
           unzip -l target/package/VekaEditor-*-macOS.zip | grep -q 'VekaEditor.app/Contents/MacOS/VekaEditor'
           hdiutil verify target/package/Veka-*-macOS.dmg
+          # What Gatekeeper answers on someone else's Mac.
+          if [ -n "${VEKA_NOTARY_KEY:-}" ]; then
+            spctl --assess --type execute --verbose $app $hub
+            xcrun stapler validate target/package/Veka-*-macOS.dmg
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: Veka-macOS

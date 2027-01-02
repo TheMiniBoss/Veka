@@ -2,6 +2,14 @@
 
 Newest first.
 
+## Signed installers, ready for the certificates
+### Added
+- `cargo xtask package` signs the Windows programs, the setup and its uninstaller, and signs and notarizes the macOS apps,
+  once the certificates are there (`Docs/SIGNING.md`). Without them, a Release is the same as before.
+### Known issues
+- Veka has no certificate yet: Windows and macOS still warn at the first launch.
+- The signature and the notarization on macOS have not been tried with a real certificate.
+
 ## 0.133.0: Videos, flat and VR
 ### Added
 - `VideoPlayer` plays a file or an address with its controls: play, time, volume, speed, subtitles, loop and full screen.

@@ -48,6 +48,11 @@ UninstallDisplayName=Veka
 WizardStyle=modern
 Compression=lzma2
 SolidCompression=yes
+#ifdef Sign
+; The setup and the uninstaller, with the command `cargo xtask package` declares (Docs/SIGNING.md).
+SignTool=veka
+SignedUninstaller=yes
+#endif
 
 [Languages]
 Name: "french"; MessagesFile: "compiler:Languages\French.isl"

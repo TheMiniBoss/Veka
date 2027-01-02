@@ -24,6 +24,7 @@ mod drive;
 mod package;
 mod published;
 mod registry;
+mod signing;
 mod site;
 mod symbols;
 

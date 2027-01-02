@@ -35,6 +35,6 @@ The new installer installs Veka, which takes over.
 
 ## Later
 
-- Sign Releases (ed25519 key in a GitHub secret, public key in the editor), together with Windows code signing
-  and Apple notarization.
+- Sign Releases (ed25519 key in a GitHub secret, public key in the editor), next to Windows code signing
+  and Apple notarization ([`SIGNING.md`](SIGNING.md)).
 - A "Receive test versions" setting once there are stable Releases.
