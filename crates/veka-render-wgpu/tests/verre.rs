@@ -36,10 +36,11 @@ fn verre_hors_ecran() {
         std::fs::write(format!("{path}.rgba"), &img).expect("écriture");
         std::fs::write(format!("{path}-repli.rgba"), &repli).expect("écriture");
     }
-    // Frosted, card, drop (glass and water), bar (a single glass for its three tabs).
-    assert_eq!(stats.effects, 5, "{stats:?}");
+    // Frosted, card, drop (glass and water), bar (a single glass for its three tabs), and the matter of the
+    // three buttons.
+    assert_eq!(stats.effects, 7, "{stats:?}");
     // Each effect reads around itself an area where text was just drawn: no sharing here.
-    assert!(stats.captures <= 5, "{stats:?}");
+    assert!(stats.captures <= 7, "{stats:?}");
     assert_eq!(stats_repli.captures, 0);
     // In the center of the panel (under the text, left side, outside the letters): blurred, so close to the
     // average of its neighbors 20 pixels away.

@@ -51,11 +51,11 @@ fn anima_image_par_image() {
     let boutons = s.rects_of("Button");
     assert_eq!(boutons.len(), 6, "{boutons:?}");
     clic(&mut s, boutons[3].center());
-    // The highlight under the pointer settles.
-    for i in 0..60 {
+    // The highlight and the drop of matter under the pointer settle, and the wave of the press ends.
+    for i in 0..300 {
         t(&mut s, f64::from(i) / 60.0);
     }
-    let depart = rendu(&t(&mut s, 1.0));
+    let depart = rendu(&t(&mut s, 5.0));
     assert!(!s.is_animating(), "rien ne bouge au repos");
     assert!(s.texts().contains(&"Lecture".to_string()));
 
@@ -66,14 +66,14 @@ fn anima_image_par_image() {
         let b = s.rects_of("Button")[b].center();
         clic(&mut s, b);
     }
-    t(&mut s, 1.0);
+    t(&mut s, 5.0);
     assert!(s.is_animating());
-    let milieu = rendu(&t(&mut s, 1.25));
+    let milieu = rendu(&t(&mut s, 5.25));
     // The highlights under the pointer settle too.
-    for i in 0..60 {
-        t(&mut s, 3.0 + f64::from(i) / 60.0);
+    for i in 0..300 {
+        t(&mut s, 7.0 + f64::from(i) / 60.0);
     }
-    let fin_list = t(&mut s, 4.0);
+    let fin_list = t(&mut s, 12.0);
     assert!(!s.is_animating(), "tout est fini");
     let fin = rendu(&fin_list);
     assert_ne!(depart, milieu);
