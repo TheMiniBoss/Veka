@@ -547,6 +547,21 @@ pub type VekaMoveFn = Option<
         user: *mut c_void,
     ),
 >;
+#[doc = " What a drag of rows carries, filled by `veka_row_drag_add` during a `VekaRowDragFn`."]
+pub struct VekaRowDrag {
+    _private: [u8; 0],
+}
+#[doc = " The rows `ids` (`count`, valid during the call) start to be dragged: call `veka_row_drag_add` on `drag` for"]
+#[doc = " each item they carry. With none, nothing is dragged."]
+pub type VekaRowDragFn = Option<
+    unsafe extern "C" fn(
+        cx: *mut VekaContext,
+        ids: *const i64,
+        count: usize,
+        drag: *mut VekaRowDrag,
+        user: *mut c_void,
+    ),
+>;
 #[doc = " Whether a drop destination takes the `count` items (valid during the call) at (`x`, `y`) in the view."]
 pub type VekaDropAcceptsFn = Option<
     unsafe extern "C" fn(items: *const VekaDragItem, count: usize, x: f32, y: f32, user: *mut c_void) -> bool,
@@ -1374,6 +1389,9 @@ pub enum VekaListStyle {
 }
 #[doc = " Receives the identities of the rows to delete (`count` integers, valid during the call)."]
 pub type VekaDeleteFn =
+    Option<unsafe extern "C" fn(cx: *mut VekaContext, ids: *const i64, count: usize, user: *mut c_void)>;
+#[doc = " Receives the identities of the rows to open (`count` integers, valid during the call)."]
+pub type VekaRowsFn =
     Option<unsafe extern "C" fn(cx: *mut VekaContext, ids: *const i64, count: usize, user: *mut c_void)>;
 #[doc = " How a column of a `veka_lazy_vgrid` takes its width."]
 #[repr(C)]
@@ -5038,5 +5056,23 @@ pub struct VekaApi {
         smoothness: f32,
         effect: *const VekaBackdropShader,
         tint: *mut VekaPaint,
+    ) -> *mut VekaElement,
+    #[doc = " The rows of the lists and tables of the subtree can be dragged to another view or another app. `callback` gets"]
+    #[doc = " the rows that move (all the chosen ones when the row under the pointer is one of them). Rows identified by a text"]
+    #[doc = " (in `.vk`) are not passed."]
+    pub row_draggable: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        callback: VekaRowDragFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " Adds to `drag` one item of `kind` (NULL: `\"text\"`) with the `len` bytes at `data` (copied)."]
+    pub row_drag_add:
+        unsafe extern "C" fn(drag: *mut VekaRowDrag, kind: *const c_char, data: *const u8, len: usize),
+    #[doc = " A double click on a row of a list or table of the subtree, or Enter, calls `callback` with the identities of the"]
+    #[doc = " chosen rows, in order. Rows identified by a text (in `.vk`) are not passed."]
+    pub on_primary_action: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        callback: VekaRowsFn,
+        user: *mut c_void,
     ) -> *mut VekaElement,
 }

@@ -159,7 +159,12 @@ impl Surface {
         // A control (button, slider…) keeps its press for itself, except a button from a view that drags it
         // when the pointer moves (`.draggable`, as a row with a button in it) and from an elastic surface
         // around it, which only deforms; a gesture shares it with those around.
-        let shared = !taken || self.priority(hit).is_some();
+        let is_row = |tree: &Tree, id| downcast::<crate::views::ListRowPrim>(tree, id).is_some();
+        // A row of a list shares its press with the gestures around the list; a gesture inside a row leaves it
+        // chosen by the press. Only the row nearest to the pointer.
+        let mut row = is_row(&self.tree, hit);
+        let on_row = row && taken;
+        let shared = !taken || on_row || self.priority(hit).is_some();
         let button = downcast::<crate::views::ButtonPrim>(&self.tree, hit).is_some();
         let mut at = self.tree.nodes[hit].parent;
         while let Some(id) = at {
@@ -168,10 +173,11 @@ impl Surface {
                 || (button
                     && (downcast::<crate::views::DraggablePrim>(&self.tree, id).is_some()
                         || downcast::<crate::views::MaterialPrim>(&self.tree, id).is_some()));
-            if follows
-                && self.priority(id).is_some()
-                && self.send(id, PointerEvent::Down { position }, actions)
-            {
+            let around = !row && is_row(&self.tree, id);
+            row |= around;
+            let gesture = self.priority(id).is_some()
+                && !(on_row && downcast::<crate::views::MaterialPrim>(&self.tree, id).is_some());
+            if follows && (gesture || around) && self.send(id, PointerEvent::Down { position }, actions) {
                 chain.push(id);
             }
             at = self.tree.nodes[id].parent;

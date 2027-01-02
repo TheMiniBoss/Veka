@@ -166,7 +166,7 @@ pub use lazy::{
 pub use link::{Link, LinkPrim, LinkState, LinkWith};
 pub use list::{
     IntoListPart, ListEnv, ListPart, ListPrim, ListRowPrim, ListSelection, ListState, ListStyle, OnDelete,
-    OnMove, Section, SectionRows, list, list_parts_from_children,
+    OnMove, OnPrimaryAction, RowDrag, Section, SectionRows, list, list_parts_from_children,
 };
 pub use markdown::MarkdownView;
 pub use material::{

@@ -421,3 +421,37 @@ fn moving_and_linking_in_vk() {
     }
     assert_eq!(s.texts()[0], "log move a ended move link ended link");
 }
+
+#[test]
+fn open_and_drag_rows_in_vk() {
+    let (_p, mut s) = surface(
+        "view Vue {
+    @State var names = [\"a\", \"b\", \"c\"]
+    @State var chosen = \"\"
+    @State var log = \"\"
+    VStack {
+        Text(\"log \\(log)\")
+        Rectangle().frame(width: 200, height: 60)
+            .dropDestination(for: [\"note\"]) { items, location in log = \"dropped \\(items[0])\" }
+        List(selection: $chosen) {
+            ForEach(names) { n in Text(n).id(n) }
+        }
+        .onPrimaryAction { ids in log = \"opened \\(ids[0])\" }
+        .rowDraggable(kind: \"note\") { ids in ids }
+    }
+}
+",
+    );
+    let b = s.rects_of("ListRow")[1].center();
+    for _ in 0..2 {
+        pointer(&mut s, "down", b.x, b.y);
+        pointer(&mut s, "up", b.x, b.y);
+    }
+    assert_eq!(s.texts()[0], "log opened b");
+    let to = s.rects_of("Rectangle")[0].center();
+    pointer(&mut s, "down", b.x, b.y);
+    pointer(&mut s, "move", b.x, b.y - 10.0);
+    pointer(&mut s, "move", to.x, to.y);
+    pointer(&mut s, "up", to.x, to.y);
+    assert_eq!(s.texts()[0], "log dropped b");
+}

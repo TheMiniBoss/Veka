@@ -64,20 +64,95 @@ pub unsafe extern "C" fn veka_draggable(
     guard(std::ptr::null_mut(), || {
         // SAFETY: contract of the API.
         let e = unsafe { take(element) }?;
-        let kind = if kind.is_null() {
-            TEXT_KIND
-        } else {
-            // SAFETY: contract of the API.
-            unsafe { string(kind, "veka_draggable: kind") }?
-        };
-        let bytes: &[u8] = if data.is_null() || len == 0 {
-            &[]
-        } else {
-            // SAFETY: `len` bytes at `data`, by the contract of the API.
-            unsafe { std::slice::from_raw_parts(data, len) }
-        };
-        Ok(boxed(e.draggable(Payload::new(kind, bytes))))
+        // SAFETY: contract of the API.
+        let item = unsafe { item(kind, data, len, "veka_draggable: kind") }?;
+        Ok(boxed(e.draggable(Payload { items: vec![item] })))
     })
+}
+
+/// What a drag of rows carries, filled by `veka_row_drag_add` during a `VekaRowDragFn`.
+#[allow(missing_debug_implementations)]
+pub struct VekaRowDrag {
+    items: Vec<DragItem>,
+}
+
+/// The rows `ids` (`count`, valid during the call) start to be dragged: call `veka_row_drag_add` on `drag` for
+/// each item they carry. With none, nothing is dragged.
+pub type VekaRowDragFn = Option<
+    unsafe extern "C" fn(
+        cx: *mut VekaContext,
+        ids: *const i64,
+        count: usize,
+        drag: *mut VekaRowDrag,
+        user: *mut c_void,
+    ),
+>;
+
+/// The rows of the lists and tables of the subtree can be dragged to another view or another app. `callback` gets
+/// the rows that move (all the chosen ones when the row under the pointer is one of them). Rows identified by a text
+/// (in `.vk`) are not passed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_row_draggable(
+    element: *mut VekaElement,
+    callback: VekaRowDragFn,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let e = unsafe { take(element) }?;
+        let callback = callback.ok_or("veka_row_draggable: NULL function")?;
+        let user = user as usize;
+        Ok(boxed(e.row_draggable(move |keys| {
+            let ids = crate::lazy::integers(&keys);
+            let mut drag = VekaRowDrag { items: Vec::new() };
+            // SAFETY: function and `user` come from C, valid as long as the view exists.
+            unsafe {
+                callback(
+                    context(),
+                    ids.as_ptr(),
+                    ids.len(),
+                    &raw mut drag,
+                    user as *mut c_void,
+                );
+            }
+            Payload { items: drag.items }
+        })))
+    })
+}
+
+/// Adds to `drag` one item of `kind` (NULL: `"text"`) with the `len` bytes at `data` (copied).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_row_drag_add(
+    drag: *mut VekaRowDrag,
+    kind: *const c_char,
+    data: *const u8,
+    len: usize,
+) {
+    guard((), || {
+        // SAFETY: valid during the callback (contract of the API).
+        let drag = unsafe { drag.as_mut() }.ok_or("veka_row_drag_add: NULL drag")?;
+        // SAFETY: contract of the API.
+        let item = unsafe { item(kind, data, len, "veka_row_drag_add: kind") }?;
+        drag.items.push(item);
+        Ok(())
+    });
+}
+
+/// An item of `kind` (NULL: `"text"`) with a copy of the `len` bytes at `data`.
+unsafe fn item(kind: *const c_char, data: *const u8, len: usize, what: &str) -> Result<DragItem, String> {
+    let kind = if kind.is_null() {
+        TEXT_KIND
+    } else {
+        // SAFETY: contract of the API.
+        unsafe { string(kind, what) }?
+    };
+    let bytes: &[u8] = if data.is_null() || len == 0 {
+        &[]
+    } else {
+        // SAFETY: `len` bytes at `data`, by the contract of the API.
+        unsafe { std::slice::from_raw_parts(data, len) }
+    };
+    Ok(DragItem::new(kind, bytes))
 }
 
 /// `drop(cx, items, count, x, y, user)` when items of one of the `kind_count` `kinds` are dropped on

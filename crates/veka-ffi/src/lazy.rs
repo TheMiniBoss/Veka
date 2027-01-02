@@ -230,17 +230,46 @@ pub unsafe extern "C" fn veka_on_delete(
         let callback = callback.ok_or("veka_on_delete: NULL function")?;
         let user = user as usize;
         Ok(boxed(e.on_delete(move |keys| {
-            let ids: Vec<i64> = keys
-                .iter()
-                .filter_map(|k| match k {
-                    veka_ui::Key::Int(i) => Some(*i),
-                    veka_ui::Key::Str(_) => None,
-                })
-                .collect();
+            let ids = integers(&keys);
             // SAFETY: function and `user` come from C, valid as long as the view exists.
             unsafe { callback(context(), ids.as_ptr(), ids.len(), user as *mut c_void) };
         })))
     })
+}
+
+/// Receives the identities of the rows to open (`count` integers, valid during the call).
+pub type VekaRowsFn =
+    Option<unsafe extern "C" fn(cx: *mut VekaContext, ids: *const i64, count: usize, user: *mut c_void)>;
+
+/// A double click on a row of a list or table of the subtree, or Enter, calls `callback` with the identities of the
+/// chosen rows, in order. Rows identified by a text (in `.vk`) are not passed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_on_primary_action(
+    element: *mut VekaElement,
+    callback: VekaRowsFn,
+    user: *mut c_void,
+) -> *mut VekaElement {
+    guard(std::ptr::null_mut(), || {
+        // SAFETY: contract of the API.
+        let e = unsafe { take(element) }?;
+        let callback = callback.ok_or("veka_on_primary_action: NULL function")?;
+        let user = user as usize;
+        Ok(boxed(e.on_primary_action(move |keys| {
+            let ids = integers(&keys);
+            // SAFETY: function and `user` come from C, valid as long as the view exists.
+            unsafe { callback(context(), ids.as_ptr(), ids.len(), user as *mut c_void) };
+        })))
+    })
+}
+
+/// The identities of rows that C can read.
+pub(crate) fn integers(keys: &[veka_ui::Key]) -> Vec<i64> {
+    keys.iter()
+        .filter_map(|k| match k {
+            veka_ui::Key::Int(i) => Some(*i),
+            veka_ui::Key::Str(_) => None,
+        })
+        .collect()
 }
 
 /// How a column of a `veka_lazy_vgrid` takes its width.

@@ -681,3 +681,6 @@ veka_web_clear_data
 veka_backdrop_shader_default
 veka_backdrop_effect
 veka_backdrop_effect_group
+veka_row_draggable
+veka_row_drag_add
+veka_on_primary_action

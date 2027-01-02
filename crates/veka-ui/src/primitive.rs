@@ -437,6 +437,12 @@ impl LayoutCx<'_> {
         &self.tree.nodes[self.node].env
     }
 
+    /// The `ScrollView`s above show this node (its [`Primitive::reveal_rect`]) once the layout is done, as
+    /// [`EventResult::reveal`] does for an event.
+    pub(crate) fn reveal(&mut self) {
+        self.tree.reveal = Some(self.node);
+    }
+
     /// Name of a child's primitive (serves for example to recognize the `Spacer`s). The rectangle of the
     /// whole window (to place a menu).
     pub fn window_rect(&self) -> Rect {

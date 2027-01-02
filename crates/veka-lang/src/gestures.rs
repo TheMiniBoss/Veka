@@ -217,7 +217,8 @@ pub(crate) fn with_callback(g: &Gesture, name: &str, h: Handler) -> Result<Val, 
 }
 
 /// The drag and drop modifiers: `.draggable(…)`, `.dropDestination(for:…) { items, location in … }`,
-/// `.help(…)`, `.onMove { ids, target, after in … }`.
+/// `.help(…)`, `.onMove { ids, target, after in … }`, `.onPrimaryAction { ids in … }`,
+/// `.rowDraggable(kind: "…") { ids in value }`.
 pub(crate) const DRAG_MODIFIERS: &[&str] = &[
     "draggable",
     "dropDestination",
@@ -233,6 +234,8 @@ pub(crate) const DRAG_MODIFIERS: &[&str] = &[
     "contextMenuAccepts",
     "help",
     "onMove",
+    "onPrimaryAction",
+    "rowDraggable",
     "onEditingChanged",
     "onScrollGeometryChange",
     "fileImporter",

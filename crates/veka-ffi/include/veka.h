@@ -1084,6 +1084,9 @@ typedef struct VekaPaint VekaPaint;
 // A path: lines, curves and shapes, drawn by `veka_canvas_fill` and `veka_canvas_stroke`. Opaque.
 typedef struct VekaPath VekaPath;
 
+// What a drag of rows carries, filled by `veka_row_drag_add` during a `VekaRowDragFn`.
+typedef struct VekaRowDrag VekaRowDrag;
+
 // The readers of a model kept by the C (a struct of the game, of the app): the views that read it are
 // evaluated again when the C says it changed, and only them.
 typedef struct VekaShared VekaShared;
@@ -1358,6 +1361,14 @@ typedef struct VekaStop {
 typedef struct VekaElement *(*VekaDocumentEditorFn)(struct VekaContext *cx,
                                                     struct VekaDocument *doc,
                                                     void *user);
+
+// The rows `ids` (`count`, valid during the call) start to be dragged: call `veka_row_drag_add` on `drag` for
+// each item they carry. With none, nothing is dragged.
+typedef void (*VekaRowDragFn)(struct VekaContext *cx,
+                              const int64_t *ids,
+                              size_t count,
+                              struct VekaRowDrag *drag,
+                              void *user);
 
 // One dropped item, valid during the callback.
 typedef struct VekaDragItem {
@@ -1778,6 +1789,9 @@ typedef struct VekaElement *(*VekaRowFn)(struct VekaContext *cx, size_t index, v
 
 // Receives the identities of the rows to delete (`count` integers, valid during the call).
 typedef void (*VekaDeleteFn)(struct VekaContext *cx, const int64_t *ids, size_t count, void *user);
+
+// Receives the identities of the rows to open (`count` integers, valid during the call).
+typedef void (*VekaRowsFn)(struct VekaContext *cx, const int64_t *ids, size_t count, void *user);
 
 // A column of a `veka_lazy_vgrid` (`max` ≤ 0: no limit).
 typedef struct VekaGridItem {
@@ -3046,6 +3060,16 @@ struct VekaElement *veka_draggable(struct VekaElement *element,
                                    const uint8_t *data,
                                    size_t len);
 
+// The rows of the lists and tables of the subtree can be dragged to another view or another app. `callback` gets
+// the rows that move (all the chosen ones when the row under the pointer is one of them). Rows identified by a text
+// (in `.vk`) are not passed.
+struct VekaElement *veka_row_draggable(struct VekaElement *element,
+                                       VekaRowDragFn callback,
+                                       void *user);
+
+// Adds to `drag` one item of `kind` (NULL: `"text"`) with the `len` bytes at `data` (copied).
+void veka_row_drag_add(struct VekaRowDrag *drag, const char *kind, const uint8_t *data, size_t len);
+
 // `drop(cx, items, count, x, y, user)` when items of one of the `kind_count` `kinds` are dropped on
 // `element` (only those items; `kind_count` 0: any). `targeted` (may be NULL) is told when a drag it
 // takes is over the view, to highlight it.
@@ -4192,6 +4216,12 @@ struct VekaElement *veka_list_style(struct VekaElement *element, enum VekaListSt
 struct VekaElement *veka_on_delete(struct VekaElement *element,
                                    VekaDeleteFn callback,
                                    void *user);
+
+// A double click on a row of a list or table of the subtree, or Enter, calls `callback` with the identities of the
+// chosen rows, in order. Rows identified by a text (in `.vk`) are not passed.
+struct VekaElement *veka_on_primary_action(struct VekaElement *element,
+                                           VekaRowsFn callback,
+                                           void *user);
 
 // A lazy vertical grid: the `count` elements (views or `veka_for_each`, consumed) fill rows of the
 // `column_count` columns; in a `veka_scroll_view`, only the rows near the visible part are built.

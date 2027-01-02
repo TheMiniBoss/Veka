@@ -246,3 +246,135 @@ fn les_touches_tenues_viennent_avec_le_clic() {
     let attendu: HashSet<Key> = [1, 2, 3, 6].into_iter().map(Key::Int).collect();
     assert_eq!(choix.get(), attendu);
 }
+
+fn press(s: &mut Surface, p: Point) {
+    let button = PointerButton::Primary;
+    s.handle(InputEvent::PointerDown { position: p, button });
+}
+
+fn release(s: &mut Surface, p: Point) {
+    let button = PointerButton::Primary;
+    s.handle(InputEvent::PointerUp { position: p, button });
+    s.frame();
+}
+
+fn drag(s: &mut Surface, from: Point, to: Point) {
+    press(s, from);
+    s.frame();
+    for i in 1..=4 {
+        let t = i as f32 / 4.0;
+        let position = Point::new(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
+        s.handle(InputEvent::PointerMoved { position });
+        s.frame();
+    }
+    release(s, to);
+}
+
+/// What is in a row takes the click for a gesture, and the row is chosen all the same; a button keeps its click.
+#[test]
+fn a_row_with_a_gesture_inside_is_still_chosen() {
+    let chosen: Rc<Cell<Option<State<Option<Key>>>>> = Rc::default();
+    let (taps, pressed, out) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)), chosen.clone());
+    let (t, b) = (taps.clone(), pressed.clone());
+    let mut s = surface(component(move || {
+        let chosen = State::new(None::<Key>);
+        out.set(Some(chosen));
+        let (t, b) = (t.clone(), b.clone());
+        List![selection: chosen;
+            Text("Dragged").draggable(Payload::text("x")).id(0),
+            Text("Tapped").on_tap(move || t.set(t.get() + 1)).id(1),
+            HStack![Text("Shaped"), Spacer()].content_shape(Shape::Rectangle).id(2),
+            Button("Button", move || b.set(b.get() + 1)).id(3)]
+    }));
+    let chosen = chosen.get().unwrap();
+    for (i, name) in ["draggable", "onTapGesture", "contentShape"]
+        .into_iter()
+        .enumerate()
+    {
+        let p = s.rects_of(name)[0].center();
+        click(&mut s, p);
+        assert_eq!(chosen.get(), Some(Key::Int(i as i64)), "{name}");
+    }
+    assert_eq!(taps.get(), 1);
+    let p = s.rects_of("Button")[0].center();
+    click(&mut s, p);
+    assert_eq!((pressed.get(), chosen.get()), (1, Some(Key::Int(2))));
+}
+
+#[test]
+fn a_gesture_around_a_list_sees_the_clicks_of_its_rows() {
+    let taps = Rc::new(Cell::new(0));
+    let t = taps.clone();
+    let mut s = surface(component(move || {
+        let (chosen, t) = (State::new(None::<Key>), t.clone());
+        List![selection: chosen; nombres()].on_tap(move || t.set(t.get() + 1))
+    }));
+    let p = row(&s, 2);
+    click(&mut s, p);
+    assert_eq!(taps.get(), 1);
+}
+
+#[test]
+fn a_double_click_or_enter_opens_the_chosen_rows() {
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let o = opened.clone();
+    let mut s = surface(component(move || {
+        let chosen = State::new(HashSet::<Key>::new());
+        let o = o.clone();
+        List![selection: chosen; nombres()].on_primary_action(move |keys| o.borrow_mut().push(keys))
+    }));
+    let (a, b) = (row(&s, 1), row(&s, 2));
+    click(&mut s, a);
+    // Another row: not a double click.
+    click(&mut s, b);
+    assert!(opened.borrow().is_empty());
+    click(&mut s, b);
+    assert_eq!(opened.borrow_mut().pop(), Some(vec![Key::Int(2)]));
+    // A third click is the first of another pair.
+    click(&mut s, b);
+    assert!(opened.borrow().is_empty());
+    key(&mut s, KeyEquivalent::ArrowDown, Modifiers::SHIFT);
+    key(&mut s, KeyEquivalent::Enter, Modifiers::NONE);
+    assert_eq!(opened.borrow_mut().pop(), Some(vec![Key::Int(2), Key::Int(3)]));
+}
+
+/// The chosen rows move together, and a simple click on one of them leaves it alone chosen.
+#[test]
+fn rows_are_dragged_to_another_view() {
+    let chosen: Rc<Cell<Option<State<HashSet<Key>>>>> = Rc::default();
+    let dropped = Rc::new(RefCell::new(Vec::new()));
+    let (out, d) = (chosen.clone(), dropped.clone());
+    let mut s = surface(component(move || {
+        let chosen = State::new(HashSet::<Key>::new());
+        out.set(Some(chosen));
+        let d = d.clone();
+        VStack![
+            Rectangle()
+                .frame(300.0, 100.0)
+                .drop_destination(&["text"], move |items, _| {
+                    d.borrow_mut()
+                        .extend(items.iter().map(|i| i.as_text().unwrap().to_owned()));
+                }),
+            List![selection: chosen; nombres()].row_draggable(|keys| Payload::text(&format!("{keys:?}"))),
+        ]
+    }));
+    let chosen = chosen.get().unwrap();
+    let to = Point::new(150.0, 50.0);
+    let (a, b, c) = (row(&s, 1), row(&s, 2), row(&s, 4));
+    click(&mut s, a);
+    hold(&mut s, Modifiers::SHIFT);
+    click(&mut s, b);
+    hold(&mut s, Modifiers::NONE);
+    drag(&mut s, b, to);
+    assert_eq!(dropped.borrow_mut().pop().as_deref(), Some("[Int(1), Int(2)]"));
+    assert_eq!(chosen.get().len(), 2);
+    // A row that is not chosen: alone, and chosen by the press.
+    drag(&mut s, c, to);
+    assert_eq!(dropped.borrow_mut().pop().as_deref(), Some("[Int(4)]"));
+    hold(&mut s, Modifiers::SHIFT);
+    click(&mut s, b);
+    hold(&mut s, Modifiers::NONE);
+    assert!(chosen.get().len() > 1);
+    click(&mut s, b);
+    assert_eq!(chosen.get(), HashSet::from([Key::Int(2)]));
+}

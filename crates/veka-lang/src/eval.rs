@@ -2778,6 +2778,52 @@ impl Cx {
                 let h = self.handler_n(c);
                 child.on_scroll_geometry_change(move |g| h(vec![g::scroll_geometry_val(g)]))
             }
+            // `.onPrimaryAction { ids in … }`: a double click or Enter on rows of a list.
+            "onPrimaryAction" => {
+                let c = trailing
+                    .ok_or_else(|| err(span, "`.onPrimaryAction { ids in … }`: the closure is missing"))?;
+                let h = self.handler_n(c);
+                child.on_primary_action(move |keys| {
+                    h(vec![Val::Array(Rc::new(
+                        keys.into_iter().map(g::key_val).collect(),
+                    ))]);
+                })
+            }
+            // `.rowDraggable(kind: "note") { ids in ids }`: what a drag of rows carries, a value or a list of values.
+            "rowDraggable" => {
+                let c = trailing.ok_or_else(|| {
+                    err(
+                        span,
+                        "`.rowDraggable { ids in … }`: the closure is missing (it gives what is dragged)",
+                    )
+                })?;
+                let kind = match labelled("kind") {
+                    Some(k) => text(self, k)?,
+                    None => Rc::from(veka_ui::views::TEXT_KIND),
+                };
+                let cx = self.clone();
+                let c = Rc::new(c.clone());
+                child.row_draggable(move |keys| {
+                    let mut cx = cx.clone();
+                    if let Some(p) = c.params.first() {
+                        let ids = keys.into_iter().map(g::key_val).collect();
+                        cx.locals.push((p.clone(), Val::Array(Rc::new(ids))));
+                    }
+                    let values = match cx.closure_value(&c.body, span) {
+                        Ok(Val::Array(values)) => values.to_vec(),
+                        Ok(v) => vec![v],
+                        Err(d) => {
+                            crate::program::report(d);
+                            Vec::new()
+                        }
+                    };
+                    let items = values
+                        .iter()
+                        .map(|v| veka_ui::views::DragItem::new(&kind, v.to_string().as_bytes()))
+                        .collect();
+                    Payload { items }
+                })
+            }
             "onMove" => {
                 let c = trailing.ok_or_else(|| {
                     err(

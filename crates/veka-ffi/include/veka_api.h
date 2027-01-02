@@ -702,6 +702,9 @@ typedef struct VekaApi {
     struct VekaBackdropShader (*backdrop_shader_default)(void);
     struct VekaElement *(*backdrop_effect)(struct VekaElement *element, const struct VekaBackdropShader *effect, struct VekaPaint *tint);
     struct VekaElement *(*backdrop_effect_group)(struct VekaElement *element, float smoothness, const struct VekaBackdropShader *effect, struct VekaPaint *tint);
+    struct VekaElement *(*row_draggable)(struct VekaElement *element, VekaRowDragFn callback, void *user);
+    void (*row_drag_add)(struct VekaRowDrag *drag, const char *kind, const uint8_t *data, size_t len);
+    struct VekaElement *(*on_primary_action)(struct VekaElement *element, VekaRowsFn callback, void *user);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */
