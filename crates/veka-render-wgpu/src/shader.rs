@@ -1,12 +1,13 @@
 //! The app's shaders (`ShaderEffect`): the view is drawn in a layer, like a group, then the WGSL function
-//! draws the layer on what is behind it.
+//! draws the layer on what is behind it. A backdrop shader (`BackdropShaderEffect`) has no layer: it reads what
+//! is behind the view.
 
 use std::collections::HashMap;
 use std::fmt::Write;
 use std::sync::Arc;
 
 use bytemuck::{Pod, Zeroable};
-use veka_graphics::{MAX_SHADER_ARGS, ShaderArg, ShaderEffect, ShaderKind, report_shader_error};
+use veka_graphics::{MAX_SHADER_ARGS, Shader, ShaderArg, ShaderEffect, ShaderKind, report_shader_error};
 
 /// What the generated code reads.
 #[repr(C)]
@@ -29,7 +30,8 @@ pub(crate) struct ShaderUniforms {
 struct Key {
     source: Arc<str>,
     function: Arc<str>,
-    kind: ShaderKind,
+    /// `None`: a backdrop shader.
+    kind: Option<ShaderKind>,
     /// The types of the arguments.
     types: Vec<u8>,
 }
@@ -98,6 +100,16 @@ fn layer(position: vec2f) -> vec4f {
 }
 "#;
 
+/// The code of a backdrop shader, without the app's source.
+fn backdrop_prelude() -> String {
+    format!(
+        "const VEKA_SIGMA = {:?};\n{}\n{}",
+        crate::backdrop::SIGMA_PER_LEVEL,
+        include_str!("backdrop_common.wgsl"),
+        include_str!("backdrop_shader.wgsl")
+    )
+}
+
 /// The app's source and what calls it.
 fn module(key: &Key) -> String {
     let mut args = String::new();
@@ -107,10 +119,37 @@ fn module(key: &Key) -> String {
             2 => ".xy",
             _ => "",
         };
-        let _ = write!(args, ", veka.args[{i}]{swizzle}");
+        let _ = match key.kind {
+            Some(_) => write!(args, ", veka.args[{i}]{swizzle}"),
+            None => write!(args, ", veka_arg({i}u){swizzle}"),
+        };
     }
     let f = &key.function;
-    let call = match key.kind {
+    let Some(kind) = key.kind else {
+        let source = &key.source;
+        let prelude = backdrop_prelude();
+        // The arguments follow the shapes, three to a record.
+        return format!(
+            r#"{source}
+{prelude}
+fn veka_arg(i: u32) -> vec4f {{
+    let r = veka_surface_shapes[u32(veka_in.extra.z + veka_in.extra.w + 0.5) + i / 3u];
+    switch i % 3u {{
+        case 0u: {{ return r.rect; }}
+        case 1u: {{ return r.radii; }}
+        default: {{ return r.kind; }}
+    }}
+}}
+
+@fragment
+fn veka_fs(i: VekaBackdropOut) -> @location(0) vec4f {{
+    veka_in = i;
+    return {f}(i.position{args}) * i.settings.z * veka_clip_coverage(i.pos.xy);
+}}
+"#
+        );
+    };
+    let call = match kind {
         ShaderKind::Color | ShaderKind::Layer => format!("{f}(position, layer(position){args})"),
         ShaderKind::Distortion => format!("layer({f}(position{args}))"),
     };
@@ -195,11 +234,30 @@ impl Shaders {
 
     /// The pipeline of `effect`; `None` when its source does not compile (reported).
     pub fn pipeline(&mut self, device: &wgpu::Device, effect: &ShaderEffect) -> Option<wgpu::RenderPipeline> {
-        let shader = &effect.shader;
+        self.compiled(device, &effect.shader, Some(effect.kind), None)
+    }
+
+    /// The pipeline of a backdrop shader, which reads what `layout` binds (`Backdrop::surface_layout`).
+    pub fn backdrop_pipeline(
+        &mut self,
+        device: &wgpu::Device,
+        shader: &Shader,
+        layout: &wgpu::PipelineLayout,
+    ) -> Option<wgpu::RenderPipeline> {
+        self.compiled(device, shader, None, Some(layout))
+    }
+
+    fn compiled(
+        &mut self,
+        device: &wgpu::Device,
+        shader: &Shader,
+        kind: Option<ShaderKind>,
+        backdrop: Option<&wgpu::PipelineLayout>,
+    ) -> Option<wgpu::RenderPipeline> {
         let key = Key {
             source: shader.source.clone(),
             function: shader.function.clone(),
-            kind: effect.kind,
+            kind,
             types: types(&shader.args),
         };
         if let Some(p) = self.pipelines.get(&key) {
@@ -209,7 +267,7 @@ impl Shaders {
         if self.pipelines.len() >= 64 {
             self.pipelines.clear();
         }
-        let built = self.build(device, &key).map_err(|e| {
+        let built = self.build(device, &key, backdrop).map_err(|e| {
             let message = format!("shader `{}`: {e}", key.function);
             eprintln!("veka: {message}");
             report_shader_error(&message);
@@ -220,7 +278,12 @@ impl Shaders {
         pipeline
     }
 
-    fn build(&self, device: &wgpu::Device, key: &Key) -> Result<wgpu::RenderPipeline, String> {
+    fn build(
+        &self,
+        device: &wgpu::Device,
+        key: &Key,
+        backdrop: Option<&wgpu::PipelineLayout>,
+    ) -> Result<wgpu::RenderPipeline, String> {
         if key.types.len() > MAX_SHADER_ARGS {
             return Err(format!("at most {MAX_SHADER_ARGS} arguments"));
         }
@@ -230,25 +293,39 @@ impl Shaders {
             return Err("not a function name".to_owned());
         }
         // The app's source alone first, for its own errors; then with the call.
-        check(&format!("{}\n{PRELUDE}", key.source))?;
+        let prelude = match key.kind {
+            Some(_) => PRELUDE.to_owned(),
+            None => backdrop_prelude(),
+        };
+        check(&format!("{}\n{prelude}", key.source))?;
         let source = module(key);
         check(&source).map_err(|e| format!("the arguments or the result do not match the function\n{e}"))?;
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("veka shader"),
             source: wgpu::ShaderSource::Wgsl(source.into()),
         });
-        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("veka shader"),
-            bind_group_layouts: &[Some(&self.layout)],
-            immediate_size: 0,
-        });
+        let own;
+        let (layout, instances) = match backdrop {
+            Some(layout) => (
+                layout,
+                vec![Some(crate::backdrop::BackdropShaderInstance::layout())],
+            ),
+            None => {
+                own = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("veka shader"),
+                    bind_group_layouts: &[Some(&self.layout)],
+                    immediate_size: 0,
+                });
+                (&own, Vec::new())
+            }
+        };
         Ok(crate::painter::pipeline(
             device,
             &module,
-            &layout,
+            layout,
             "veka_vs",
             "veka_fs",
-            &[],
+            &instances,
             self.format,
             Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
         )

@@ -7,9 +7,7 @@
 use veka::prelude::*;
 use veka_render_wgpu::{FrameInfo, Gpu, render_to_rgba};
 
-#[path = "../../veka/examples/verre.rs"]
-#[allow(dead_code)]
-mod verre;
+mod glass;
 
 #[test]
 fn opengl_draws_like_the_native_backend() {
@@ -34,7 +32,7 @@ fn opengl_draws_like_the_native_backend() {
         height: 560,
         scale,
     };
-    let mut surface = Surface::new(component(verre::vue));
+    let mut surface = Surface::new(component(glass::vue));
     surface.resize(Size::new(900.0, 560.0), scale);
     let list = surface.frame().clone();
     let a = render_to_rgba(&native, &list, frame);

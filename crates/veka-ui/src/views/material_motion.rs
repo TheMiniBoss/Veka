@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use std::hash::Hash;
 
 use veka_foundation::{Point, Rect, Transform2D};
-use veka_graphics::{BackdropEffect, DrawCommand, DrawList, GlassShape, Shape};
+use veka_graphics::{BackdropEffect, DrawCommand, DrawList, Shape, SurfaceShape};
 
 use crate::element::Element;
 use crate::primitive::{PaintCx, Primitive};
@@ -86,7 +86,7 @@ pub(crate) fn member_info(cx: &PaintCx<'_>) -> Option<MemberInfo> {
             let marked = info.id.is_some() || info.union.is_some() || info.transition.is_some();
             return marked.then_some(info);
         }
-        if prim.is::<super::effects::GlassGroup>() {
+        if prim.is::<super::effects::BackdropShaderGroup>() {
             return None;
         }
         match prim.downcast_ref::<MaterialMark>() {
@@ -103,7 +103,7 @@ pub(crate) fn member_info(cx: &PaintCx<'_>) -> Option<MemberInfo> {
     None
 }
 
-/// A marked member of the group being painted: its `GlassMember` command and the end of its content.
+/// A marked member of the group being painted: its `Member` command and the end of its content.
 pub(crate) struct Registered {
     command: usize,
     end: usize,
@@ -137,14 +137,14 @@ pub(crate) fn take(start: usize) -> Vec<Registered> {
 /// The shapes of a group once its marks are applied.
 pub(crate) struct Arranged {
     /// The shapes that fuse in the group's matter.
-    pub shapes: Vec<GlassShape>,
+    pub shapes: Vec<SurfaceShape>,
     /// The surfaces that materialize on their own, with how present they are.
-    pub loose: Vec<(GlassShape, f32)>,
+    pub loose: Vec<(SurfaceShape, f32)>,
 }
 
 struct Member {
     /// Where it is laid out (the group's coordinates).
-    home: GlassShape,
+    home: SurfaceShape,
     /// The transform around it, to bring back its content's own.
     around: Transform2D,
     /// The end of its content in the draw list, and its marks.
@@ -208,7 +208,7 @@ fn travel(from: Rect, to: Rect, p: f32) -> Rect {
     )
 }
 
-/// Takes the `GlassMember` shapes out of `list` (from `start`), places them after their marks, and moves
+/// Takes the `Member` shapes out of `list` (from `start`), places them after their marks, and moves
 /// their content with them. `spacing`: the group's smoothness.
 pub(crate) fn arrange(
     list: &mut DrawList,
@@ -238,14 +238,14 @@ fn read(commands: &[DrawCommand], start: usize, registered: Vec<Registered>) -> 
             DrawCommand::Backdrop {
                 shape,
                 rect,
-                effect: BackdropEffect::GlassMember,
+                effect: BackdropEffect::Member,
             } => {
                 let t = *stack.last().expect("stack");
                 let a = t.apply(rect.origin);
                 let b = t.apply(Point::new(rect.max_x(), rect.max_y()));
                 let rect = Rect::new(a.x.min(b.x), a.y.min(b.y), (b.x - a.x).abs(), (b.y - a.y).abs());
                 out.push(Member {
-                    home: GlassShape { shape: *shape, rect },
+                    home: SurfaceShape { shape: *shape, rect },
                     around: t,
                     marks: registered
                         .iter()
@@ -364,10 +364,10 @@ fn move_content(list: &mut DrawList, start: usize, members: &[Member]) {
 /// The shapes to draw: one per union, the bounding box of its views with the shape of the first (a capsule
 /// for circles).
 fn fuse(members: &[Member]) -> Arranged {
-    let mut shapes: Vec<(Option<u64>, GlassShape)> = Vec::new();
+    let mut shapes: Vec<(Option<u64>, SurfaceShape)> = Vec::new();
     let mut loose = Vec::new();
     for m in members.iter().filter(|m| !m.replaced) {
-        let shape = GlassShape {
+        let shape = SurfaceShape {
             shape: m.home.shape,
             rect: m.now,
         };

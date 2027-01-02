@@ -1,10 +1,10 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "xtask", "examples/plugin-rust", "plugins/dock", "site/web-controls"]
+members = ["crates/*", "xtask", "examples/plugin-rust", "plugins/dock", "plugins/glass", "site/web-controls"]
 default-members = ["crates/*"]
 
 [workspace.package]
-version = "0.130.0"
+version = "0.131.0"
 edition = "2024"
 rust-version = "1.90"
 authors = ["TheMiniBoss"]

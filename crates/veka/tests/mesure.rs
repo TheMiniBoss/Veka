@@ -51,10 +51,10 @@ fn temps_par_image() {
         n,
     );
     mesure(
-        "verre",
-        include_str!("../examples/vk/verre.vk"),
-        "Verre",
-        Size::new(900.0, 560.0),
+        "abstract_waves",
+        include_str!("../examples/vk/abstract_waves.vk"),
+        "AbstractWaves",
+        Size::new(760.0, 565.0),
         n,
     );
 }

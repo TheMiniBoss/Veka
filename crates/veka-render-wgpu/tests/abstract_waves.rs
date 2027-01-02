@@ -9,10 +9,12 @@
 //!
 //! Without a GPU (nor a software one such as lavapipe or WARP), the tests stop without failing.
 
+mod glass;
+
 use veka_foundation::{Color, Rect};
 use veka_graphics::{
-    AbstractWavesMaterial, BackdropEffect, CornerRadii, DrawList, GlassShape, Image, MaterialEffect,
-    MaterialKind, Shape,
+    AbstractWavesMaterial, BackdropEffect, CornerRadii, DrawList, Image, MaterialEffect, MaterialKind, Shape,
+    SurfaceShape,
 };
 use veka_render_wgpu::{FrameInfo, Gpu, render_to_rgba_with_stats};
 
@@ -79,8 +81,8 @@ fn waves(s: &Surface) -> (Shape, Rect, BackdropEffect) {
     let shape = Shape::RoundedRectangle(CornerRadii::all(s.radius));
     let mut bounds = s.rect;
     if let Some(orb) = s.orb {
-        effect.shapes[0] = GlassShape { shape, rect: s.rect };
-        effect.shapes[1] = GlassShape {
+        effect.shapes[0] = SurfaceShape { shape, rect: s.rect };
+        effect.shapes[1] = SurfaceShape {
             shape: Shape::Circle,
             rect: orb,
         };
@@ -456,7 +458,7 @@ fn surface(rects: &[Rect], smoothness: f32) -> (Shape, Rect, BackdropEffect) {
     let mut bounds = rects[0];
     if rects.len() > 1 {
         for (k, r) in rects.iter().enumerate() {
-            effect.shapes[k] = GlassShape { shape, rect: *r };
+            effect.shapes[k] = SurfaceShape { shape, rect: *r };
             bounds = bounds.union(r);
         }
         effect.count = rects.len() as u8;
@@ -645,7 +647,7 @@ fn glass_is_unchanged_by_the_materials() {
         l.backdrop(
             Shape::Capsule,
             Rect::new(10.0, 20.0, 100.0, 50.0),
-            BackdropEffect::Glass(Box::default()),
+            glass::drawn(glass::Glass::CLEAR, Vec::new()),
         );
     };
     let mut a = DrawList::new();

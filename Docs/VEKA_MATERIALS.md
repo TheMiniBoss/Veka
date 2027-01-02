@@ -2,7 +2,7 @@
 
 A material is placed behind a view and transforms what is drawn behind it with its own shader. Capture
 of the background, shapes, SDF fusion, groups and the flat fallback are shared by every material and by
-the glass. The list of materials is closed, so every renderer knows how to draw each of them. The first
+the shaders an app gives to `.backdropEffect`. The list of materials is closed, so every renderer knows how to draw each of them. The first
 material is **Abstract Waves**.
 
 ## Abstract Waves
@@ -147,7 +147,7 @@ which white text keeps a contrast of 4.5. In light mode the same holds for what 
 
 ### Groups, morphing and layers
 
-- **Fusion**: in a `.materialGroup`, the shapes of the `.material()` (and `.glass()`) members fuse like
+- **Fusion**: in a `.materialGroup`, the shapes of the `.material()` members fuse like
   drops closer than `smoothness` points, with one continuous matter and no inner edge.
 - **Morphing**: the material follows animated geometry (frame, offset, matched geometry). While a surface
   is resized its waves stretch with the speed of the resize, then relax.
@@ -283,5 +283,5 @@ the material.
 ### Reference
 
 `veka-render-wgpu/tests/abstract_waves.rs` compares Veka with frames of the prototype rendered by Chromium
-(mean difference below 0.2 / 255), and checks fusion, continuity, layers, focus and the glass (unchanged).
+(mean difference below 0.2 / 255), and checks fusion, continuity, layers and focus.
 The demo is `crates/veka/examples/vk/abstract_waves.vk` (`cargo run --example vk -- abstract_waves`).

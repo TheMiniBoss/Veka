@@ -159,14 +159,14 @@ veka_color_picker_range
 veka_color_picker_inline
 veka_interactive_dismiss_disabled
 veka_backdrop_default
-veka_frosted_glass_default
+- veka_frosted_glass_default
 veka_backdrop
 veka_backdrop_blur
-veka_frosted_glass
-veka_glass_regular
-veka_glass_clear
-veka_glass
-veka_glass_group
+- veka_frosted_glass
+- veka_glass_regular
+- veka_glass_clear
+- veka_glass
+- veka_glass_group
 - veka_liquid_distortion
 veka_app_set_backdrop_quality
 veka_blend_mode
@@ -678,3 +678,6 @@ veka_web_extension_enable
 veka_web_extension_remove
 veka_web_extensions
 veka_web_clear_data
+veka_backdrop_shader_default
+veka_backdrop_effect
+veka_backdrop_effect_group

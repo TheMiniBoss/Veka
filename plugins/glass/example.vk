@@ -1,0 +1,99 @@
+// The `veka/glass` plugin: frosted glass, liquid glass and drops that merge, over a colored background that turns.
+// Activate the plugin in a project, then paste this in its `.vk`.
+
+timeline Turn(loop: true, length: 20) {
+    track angle { 0: 0 .linear ; 20: 360 }
+}
+
+view GlassDemo {
+    ZStack {
+        Background
+        VStack(spacing: 28) {
+            HStack(spacing: 28) {
+                Frosted
+                Liquid
+                glass.Glass(style: "clear", shape: "circle") {
+                    Text("Water").font(.headline).frame(110, 110)
+                }
+            }
+            Tabs
+        }
+    }
+}
+
+view Background {
+    @Timeline var turn = Turn(autoplay: true)
+
+    ZStack {
+        Rectangle()
+            .fill(LinearGradient([.Indigo, .Teal], from: .topLeading, to: .bottomTrailing))
+        ZStack {
+            Circle()
+                .fill(RadialGradient([.Pink, .clear], 160))
+                .frame(320, 320)
+                .offset(-180, -90)
+            Circle()
+                .fill(RadialGradient([.Orange, .clear], 130))
+                .frame(260, 260)
+                .offset(190, 110)
+        }
+        .rotationEffect(turn.angle)
+        // Sharp lines behind the glass: the blur and the bend show.
+        HStack(spacing: 14) {
+            ForEach(0..<40) { i in
+                Capsule()
+                    .fill(i % 2 == 0 ? .white : .black)
+                    .frame(6, 260)
+            }
+        }
+        .rotationEffect(-20)
+    }
+}
+
+view Frosted {
+    @State var strong = true
+
+    glass.FrostedGlass(radius: strong ? 30 : 8) {
+        VStack(spacing: 10) {
+            Text("Frosted glass").font(.title2)
+            Button(strong ? "Blur less" : "Blur more") {
+                withAnimation(.smooth) { strong.toggle() }
+            }
+        }
+        .frame(260, 150)
+    }
+}
+
+view Liquid {
+    @State var level = 1
+
+    glass.Glass(clarity: level == 0 ? 0 : level == 1 ? 0.4 : 0.9, interactive: true, cornerRadius: 28) {
+        VStack(spacing: 10) {
+            Text("Liquid glass").font(.title2)
+            Text(level == 0 ? "Tinted" : level == 1 ? "Regular" : "Clear").font(.footnote)
+            Button("Change") {
+                withAnimation(.smooth) { level = (level + 1) % 3 }
+            }
+        }
+        .frame(240, 150)
+    }
+}
+
+view Tabs {
+    @State var near = false
+
+    VStack(spacing: 12) {
+        glass.GlassGroup(smoothness: 14, interactive: true) {
+            HStack(spacing: near ? 2 : 18) {
+                ForEach(["Home", "Search", "Settings"]) { name in
+                    glass.Glass {
+                        Text(name).padding(horizontal: 18, vertical: 10)
+                    }
+                }
+            }
+        }
+        Button(near ? "Spread" : "Merge") {
+            withAnimation(.spring(0.5, 0.7)) { near.toggle() }
+        }
+    }
+}

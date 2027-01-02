@@ -4486,31 +4486,25 @@ fn builtin_entries() -> Vec<Entry> {
             children: One,
             doc: "blurs what is drawn behind the view",
             params: BACKDROP_PARAMS,
-            build: |p, c| one(c).backdrop(backdrop_params(p, crate::views::BackdropBlur::default())),
+            build: |p, c| one(c).backdrop(backdrop_params(p)),
         },
         Entry {
-            name: "frostedGlass",
+            name: "backdropEffect",
             kind: Modifier,
             children: One,
-            doc: "frosted glass: strong blur, a tint of the window background, a little grain",
-            params: BACKDROP_PARAMS,
-            build: |p, c| one(c).backdrop(backdrop_params(p, crate::views::BackdropBlur::frosted())),
+            doc: "a surface behind the view, drawn by a WGSL shader that reads what is there: `.backdropEffect(source(\"lens.wgsl\"), args: [1.6], reach: 75, shape: .circle)`, the file holding `fn effect(position: vec2f, …) -> vec4f`, which may call `behind(position, blur)`, `shape_distance(position)`, `pointer()`, `tint()`, `view_size()` and `pixel()`",
+            params: BACKDROP_SHADER_PARAMS,
+            build: |p, c| one(c).backdrop_effect(backdrop_shader(p)),
         },
         Entry {
-            name: "glass",
+            name: "backdropEffectGroup",
             kind: Modifier,
             children: One,
-            doc: "liquid glass (like Liquid Glass 27); in a glassGroup, gives its shape to the group",
-            params: GLASS_PARAMS,
-            build: |p, c| one(c).glass_with(glass_params(p)),
-        },
-        Entry {
-            name: "glassGroup",
-            kind: Modifier,
-            children: One,
-            doc: "one glass for the glass of the subtree, which merge like drops",
-            params: GLASS_GROUP_PARAMS,
-            build: |p, c| one(c).glass_group_with(p.number("smoothness").unwrap_or(16.0), glass_params(p)),
+            doc: "one surface for the `backdropEffect` of the subtree, whose shapes merge like drops",
+            params: BACKDROP_SHADER_GROUP_PARAMS,
+            build: |p, c| {
+                one(c).backdrop_effect_group(p.number("smoothness").unwrap_or(16.0), backdrop_shader(p))
+            },
         },
         Entry {
             name: "material",
@@ -4542,7 +4536,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "materialGroup",
             kind: Modifier,
             children: One,
-            doc: "one surface of the material for the `material` and `glass` of the subtree, which fuse like drops; a `material` inside a member (a slider over a panel) stays a surface of its own, drawn over the group",
+            doc: "one surface of the material for the `material` and `backdropEffect` of the subtree, which fuse like drops; a `material` inside a member (a slider over a panel) stays a surface of its own, drawn over the group",
             params: const {
                 &[
                     p("material", ValueType::Material, true, "the material of the group"),
@@ -4637,7 +4631,7 @@ fn builtin_entries() -> Vec<Entry> {
             name: "backdropQuality",
             kind: Modifier,
             children: One,
-            doc: "quality of the backdrop effects (blur, glass, materials) of the subtree: off, low or high",
+            doc: "quality of the backdrop effects (blur, materials, shaders) of the subtree: off, low or high",
             params: const {
                 &[p(
                     "quality",
@@ -5464,29 +5458,27 @@ const BACKDROP_PARAMS: &[ParamSpec] = &[
     p("noise", ValueType::Number, false, "grain, from 0 to 1"),
 ];
 
-const GLASS_STYLES: &[&str] = &["regular", "clear"];
-
-macro_rules! glass_params {
+macro_rules! backdrop_shader_params {
     ($($extra:expr),*) => {
         &[
+            SHADER,
             $($extra,)*
-            p("style", ValueType::Enum(GLASS_STYLES), false, "regular (by default) or clear"),
-            p("clarity", ValueType::Number, false, "from 0 (tinted) to 1 (clear)"),
-            p("tint", ValueType::Paint, false, "tint"),
-            p("interactive", ValueType::Bool, false, "the highlight follows the pointer"),
-            p("shape", ValueType::Enum(BACKDROP_SHAPES), false, "shape (capsule by default)"),
+            SHADER_FUNCTION,
+            SHADER_ARGS,
+            p("blur", ValueType::Number, false, "the strongest blur asked of `behind`, in points (0)"),
+            p("reach", ValueType::Number, false, "how far from a pixel the function reads, in points (32)"),
+            p("margin", ValueType::Number, false, "how far around the shape the function draws, in points (0)"),
+            p("tint", ValueType::Paint, false, "what `tint()` gives (the window background by default)"),
+            p("tintAmount", ValueType::Number, false, "share of the tint, from 0 to 1 (0.15)"),
+            p("interactive", ValueType::Bool, false, "follows the pointer (no)"),
+            p("shape", ValueType::Enum(BACKDROP_SHAPES), false, "shape (rectangle by default)"),
             p("cornerRadius", ValueType::Number, false, "corner radius"),
-            p("refraction", ValueType::Number, false, "displacement of the background at the edge, in points"),
-            p("bezel", ValueType::Number, false, "width of the curved edge, in points"),
-            p("aberration", ValueType::Number, false, "color separation at the edge, from 0 to 1"),
-            p("highlight", ValueType::Number, false, "highlight of the edge, from 0 to 1"),
-            p("shadow", ValueType::Number, false, "drop shadow, from 0 to 1"),
         ]
     };
 }
 
-const GLASS_PARAMS: &[ParamSpec] = glass_params!();
-const GLASS_GROUP_PARAMS: &[ParamSpec] = glass_params!(p(
+const BACKDROP_SHADER_PARAMS: &[ParamSpec] = backdrop_shader_params!();
+const BACKDROP_SHADER_GROUP_PARAMS: &[ParamSpec] = backdrop_shader_params!(p(
     "smoothness",
     ValueType::Number,
     false,
@@ -5506,46 +5498,30 @@ fn shape_param(p: &Params) -> Option<Shape> {
     }
 }
 
-/// Le matériau d'un verre (`glass`, `glassGroup`).
-fn glass_params(p: &Params) -> crate::views::Glass {
-    let mut g = match p.enumeration("style") {
-        Some("clear") => crate::views::Glass::clear(),
-        _ => crate::views::Glass::regular(),
-    };
-    if let Some(v) = p.number("clarity") {
-        g.clarity = v;
+/// What `backdropEffect` and `backdropEffectGroup` draw.
+fn backdrop_shader(p: &Params) -> crate::views::BackdropShader {
+    let mut e = crate::views::BackdropShader::new(shader_from(p));
+    for (name, value) in [
+        ("blur", &mut e.blur),
+        ("reach", &mut e.reach),
+        ("margin", &mut e.margin),
+        ("tintAmount", &mut e.tint_amount),
+    ] {
+        if let Some(v) = p.number(name) {
+            *value = v;
+        }
     }
-    // `tint: .clear` : pas de teinte (comme sans `tint`).
-    if let Some(t) = p.paint("tint")
-        && !matches!(t, veka_colora::Paint::Solid(c) if c.a == 0.0)
-    {
-        g.tint = Some(t);
+    if let Some(t) = p.paint("tint") {
+        e.tint = t;
     }
-    if let Some(Value::Bool(b)) = p.get("interactive") {
-        g.interactive = *b;
-    }
-    g.shape = shape_param(p).or(g.shape);
-    if let Some(v) = p.number("refraction") {
-        g.refraction = v;
-    }
-    if let Some(v) = p.number("bezel") {
-        g.bezel = v;
-    }
-    if let Some(v) = p.number("aberration") {
-        g.aberration = v;
-    }
-    if let Some(v) = p.number("highlight") {
-        g.highlight = v;
-    }
-    if let Some(v) = p.number("shadow") {
-        g.shadow = v;
-    }
-    g
+    e.interactive = p.bool("interactive").unwrap_or(false);
+    e.shape = shape_param(p).unwrap_or(e.shape);
+    e
 }
 
-/// Les réglages donnés par-dessus `base` (`backdropBlur`, `frostedGlass`).
-fn backdrop_params(p: &Params, base: crate::views::BackdropBlur) -> crate::views::BackdropBlur {
-    let mut b = base;
+/// The settings of `backdropBlur`.
+fn backdrop_params(p: &Params) -> crate::views::BackdropBlur {
+    let mut b = crate::views::BackdropBlur::default();
     if let Some(r) = p.number("radius") {
         b.radius = r;
     }

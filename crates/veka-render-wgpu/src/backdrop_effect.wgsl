@@ -1,27 +1,5 @@
-// Compositing of the backdrop effects (the pyramid: `backdrop_pass.wgsl`). Formulas taken from VekaUI
-// (`VekaBackdrop.usf`).
-
-// ---------------------------------------------------------------- Composition
-
-struct Globals {
-    viewport: vec2f,
-    _pad: vec2f,
-    // The rounded clips, in pixels (`RoundClips`): min.xy, max.xy, then their radii.
-    clip_rects: array<vec4f, 2>,
-    clip_radii: array<vec4f, 2>,
-};
-
-@group(0) @binding(0) var<uniform> globals: Globals;
-
-@group(1) @binding(0) var level0: texture_2d<f32>;
-@group(1) @binding(1) var level1: texture_2d<f32>;
-@group(1) @binding(2) var level2: texture_2d<f32>;
-@group(1) @binding(3) var level3: texture_2d<f32>;
-@group(1) @binding(4) var level4: texture_2d<f32>;
-@group(1) @binding(5) var level5: texture_2d<f32>;
-@group(1) @binding(6) var level6: texture_2d<f32>;
-@group(1) @binding(7) var level7: texture_2d<f32>;
-@group(1) @binding(8) var level_sampler: sampler;
+// Blur of the backdrop, tinted. Formulas taken from VekaUI (`VekaBackdrop.usf`). Compiled after
+// `backdrop_common.wgsl`.
 
 struct EffectIn {
     @location(0) rect: vec4f,     // local space, points
@@ -44,14 +22,6 @@ struct EffectOut {
     @location(6) @interpolate(flat) region: vec4f,
 };
 
-fn corner(vi: u32) -> vec2f {
-    var c = array<vec2f, 6>(
-        vec2f(0.0, 0.0), vec2f(1.0, 0.0), vec2f(0.0, 1.0),
-        vec2f(0.0, 1.0), vec2f(1.0, 0.0), vec2f(1.0, 1.0),
-    );
-    return c[vi];
-}
-
 @vertex
 fn effect_vs(@builtin(vertex_index) vi: u32, i: EffectIn) -> EffectOut {
     let a = i.xform.x; let b = i.xform.y; let c = i.xform.z; let d = i.xform.w;
@@ -59,9 +29,9 @@ fn effect_vs(@builtin(vertex_index) vi: u32, i: EffectIn) -> EffectOut {
     let margin = 2.0 / px_scale;
     let lo = i.rect.xy - vec2f(margin);
     let size = i.rect.zw + vec2f(2.0 * margin);
-    let local = lo + corner(vi) * size;
+    let local = lo + veka_corner(vi) * size;
     let px = vec2f(a * local.x + c * local.y + i.extra.x, b * local.x + d * local.y + i.extra.y);
-    let n = px / globals.viewport * 2.0 - 1.0;
+    let n = px / veka_globals.viewport * 2.0 - 1.0;
     var o: EffectOut;
     o.pos = vec4f(n.x, -n.y, 0.0, 1.0);
     o.local = local;
@@ -74,57 +44,9 @@ fn effect_vs(@builtin(vertex_index) vi: u32, i: EffectIn) -> EffectOut {
     return o;
 }
 
-fn sd_round_box(p: vec2f, half: vec2f, radii: vec4f) -> f32 {
-    var r = radii.x;
-    if (p.x >= 0.0 && p.y < 0.0) { r = radii.y; }
-    if (p.x >= 0.0 && p.y >= 0.0) { r = radii.z; }
-    if (p.x < 0.0 && p.y >= 0.0) { r = radii.w; }
-    let q = abs(p) - half + vec2f(r);
-    return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - r;
-}
-
-fn sd_ellipse(p: vec2f, half: vec2f) -> f32 {
-    if (half.x <= 0.0 || half.y <= 0.0) { return length(p); }
-    return (length(p / half) - 1.0) * min(half.x, half.y);
-}
-
-// Level `k` of the pyramid at the pixel `px` of the window, without leaving the captured area.
-fn level(k: i32, px: vec2f, region: vec4f) -> vec4f {
-    let f = exp2(f32(k));
-    let lo = floor(region.xy / f) + vec2f(0.5);
-    let hi = ceil(region.zw / f) - vec2f(0.5);
-    let t = clamp(px / f, lo, max(lo, hi));
-    switch k {
-        case 0: { return textureSampleLevel(level0, level_sampler, t / vec2f(textureDimensions(level0)), 0.0); }
-        case 1: { return textureSampleLevel(level1, level_sampler, t / vec2f(textureDimensions(level1)), 0.0); }
-        case 2: { return textureSampleLevel(level2, level_sampler, t / vec2f(textureDimensions(level2)), 0.0); }
-        case 3: { return textureSampleLevel(level3, level_sampler, t / vec2f(textureDimensions(level3)), 0.0); }
-        case 4: { return textureSampleLevel(level4, level_sampler, t / vec2f(textureDimensions(level4)), 0.0); }
-        case 5: { return textureSampleLevel(level5, level_sampler, t / vec2f(textureDimensions(level5)), 0.0); }
-        case 6: { return textureSampleLevel(level6, level_sampler, t / vec2f(textureDimensions(level6)), 0.0); }
-        default: { return textureSampleLevel(level7, level_sampler, t / vec2f(textureDimensions(level7)), 0.0); }
-    }
-}
-
 // Stable grain per pixel, in [-0.5, 0.5].
 fn grain(px: vec2f) -> f32 {
     return fract(sin(dot(floor(px), vec2f(12.9898, 78.233))) * 43758.5453) - 0.5;
-}
-
-// How much of the pixel at `px` the rounded clips let through.
-fn clip_coverage(px: vec2f) -> f32 {
-    var kept = 1.0;
-    for (var k = 0; k < 2; k++) {
-        let r = globals.clip_rects[k];
-        if (r.z <= r.x) { break; }
-        let half = (r.zw - r.xy) * 0.5;
-        let p = px - r.xy - half;
-        let radii = globals.clip_radii[k];
-        var d: f32;
-        if (radii.x < 0.0) { d = sd_ellipse(p, half); } else { d = sd_round_box(p, half, radii); }
-        kept *= clamp(0.5 - d, 0.0, 1.0);
-    }
-    return kept;
 }
 
 @fragment
@@ -132,7 +54,7 @@ fn effect_fs(i: EffectOut) -> @location(0) vec4f {
     let half = i.rect.zw * 0.5;
     let p = i.local - (i.rect.xy + half);
     var d: f32;
-    if (i.extra.z > 0.5) { d = sd_ellipse(p, half); } else { d = sd_round_box(p, half, i.radii); }
+    if (i.extra.z > 0.5) { d = veka_sd_ellipse(p, half); } else { d = veka_sd_round_box(p, half, i.radii); }
     let w = max(fwidth(d), 1e-4);
     let coverage = clamp(0.5 - d / w, 0.0, 1.0) * i.extra.w;
     if (coverage <= 0.0) {
@@ -146,9 +68,9 @@ fn effect_fs(i: EffectOut) -> @location(0) vec4f {
         k = i32(round(lf));
         mixv = 0.0;
     }
-    var b = level(k, px, i.region);
+    var b = veka_level(k, px, i.region);
     if (mixv > 0.001) {
-        b = mix(b, level(k + 1, px, i.region), mixv);
+        b = mix(b, veka_level(k + 1, px, i.region), mixv);
     }
     // Color not premultiplied, saturated, tinted, then the grain.
     var c = b.rgb / max(b.a, 1e-4);
@@ -157,201 +79,5 @@ fn effect_fs(i: EffectOut) -> @location(0) vec4f {
     c = mix(c, i.tint.rgb, i.tint.a);
     c += grain(px) * i.params.z;
     let a = mix(b.a, 1.0, i.tint.a);
-    return vec4f(max(c, vec3f(0.0)) * a, a) * coverage * clip_coverage(i.pos.xy);
-}
-
-// ---------------------------------------------------------------- Liquid glass (as 27)
-
-struct GlassShapeGpu {
-    rect: vec4f,    // local space: x, y, width, height
-    radii: vec4f,
-    kind: vec4f,    // x: 0 box, 1 ellipse
-};
-
-@group(2) @binding(0) var<storage, read> glass_shapes: array<GlassShapeGpu>;
-
-struct GlassIn {
-    @location(0) rect: vec4f,     // box of all the shapes (local space)
-    @location(1) xform: vec4f,
-    @location(2) extra: vec4f,    // tx, ty, first shape, number of shapes
-    @location(3) p1: vec4f,       // blur level, refraction (px), width of the edge (px), aberration
-    @location(4) p2: vec4f,       // highlight, merging (local space), saturation, opacity
-    @location(5) tint: vec4f,
-    @location(6) region: vec4f,
-    @location(7) light: vec4f,    // pointer (px), pointer present, reduced quality
-    @location(8) p3: vec4f,       // dark edge, inner light, shadow, radius of the shadow (px)
-};
-
-struct GlassOut {
-    @builtin(position) pos: vec4f,
-    @location(0) local: vec2f,
-    @location(1) @interpolate(flat) rect: vec4f,
-    @location(2) @interpolate(flat) xform: vec4f,
-    @location(3) @interpolate(flat) extra: vec4f,
-    @location(4) @interpolate(flat) p1: vec4f,
-    @location(5) @interpolate(flat) p2: vec4f,
-    @location(6) @interpolate(flat) tint: vec4f,
-    @location(7) @interpolate(flat) region: vec4f,
-    @location(8) @interpolate(flat) light: vec4f,
-    @location(9) @interpolate(flat) p3: vec4f,
-};
-
-@vertex
-fn glass_vs(@builtin(vertex_index) vi: u32, i: GlassIn) -> GlassOut {
-    let a = i.xform.x; let b = i.xform.y; let c = i.xform.z; let d = i.xform.w;
-    let px_scale = max(sqrt(abs(a * d - b * c)), 1e-4);
-    // Margin: antialiasing and shadow (moved down).
-    let margin = (2.0 + i.p3.w * 1.6) / px_scale;
-    let lo = i.rect.xy - vec2f(margin);
-    let size = i.rect.zw + vec2f(2.0 * margin);
-    let local = lo + corner(vi) * size;
-    let px = vec2f(a * local.x + c * local.y + i.extra.x, b * local.x + d * local.y + i.extra.y);
-    let n = px / globals.viewport * 2.0 - 1.0;
-    var o: GlassOut;
-    o.pos = vec4f(n.x, -n.y, 0.0, 1.0);
-    o.local = local;
-    o.rect = i.rect;
-    o.xform = i.xform;
-    o.extra = i.extra;
-    o.p1 = i.p1;
-    o.p2 = i.p2;
-    o.tint = i.tint;
-    o.region = i.region;
-    o.light = i.light;
-    o.p3 = i.p3;
-    return o;
-}
-
-fn smooth_min(a: f32, b: f32, k: f32) -> f32 {
-    if (k <= 0.0) { return min(a, b); }
-    let h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
-    return mix(b, a, h) - k * h * (1.0 - h);
-}
-
-// Signed distance (local space) to the merged shapes.
-fn glass_field(p: vec2f, first: u32, count: u32, k: f32) -> f32 {
-    var dist = 1e6;
-    for (var j = 0u; j < count; j++) {
-        let s = glass_shapes[first + j];
-        let half = s.rect.zw * 0.5;
-        let q = p - (s.rect.xy + half);
-        var dj: f32;
-        if (s.kind.x > 0.5) { dj = sd_ellipse(q, half); } else { dj = sd_round_box(q, half, s.radii); }
-        if (j == 0u) { dist = dj; } else { dist = smooth_min(dist, dj, k); }
-    }
-    return dist;
-}
-
-fn blurred(px: vec2f, k: i32, mixv: f32, region: vec4f) -> vec4f {
-    var b = level(k, px, region);
-    if (mixv > 0.001) {
-        b = mix(b, level(k + 1, px, region), mixv);
-    }
-    return b;
-}
-
-@fragment
-fn glass_fs(i: GlassOut) -> @location(0) vec4f {
-    let a = i.xform.x; let b = i.xform.y; let c = i.xform.z; let d = i.xform.w;
-    let ps = max(sqrt(abs(a * d - b * c)), 1e-4);
-    let first = u32(i.extra.z + 0.5);
-    let count = u32(i.extra.w + 0.5);
-    let k_merge = i.p2.y;
-    let dist = glass_field(i.local, first, count, k_merge) * ps;
-    let alpha = i.p2.w;
-    let coverage = clamp(0.5 - dist, 0.0, 1.0) * alpha;
-
-    // Drop shadow, soft and moved down a little, only outside the glass.
-    var shadow = 0.0;
-    let sr = i.p3.w;
-    if (i.p3.z > 0.0 && sr > 0.0) {
-        let sd = glass_field(i.local - vec2f(0.0, sr * 0.35 / ps), first, count, k_merge) * ps;
-        shadow = i.p3.z * (1.0 - smoothstep(-sr * 0.5, sr, sd)) * alpha;
-    }
-    if (coverage <= 0.0 && shadow <= 0.0) {
-        discard;
-    }
-    let px = i.pos.xy;
-    var color = vec3f(0.0);
-    var cov_alpha = 0.0;
-    if (coverage > 0.0) {
-        // Outward normal, in pixels.
-        let e = 1.0 / ps;
-        let g = vec2f(
-            glass_field(i.local + vec2f(e, 0.0), first, count, k_merge) - glass_field(i.local - vec2f(e, 0.0), first, count, k_merge),
-            glass_field(i.local + vec2f(0.0, e), first, count, k_merge) - glass_field(i.local - vec2f(0.0, e), first, count, k_merge),
-        );
-        var n = vec2f(a * g.x + c * g.y, b * g.x + d * g.y);
-        n = n / max(length(n), 1e-4);
-
-        // 0 at the edge, 1 past the curved edge: the edge bends the background, above all at the very edge.
-        let bezel = max(i.p1.z, 1.0);
-        let depth = clamp(-dist / bezel, 0.0, 1.0);
-        let rim = 1.0 - depth;
-        let lens = rim * rim;
-        let offset = n * i.p1.y * lens;
-
-        let lf = clamp(i.p1.x, 0.0, 7.0);
-        var k = i32(floor(lf));
-        var mixv = lf - floor(lf);
-        var ab = i.p1.w;
-        if (i.light.w > 0.5) {
-            k = i32(round(lf));
-            mixv = 0.0;
-            ab = 0.0;
-        }
-        let center = blurred(px + offset, k, mixv, i.region);
-        var col = center.rgb / max(center.a, 1e-4);
-        if (ab > 0.001) {
-            let r = blurred(px + offset * (1.0 + ab), k, mixv, i.region);
-            let bl = blurred(px + offset * (1.0 - ab), k, mixv, i.region);
-            col = vec3f(r.r / max(r.a, 1e-4), col.g, bl.b / max(bl.a, 1e-4));
-        }
-        let luma = dot(col, vec3f(0.2126, 0.7152, 0.0722));
-        col = mix(vec3f(luma), col, i.p2.z);
-        col = mix(col, i.tint.rgb, i.tint.a);
-
-        // What is captured may be transparent (window placed over Mica or vibrancy): the body of the glass
-        // keeps the opacity of the background (plus the tint), its light adds on top.
-        let body_a = mix(center.a, 1.0, i.tint.a);
-
-        // Light of the glass itself: brighter at the top (27).
-        let t = clamp((i.local.y - i.rect.y) / max(i.rect.w, 1e-4), 0.0, 1.0);
-        let inner = i.p3.y * 0.14 * (1.0 - t);
-
-        // Dark ring just inside the edge (27): a sharp line a little inside the highlight (which takes the
-        // very first pixel and would hide it), then a wide shadow that fades inwards.
-        let inside = max(-dist, 0.0);
-        let off = max(bezel * 0.07, 2.5 * ps);
-        let wid = max(bezel * 0.06, 1.5 * ps);
-        let core = exp(-((inside - off) * (inside - off)) / (wid * wid));
-        let band = 0.75 * core + 0.4 * exp(-inside / max(bezel * 0.45, 1.0));
-        let ring = clamp(i.p3.x * 1.1 * band, 0.0, 0.6);
-        col = (col + vec3f(inner)) * (1.0 - ring);
-
-        // Highlight: a bright line at the very edge, turned towards the light (the pointer, otherwise the top
-        // left).
-        var to_light = normalize(vec2f(-0.55, -1.0));
-        if (i.light.z > 0.5) {
-            to_light = normalize(i.light.xy - px + vec2f(1e-3));
-        }
-        let facing = clamp(dot(n, to_light), 0.0, 1.0);
-        let back = clamp(dot(n, -to_light), 0.0, 1.0);
-        let edge = exp(-max(-dist, 0.0) / 1.6);
-        var spec = i.p2.x * (edge * (0.25 + 0.75 * facing + 0.35 * back) + 0.18 * pow(rim, 3.0) * facing);
-        // Interactive glass: a soft glow under the pointer, and the nearest edge lights up.
-        if (i.light.z > 0.5) {
-            let r = max(min(i.rect.z, i.rect.w) * ps * 0.6, 24.0);
-            let near = exp(-dot(i.light.xy - px, i.light.xy - px) / (r * r));
-            spec += i.p2.x * (0.16 * near + 0.9 * edge * near);
-        }
-
-        // Premultiplied: body, then light (and ring) where the background is transparent.
-        let glow = spec + inner * (1.0 - body_a);
-        let out_a = clamp(body_a + (1.0 - body_a) * (clamp(spec + inner, 0.0, 1.0) + ring * 0.6), 0.0, 1.0);
-        cov_alpha = out_a * coverage;
-        color = (max(col, vec3f(0.0)) * body_a + vec3f(glow)) * coverage;
-    }
-    let shade = shadow * (1.0 - coverage / max(alpha, 1e-4));
-    return (vec4f(color, cov_alpha) + vec4f(0.0, 0.0, 0.0, shade) * (1.0 - cov_alpha)) * clip_coverage(i.pos.xy);
+    return vec4f(max(c, vec3f(0.0)) * a, a) * coverage * veka_clip_coverage(i.pos.xy);
 }

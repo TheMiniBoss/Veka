@@ -316,7 +316,7 @@ pub unsafe extern "C" fn veka_abstract_waves(
     material_like("material", element, waves, spectrum, None)
 }
 
-/// One surface of Abstract Waves for every `veka_abstract_waves` (and `veka_glass`) of `element`
+/// One surface of Abstract Waves for every `veka_abstract_waves` (and `veka_backdrop_effect`) of `element`
 /// (consumed): their shapes fuse like drops closer than `smoothness` points, with one continuous matter.
 /// A material inside a member (a slider over a panel) stays a surface of its own, drawn over the group.
 #[unsafe(no_mangle)]
@@ -641,7 +641,7 @@ pub unsafe extern "C" fn veka_material(
     unsafe { lay("material", element, material, None) }
 }
 
-/// One surface of `material` for every material and glass of `element` (both consumed): their shapes fuse
+/// One surface of `material` for every material and `veka_backdrop_effect` of `element` (both consumed): their shapes fuse
 /// like drops closer than `smoothness` points.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_material_group(

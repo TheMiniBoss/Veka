@@ -154,7 +154,7 @@ veka_host_free(host);
 ## OpenGL
 
 `veka_gpu_from_opengl(get_proc_address, user)` (Rust: `Gpu::from_opengl`) runs Veka in the host's OpenGL context,
-with wgpu's OpenGL backend: all our shaders (SDF shapes, glass, blur, blend modes, text, images) draw the same as
+with wgpu's OpenGL backend: all our shaders (SDF shapes, materials, blur, blend modes, text, images) draw the same as
 on the native backend (`crates/veka-render-wgpu/tests/opengl.rs`).
 
 - OpenGL 3.3 (or OpenGL ES 3.0), Windows and Linux. macOS has no OpenGL backend in wgpu: use Metal, or the pixel

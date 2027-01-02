@@ -279,12 +279,13 @@ mod tests {
     fn the_plugins_that_ship_with_veka_are_listed_with_nothing_to_install() {
         let packages = crate::registry::bundled(&crate::root()).unwrap();
         let ids: Vec<&str> = packages.iter().map(|p| p.entry.id.as_str()).collect();
-        assert_eq!(ids, ["veka/dock", "veka/lyoka"]);
+        assert_eq!(ids, ["veka/dock", "veka/glass", "veka/lyoka"]);
         let json: serde_json::Value = serde_json::from_str(&index(&packages)).unwrap();
         assert_eq!(json["packages"][0]["category"], "layout");
-        assert_eq!(json["packages"][1]["category"], "3d");
-        assert_eq!(json["packages"][1]["bundled"], true);
-        let html = details(&lang(), "en/library/veka/lyoka.html", &packages[1]);
+        assert_eq!(json["packages"][1]["category"], "effects");
+        assert_eq!(json["packages"][2]["category"], "3d");
+        assert_eq!(json["packages"][2]["bundled"], true);
+        let html = details(&lang(), "en/library/veka/lyoka.html", &packages[2]);
         assert!(html.contains("Comes with Veka"), "{html}");
         assert!(
             !html.contains("veka://library") && !html.contains("SHA-256"),

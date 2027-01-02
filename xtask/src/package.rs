@@ -9,7 +9,7 @@
 //!   command) and `VekaSDK-…-cpp.zip` (`veka.h`, `veka_plugin.h`, the dynamic and static libraries,
 //!   `VekaConfig.cmake`, an example).
 //!
-//! The editor and the command come with the plugins shipped with Veka (`veka/dock`, built here, and
+//! The editor and the command come with the plugins shipped with Veka (`veka/dock` and `veka/glass`, built here, and
 //! `veka/lyoka`, from its published release: `published.rs`), in `plugins/` (Windows)
 //! or `Contents/Resources/plugins` (in `VekaEditor.app`: `Contents/PlugIns` may only hold code). The editor
 //! also holds the `veka` command (built as `veka-run`).
@@ -25,22 +25,31 @@ use crate::bundle::{
 use crate::{cargo, published, root};
 
 /// The binaries to build.
-const PACKAGES: [&str; 5] = [
+const PACKAGES: [&str; 6] = [
     "veka-editor",
     "veka-run",
     "veka-ffi",
     "veka-plugin-dock",
+    "veka-plugin-glass",
     "veka-hub",
 ];
 
 /// The plugins shipped with Veka and built here: (folder in `plugins/`, its crate's folder, the library's file name on
 /// Windows and macOS).
-pub const BUNDLED_PLUGINS: [(&str, &str, &str, &str); 1] = [(
-    "veka/dock",
-    "plugins/dock",
-    "veka_plugin_dock.dll",
-    "libveka_plugin_dock.dylib",
-)];
+pub const BUNDLED_PLUGINS: [(&str, &str, &str, &str); 2] = [
+    (
+        "veka/dock",
+        "plugins/dock",
+        "veka_plugin_dock.dll",
+        "libveka_plugin_dock.dylib",
+    ),
+    (
+        "veka/glass",
+        "plugins/glass",
+        "veka_plugin_glass.dll",
+        "libveka_plugin_glass.dylib",
+    ),
+];
 
 pub fn package(args: &[String]) -> ExitCode {
     let universal = args.iter().any(|a| a == "--universal");
@@ -558,12 +567,9 @@ mod tests {
         let products = root.join("products");
         std::fs::create_dir_all(&products).unwrap();
         let command = if cfg!(windows) { "veka-run.exe" } else { "veka-run" };
-        let plugin = if cfg!(windows) {
-            BUNDLED_PLUGINS[0].2
-        } else {
-            BUNDLED_PLUGINS[0].3
-        };
-        for file in [command, plugin, "libveka.a"] {
+        let plugins =
+            BUNDLED_PLUGINS.map(|(_, _, windows, macos)| if cfg!(windows) { windows } else { macos });
+        for file in plugins.into_iter().chain([command, "libveka.a"]) {
             std::fs::write(products.join(file), file).unwrap();
         }
         let version = Version::from_id("0.108.0-261223.1").unwrap();
@@ -579,7 +585,9 @@ mod tests {
         let cli = install(Part::Cli, &stage);
         let program = if cfg!(windows) { "bin/veka.exe" } else { "bin/veka" };
         assert!(cli.join(program).is_file());
-        assert!(cli.join("plugins/veka/dock/plugin.vk").is_file());
+        for id in ["dock", "glass"] {
+            assert!(cli.join(format!("plugins/veka/{id}/plugin.vk")).is_file(), "{id}");
+        }
 
         let stage = root.join("sdk");
         sdk(&stage, &products, &["libveka.a"], "-lSystem").unwrap();

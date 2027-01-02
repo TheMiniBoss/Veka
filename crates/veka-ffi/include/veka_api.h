@@ -180,14 +180,14 @@ typedef struct VekaApi {
     struct VekaElement *(*color_picker_inline)(const char *title, struct VekaState *selection, bool with_opacity, enum VekaChannelRange range);
     struct VekaElement *(*interactive_dismiss_disabled)(struct VekaElement *element, bool disabled);
     struct VekaBackdrop (*backdrop_default)(void);
-    struct VekaBackdrop (*frosted_glass_default)(void);
+    void (*removed_160)(void); /* veka_frosted_glass_default */
     struct VekaElement *(*backdrop)(struct VekaElement *element, const struct VekaBackdrop *blur, struct VekaPaint *tint);
     struct VekaElement *(*backdrop_blur)(struct VekaElement *element, float radius);
-    struct VekaElement *(*frosted_glass)(struct VekaElement *element);
-    struct VekaGlass (*glass_regular)(void);
-    struct VekaGlass (*glass_clear)(void);
-    struct VekaElement *(*glass)(struct VekaElement *element, const struct VekaGlass *glass, struct VekaPaint *tint);
-    struct VekaElement *(*glass_group)(struct VekaElement *element, float smoothness, const struct VekaGlass *glass, struct VekaPaint *tint);
+    void (*removed_163)(void); /* veka_frosted_glass */
+    void (*removed_164)(void); /* veka_glass_regular */
+    void (*removed_165)(void); /* veka_glass_clear */
+    void (*removed_166)(void); /* veka_glass */
+    void (*removed_167)(void); /* veka_glass_group */
     void (*removed_168)(void); /* veka_liquid_distortion */
     int32_t (*app_set_backdrop_quality)(struct VekaApp *app, enum VekaBackdropQuality quality);
     struct VekaElement *(*blend_mode)(struct VekaElement *element, enum VekaBlendMode mode);
@@ -699,6 +699,9 @@ typedef struct VekaApi {
     void (*web_extension_remove)(const char *profile, const char *id);
     void (*web_extensions)(const char *profile, VekaWebExtensionFn each, void *user);
     void (*web_clear_data)(const char *profile);
+    struct VekaBackdropShader (*backdrop_shader_default)(void);
+    struct VekaElement *(*backdrop_effect)(struct VekaElement *element, const struct VekaBackdropShader *effect, struct VekaPaint *tint);
+    struct VekaElement *(*backdrop_effect_group)(struct VekaElement *element, float smoothness, const struct VekaBackdropShader *effect, struct VekaPaint *tint);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

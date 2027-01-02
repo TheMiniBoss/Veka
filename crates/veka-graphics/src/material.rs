@@ -9,7 +9,7 @@
 use veka_foundation::{Color, Point};
 
 use crate::Shape;
-use crate::draw_list::{GlassShape, MAX_GLASS_SHAPES};
+use crate::draw_list::{MAX_SURFACE_SHAPES, SurfaceShape};
 
 /// A material placed behind a view, with its shapes (one, or the members of a group).
 #[derive(Clone, Debug, PartialEq)]
@@ -18,7 +18,7 @@ pub struct MaterialEffect {
     /// Fusion of the shapes of a group (smooth minimum), in points.
     pub smoothness: f32,
     /// The shapes of a group; `count == 0`: the shape of the command.
-    pub shapes: [GlassShape; MAX_GLASS_SHAPES],
+    pub shapes: [SurfaceShape; MAX_SURFACE_SHAPES],
     pub count: u8,
     /// Reduced quality: fewer texture reads.
     pub low_quality: bool,
@@ -29,21 +29,21 @@ impl MaterialEffect {
         Self {
             kind,
             smoothness: 0.0,
-            shapes: [GlassShape {
+            shapes: [SurfaceShape {
                 shape: Shape::Rectangle,
                 rect: veka_foundation::Rect::ZERO,
-            }; MAX_GLASS_SHAPES],
+            }; MAX_SURFACE_SHAPES],
             count: 0,
             low_quality: false,
         }
     }
 
     /// The shapes of the material: those of the group, otherwise `(shape, rect)` of the command.
-    pub fn shapes_or(&self, shape: Shape, rect: veka_foundation::Rect) -> Vec<GlassShape> {
+    pub fn shapes_or(&self, shape: Shape, rect: veka_foundation::Rect) -> Vec<SurfaceShape> {
         if self.count == 0 {
-            vec![GlassShape { shape, rect }]
+            vec![SurfaceShape { shape, rect }]
         } else {
-            self.shapes[..(self.count as usize).min(MAX_GLASS_SHAPES)].to_vec()
+            self.shapes[..(self.count as usize).min(MAX_SURFACE_SHAPES)].to_vec()
         }
     }
 
@@ -287,7 +287,7 @@ impl AbstractWavesMaterial {
     ];
 
     /// How far the surface reads around its shapes, in points.
-    fn reach(&self, shapes: &[GlassShape]) -> f32 {
+    fn reach(&self, shapes: &[SurfaceShape]) -> f32 {
         let size = shapes
             .iter()
             .map(|s| s.rect.width().max(s.rect.height()))
