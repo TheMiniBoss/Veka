@@ -58,11 +58,27 @@ pub(crate) fn check(module: &Module, schema: &Schema) -> Vec<Diagnostic> {
             module,
             schema,
             known: &known,
-            view: v,
+            owner: &v.name,
             out: &mut out,
             canvas: Vec::new(),
         };
+        for s in v.funcs.iter().flat_map(|f| &f.body) {
+            cx.stmt(s);
+        }
         for s in &v.body {
+            cx.stmt(s);
+        }
+    }
+    for c in module.classes() {
+        let mut cx = Cx {
+            module,
+            schema,
+            known: &known,
+            owner: &c.name,
+            out: &mut out,
+            canvas: Vec::new(),
+        };
+        for s in c.funcs.iter().flat_map(|f| &f.body) {
             cx.stmt(s);
         }
     }
@@ -89,13 +105,10 @@ impl Known {
                     self.names.extend(v.environments.iter().map(|e| e.name.clone()));
                     self.names.extend(v.timelines.iter().map(|s| s.name.clone()));
                     self.names.extend(v.clocks.iter().cloned());
+                    v.funcs.iter().for_each(|f| self.func(f));
                     self.stmts(&v.body);
                 }
-                Item::Func(f) => {
-                    self.names.insert(f.name.clone());
-                    self.names.extend(f.params.iter().map(|(n, _)| n.to_string()));
-                    self.stmts(&f.body);
-                }
+                Item::Func(f) => self.func(f),
                 Item::Theme(t) => {
                     self.names.insert(t.name.clone());
                 }
@@ -111,6 +124,8 @@ impl Known {
                 }
                 Item::Class(c) => {
                     self.names.insert(c.name.clone());
+                    self.names.extend(c.fields.iter().map(|s| s.name.clone()));
+                    c.funcs.iter().for_each(|f| self.func(f));
                 }
                 Item::Import(i) => {
                     if let Some(a) = &i.alias {
@@ -122,10 +137,39 @@ impl Known {
         }
     }
 
+    fn func(&mut self, f: &FuncDecl) {
+        self.names.insert(f.name.clone());
+        self.names.extend(f.params.iter().map(|(n, _)| n.to_string()));
+        self.stmts(&f.body);
+    }
+
     fn stmts(&mut self, list: &[Stmt]) {
         for s in list {
             match s {
-                Stmt::Let { name, value, .. } => {
+                Stmt::For { names, seq, body, .. } => {
+                    self.names.extend(names.iter().map(|n| n.to_string()));
+                    self.expr(seq);
+                    self.stmts(body);
+                }
+                Stmt::While { cond, body, .. } => {
+                    self.expr(cond);
+                    self.stmts(body);
+                }
+                Stmt::Switch {
+                    value,
+                    cases,
+                    default,
+                    ..
+                } => {
+                    self.expr(value);
+                    for c in cases {
+                        c.patterns.iter().for_each(|p| self.expr(p));
+                        self.stmts(&c.body);
+                    }
+                    self.stmts(default.as_deref().unwrap_or(&[]));
+                }
+                Stmt::Break { .. } | Stmt::Continue { .. } => {}
+                Stmt::Let { name, value, .. } | Stmt::Var { name, value, .. } => {
                     self.names.insert(name.to_string());
                     self.expr(value);
                 }
@@ -137,7 +181,7 @@ impl Known {
                     }
                 }
                 Stmt::Expr(e) => self.expr(e),
-                Stmt::Emit { value, .. } => {
+                Stmt::Emit { value, .. } | Stmt::Return { value, .. } => {
                     if let Some(v) = value {
                         self.expr(v);
                     }
@@ -175,6 +219,12 @@ fn each_child(e: &Expr, f: &mut impl FnMut(&Expr)) {
             }
         }
         ExprKind::Array(items) => items.iter().for_each(f),
+        ExprKind::Dict(items) => {
+            for (k, v) in items {
+                f(k);
+                f(v);
+            }
+        }
         ExprKind::Record(fields) => fields.iter().for_each(|(_, x)| f(x)),
         ExprKind::Index { recv, index } => {
             f(recv);
@@ -207,7 +257,8 @@ struct Cx<'a> {
     module: &'a Module,
     schema: &'a Schema,
     known: &'a Known,
-    view: &'a ViewDecl,
+    /// The view or the class checked, for the messages.
+    owner: &'a str,
     out: &'a mut Vec<Diagnostic>,
     /// The `ctx` of the `Canvas { ctx, size in … }` around: its calls are drawings, not modifiers.
     canvas: Vec<String>,
@@ -222,8 +273,26 @@ impl Cx<'_> {
                 then.iter().for_each(|s| self.stmt(s));
                 els.iter().flatten().for_each(|s| self.stmt(s));
             }
-            Stmt::Let { value, .. } => self.expr(value),
-            Stmt::Emit { value, .. } => {
+            Stmt::Let { value, .. } | Stmt::Var { value, .. } => self.expr(value),
+            Stmt::For { seq: e, body, .. } | Stmt::While { cond: e, body, .. } => {
+                self.expr(e);
+                body.iter().for_each(|s| self.stmt(s));
+            }
+            Stmt::Switch {
+                value,
+                cases,
+                default,
+                ..
+            } => {
+                self.expr(value);
+                for c in cases {
+                    c.patterns.iter().for_each(|p| self.expr(p));
+                    c.body.iter().for_each(|s| self.stmt(s));
+                }
+                default.iter().flatten().for_each(|s| self.stmt(s));
+            }
+            Stmt::Break { .. } | Stmt::Continue { .. } => {}
+            Stmt::Emit { value, .. } | Stmt::Return { value, .. } => {
                 if let Some(v) = value {
                     self.expr(v);
                 }
@@ -330,7 +399,7 @@ impl Cx<'_> {
         let names = self.known.names.iter().map(String::as_str);
         self.out.push(err(
             span,
-            format!("unknown `{n}` in `{}`{}", self.view.name, suggest(n, names)),
+            format!("unknown `{n}` in `{}`{}", self.owner, suggest(n, names)),
         ));
     }
 

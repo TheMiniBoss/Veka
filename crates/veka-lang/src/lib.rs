@@ -48,7 +48,7 @@ pub use parser::{parse, parse_expr};
 pub use printer::{print, print_expr};
 pub use program::{Program, WindowArgs};
 pub use uses::is_special_view;
-pub use value::{Obj, Val};
+pub use value::{Dict, DictKey, Obj, Val};
 pub use window::window_settings;
 
 /// The `.vk` prefixes of the loaded plugins (`sfml` for `sfml.loadTexture(path)`), for the whole process:

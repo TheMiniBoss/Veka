@@ -124,6 +124,8 @@ impl Module {
 pub struct ClassDecl {
     pub name: String,
     pub fields: Vec<StateDecl>,
+    /// Its functions: they read and change its fields.
+    pub funcs: Vec<FuncDecl>,
     pub span: Span,
 }
 
@@ -164,13 +166,14 @@ pub struct WindowDecl {
     pub document: bool,
 }
 
-/// `func name(a: Int, b: Float) -> Float { … ; expression }`: a pure function.
+/// `func name(a: Int, b: Float) -> Float { … ; expression }`. At the top of a file, it only sees its
+/// parameters. In a view or an `@Observable class`, it also reads and changes their states or fields.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FuncDecl {
     pub name: String,
     pub params: Vec<(Rc<str>, Option<TypeName>)>,
     pub ret: Option<TypeName>,
-    /// `let`s, then the expression returned.
+    /// What it does; its value is the one of `return`, or of its last line.
     pub body: Vec<Stmt>,
     pub span: Span,
 }
@@ -216,6 +219,8 @@ pub struct ViewDecl {
     pub timelines: Vec<StateDecl>,
     /// `@Clock var t`.
     pub clocks: Vec<String>,
+    /// `func add() { count += 1 }`: called by the actions and the body of the view.
+    pub funcs: Vec<FuncDecl>,
     pub body: Vec<Stmt>,
     pub span: Span,
 }
@@ -261,6 +266,10 @@ pub struct EventDecl {
 pub enum TypeName {
     Named(String),
     Array(Box<TypeName>),
+    /// `[String: Int]`.
+    Dict(Box<TypeName>, Box<TypeName>),
+    /// `String?`: a text, or `nil`.
+    Optional(Box<TypeName>),
 }
 
 /// `theme Nom { Jeton: clair / sombre ; métrique: nombre }`.
@@ -310,6 +319,53 @@ pub enum Stmt {
         value: Expr,
         span: Span,
     },
+    /// `var total = 0`, `var names: [String] = []`: a local value that can change (in an action or a
+    /// function).
+    Var {
+        name: Rc<str>,
+        ty: Option<TypeName>,
+        value: Expr,
+        span: Span,
+    },
+    /// `for x in list { … }`, `for (key, value) in dictionary { … }`.
+    For {
+        /// One name, or two for the parts of each element.
+        names: Vec<Rc<str>>,
+        seq: Expr,
+        body: Vec<Stmt>,
+        span: Span,
+    },
+    /// `while condition { … }`.
+    While {
+        cond: Expr,
+        body: Vec<Stmt>,
+        span: Span,
+    },
+    /// `switch value { case 1, 2: … default: … }`.
+    Switch {
+        value: Expr,
+        cases: Vec<Case>,
+        default: Option<Vec<Stmt>>,
+        span: Span,
+    },
+    Break {
+        span: Span,
+    },
+    Continue {
+        span: Span,
+    },
+    /// `return`, `return value`.
+    Return {
+        value: Option<Expr>,
+        span: Span,
+    },
+}
+
+/// `case 1, 2, 5...9: …`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Case {
+    pub patterns: Vec<Expr>,
+    pub body: Vec<Stmt>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -343,6 +399,8 @@ pub struct Expr {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ExprKind {
+    /// `nil`: no value.
+    Nil,
     Bool(bool),
     Int(i64),
     Float(f64),
@@ -356,6 +414,8 @@ pub enum ExprKind {
     Array(Vec<Expr>),
     /// `{ x: 1, y: 2 }`.
     Record(Vec<(String, Expr)>),
+    /// `["Paris": 18, "Oslo": -2]`, `[:]`.
+    Dict(Vec<(Expr, Expr)>),
     /// `a[i]`.
     Index {
         recv: Box<Expr>,
@@ -434,6 +494,8 @@ pub enum BinaryOp {
     Ge,
     And,
     Or,
+    /// `a ?? b`: `a`, or `b` when `a` is `nil`.
+    Coalesce,
 }
 
 impl BinaryOp {
@@ -452,6 +514,7 @@ impl BinaryOp {
             BinaryOp::Ge => ">=",
             BinaryOp::And => "&&",
             BinaryOp::Or => "||",
+            BinaryOp::Coalesce => "??",
         }
     }
 
@@ -461,6 +524,7 @@ impl BinaryOp {
             BinaryOp::Or => 1,
             BinaryOp::And => 2,
             BinaryOp::Eq | BinaryOp::Ne | BinaryOp::Lt | BinaryOp::Le | BinaryOp::Gt | BinaryOp::Ge => 3,
+            BinaryOp::Coalesce => 4,
             BinaryOp::Add | BinaryOp::Sub => 5,
             BinaryOp::Mul | BinaryOp::Div | BinaryOp::Rem => 6,
         }

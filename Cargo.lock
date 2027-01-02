@@ -2192,6 +2192,7 @@ dependencies = [
 name = "veka-lang"
 version = "0.132.3"
 dependencies = [
+ "indexmap",
  "serde_json",
  "smallvec",
  "veka-anima",

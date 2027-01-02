@@ -74,6 +74,8 @@ impl ArgKey {
 pub(crate) enum Callee {
     /// A function of the file; `pure`: it can be remembered.
     Func { pure: bool },
+    /// A function of the view or of the class around.
+    Method,
     /// A base function (or an error, reported at each call).
     Other,
 }
@@ -86,11 +88,13 @@ fn is_const(module: &Module, e: &Expr) -> bool {
         return false;
     }
     match &e.kind {
-        ExprKind::Bool(_)
+        ExprKind::Nil
+        | ExprKind::Bool(_)
         | ExprKind::Int(_)
         | ExprKind::Float(_)
         | ExprKind::Color(_)
         | ExprKind::Symbol(_) => true,
+        ExprKind::Dict(items) => items.iter().all(|(a, b)| k(a) && k(b)),
         ExprKind::Ident(_) | ExprKind::Binding(_) => false,
         ExprKind::Str(parts) => parts.iter().all(|p| match p {
             StrPart::Text(_) => true,
@@ -123,12 +127,19 @@ fn is_const(module: &Module, e: &Expr) -> bool {
                                 && module.class(n).is_none()
                                 && n != "model"
                                 && !is_system(n)
+                                && !is_method(module, n)
                         }
                     },
                     _ => false,
                 }
         }
     }
+}
+
+/// Whether a view or a class of the file has a function `name`.
+fn is_method(module: &Module, name: &str) -> bool {
+    module.views().any(|v| v.funcs.iter().any(|f| f.name == name))
+        || module.classes().any(|c| c.funcs.iter().any(|f| f.name == name))
 }
 
 /// `prefix.Name`: a view of a plugin (a capital letter after a plugin's prefix).
@@ -255,7 +266,9 @@ fn func_is_pure(module: &Module, f: &FuncDecl, depth: u32) -> bool {
             }
             // A function receives no view state.
             ExprKind::Binding(_) => false,
-            ExprKind::Bool(_)
+            ExprKind::Dict(items) => all(&mut items.iter().flat_map(|(k, v)| [k, v])),
+            ExprKind::Nil
+            | ExprKind::Bool(_)
             | ExprKind::Int(_)
             | ExprKind::Float(_)
             | ExprKind::Color(_)
@@ -297,10 +310,34 @@ fn func_is_pure(module: &Module, f: &FuncDecl, depth: u32) -> bool {
     if depth > 16 {
         return false;
     }
-    f.body.iter().all(|st| match st {
-        Stmt::Let { value, .. } | Stmt::Expr(value) => expr(module, value, depth),
-        _ => false,
-    })
+    fn stmts(module: &Module, body: &[Stmt], depth: u32) -> bool {
+        let value = |e: &Expr| expr(module, e, depth);
+        let block = |b: &[Stmt]| stmts(module, b, depth);
+        body.iter().all(|st| match st {
+            Stmt::Let { value: v, .. } | Stmt::Var { value: v, .. } | Stmt::Expr(v) => value(v),
+            Stmt::If { cond, then, els, .. } => {
+                value(cond) && block(then) && els.as_deref().is_none_or(block)
+            }
+            Stmt::Assign { target, value: v, .. } => value(target) && value(v),
+            Stmt::For { seq: e, body, .. } | Stmt::While { cond: e, body, .. } => value(e) && block(body),
+            Stmt::Switch {
+                value: v,
+                cases,
+                default,
+                ..
+            } => {
+                value(v)
+                    && cases
+                        .iter()
+                        .all(|c| c.patterns.iter().all(value) && block(&c.body))
+                    && default.as_deref().is_none_or(block)
+            }
+            Stmt::Return { value: v, .. } => v.as_ref().is_none_or(value),
+            Stmt::Break { .. } | Stmt::Continue { .. } => true,
+            Stmt::Emit { .. } => false,
+        })
+    }
+    stmts(module, &f.body, depth)
 }
 
 /// A fast hash (rustc's): the keys are small and do not come from outside.
@@ -468,12 +505,29 @@ pub(crate) struct Cx {
     pub content_view: Option<(Rc<str>, Element)>,
     /// The language of the view (`None` outside a view), for the closures that run later.
     pub language: Option<Language>,
+    /// The `var`s among the locals: the others do not change.
+    pub muts: Vec<Mutable>,
+    /// How many locals come first that the whole view sees: its timelines and clocks.
+    pub view_locals: usize,
+    /// The object whose function runs.
+    pub object: Option<crate::Obj>,
+    /// Whether an action runs: a view does not change its states while it is described.
+    pub acting: bool,
+}
+
+/// A `var` of an action or of a function.
+#[derive(Clone)]
+pub(crate) struct Mutable {
+    /// Its place in the locals.
+    at: usize,
+    optional: bool,
 }
 
 impl Cx {
     /// Runs the statements of a closure that runs later (an action, `.onChange`, a gesture), in the language
     /// of its view.
     fn act(&mut self, stmts: &[Stmt]) -> R<()> {
+        self.acting = true;
         match self.language.clone() {
             Some(language) => language.run(|| self.exec(stmts)),
             None => self.exec(stmts),
@@ -527,6 +581,233 @@ impl Cx {
             depth: 0,
             content_view: None,
             language: None,
+            muts: Vec::new(),
+            view_locals: 0,
+            object: None,
+            acting: false,
+        }
+    }
+}
+
+/// How the expressions of a block are run.
+enum How<'a, 'g> {
+    /// In an action: each one acts.
+    Action,
+    /// In a function or a closure that gives a value: the last one is its value.
+    Value,
+    /// In a `Canvas`: each one draws.
+    Canvas(&'a mut veka_ui::views::GraphicsContext<'g>),
+}
+
+/// What comes after a statement.
+enum Flow {
+    /// The next one; with the value of this one, if it has one.
+    Next(Option<Val>),
+    Break,
+    Continue,
+    Return(Val),
+}
+
+/// A part of a value, on the way to what changes in it.
+enum Step<'a> {
+    Field(&'a str),
+    Index(Val),
+}
+
+/// The functions that act, without a value.
+const ACTIONS: &[&str] = &[
+    "withUndo",
+    "withAnimation",
+    "openWindow",
+    "dismissWindow",
+    "showWindow",
+    "hideWindow",
+    "setWindowFrame",
+];
+
+/// The methods that change the value they are called on.
+const MUTATORS: &[&str] = &[
+    "append",
+    "insert",
+    "remove",
+    "removeLast",
+    "removeFirst",
+    "removeAll",
+    "removeValue",
+    "toggle",
+];
+
+const NOT_ACTING: &str =
+    "a view does not change its states while it is described: do it in an action (`Button { … }`)";
+
+fn wrong_type(name: &str, old: &Val, new: &Val, span: Span) -> Diagnostic {
+    err(
+        span,
+        format!(
+            "`{name}` is a {}, it cannot take a {}",
+            old.type_name(),
+            new.type_name()
+        ),
+    )
+}
+
+/// Changes a field of a shared object, or a part of it.
+fn change_field(
+    o: &crate::Obj,
+    path: &[(Step<'_>, Span)],
+    acting: bool,
+    span: Span,
+    f: &mut dyn FnMut(&mut Val) -> R<()>,
+) -> R<()> {
+    let Some(((Step::Field(name), at), rest)) = path.split_first() else {
+        return Err(err(span, format!("`[…]` does not apply to a `{}`", o.class())));
+    };
+    let mut v = member(&Val::Object(o.clone()), name, None).map_err(|m| err(*at, m))?;
+    // The field of an object in this field: this one does not change.
+    if let Val::Object(inner) = &v
+        && !rest.is_empty()
+    {
+        return change_field(inner, rest, acting, span, f);
+    }
+    if !acting {
+        return Err(err(span, NOT_ACTING));
+    }
+    change_in(&mut v, rest, acting, span, f)?;
+    o.set(name, v).map_err(|m| err(span, m))
+}
+
+/// Changes the part of `v` at the end of `path`.
+fn change_in(
+    v: &mut Val,
+    path: &[(Step<'_>, Span)],
+    acting: bool,
+    span: Span,
+    f: &mut dyn FnMut(&mut Val) -> R<()>,
+) -> R<()> {
+    let Some(((step, at), rest)) = path.split_first() else {
+        return f(v);
+    };
+    match (v, step) {
+        (Val::Object(o), _) => change_field(o, path, acting, span, f),
+        (Val::Array(a), Step::Index(Val::Int(i))) => {
+            let len = a.len();
+            let slot = usize::try_from(*i).ok().filter(|i| *i < len);
+            let Some(i) = slot else {
+                return Err(err(*at, format!("index {i} out of the array ({len} elements)")));
+            };
+            change_in(&mut Rc::make_mut(a)[i], rest, acting, span, f)
+        }
+        (Val::Dict(d), Step::Index(k)) => {
+            let key = dict_key(k, *at)?;
+            let d = Rc::make_mut(d);
+            if !rest.is_empty() && !d.contains_key(&key) {
+                return Err(err(*at, format!("no key `{key}` in the dictionary")));
+            }
+            let r = change_in(d.entry(key.clone()).or_default(), rest, acting, span, f);
+            // `ages["Ana"] = nil` removes the key.
+            if matches!(d.get(&key), Some(Val::Unit)) {
+                d.shift_remove(&key);
+            }
+            r
+        }
+        (Val::Record(r), step) => {
+            let (name, written) = match step {
+                Step::Field(n) => (*n, true),
+                Step::Index(Val::Str(s)) => (&**s, false),
+                Step::Index(_) => return Err(err(*at, "the name of a field is expected")),
+            };
+            let r = Rc::make_mut(r);
+            let i = match r.iter().position(|(k, _)| **k == *name) {
+                Some(i) => i,
+                None if written || !rest.is_empty() => {
+                    return Err(err(
+                        *at,
+                        format!("no field `{name}`{}", suggest(name, r.iter().map(|(k, _)| &**k))),
+                    ));
+                }
+                None => {
+                    r.push((Rc::from(name), Val::Unit));
+                    r.len() - 1
+                }
+            };
+            change_in(&mut r[i].1, rest, acting, span, f)
+        }
+        (v, Step::Field(n)) => Err(err(
+            *at,
+            format!("a {} has no field `{n}` to change", v.type_name()),
+        )),
+        (v, Step::Index(_)) => Err(err(*at, format!("`[…]` does not apply to a {}", v.type_name()))),
+    }
+}
+
+/// How long a loop may hold the app, in seconds: past that, it is taken for an endless one.
+const LOOP_LIMIT: u64 = 5;
+
+/// The time since the outermost loop that runs started.
+struct LoopTime {
+    outermost: bool,
+}
+
+#[derive(Clone, Copy)]
+struct LoopStart {
+    /// A browser has no clock here: only the turns count there.
+    #[cfg(not(target_arch = "wasm32"))]
+    at: std::time::Instant,
+    turns: u32,
+}
+
+impl LoopStart {
+    fn now() -> Self {
+        LoopStart {
+            #[cfg(not(target_arch = "wasm32"))]
+            at: std::time::Instant::now(),
+            turns: 0,
+        }
+    }
+
+    /// Whether the loops have run for too long. The clock is only read once in a while.
+    fn too_long(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        return self.turns.is_multiple_of(256) && self.at.elapsed().as_secs() >= LOOP_LIMIT;
+        #[cfg(target_arch = "wasm32")]
+        return self.turns > 10_000_000;
+    }
+}
+
+thread_local! {
+    static LOOP: std::cell::Cell<Option<LoopStart>> = const { std::cell::Cell::new(None) };
+}
+
+impl LoopTime {
+    fn start() -> Self {
+        let outermost = LOOP.get().is_none();
+        if outermost {
+            LOOP.set(Some(LoopStart::now()));
+        }
+        LoopTime { outermost }
+    }
+
+    /// Counts a turn; an error if the loops have run for too long.
+    fn check(&self, span: Span) -> R<()> {
+        let Some(mut l) = LOOP.get() else { return Ok(()) };
+        l.turns = l.turns.wrapping_add(1);
+        LOOP.set(Some(l));
+        if l.too_long() {
+            return Err(err(
+                span,
+                format!(
+                    "this loop still runs after {LOOP_LIMIT} seconds: it is stopped (is its condition always true?)"
+                ),
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl Drop for LoopTime {
+    fn drop(&mut self) {
+        if self.outermost {
+            LOOP.set(None);
         }
     }
 }
@@ -589,6 +870,9 @@ impl Cx {
 
     /// What is not a local: states, parameters, themes, `model`, `pi`.
     fn lookup_outer(&self, name: &str) -> Option<Val> {
+        if let Some(v) = self.object.as_ref().and_then(|o| o.get(name)) {
+            return Some(v);
+        }
         if let Some(v) = self.pre.get(name) {
             return Some(v.clone());
         }
@@ -712,6 +996,14 @@ impl Cx {
     fn eval_raw(&self, e: &Expr) -> R<Val> {
         let span = e.span;
         Ok(match &e.kind {
+            ExprKind::Nil => Val::Unit,
+            ExprKind::Dict(items) => {
+                let mut d = crate::value::Dict::with_capacity(items.len());
+                for (k, v) in items {
+                    d.insert(dict_key(&self.eval(k)?, k.span)?, self.eval(v)?);
+                }
+                Val::Dict(Rc::new(d))
+            }
             ExprKind::Bool(b) => Val::Bool(*b),
             ExprKind::Int(v) => Val::Int(*v),
             ExprKind::Float(v) => Val::Float(*v),
@@ -798,9 +1090,9 @@ impl Cx {
                             err(index.span, format!("index {k} out of the array ({len} elements)"))
                         })?
                     }
-                    (Val::Record(_), Val::Str(k)) => r
-                        .get(k)
-                        .ok_or_else(|| err(index.span, format!("no field `{k}`")))?,
+                    // A key that is not there: `nil`.
+                    (Val::Record(_), Val::Str(k)) => r.get(k).unwrap_or_default(),
+                    (Val::Dict(d), k) => d.get(&dict_key(k, index.span)?).cloned().unwrap_or_default(),
                     _ => {
                         return Err(err(
                             span,
@@ -868,6 +1160,12 @@ impl Cx {
                         _ => l || self.bool(rhs)?,
                     }));
                 }
+                if *op == BinaryOp::Coalesce {
+                    return match self.eval(lhs)? {
+                        Val::Unit => self.eval(rhs),
+                        v => Ok(v),
+                    };
+                }
                 let (l, r) = (self.eval(lhs)?, self.eval(rhs)?);
                 binary(*op, &l, &r).map_err(|m| err(span, m))?
             }
@@ -929,7 +1227,7 @@ impl Cx {
                                     format!("`{full}`: plugins are not loaded in this host"),
                                 ));
                             };
-                            let values: Vec<Val> = args.iter().map(|(_, v)| v.clone()).collect();
+                            let values: Vec<Val> = args.iter().map(|(_, v)| v.without_dicts()).collect();
                             return match system.call(&full, &values) {
                                 Some(r) => r.map_err(|m| err(span, format!("`{full}`: {m}"))),
                                 None => Err(err(
@@ -939,18 +1237,31 @@ impl Cx {
                             };
                         }
                         let r = self.eval(recv)?;
+                        if let Val::Object(o) = &r {
+                            return self.call_method(o, name, args, span);
+                        }
                         member(&r, name, Some(args.into_vec())).map_err(|m| err(span, m))?
                     }
                     ExprKind::Ident(n) => {
                         let shared = self.shared.clone();
                         let module = &shared.module;
                         // A function of the file or of the base: decided once per call site.
-                        let callee = *e.cache.callee.get_or_init(|| match module.func(n) {
-                            Some(f) => Callee::Func {
-                                pure: func_is_pure(module, f, 0),
-                            },
-                            None => Callee::Other,
+                        let callee = *e.cache.callee.get_or_init(|| {
+                            if self.own_func(n).is_some() {
+                                return Callee::Method;
+                            }
+                            match module.func(n) {
+                                Some(f) => Callee::Func {
+                                    pure: func_is_pure(module, f, 0),
+                                },
+                                None => Callee::Other,
+                            }
                         });
+                        if matches!(callee, Callee::Method)
+                            && let Some(f) = self.own_func(n)
+                        {
+                            return self.call_own(f, args, span);
+                        }
                         if let Callee::Func { pure } = callee {
                             // Pure: same arguments, same result (only `let`s and a value).
                             let key = Memo::key(&args).filter(|_| pure);
@@ -1000,7 +1311,7 @@ impl Cx {
                                     ),
                                 ));
                             };
-                            let values: Vec<Val> = args.iter().map(|(_, v)| v.clone()).collect();
+                            let values: Vec<Val> = args.iter().map(|(_, v)| v.without_dicts()).collect();
                             return match system.call(n, &values) {
                                 Some(r) => r.map_err(|m| err(span, format!("`{n}`: {m}"))),
                                 None => Err(err(span, format!("`{n}`: not supported by this host"))),
@@ -1115,30 +1426,85 @@ impl Cx {
         })
     }
 
-    /// The value of a closure's body: `let`s, then an expression.
+    /// The value of a closure's body: the one of its last line, or of `return`.
     fn closure_value(&mut self, body: &[Stmt], span: Span) -> R<Val> {
-        let mut last = None;
-        for s in body {
-            match s {
-                Stmt::Let { name, value, .. } => {
-                    let v = self.eval(value)?;
-                    self.locals.push((name.clone(), v));
-                }
-                Stmt::Expr(e) => last = Some(self.eval(e)?),
-                _ => {
-                    return Err(err(
-                        span,
-                        "a closure that gives a value only holds `let`s and one expression",
-                    ));
-                }
-            }
+        // Most closures are one expression.
+        if let [Stmt::Expr(e)] = body {
+            return self.eval(e);
         }
-        last.ok_or_else(|| err(span, "the closure gives no value"))
+        match self.run(body, &mut How::Value)? {
+            Flow::Next(None) => Err(err(span, "the closure gives no value")),
+            Flow::Next(Some(v)) | Flow::Return(v) => Ok(v),
+            Flow::Break | Flow::Continue => Ok(Val::Unit),
+        }
     }
 
-    /// A function of the file: pure, it sees only its parameters (and the other functions).
+    /// The function `name` of the view being evaluated, or of the object whose function runs.
+    fn own_func(&self, name: &str) -> Option<&FuncDecl> {
+        let module = &self.shared.module;
+        let funcs = match &self.object {
+            Some(o) => &module.class(o.class())?.funcs,
+            None => &module.view(&self.view)?.funcs,
+        };
+        funcs.iter().find(|f| f.name == name)
+    }
+
+    /// `load()` in a view or a class that has this function: it sees the states of the view, or the fields of
+    /// the object, and not the locals of its caller.
+    fn call_own(&self, f: &FuncDecl, args: ArgVals, span: Span) -> R<Val> {
+        let mut cx = self.clone();
+        cx.locals.truncate(self.view_locals);
+        cx.muts.clear();
+        if let Some(o) = &self.object {
+            cx.locals.push((Rc::from("self"), Val::Object(o.clone())));
+        }
+        cx.run_func(f, args, self.depth, span)
+    }
+
+    /// `store.load()`: a function of the class of `o`.
+    fn call_method(&self, o: &crate::Obj, name: &str, args: ArgVals, span: Span) -> R<Val> {
+        let class = self.shared.module.class(o.class());
+        let funcs = class.map_or(&[][..], |c| &c.funcs);
+        let Some(f) = funcs.iter().find(|f| f.name == name) else {
+            return Err(err(
+                span,
+                format!(
+                    "`{}` has no function `{name}`{}",
+                    o.class(),
+                    suggest(name, funcs.iter().map(|f| f.name.as_str()))
+                ),
+            ));
+        };
+        let mut cx = Cx::bare(
+            self.shared.clone(),
+            self.host.clone(),
+            self.views.clone(),
+            self.tl_handlers.clone(),
+        );
+        cx.object = Some(o.clone());
+        cx.acting = self.acting;
+        cx.language = self.language.clone();
+        cx.locals.push((Rc::from("self"), Val::Object(o.clone())));
+        cx.run_func(f, args, self.depth, span)
+    }
+
+    /// A function of the file: it sees only its parameters (and the other functions).
     fn call_func(&self, f: &FuncDecl, args: ArgVals, span: Span) -> R<Val> {
-        if self.depth > 64 {
+        // A function notes no callbacks: it shares the caller's list (without allocating).
+        let mut cx = Cx::bare(
+            self.shared.clone(),
+            self.host.clone(),
+            self.views.clone(),
+            self.tl_handlers.clone(),
+        );
+        cx.locals.reserve(f.params.len() + f.body.len());
+        cx.acting = self.acting;
+        cx.run_func(f, args, self.depth, span)
+    }
+
+    /// Runs `f` in `self`, made for it, called at the depth `depth`.
+    fn run_func(&mut self, f: &FuncDecl, args: ArgVals, depth: u32, span: Span) -> R<Val> {
+        if depth > 64 {
             return Err(err(
                 span,
                 format!("`{}`: too many nested calls (endless recursion?)", f.name),
@@ -1155,15 +1521,7 @@ impl Cx {
                 ),
             ));
         }
-        // A function notes no callbacks: it shares the caller's list (without allocating).
-        let mut cx = Cx::bare(
-            self.shared.clone(),
-            self.host.clone(),
-            self.views.clone(),
-            self.tl_handlers.clone(),
-        );
-        cx.locals.reserve(f.params.len() + f.body.len());
-        cx.depth = self.depth + 1;
+        self.depth = depth + 1;
         for ((name, ty), (label, v)) in f.params.iter().zip(args) {
             if label.as_ref().is_some_and(|l| **l != **name) {
                 return Err(err(
@@ -1172,24 +1530,13 @@ impl Cx {
                 ));
             }
             let v = check_type(ty, v, span)?;
-            cx.locals.push((name.clone(), v));
+            self.locals.push((name.clone(), v));
         }
-        let mut result = Val::Unit;
-        for st in &f.body {
-            match st {
-                Stmt::Let { name, value, .. } => {
-                    let v = cx.eval(value)?;
-                    cx.locals.push((name.clone(), v));
-                }
-                Stmt::Expr(e) => result = cx.eval(e)?,
-                Stmt::If { span, .. } | Stmt::Assign { span, .. } | Stmt::Emit { span, .. } => {
-                    return Err(err(
-                        *span,
-                        "a function only holds `let`s and its value (`a ? b : c` to choose)",
-                    ));
-                }
-            }
-        }
+        let result = match self.run(&f.body, &mut How::Value)? {
+            Flow::Next(v) => v.unwrap_or_default(),
+            Flow::Return(v) => v,
+            Flow::Break | Flow::Continue => Val::Unit,
+        };
         check_type(&f.ret, result, span)
     }
 
@@ -1282,11 +1629,28 @@ impl Cx {
                     self.body_into(els, out)?;
                 }
             }
+            Stmt::Switch {
+                value,
+                cases,
+                default,
+                ..
+            } => {
+                if let Some(body) = self.case(value, cases, default.as_deref())? {
+                    self.body_into(body, out)?;
+                }
+            }
             Stmt::Let { name, value, .. } => {
                 let v = self.eval(value)?;
                 self.locals.push((name.clone(), v));
             }
-            Stmt::Assign { span, .. } | Stmt::Emit { span, .. } => {
+            Stmt::For { span, .. } => return Err(err(*span, FOR_IN_VIEW)),
+            Stmt::Assign { span, .. }
+            | Stmt::Emit { span, .. }
+            | Stmt::Var { span, .. }
+            | Stmt::While { span, .. }
+            | Stmt::Break { span }
+            | Stmt::Continue { span }
+            | Stmt::Return { span, .. } => {
                 return Err(err(
                     *span,
                     "a view does not act while it is described: do it in an action (`Button { … }`)",
@@ -3582,6 +3946,11 @@ impl Cx {
         span: Span,
     ) -> R<Val> {
         let mut fields: Vec<(Rc<str>, Val)> = Vec::with_capacity(class.fields.len());
+        let optional = class
+            .fields
+            .iter()
+            .map(|f| matches!(f.init.kind, ExprKind::Nil) || matches!(f.ty, Some(TypeName::Optional(_))))
+            .collect();
         for f in &class.fields {
             let v = self.eval(&f.init)?;
             fields.push((Rc::from(f.name.as_str()), check_type(&f.ty, v, f.init.span)?));
@@ -3611,7 +3980,11 @@ impl Cx {
                 (_, v) => v,
             };
         }
-        Ok(Val::Object(crate::value::Obj::new(&class.name, fields)))
+        Ok(Val::Object(crate::value::Obj::with_optional(
+            &class.name,
+            fields,
+            optional,
+        )))
     }
 
     /// `.environment(doc)`, `.preference("titre", valeur)`, `.onPreferenceChange("titre") { v in … }`,
@@ -3808,36 +4181,7 @@ impl Cx {
 
     /// The body of a `Canvas`: `ctx.…(…)`, `let`s, `if`s and `ForEach`s.
     fn canvas_exec(&mut self, stmts: &[Stmt], g: &mut veka_ui::views::GraphicsContext<'_>) -> R<()> {
-        let mark = self.locals.len();
-        let r = self.canvas_stmts(stmts, g);
-        self.locals.truncate(mark);
-        r
-    }
-
-    fn canvas_stmts(&mut self, stmts: &[Stmt], g: &mut veka_ui::views::GraphicsContext<'_>) -> R<()> {
-        for s in stmts {
-            match s {
-                Stmt::Expr(e) => self.canvas_expr(e, g)?,
-                Stmt::If { cond, then, els, .. } => {
-                    if self.bool(cond)? {
-                        self.canvas_exec(then, g)?;
-                    } else if let Some(els) = els {
-                        self.canvas_exec(els, g)?;
-                    }
-                }
-                Stmt::Let { name, value, .. } => {
-                    let v = self.eval(value)?;
-                    self.locals.push((name.clone(), v));
-                }
-                Stmt::Emit { span, .. } | Stmt::Assign { span, .. } => {
-                    return Err(err(
-                        *span,
-                        "a drawing does not act: do it in an action (`Button { … }`)",
-                    ));
-                }
-            }
-        }
-        Ok(())
+        self.run(stmts, &mut How::Canvas(g)).map(|_| ())
     }
 
     fn canvas_expr(&mut self, e: &Expr, g: &mut veka_ui::views::GraphicsContext<'_>) -> R<()> {
@@ -3922,41 +4266,118 @@ impl Cx {
         }
     }
 
+    /// Runs the statements of an action.
     pub fn exec(&mut self, stmts: &[Stmt]) -> R<()> {
+        self.run(stmts, &mut How::Action).map(|_| ())
+    }
+
+    /// Runs statements. What they declare ends with them.
+    fn run(&mut self, stmts: &[Stmt], how: &mut How<'_, '_>) -> R<Flow> {
         let mark = self.locals.len();
+        let r = self.run_all(stmts, how);
+        self.end_scope(mark);
+        r
+    }
+
+    /// Forgets the locals declared since there were `mark` of them.
+    fn end_scope(&mut self, mark: usize) {
+        self.locals.truncate(mark);
+        while self.muts.last().is_some_and(|m| m.at >= mark) {
+            self.muts.pop();
+        }
+    }
+
+    fn run_all(&mut self, stmts: &[Stmt], how: &mut How<'_, '_>) -> R<Flow> {
+        let mut last = None;
         for s in stmts {
-            match s {
-                Stmt::Expr(e) => self.exec_expr(e)?,
+            let flow = match s {
+                Stmt::Expr(e) => Flow::Next(match how {
+                    How::Action => {
+                        self.exec_expr(e)?;
+                        None
+                    }
+                    How::Canvas(g) => {
+                        self.canvas_expr(e, g)?;
+                        None
+                    }
+                    How::Value if self.acts(e) => {
+                        self.exec_expr(e)?;
+                        None
+                    }
+                    How::Value => Some(self.eval(e)?),
+                }),
                 Stmt::If { cond, then, els, .. } => {
                     if self.bool(cond)? {
-                        self.exec(then)?;
+                        self.run(then, how)?
                     } else if let Some(els) = els {
-                        self.exec(els)?;
+                        self.run(els, how)?
+                    } else {
+                        Flow::Next(None)
                     }
                 }
+                Stmt::Switch {
+                    value,
+                    cases,
+                    default,
+                    ..
+                } => match self.case(value, cases, default.as_deref())? {
+                    Some(body) => match self.run(body, how)? {
+                        // `break` leaves the `switch`, not the loop around.
+                        Flow::Break => Flow::Next(None),
+                        flow => flow,
+                    },
+                    None => Flow::Next(None),
+                },
+                Stmt::For {
+                    names,
+                    seq,
+                    body,
+                    span,
+                } => self.for_loop(names, seq, body, *span, how)?,
+                Stmt::While { cond, body, span } => {
+                    let time = LoopTime::start();
+                    let mut flow = Flow::Next(None);
+                    while self.bool(cond)? {
+                        time.check(*span)?;
+                        match self.run(body, how)? {
+                            Flow::Break => break,
+                            r @ Flow::Return(_) => {
+                                flow = r;
+                                break;
+                            }
+                            Flow::Next(_) | Flow::Continue => {}
+                        }
+                    }
+                    flow
+                }
+                Stmt::Break { .. } => Flow::Break,
+                Stmt::Continue { .. } => Flow::Continue,
+                Stmt::Return { value, .. } => Flow::Return(match value {
+                    Some(e) => self.eval(e)?,
+                    None => Val::Unit,
+                }),
                 Stmt::Let { name, value, .. } => {
                     let v = self.eval(value)?;
                     self.locals.push((name.clone(), v));
+                    Flow::Next(None)
+                }
+                Stmt::Var {
+                    name,
+                    ty,
+                    value,
+                    span,
+                } => {
+                    let v = check_type(ty, self.eval(value)?, *span)?;
+                    self.muts.push(Mutable {
+                        at: self.locals.len(),
+                        optional: matches!(v, Val::Unit) || matches!(ty, Some(TypeName::Optional(_))),
+                    });
+                    self.locals.push((name.clone(), v));
+                    Flow::Next(None)
                 }
                 Stmt::Emit { name, value, span } => {
-                    let declared = self
-                        .shared
-                        .module
-                        .view(&self.view)
-                        .is_some_and(|v| v.events.iter().any(|e| &e.name == name));
-                    if !declared {
-                        return Err(err(*span, format!("`{name}` is not an `@Event` of this view")));
-                    }
-                    let v = match value {
-                        Some(e) => self.eval(e)?,
-                        None => Val::Unit,
-                    };
-                    let handler = self.handlers.borrow().get(name).cloned();
-                    if let Some(h) = handler {
-                        h(v);
-                    } else if let Some(f) = self.host.on_event.borrow().clone() {
-                        f(&self.view, name, &v);
-                    }
+                    self.emit(name, value.as_ref(), *span)?;
+                    Flow::Next(None)
                 }
                 Stmt::Assign {
                     target,
@@ -3964,91 +4385,288 @@ impl Cx {
                     value,
                     span,
                 } => {
-                    let name = match &target.kind {
-                        ExprKind::Ident(name) => name,
-                        // `doc.title = …`: a field of an `@Observable class`.
-                        ExprKind::Member { recv, name } => {
-                            let obj = match self.eval(recv)? {
-                                Val::Object(o) => o,
-                                v => {
-                                    return Err(err(
-                                        *span,
-                                        format!(
-                                            "only the field of an `@Observable` object can change, not the one of a {}",
-                                            v.type_name()
-                                        ),
-                                    ));
-                                }
-                            };
-                            let v = self.eval(value)?;
-                            let v = match op {
-                                AssignOp::Set => v,
-                                op => {
-                                    let old = obj.get(name).unwrap_or_default();
-                                    let b = match op {
-                                        AssignOp::Add => BinaryOp::Add,
-                                        AssignOp::Sub => BinaryOp::Sub,
-                                        AssignOp::Mul => BinaryOp::Mul,
-                                        _ => BinaryOp::Div,
-                                    };
-                                    binary(b, &old, &v).map_err(|m| err(*span, m))?
-                                }
-                            };
-                            obj.set(name, v).map_err(|m| err(*span, m))?;
-                            continue;
+                    self.assign(target, *op, value, *span)?;
+                    Flow::Next(None)
+                }
+            };
+            match flow {
+                Flow::Next(v) => last = v,
+                flow => return Ok(flow),
+            }
+        }
+        Ok(Flow::Next(last))
+    }
+
+    fn for_loop(
+        &mut self,
+        names: &[Rc<str>],
+        seq: &Expr,
+        body: &[Stmt],
+        span: Span,
+        how: &mut How<'_, '_>,
+    ) -> R<Flow> {
+        let items = match self.eval(seq)? {
+            Val::Range(lo, hi) => Items::Range(lo, hi.max(lo)),
+            Val::Array(a) => Items::Array(a),
+            Val::Str(s) => Items::Array(Rc::new(s.chars().map(|c| Val::from(c.to_string())).collect())),
+            v => Items::Array(Rc::new(v.items().ok_or_else(|| {
+                err(
+                    seq.span,
+                    format!(
+                        "`for` goes through an array, a range, a dictionary or a text, not a {}",
+                        v.type_name()
+                    ),
+                )
+            })?)),
+        };
+        let time = LoopTime::start();
+        for i in 0..items.len() {
+            time.check(span)?;
+            let item = items.get(i);
+            let mark = self.locals.len();
+            match names {
+                [one] => self.locals.push((one.clone(), item)),
+                names => {
+                    let parts: Option<Vec<Val>> = match &item {
+                        Val::Record(r) if r.len() == names.len() => {
+                            Some(r.iter().map(|(_, v)| v.clone()).collect())
                         }
-                        _ => return Err(err(*span, "only a state can change (`name = …`)")),
+                        Val::Array(a) if a.len() == names.len() => Some(a.to_vec()),
+                        _ => None,
                     };
-                    let v = self.eval(value)?;
-                    let v = match op {
-                        AssignOp::Set => v,
-                        op => {
-                            let old = self.eval(target)?;
-                            let b = match op {
-                                AssignOp::Add => BinaryOp::Add,
-                                AssignOp::Sub => BinaryOp::Sub,
-                                AssignOp::Mul => BinaryOp::Mul,
-                                _ => BinaryOp::Div,
-                            };
-                            binary(b, &old, &v).map_err(|m| err(*span, m))?
-                        }
-                    };
-                    self.set(name, v, *span)?;
+                    let parts = parts.ok_or_else(|| {
+                        err(
+                            span,
+                            "`for (a, b) in …` goes through a dictionary, or a list of pairs (`list.enumerated()`)",
+                        )
+                    })?;
+                    self.locals.extend(names.iter().cloned().zip(parts));
+                }
+            }
+            let flow = self.run(body, how);
+            self.end_scope(mark);
+            match flow? {
+                Flow::Break => break,
+                r @ Flow::Return(_) => return Ok(r),
+                Flow::Next(_) | Flow::Continue => {}
+            }
+        }
+        Ok(Flow::Next(None))
+    }
+
+    /// The statements of the first `case` that has the value, otherwise those of `default`.
+    fn case<'s>(
+        &self,
+        value: &Expr,
+        cases: &'s [Case],
+        default: Option<&'s [Stmt]>,
+    ) -> R<Option<&'s [Stmt]>> {
+        let v = self.eval(value)?;
+        for c in cases {
+            for p in &c.patterns {
+                let found = match &p.kind {
+                    // `case 1..<5`, `case 0.0...0.5`: what is between the bounds.
+                    ExprKind::Range { lo, hi, inclusive } => {
+                        let last = if *inclusive { BinaryOp::Le } else { BinaryOp::Lt };
+                        let is = |op, a: &Val, b: &Val| {
+                            binary(op, a, b)
+                                .map(|r| r == Val::Bool(true))
+                                .map_err(|m| err(p.span, m))
+                        };
+                        v != Val::Unit
+                            && is(BinaryOp::Le, &self.eval(lo)?, &v)?
+                            && is(last, &v, &self.eval(hi)?)?
+                    }
+                    _ => self.eval(p)? == v,
+                };
+                if found {
+                    return Ok(Some(&c.body));
                 }
             }
         }
-        self.locals.truncate(mark);
+        Ok(default)
+    }
+
+    /// Whether `e` is a call that acts, in the body of a function: `list.append(x)`, `withAnimation { … }`.
+    fn acts(&self, e: &Expr) -> bool {
+        let ExprKind::Call { callee, .. } = &e.kind else {
+            return false;
+        };
+        match &callee.kind {
+            ExprKind::Ident(n) => {
+                ACTIONS.contains(&n.as_str())
+                    && self.own_func(n).is_none()
+                    && self.shared.module.func(n).is_none()
+            }
+            ExprKind::Member { recv, name } => {
+                let receiver = match &recv.kind {
+                    ExprKind::Ident(n) => self.lookup(n),
+                    _ => None,
+                };
+                match receiver {
+                    Some(Val::Timeline(_)) => true,
+                    Some(Val::Object(_)) => false,
+                    Some(Val::Str(s)) if &*s == UNDO_MANAGER || &*s == SCROLL_PROXY => true,
+                    _ => MUTATORS.contains(&name.as_str()),
+                }
+            }
+            _ => false,
+        }
+    }
+
+    fn emit(&mut self, name: &str, value: Option<&Expr>, span: Span) -> R<()> {
+        let declared = self
+            .shared
+            .module
+            .view(&self.view)
+            .is_some_and(|v| v.events.iter().any(|e| e.name == name));
+        if !declared {
+            return Err(err(span, format!("`{name}` is not an `@Event` of this view")));
+        }
+        if !self.acting {
+            return Err(err(span, NOT_ACTING));
+        }
+        let v = match value {
+            Some(e) => self.eval(e)?,
+            None => Val::Unit,
+        };
+        let handler = self.handlers.borrow().get(name).cloned();
+        if let Some(h) = handler {
+            h(v);
+        } else if let Some(f) = self.host.on_event.borrow().clone() {
+            f(&self.view, name, &v.without_dicts());
+        }
         Ok(())
     }
 
-    fn set(&self, name: &str, v: Val, span: Span) -> R<()> {
-        if !self.is_state(name) {
-            return Err(err(span, format!("`{name}` is not a `@State` of this view")));
-        }
-        let vars = self.vars.expect("is_state");
-        let old = vars.with(|m| m.get(name).cloned()).unwrap_or(Val::Unit);
-        // A `Float` stays a `Float` when it is given an integer.
-        let v = match (&old, v) {
-            (Val::Float(_), Val::Int(i)) => Val::Float(i as f64),
-            (_, v) => v,
+    /// `target = value`, `target += value`…
+    fn assign(&mut self, target: &Expr, op: AssignOp, value: &Expr, span: Span) -> R<()> {
+        let v = self.eval(value)?;
+        let op = match op {
+            AssignOp::Set => None,
+            AssignOp::Add => Some(BinaryOp::Add),
+            AssignOp::Sub => Some(BinaryOp::Sub),
+            AssignOp::Mul => Some(BinaryOp::Mul),
+            AssignOp::Div => Some(BinaryOp::Div),
         };
-        if std::mem::discriminant(&old) != std::mem::discriminant(&v) {
-            return Err(err(
-                span,
-                format!(
-                    "`{name}` is a {}, it cannot take a {}",
-                    old.type_name(),
-                    v.type_name()
-                ),
-            ));
+        self.change(target, span, &mut |old| {
+            let new = match op {
+                None => v.clone(),
+                Some(op) => binary(op, old, &v).map_err(|m| err(span, m))?,
+            };
+            *old = old.keep_float(new);
+            Ok(())
+        })
+    }
+
+    /// Changes what `target` names: a `var`, a state, a field (`doc.title`), an element (`ages["Ana"]`,
+    /// `list[0].name`).
+    fn change(&mut self, target: &Expr, span: Span, f: &mut dyn FnMut(&mut Val) -> R<()>) -> R<()> {
+        // From the variable to what changes in it.
+        let mut path = Vec::new();
+        let mut root = target;
+        let name = loop {
+            root = match &root.kind {
+                ExprKind::Ident(n) => break n,
+                ExprKind::Index { recv, index } => {
+                    path.push((Step::Index(self.eval(index)?), index.span));
+                    recv
+                }
+                ExprKind::Member { recv, name } => {
+                    path.push((Step::Field(name), root.span));
+                    recv
+                }
+                _ => return Err(err(span, "only a state or a `var` can change (`name = …`)")),
+            };
+        };
+        path.reverse();
+        let acting = self.acting;
+        let local = self.locals.iter().rposition(|(n, _)| **n == **name);
+        let owner = match local {
+            Some(i) => Some(self.locals[i].1.clone()),
+            None => self.lookup_outer(name),
+        };
+        // A shared object: its field changes, not the variable.
+        if let Some(Val::Object(o)) = &owner
+            && !path.is_empty()
+        {
+            return change_field(o, &path, acting, span, f);
         }
+        drop(owner);
+        if let Some(i) = local {
+            let Some(m) = self.muts.iter().find(|m| m.at == i) else {
+                return Err(err(
+                    span,
+                    format!("`{name}` cannot change: declare it with `var` in the action, or as a `@State`"),
+                ));
+            };
+            let slot = &mut self.locals[i].1;
+            if !path.is_empty() {
+                return change_in(slot, &path, acting, span, f);
+            }
+            // In place, for a list that grows in a loop; put back as it was if the type is wrong.
+            let old = match &*slot {
+                Val::Array(_) | Val::Dict(_) | Val::Str(_) => None,
+                v => Some(v.clone()),
+            };
+            let kind = slot.kind();
+            f(slot)?;
+            if !kind.takes(slot, m.optional) {
+                let e = wrong_type(name, &kind, slot, span);
+                *slot = old.unwrap_or(kind);
+                return Err(e);
+            }
+            return Ok(());
+        }
+        if let Some(o) = self.object.clone()
+            && o.has(name)
+        {
+            path.insert(0, (Step::Field(name), target.span));
+            return change_field(&o, &path, acting, span, f);
+        }
+        let Some(old) = self
+            .vars
+            .filter(|s| s.is_alive())
+            .and_then(|s| s.with(|m| m.get(name).cloned()))
+        else {
+            return Err(err(span, format!("`{name}` is not a `@State` of this view")));
+        };
+        if !acting {
+            return Err(err(span, NOT_ACTING));
+        }
+        let mut new = old.clone();
+        change_in(&mut new, &path, acting, span, f)?;
+        self.set(name, old, new, span)
+    }
+
+    /// Gives the state `name` its new value.
+    fn set(&self, name: &str, old: Val, v: Val, span: Span) -> R<()> {
+        let v = old.keep_float(v);
+        let decl = self
+            .shared
+            .module
+            .view(&self.view)
+            .and_then(|d| d.states.iter().find(|s| s.name == name));
+        let optional = decl.is_some_and(|s| {
+            matches!(s.init.kind, ExprKind::Nil) || matches!(s.ty, Some(TypeName::Optional(_)))
+        });
+        if !old.takes(&v, optional) {
+            return Err(wrong_type(name, &old, &v, span));
+        }
+        // From `nil`, the written type decides.
+        let v = match (&old, decl) {
+            (Val::Unit, Some(d)) => check_type(&d.ty, v, span)?,
+            _ => v,
+        };
         // The same value: nothing changes, the views that read it are not evaluated again.
         if v == old {
             return Ok(());
         }
-        vars.update(|m| {
-            m.insert(name.to_owned(), v);
-        });
+        if let Some(vars) = self.vars {
+            vars.update(|m| {
+                m.insert(name.to_owned(), v);
+            });
+        }
         Ok(())
     }
 
@@ -4083,8 +4701,7 @@ impl Cx {
                     .as_ref()
                     .ok_or_else(|| err(span, "`withUndo { … }`: the closure is missing"))?;
                 let before = Snapshot::take(self);
-                let mut cx = self.clone();
-                cx.exec(&body.body)?;
+                self.exec(&body.body)?;
                 let changes = before.changes();
                 if !changes.is_empty() {
                     register_changes(&veka_ui::UndoManager::current(), Rc::from(name), changes);
@@ -4099,8 +4716,7 @@ impl Cx {
                 let body = trailing
                     .as_ref()
                     .ok_or_else(|| err(span, "`withAnimation { … }`: the closure is missing"))?;
-                let mut cx = self.clone();
-                with_animation(spec, || cx.exec(&body.body))
+                with_animation(spec, || self.exec(&body.body))
             }
             // The clipboard: a call that writes, as an action.
             ExprKind::Ident(n)
@@ -4213,25 +4829,37 @@ impl Cx {
                     )),
                 }
             }
+            // A function of the view, of the class or of the file: its value is dropped.
+            ExprKind::Ident(n) if self.own_func(n).is_some() || self.shared.module.func(n).is_some() => {
+                self.eval(e).map(|_| ())
+            }
             ExprKind::Member { recv, name } => {
-                let ExprKind::Ident(state) = &recv.kind else {
-                    return Err(err(span, "a method of a state is expected (`list.append(x)`)"));
-                };
-                if matches!(self.lookup(state), Some(Val::Str(s)) if &*s == UNDO_MANAGER) {
-                    return self.undo_method(name, args, trailing.as_ref(), span);
+                if let ExprKind::Ident(p) = &recv.kind
+                    && crate::is_plugin_prefix(p)
+                    && self.lookup(p).is_none()
+                {
+                    return self.eval(e).map(|_| ());
+                }
+                match self.eval(recv)? {
+                    Val::Str(s) if &*s == UNDO_MANAGER => {
+                        return self.undo_method(name, args, trailing.as_ref(), span);
+                    }
+                    Val::Str(s) if &*s == SCROLL_PROXY => {
+                        return scroll_to(name, &self.args(args)?).map_err(|m| err(span, m));
+                    }
+                    Val::Timeline(tl) => {
+                        return timeline_method(tl, name, &self.args(args)?).map_err(|m| err(span, m));
+                    }
+                    Val::Object(o) => {
+                        let args = self.args(args)?;
+                        return self.call_method(&o, name, args, span).map(|_| ());
+                    }
+                    _ => {}
                 }
                 let args = self.args(args)?;
-                let old = self
-                    .lookup(state)
-                    .ok_or_else(|| err(recv.span, format!("unknown `{state}`")))?;
-                if let Val::Timeline(tl) = old {
-                    return timeline_method(tl, name, &args).map_err(|m| err(span, m));
-                }
-                if matches!(&old, Val::Str(s) if &**s == SCROLL_PROXY) {
-                    return scroll_to(name, &args).map_err(|m| err(span, m));
-                }
-                let new = mutate(old, name, &args).map_err(|m| err(span, m))?;
-                self.set(state, new, span)
+                self.change(recv, span, &mut |v| {
+                    mutate(v, name, &args).map_err(|m| err(span, m))
+                })
             }
             _ => Err(err(
                 span,
@@ -4267,8 +4895,7 @@ impl Cx {
             "group" => {
                 let name = name()?;
                 let body = body()?;
-                let mut cx = self.clone();
-                undo.group(name, || cx.exec(&body.body))?;
+                undo.group(name, || self.exec(&body.body))?;
             }
             "undo" | "redo" | "removeAll" if args.is_empty() => match method {
                 "undo" => {
@@ -4441,7 +5068,7 @@ fn scroll_to(method: &str, args: &[(Option<String>, Val)]) -> Result<(), String>
 }
 
 /// The methods that change a state: `toggle`, `append`, `insert`, `remove`…
-fn mutate(v: Val, method: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
+fn mutate(v: &mut Val, method: &str, args: &[(Option<String>, Val)]) -> Result<(), String> {
     let pos = |i: usize| {
         args.iter()
             .filter(|(l, _)| l.is_none())
@@ -4459,9 +5086,25 @@ fn mutate(v: Val, method: &str, args: &[(Option<String>, Val)]) -> Result<Val, S
         }
     };
     match (v, method) {
-        (Val::Bool(b), "toggle") => Ok(Val::Bool(!b)),
+        (Val::Bool(b), "toggle") => *b = !*b,
+        (Val::Str(s), "append") => {
+            let more = pos(0).ok_or("`append`: a text is expected")?;
+            *s = Rc::from(format!("{s}{more}"));
+        }
+        (Val::Dict(d), m) => match m {
+            "removeValue" => {
+                let key = match args {
+                    [(Some(l), k)] if l == "forKey" => crate::value::DictKey::of(k),
+                    _ => None,
+                }
+                .ok_or("`removeValue(forKey: key)`: a key is expected")?;
+                Rc::make_mut(d).shift_remove(&key);
+            }
+            "removeAll" => Rc::make_mut(d).clear(),
+            m => return Err(format!("unknown `{m}` on a dictionary (removeValue, removeAll)")),
+        },
         (Val::Array(a), m) => {
-            let mut a = (*a).clone();
+            let a = Rc::make_mut(a);
             match m {
                 "append" => a.push(pos(0).ok_or("`append`: a value is expected")?),
                 "insert" => {
@@ -4507,10 +5150,10 @@ fn mutate(v: Val, method: &str, args: &[(Option<String>, Val)]) -> Result<Val, S
                     ));
                 }
             }
-            Ok(Val::Array(Rc::new(a)))
         }
-        (v, m) => Err(format!("unknown `{m}` on a {}", v.type_name())),
+        (v, m) => return Err(format!("unknown `{m}` on a {}", v.type_name())),
     }
+    Ok(())
 }
 
 /// `p.play()`, `p.seek(0.5)`… in an action.
@@ -4573,6 +5216,21 @@ fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Resu
                 suggest(name, o.field_names().iter().map(|k| &**k))
             )
         }),
+        Val::Dict(d) if args.is_none() => Ok(match name {
+            "count" => Val::Int(d.len() as i64),
+            "isEmpty" => Val::Bool(d.is_empty()),
+            "keys" => Val::Array(Rc::new(d.keys().map(|k| k.to_val()).collect())),
+            "values" => Val::Array(Rc::new(d.values().cloned().collect())),
+            _ => {
+                return Err(format!(
+                    "unknown `{name}` on a dictionary (count, isEmpty, keys, values, or `[\"{name}\"]`)"
+                ));
+            }
+        }),
+        // The object of a JSON answer, whose keys are not known.
+        Val::Record(f) if args.is_none() && name == "keys" && r.get(name).is_none() => Ok(Val::Array(
+            Rc::new(f.iter().map(|(k, _)| Val::Str(k.clone())).collect()),
+        )),
         Val::Record(_) if args.is_none() => r.get(name).ok_or_else(|| {
             let Val::Record(f) = r else { unreachable!() };
             format!("no field `{name}`{}", suggest(name, f.iter().map(|(k, _)| &**k)))
@@ -4605,8 +5263,8 @@ fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Resu
         Val::Array(a) if args.is_none() => match name {
             "count" => Ok(Val::Int(a.len() as i64)),
             "isEmpty" => Ok(Val::Bool(a.is_empty())),
-            "first" => a.first().cloned().ok_or_else(|| "`first`: empty array".into()),
-            "last" => a.last().cloned().ok_or_else(|| "`last`: empty array".into()),
+            "first" => Ok(a.first().cloned().unwrap_or_default()),
+            "last" => Ok(a.last().cloned().unwrap_or_default()),
             _ => Err(format!(
                 "unknown `{name}` on an array (count, isEmpty, first, last)"
             )),
@@ -4617,6 +5275,15 @@ fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Resu
                 .map(|(_, v)| v)
                 .ok_or("`contains`: a value is expected")?;
             Ok(Val::Bool(a.contains(&x)))
+        }
+        // `for (i, x) in list.enumerated()`.
+        Val::Array(a) if name == "enumerated" && args.as_ref().is_some_and(|v| v.is_empty()) => {
+            Ok(Val::Array(Rc::new(
+                a.iter()
+                    .enumerate()
+                    .map(|(i, v)| Val::record([("offset", Val::Int(i as i64)), ("element", v.clone())]))
+                    .collect(),
+            )))
         }
         Val::Array(a) if name == "sorted" && args.as_ref().is_none_or(|v| v.is_empty()) => {
             let mut v = (**a).clone();
@@ -4675,6 +5342,23 @@ fn member(r: &Val, name: &str, args: Option<Vec<(Option<String>, Val)>>) -> Resu
         Val::Str(s) if name == "isEmpty" && args.is_none() => Ok(Val::Bool(s.is_empty())),
         v => Err(format!("unknown `.{name}` on a {}", v.type_name())),
     }
+}
+
+/// The error of a `for` among views.
+const FOR_IN_VIEW: &str =
+    "`for` only goes in an action or a function: `ForEach(list) { x in … }` repeats views";
+
+/// The key of a dictionary a value makes.
+fn dict_key(v: &Val, span: Span) -> R<crate::value::DictKey> {
+    crate::value::DictKey::of(v).ok_or_else(|| {
+        err(
+            span,
+            format!(
+                "the key of a dictionary is a text, an integer or a boolean, not a {}",
+                v.type_name()
+            ),
+        )
+    })
 }
 
 /// The values of a lazy `ForEach`.
@@ -5850,6 +6534,13 @@ fn builtin(name: &str, args: &[(Option<String>, Val)]) -> Result<Val, String> {
         "String" => Val::Str(Rc::from(
             args.first().map(|x| x.1.to_string()).unwrap_or_default(),
         )),
+        // A text that is not a number gives `nil`, as in Swift.
+        "Int" if matches!(args.first(), Some((_, Val::Str(_)))) => {
+            args[0].1.to_string().trim().parse().map_or(Val::Unit, Val::Int)
+        }
+        "Float" if matches!(args.first(), Some((_, Val::Str(_)))) => {
+            args[0].1.to_string().trim().parse().map_or(Val::Unit, Val::Float)
+        }
         "Int" => Val::Int(n(0)? as i64),
         "Float" => Val::Float(n(0)?),
         _ => return Err(format!("unknown function `{name}`")),
@@ -5860,6 +6551,8 @@ pub(crate) fn binary(op: BinaryOp, l: &Val, r: &Val) -> Result<Val, String> {
     use BinaryOp::*;
     let bad = || format!("`{}` between {} and {}", op.text(), l.type_name(), r.type_name());
     Ok(match (op, l, r) {
+        (Coalesce, Val::Unit, b) => b.clone(),
+        (Coalesce, a, _) => a.clone(),
         (Eq, a, b) => Val::Bool(a == b),
         (Ne, a, b) => Val::Bool(a != b),
         (Add, Val::Str(a), b) => Val::Str(Rc::from(format!("{a}{b}"))),
@@ -5995,6 +6688,10 @@ pub(crate) fn several(stmts: &[Stmt], lazy: bool) -> bool {
         Some(Stmt::If { then, els, .. }) => {
             several(then, false) || els.as_deref().is_some_and(|els| several(els, false))
         }
+        Some(Stmt::Switch { cases, default, .. }) => {
+            cases.iter().any(|c| several(&c.body, false))
+                || default.as_deref().is_some_and(|d| several(d, false))
+        }
         Some(Stmt::Expr(e)) => match &e.kind {
             _ if slot_name(e).is_some() => true,
             ExprKind::Call { callee, trailing, .. } => match &callee.kind {
@@ -6125,6 +6822,9 @@ pub(crate) fn check_type(ty: &Option<TypeName>, v: Val, span: Span) -> Result<Va
         match (ty, v) {
             (TypeName::Array(t), Val::Array(items)) => items.iter().all(|i| ok(t, i)),
             (TypeName::Array(_), _) => false,
+            (TypeName::Dict(tk, tv), Val::Dict(d)) => d.iter().all(|(k, v)| ok(tk, &k.to_val()) && ok(tv, v)),
+            (TypeName::Dict(..), _) => false,
+            (TypeName::Optional(t), v) => matches!(v, Val::Unit) || ok(t, v),
             (TypeName::Named(n), Val::Object(o)) => o.class() == n,
             (TypeName::Named(n), v) => match n.as_str() {
                 "Int" => matches!(v, Val::Int(_)),
@@ -6147,6 +6847,10 @@ pub(crate) fn check_type(ty: &Option<TypeName>, v: Val, span: Span) -> Result<Va
             (TypeName::Array(t), Val::Array(items)) => {
                 Val::Array(Rc::new(items.iter().cloned().map(|i| conv(t, i)).collect()))
             }
+            (TypeName::Dict(_, t), Val::Dict(d)) => Val::Dict(Rc::new(
+                d.iter().map(|(k, v)| (k.clone(), conv(t, v.clone()))).collect(),
+            )),
+            (TypeName::Optional(t), v) => conv(t, v),
             (_, v) => v,
         }
     }
@@ -6177,12 +6881,33 @@ pub(crate) fn check(module: &Module, schema: &Schema) -> Vec<Diagnostic> {
                 out.push(err(s.span, format!("state `{}` is declared twice", s.name)));
             }
         }
+        check_funcs(&v.funcs, &v.states, module, &mut out);
         for s in &v.body {
             check_stmt(s, module, schema, &mut out);
         }
     }
+    for c in module.classes() {
+        check_funcs(&c.funcs, &c.fields, module, &mut out);
+    }
     out.extend(crate::typecheck::check(module, schema));
     out
+}
+
+/// The functions of a view or of a class: their names are their own.
+fn check_funcs(funcs: &[FuncDecl], vars: &[StateDecl], module: &Module, out: &mut Vec<Diagnostic>) {
+    for (i, f) in funcs.iter().enumerate() {
+        if funcs[..i].iter().any(|g| g.name == f.name) || vars.iter().any(|s| s.name == f.name) {
+            out.push(err(f.span, format!("`{}` is declared twice", f.name)));
+        } else if module.func(&f.name).is_some() {
+            out.push(err(
+                f.span,
+                format!(
+                    "`{}` is already a function of the file: give it another name",
+                    f.name
+                ),
+            ));
+        }
+    }
 }
 
 fn check_stmt(s: &Stmt, module: &Module, schema: &Schema, out: &mut Vec<Diagnostic>) {
@@ -6193,7 +6918,24 @@ fn check_stmt(s: &Stmt, module: &Module, schema: &Schema, out: &mut Vec<Diagnost
                 check_stmt(s, module, schema, out);
             }
         }
+        Stmt::Switch { cases, default, .. } => {
+            for s in cases.iter().flat_map(|c| &c.body).chain(default.iter().flatten()) {
+                check_stmt(s, module, schema, out);
+            }
+        }
         Stmt::Let { .. } => {}
+        Stmt::For { span, .. } => out.push(err(*span, FOR_IN_VIEW)),
+        Stmt::Var { span, .. } => out.push(err(
+            *span,
+            "`var` only goes in an action or a function (`let`, or `@State var` for a state)",
+        )),
+        Stmt::While { span, .. }
+        | Stmt::Break { span }
+        | Stmt::Continue { span }
+        | Stmt::Return { span, .. } => out.push(err(
+            *span,
+            "loops and `return` only go in an action or a function",
+        )),
         Stmt::Assign { span, .. } => out.push(err(*span, "an assignment only goes in an action")),
         Stmt::Emit { span, .. } => out.push(err(*span, "`emit` only goes in an action")),
     }

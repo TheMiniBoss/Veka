@@ -17,7 +17,7 @@ pub fn print(module: &Module) -> String {
         match item {
             Item::View(v) => p.view(v),
             Item::Theme(t) => p.theme(t),
-            Item::Func(f) => p.func(f),
+            Item::Func(f) => p.func(f, 0),
             Item::Timeline(t) => p.timeline(t),
             Item::Window(w) => {
                 let keyword = if w.document { "documentGroup" } else { "window" };
@@ -40,6 +40,7 @@ pub fn print(module: &Module) -> String {
                     p.expr(&f.init, 0, 1);
                     p.out.push('\n');
                 }
+                p.funcs(&c.funcs, !c.fields.is_empty());
                 p.out.push_str("}\n");
             }
             Item::Import(d) => {
@@ -132,7 +133,8 @@ impl Printer {
             + v.environments.len()
             + v.timelines.len()
             + v.clocks.len();
-        if decls > 0 && !v.body.is_empty() {
+        self.funcs(&v.funcs, decls > 0);
+        if decls + v.funcs.len() > 0 && !v.body.is_empty() {
             self.out.push('\n');
         }
         for s in &v.body {
@@ -159,7 +161,18 @@ impl Printer {
         self.out.push_str("}\n");
     }
 
-    fn func(&mut self, f: &FuncDecl) {
+    /// The functions of a view or a class, an empty line between them.
+    fn funcs(&mut self, funcs: &[FuncDecl], after: bool) {
+        for (i, f) in funcs.iter().enumerate() {
+            if after || i > 0 {
+                self.out.push('\n');
+            }
+            self.out.push_str(&pad(1));
+            self.func(f, 1);
+        }
+    }
+
+    fn func(&mut self, f: &FuncDecl, indent: usize) {
         let _ = write!(self.out, "func {}(", f.name);
         for (i, (n, t)) in f.params.iter().enumerate() {
             if i > 0 {
@@ -175,7 +188,7 @@ impl Printer {
             let _ = write!(self.out, " -> {}", type_text(t));
         }
         self.out.push(' ');
-        self.block(&f.body, 0);
+        self.block(&f.body, indent);
         self.out.push('\n');
     }
 
@@ -241,13 +254,95 @@ impl Printer {
                 let _ = write!(self.out, " {} ", op.text());
                 self.expr(value, 0, indent);
             }
+            Stmt::Var { name, ty, value, .. } => {
+                let _ = write!(self.out, "var {name}");
+                if let Some(t) = ty {
+                    let _ = write!(self.out, ": {}", type_text(t));
+                }
+                self.out.push_str(" = ");
+                self.expr(value, 0, indent);
+            }
+            Stmt::For { names, seq, body, .. } => {
+                match names.as_slice() {
+                    [one] => {
+                        let _ = write!(self.out, "for {one} in ");
+                    }
+                    names => {
+                        let _ = write!(self.out, "for ({}) in ", names.join(", "));
+                    }
+                }
+                self.condition(seq, indent);
+                self.out.push(' ');
+                self.block(body, indent);
+            }
+            Stmt::While { cond, body, .. } => {
+                self.out.push_str("while ");
+                self.condition(cond, indent);
+                self.out.push(' ');
+                self.block(body, indent);
+            }
+            Stmt::Switch {
+                value,
+                cases,
+                default,
+                ..
+            } => {
+                self.out.push_str("switch ");
+                self.condition(value, indent);
+                self.out.push_str(" {\n");
+                for c in cases {
+                    self.out.push_str(&pad(indent));
+                    self.out.push_str("case ");
+                    for (i, p) in c.patterns.iter().enumerate() {
+                        if i > 0 {
+                            self.out.push_str(", ");
+                        }
+                        // A ternary has a `:` too.
+                        self.expr(p, 1, indent);
+                    }
+                    self.out.push_str(":\n");
+                    for s in &c.body {
+                        self.stmt(s, indent + 1);
+                    }
+                }
+                if let Some(body) = default {
+                    self.out.push_str(&pad(indent));
+                    self.out.push_str("default:\n");
+                    for s in body {
+                        self.stmt(s, indent + 1);
+                    }
+                }
+                self.out.push_str(&pad(indent));
+                self.out.push('}');
+            }
+            Stmt::Break { .. } => self.out.push_str("break"),
+            Stmt::Continue { .. } => self.out.push_str("continue"),
+            Stmt::Return { value, .. } => {
+                self.out.push_str("return");
+                if let Some(v) = value {
+                    self.out.push(' ');
+                    self.expr(v, 0, indent);
+                }
+            }
         }
         self.out.push('\n');
     }
 
+    /// An expression before `{`: in parentheses if it holds a closure, which would take the block.
+    fn condition(&mut self, e: &Expr, indent: usize) {
+        let paren = has_closure(e);
+        if paren {
+            self.out.push('(');
+        }
+        self.expr(e, 0, indent);
+        if paren {
+            self.out.push(')');
+        }
+    }
+
     fn if_stmt(&mut self, cond: &Expr, then: &[Stmt], els: Option<&[Stmt]>, indent: usize) {
         self.out.push_str("if ");
-        self.expr(cond, 0, indent);
+        self.condition(cond, indent);
         self.out.push(' ');
         self.block(then, indent);
         if let Some(els) = els {
@@ -336,6 +431,23 @@ impl Printer {
     /// `min`: minimum precedence without parentheses.
     fn expr(&mut self, e: &Expr, min: u8, indent: usize) {
         match &e.kind {
+            ExprKind::Nil => self.out.push_str("nil"),
+            ExprKind::Dict(items) => {
+                self.out.push('[');
+                if items.is_empty() {
+                    self.out.push(':');
+                }
+                for (i, (k, v)) in items.iter().enumerate() {
+                    if i > 0 {
+                        self.out.push_str(", ");
+                    }
+                    // A ternary has a `:` too.
+                    self.expr(k, 1, indent);
+                    self.out.push_str(": ");
+                    self.expr(v, 0, indent);
+                }
+                self.out.push(']');
+            }
             ExprKind::Bool(b) => self.out.push_str(if *b { "true" } else { "false" }),
             ExprKind::Int(v) => {
                 let _ = write!(self.out, "{v}");
@@ -463,6 +575,19 @@ pub(crate) fn is_view_like(e: &Expr) -> bool {
     }
 }
 
+/// Whether a closure would open at the level of `e` (not inside parentheses or brackets).
+fn has_closure(e: &Expr) -> bool {
+    match &e.kind {
+        ExprKind::Call { callee, trailing, .. } => trailing.is_some() || has_closure(callee),
+        ExprKind::Member { recv, .. } | ExprKind::Index { recv, .. } => has_closure(recv),
+        ExprKind::Unary { expr, .. } => has_closure(expr),
+        ExprKind::Binary { lhs, rhs, .. } => has_closure(lhs) || has_closure(rhs),
+        ExprKind::Range { lo, hi, .. } => has_closure(lo) || has_closure(hi),
+        ExprKind::Ternary { cond, then, els } => has_closure(cond) || has_closure(then) || has_closure(els),
+        _ => false,
+    }
+}
+
 pub(crate) fn escape(t: &str) -> String {
     let mut out = String::new();
     for c in t.chars() {
@@ -481,6 +606,8 @@ pub(crate) fn type_text(t: &TypeName) -> String {
     match t {
         TypeName::Named(n) => n.clone(),
         TypeName::Array(t) => format!("[{}]", type_text(t)),
+        TypeName::Dict(k, v) => format!("[{}: {}]", type_text(k), type_text(v)),
+        TypeName::Optional(t) => format!("{}?", type_text(t)),
     }
 }
 

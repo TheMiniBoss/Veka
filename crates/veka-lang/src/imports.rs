@@ -116,6 +116,9 @@ pub(crate) fn each_item_expr(items: &mut [Item], f: &mut dyn FnMut(&mut Expr)) {
                 for s in v.states.iter_mut().chain(&mut v.timelines) {
                     expr(&mut s.init, f);
                 }
+                for d in &mut v.funcs {
+                    stmts(&mut d.body, f);
+                }
                 stmts(&mut v.body, f);
             }
             Item::Func(d) => stmts(&mut d.body, f),
@@ -149,6 +152,9 @@ pub(crate) fn each_item_expr(items: &mut [Item], f: &mut dyn FnMut(&mut Expr)) {
                 for s in &mut c.fields {
                     expr(&mut s.init, f);
                 }
+                for d in &mut c.funcs {
+                    stmts(&mut d.body, f);
+                }
             }
             Item::Import(_) | Item::Use(_) => {}
         }
@@ -166,8 +172,30 @@ fn stmts(list: &mut [Stmt], f: &mut dyn FnMut(&mut Expr)) {
                     stmts(els, f);
                 }
             }
-            Stmt::Let { value, .. } => expr(value, f),
-            Stmt::Emit { value, .. } => {
+            Stmt::Let { value, .. } | Stmt::Var { value, .. } => expr(value, f),
+            Stmt::For { seq: e, body, .. } | Stmt::While { cond: e, body, .. } => {
+                expr(e, f);
+                stmts(body, f);
+            }
+            Stmt::Switch {
+                value,
+                cases,
+                default,
+                ..
+            } => {
+                expr(value, f);
+                for c in cases {
+                    for p in &mut c.patterns {
+                        expr(p, f);
+                    }
+                    stmts(&mut c.body, f);
+                }
+                if let Some(body) = default {
+                    stmts(body, f);
+                }
+            }
+            Stmt::Break { .. } | Stmt::Continue { .. } => {}
+            Stmt::Emit { value, .. } | Stmt::Return { value, .. } => {
                 if let Some(v) = value {
                     expr(v, f);
                 }
@@ -198,6 +226,12 @@ fn expr(e: &mut Expr, f: &mut dyn FnMut(&mut Expr)) {
         ExprKind::Record(fields) => {
             for (_, e) in fields {
                 expr(e, f);
+            }
+        }
+        ExprKind::Dict(items) => {
+            for (k, v) in items {
+                expr(k, f);
+                expr(v, f);
             }
         }
         ExprKind::Index { recv, index } => {
@@ -235,7 +269,8 @@ fn expr(e: &mut Expr, f: &mut dyn FnMut(&mut Expr)) {
                 }
             }
         }
-        ExprKind::Bool(_)
+        ExprKind::Nil
+        | ExprKind::Bool(_)
         | ExprKind::Int(_)
         | ExprKind::Float(_)
         | ExprKind::Color(_)

@@ -43,7 +43,8 @@ const OPERATORS: &[u8] = b"+-*/%=<>!&|?^~";
 /// The keywords of `.vk`.
 const KEYWORDS: &[&str] = &[
     "view", "window", "theme", "func", "timeline", "import", "as", "let", "var", "if", "else", "in", "emit",
-    "true", "false", "track", "event", "return",
+    "true", "false", "track", "event", "return", "for", "while", "switch", "case", "default", "break",
+    "continue", "nil", "class",
 ];
 
 /// The color of a piece (close to Xcode's, in light and dark).

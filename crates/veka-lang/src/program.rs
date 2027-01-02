@@ -159,6 +159,7 @@ fn compile(
                 environments: Vec::new(),
                 timelines: Vec::new(),
                 clocks: Vec::new(),
+                funcs: Vec::new(),
                 body: w.body.clone(),
                 span: w.span,
             })
@@ -708,6 +709,7 @@ fn timelines(mut cx: Cx, decl: &ViewDecl) -> Element {
         cx.locals
             .push((Rc::from(c.as_str()), Val::Float(tl.time() as f64)));
     }
+    cx.view_locals = cx.locals.len();
     body(cx, decl)
 }
 
