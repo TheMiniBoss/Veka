@@ -1,8 +1,8 @@
-//! Les notions de fenêtre partagées par l'interface et les plateformes (données seulement).
+//! The window notions shared by the interface and the platforms (data only).
 
 use crate::{Point, Rect};
 
-/// Un bouton de fenêtre qu'une vue Veka peut jouer.
+/// A window button that a Veka view can play.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WindowControl {
     Close,
@@ -12,7 +12,7 @@ pub enum WindowControl {
 }
 
 impl WindowControl {
-    /// L'action déclenchée par ce bouton.
+    /// The action triggered by this button.
     pub fn action(self) -> WindowAction {
         match self {
             WindowControl::Close => WindowAction::Close,
@@ -22,7 +22,7 @@ impl WindowControl {
         }
     }
 
-    /// Nom dans le schéma (`"close"`, `"minimize"`…).
+    /// Name in the schema (`"close"`, `"minimize"`…).
     pub fn name(self) -> &'static str {
         match self {
             WindowControl::Close => "close",
@@ -43,31 +43,31 @@ impl WindowControl {
     }
 }
 
-/// Une action sur la fenêtre.
+/// An action on the window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WindowAction {
     Minimize,
-    /// Agrandit, ou restaure si la fenêtre est déjà agrandie.
+    /// Maximizes, or restores if the window is maximized already.
     ToggleMaximize,
-    /// Demande la fermeture (comme le bouton du système : l'application peut refuser).
+    /// Asks to close (as the button of the system: the application may refuse).
     Close,
     ToggleFullscreen,
-    /// Passe la fenêtre devant les autres (et la ressort du Dock ou de la barre des tâches).
+    /// Brings the window in front of the others (and back from the Dock or the taskbar).
     Activate,
 }
 
-/// Ce que représente une zone de la fenêtre pour le système.
+/// What an area of the window is for the system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RegionKind {
-    /// La zone déplace la fenêtre (double-clic = agrandir).
+    /// The area moves the window (double-click = zoom).
     Drag,
-    /// La zone est un bouton de fenêtre (`Maximize` garde les Snap Layouts de Windows 11).
+    /// The area is a window button (`Maximize` keeps the Snap Layouts of Windows 11).
     Control(WindowControl),
-    /// Une vue interactive posée sur une zone de déplacement : elle garde le pointeur.
+    /// An interactive view placed on a drag area: it keeps the pointer.
     Client,
 }
 
-/// Une zone de la fenêtre, en points. Les dernières de la liste sont au-dessus.
+/// An area of the window, in points. The last ones of the list are on top.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WindowRegion {
     pub rect: Rect,
@@ -86,12 +86,12 @@ pub enum WindowLevel {
     Floating,
 }
 
-/// L'état d'une fenêtre, tel que les vues peuvent le lire.
+/// The state of a window, as views can read it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WindowInfo {
     pub maximized: bool,
     pub fullscreen: bool,
-    /// La fenêtre est au premier plan (elle reçoit le clavier).
+    /// The window is in the foreground (it receives the keyboard).
     pub active: bool,
     /// The window can be resized (and so maximized): the zoom button is disabled otherwise.
     pub resizable: bool,

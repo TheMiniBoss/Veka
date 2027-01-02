@@ -1,4 +1,4 @@
-//! Windows : l'icône et la version de `VekaEditor.exe` (propriétés du fichier, Explorateur).
+//! Windows: the icon and version of `VekaEditor.exe` (file properties, Explorer).
 
 fn main() {
     println!("cargo:rustc-check-cfg=cfg(veka_packaged)");
@@ -15,7 +15,7 @@ fn main() {
     println!("cargo:rerun-if-changed=../../apps/editor/loading.vk");
     println!("cargo:rerun-if-changed=../../apps/hub/aurora.vk");
     println!("cargo:rerun-if-env-changed=VEKA_BUILD");
-    // La cible, pas la machine qui compile.
+    // The target, not the machine that compiles.
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         let mut res = winresource::WindowsResource::new();
         res.set_icon("assets/VekaEditor.ico")
@@ -35,7 +35,7 @@ fn main() {
             res.set("ProductVersion", &format!("{version} ({build})"));
         }
         if let Err(e) = res.compile() {
-            // Sans le compilateur de ressources (rc.exe), l'exécutable reste valable, sans icône.
+            // Without the resource compiler (rc.exe), the executable still works, without an icon.
             println!("cargo:warning=icône de VekaEditor.exe non ajoutée : {e}");
         }
     }

@@ -8,14 +8,14 @@ use veka_tooling::{
 
 pub fn definitions() -> Value {
     let source_or_path = json!({
-        "path": { "type": "string", "description": "Chemin d'un fichier .vk (ses imports sont lus depuis son dossier)." },
-        "source": { "type": "string", "description": "Texte .vk, à la place de `path`." },
-        "base_dir": { "type": "string", "description": "Avec `source` : dossier où chercher les imports." }
+        "path": { "type": "string", "description": "Path of a .vk file (its imports are read from its folder)." },
+        "source": { "type": "string", "description": ".vk text, instead of `path`." },
+        "base_dir": { "type": "string", "description": "With `source`: the folder where imports are looked for." }
     });
     json!([
         {
             "name": "list_components",
-            "description": "Liste les composants (vues) et modificateurs de Veka avec leurs paramètres. Filtres facultatifs : `kind` (view ou modifier) et `query` (texte dans le nom).",
+            "description": "Lists Veka's components (views) and modifiers with their parameters. Optional filters: `kind` (view or modifier) and `query` (text in the name).",
             "inputSchema": { "type": "object", "properties": {
                 "kind": { "type": "string", "enum": ["view", "modifier"] },
                 "query": { "type": "string" }
@@ -58,7 +58,7 @@ pub fn definitions() -> Value {
         },
         {
             "name": "complete_vk",
-            "description": "Propositions d'autocomplétion à une position d'un texte .vk (même à moitié écrit) : vues, modificateurs, paramètres, valeurs d'énumération, variables. `line` et `col` partent de 1.",
+            "description": "Completions at a position of a .vk text (even half written): views, modifiers, parameters, enum values, variables. `line` and `col` start at 1.",
             "inputSchema": { "type": "object", "properties": {
                 "path": source_or_path["path"], "source": source_or_path["source"], "base_dir": source_or_path["base_dir"],
                 "line": { "type": "integer" }, "col": { "type": "integer" }
@@ -66,7 +66,7 @@ pub fn definitions() -> Value {
         },
         {
             "name": "hover_vk",
-            "description": "Explication du mot à une position d'un texte .vk : composant, modificateur, paramètre ou variable.",
+            "description": "Explains the word at a position of a .vk text: component, modifier, parameter or variable.",
             "inputSchema": { "type": "object", "properties": {
                 "path": source_or_path["path"], "source": source_or_path["source"], "base_dir": source_or_path["base_dir"],
                 "line": { "type": "integer" }, "col": { "type": "integer" }
@@ -74,34 +74,34 @@ pub fn definitions() -> Value {
         },
         {
             "name": "check_project",
-            "description": "Vérifie un projet .veka : manifeste, fichiers cités (entrée, icône, couleurs), dossier Sources, vue annoncée, puis chaque .vk de Sources avec ligne et colonne.",
+            "description": "Checks a .veka project: manifest, files it names (entry, icon, colors), Sources folder, view it announces, then each .vk of Sources with line and column.",
             "inputSchema": { "type": "object", "properties": {
-                "path": { "type": "string", "description": "Le fichier .veka, le dossier du projet ou le paquet Nom.veka." }
+                "path": { "type": "string", "description": "The .veka file, the folder of the project or the Name.veka package." }
             }, "required": ["path"] }
         },
         {
             "name": "list_project_files",
-            "description": "Liste les fichiers d'un projet .veka (Sources et Ressources), chemins relatifs à la racine.",
+            "description": "Lists the files of a .veka project (Sources and Ressources), as paths relative to its root.",
             "inputSchema": { "type": "object", "properties": {
-                "path": { "type": "string", "description": "Le fichier .veka, le dossier du projet ou le paquet Nom.veka." }
+                "path": { "type": "string", "description": "The .veka file, the folder of the project or the Name.veka package." }
             }, "required": ["path"] }
         },
         {
             "name": "edit_vk",
-            "description": "Modifie un fichier .vk en remplaçant un texte exact par un autre (comme un remplacement dans un éditeur). Le résultat est vérifié : s'il a plus d'erreurs qu'avant, rien n'est écrit et les erreurs sont renvoyées (sauf allow_errors). Confiné au dossier racine du serveur, fichiers .vk et .veka seulement.",
+            "description": "Edits a .vk file by replacing an exact text with another (like a replacement in an editor). The result is checked: if it has more errors than before, nothing is written and the errors are returned (unless allow_errors). Confined to the root folder of the server, .vk and .veka files only.",
             "inputSchema": { "type": "object", "properties": {
                 "path": { "type": "string" },
-                "old_text": { "type": "string", "description": "Texte exact à remplacer ; doit être unique, sinon replace_all." },
+                "old_text": { "type": "string", "description": "Exact text to replace; it must be unique, unless replace_all." },
                 "new_text": { "type": "string" },
                 "replace_all": { "type": "boolean" },
-                "allow_errors": { "type": "boolean", "description": "Écrire même si le résultat a plus d'erreurs." },
-                "preview": { "type": "boolean", "description": "Joindre une capture de la vue modifiée (voir `view`)." },
+                "allow_errors": { "type": "boolean", "description": "Write even if the result has more errors." },
+                "preview": { "type": "boolean", "description": "Attach a picture of the changed view (see `view`)." },
                 "view": { "type": "string" }
             }, "required": ["path", "old_text", "new_text"] }
         },
         {
             "name": "write_vk",
-            "description": "Crée un fichier .vk ou remplace tout son contenu. Un nouveau fichier doit être sans erreur ; un fichier existant ne doit pas avoir plus d'erreurs qu'avant (sauf allow_errors). Confiné au dossier racine du serveur.",
+            "description": "Creates a .vk file or replaces all its content. A new file must have no errors; an existing file must not have more errors than before (unless allow_errors). Confined to the root folder of the server.",
             "inputSchema": { "type": "object", "properties": {
                 "path": { "type": "string" },
                 "content": { "type": "string" },
@@ -138,31 +138,31 @@ pub fn definitions() -> Value {
         },
         {
             "name": "create_project_file",
-            "description": "Crée un fichier .vk dans le dossier Sources d'un projet .veka, avec une vue de départ (ou `content`). Crée les sous-dossiers nécessaires ; refuse un fichier qui existe déjà.",
+            "description": "Creates a .vk file in the Sources folder of a .veka project, with a starting view (or `content`). Creates the folders needed; refuses a file that exists already.",
             "inputSchema": { "type": "object", "properties": {
-                "project": { "type": "string", "description": "Le fichier .veka, le dossier du projet ou le paquet." },
-                "file": { "type": "string", "description": "Chemin relatif à Sources/, par exemple Ecrans/Accueil.vk." },
+                "project": { "type": "string", "description": "The .veka file, the folder of the project or the package." },
+                "file": { "type": "string", "description": "Path relative to Sources/, for example Screens/Home.vk." },
                 "content": { "type": "string" }
             }, "required": ["project", "file"] }
         },
         {
             "name": "render_vk",
-            "description": "Génère une capture PNG d'une vue d'un fichier .vk, sans fenêtre (demande un GPU, même logiciel).",
+            "description": "Makes a PNG picture of a view of a .vk file, without a window (needs a GPU, even a software one).",
             "inputSchema": { "type": "object", "properties": {
                 "path": source_or_path["path"], "source": source_or_path["source"], "base_dir": source_or_path["base_dir"],
-                "view": { "type": "string", "description": "Nom de la vue ; par défaut la première du fichier." },
-                "width": { "type": "integer", "description": "Largeur en points (800 par défaut)." },
-                "height": { "type": "integer", "description": "Hauteur en points (600 par défaut)." },
-                "scale": { "type": "number", "description": "Échelle d'affichage (1 par défaut, 2 pour Retina)." },
+                "view": { "type": "string", "description": "Name of the view; by default the first one of the file." },
+                "width": { "type": "integer", "description": "Width in points (800 by default)." },
+                "height": { "type": "integer", "description": "Height in points (600 by default)." },
+                "scale": { "type": "number", "description": "Display scale (1 by default, 2 for Retina)." },
                 "dark": { "type": "boolean", "description": "Mode sombre." },
-                "time": { "type": "number", "description": "Instant de l'animation, en secondes." },
-                "params": { "type": "object", "description": "Valeurs des @Param de la vue (booléens, nombres, textes)." }
+                "time": { "type": "number", "description": "Time of the animation, in seconds." },
+                "params": { "type": "object", "description": "Values of the view's @Param (booleans, numbers, texts)." }
             } }
         }
     ])
 }
 
-/// `None` si l'outil n'existe pas ; sinon le résultat MCP (une erreur d'outil porte `isError`).
+/// `None` if the tool does not exist; otherwise the MCP result (a tool error has `isError`).
 pub fn call(config: &Config, name: &str, args: &Value) -> Option<Value> {
     let outcome = match name {
         "list_components" => Ok(list_components(args)),
@@ -230,7 +230,7 @@ fn describe_component(args: &Value) -> Result<Vec<Value>, String> {
     let name = args
         .get("name")
         .and_then(Value::as_str)
-        .ok_or("paramètre `name` manquant")?;
+        .ok_or("the parameter `name` is missing")?;
     match veka_tooling::component(name) {
         Some(c) => {
             let mut v = component_json(&c);
@@ -242,21 +242,21 @@ fn describe_component(args: &Value) -> Result<Vec<Value>, String> {
             );
             Ok(vec![text(&serde_json::to_string_pretty(&v).unwrap_or_default())])
         }
-        None => Err(format!("composant inconnu : `{name}`")),
+        None => Err(format!("unknown component: `{name}`")),
     }
 }
 
-/// Le texte, le dossier des imports et le chemin d'origine.
+/// The text, the folder of the imports and the original path.
 fn input(args: &Value) -> Result<(String, PathBuf), String> {
     if let Some(path) = args.get("path").and_then(Value::as_str) {
         let p = Path::new(path);
-        let src = std::fs::read_to_string(p).map_err(|e| format!("{path} : {e}"))?;
+        let src = std::fs::read_to_string(p).map_err(|e| format!("{path}: {e}"))?;
         Ok((src, p.parent().map(Path::to_path_buf).unwrap_or_default()))
     } else if let Some(src) = args.get("source").and_then(Value::as_str) {
         let dir = args.get("base_dir").and_then(Value::as_str).unwrap_or("");
         Ok((src.to_string(), PathBuf::from(dir)))
     } else {
-        Err("donne `path` ou `source`".into())
+        Err("give `path` or `source`".into())
     }
 }
 
@@ -271,7 +271,7 @@ fn loader(dir: PathBuf) -> impl Fn(&str) -> Result<String, String> + 'static {
             if rel.starts_with('@') {
                 e
             } else {
-                format!("{} : {e}", dir.join(rel).display())
+                format!("{}: {e}", dir.join(rel).display())
             }
         })
     }
@@ -337,21 +337,21 @@ fn render_vk(args: &Value) -> Result<Vec<Value>, String> {
                 Value::Bool(b) => ParamValue::Bool(*b),
                 Value::Number(n) => ParamValue::Number(n.as_f64().unwrap_or(0.0)),
                 Value::String(s) => ParamValue::Text(s.clone()),
-                _ => return Err(format!("param `{k}` : booléen, nombre ou texte attendu")),
+                _ => return Err(format!("param `{k}`: a boolean, a number or a text is expected")),
             };
             options.params.push((k.clone(), value));
         }
     }
     let view = match args.get("view").and_then(Value::as_str) {
         Some(v) => v.to_string(),
-        None => first_view(&src).ok_or("le fichier n'a aucune vue (`view Nom { … }`)")?,
+        None => first_view(&src).ok_or("the file has no view (`view Name { … }`)")?,
     };
     let png = veka_tooling::render_png(&src, loader(dir), &view, &options)
         .map_err(|e: RenderError| e.to_string())?;
     Ok(vec![
         json!({ "type": "image", "data": base64::encode(&png), "mimeType": "image/png" }),
         text(&format!(
-            "Vue `{view}`, {}×{} points, échelle {}, {}.",
+            "View `{view}`, {}×{} points, scale {}, {}.",
             options.width,
             options.height,
             options.scale,
@@ -360,7 +360,7 @@ fn render_vk(args: &Value) -> Result<Vec<Value>, String> {
     ])
 }
 
-/// La première vue déclarée du texte.
+/// The first view declared in the text.
 fn first_view(src: &str) -> Option<String> {
     let rest = src.split("view ").nth(1)?;
     let name: String = rest
@@ -373,7 +373,7 @@ fn first_view(src: &str) -> Option<String> {
 fn project_path(args: &Value) -> Result<&str, String> {
     args.get("path")
         .and_then(Value::as_str)
-        .ok_or_else(|| "paramètre `path` manquant".to_string())
+        .ok_or_else(|| "the parameter `path` is missing".to_string())
 }
 
 fn check_project(args: &Value) -> Result<Vec<Value>, String> {
@@ -409,7 +409,7 @@ fn position(args: &Value) -> Result<(u32, u32), String> {
             .and_then(Value::as_u64)
             .filter(|n| *n >= 1)
             .map(|n| n.min(u64::from(u32::MAX)) as u32)
-            .ok_or_else(|| format!("paramètre `{k}` manquant (entier à partir de 1)"))
+            .ok_or_else(|| format!("the parameter `{k}` is missing (an integer from 1)"))
     };
     Ok((get("line")?, get("col")?))
 }
@@ -440,21 +440,21 @@ fn hover_vk(args: &Value) -> Result<Vec<Value>, String> {
     let (line, col) = position(args)?;
     match veka_tooling::hover(&src, line, col, loader(dir)) {
         Some(h) => Ok(vec![text(&h.text)]),
-        None => Ok(vec![text("rien à expliquer à cette position")]),
+        None => Ok(vec![text("nothing to explain at this position")]),
     }
 }
 
 fn str_arg<'a>(args: &'a Value, key: &str) -> Result<&'a str, String> {
     args.get(key)
         .and_then(Value::as_str)
-        .ok_or_else(|| format!("paramètre `{key}` manquant"))
+        .ok_or_else(|| format!("the parameter `{key}` is missing"))
 }
 
 fn flag(args: &Value, key: &str) -> bool {
     args.get(key).and_then(Value::as_bool).unwrap_or(false)
 }
 
-/// Le compte rendu d'une modification, et la capture demandée si elle a été écrite.
+/// The report of a change, and the picture asked for if it was written.
 fn report(args: &Value, r: &veka_tooling::EditReport) -> Vec<Value> {
     let out = json!({
         "ok": r.written,
@@ -463,7 +463,7 @@ fn report(args: &Value, r: &veka_tooling::EditReport) -> Vec<Value> {
         "replacements": r.replacements,
         "errors_before": r.errors_before,
         "errors_after": r.errors_after,
-        "message": if r.written { "fichier écrit" } else { "rien n'a été écrit : le résultat aurait plus d'erreurs qu'avant (corrige-les, ou `allow_errors`)" },
+        "message": if r.written { "file written" } else { "nothing was written: the result would have more errors than before (fix them, or `allow_errors`)" },
         "problems": r.problems.iter().map(|p| json!({
             "severity": if p.severity == Severity::Error { "error" } else { "warning" },
             "line": p.line, "col": p.col, "message": p.message,
@@ -475,10 +475,10 @@ fn report(args: &Value, r: &veka_tooling::EditReport) -> Vec<Value> {
         if let Some(v) = args.get("view") {
             a["view"] = v.clone();
         }
-        // La capture est facultative : sans GPU, la modification reste valable.
+        // The picture is optional: without a GPU, the change stays valid.
         match render_vk(&a) {
             Ok(mut c) => content.append(&mut c),
-            Err(e) => content.push(text(&format!("capture impossible : {e}"))),
+            Err(e) => content.push(text(&format!("no picture: {e}"))),
         }
     }
     content

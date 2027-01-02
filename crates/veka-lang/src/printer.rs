@@ -1,5 +1,5 @@
-//! L'imprimeur : [`Module`] → texte canonique (4 espaces, un modifier par ligne). Relire le texte
-//! imprimé redonne le même arbre (testé) : c'est ce dont l'éditeur aura besoin.
+//! The printer: [`Module`] → canonical text (4 spaces, one modifier per line). Reading the printed text again
+//! gives the same tree (tested): the editor relies on it.
 
 use std::fmt::Write;
 
@@ -7,7 +7,7 @@ use veka_foundation::Color;
 
 use crate::ast::*;
 
-/// Le texte canonique d'un module.
+/// The canonical text of a module.
 pub fn print(module: &Module) -> String {
     let mut p = Printer { out: String::new() };
     for (i, item) in module.items.iter().enumerate() {
@@ -57,7 +57,7 @@ pub fn print(module: &Module) -> String {
     p.out
 }
 
-/// Le texte d'une expression.
+/// The text of an expression.
 pub fn print_expr(e: &Expr) -> String {
     let mut p = Printer { out: String::new() };
     p.expr(e, 0, 0);
@@ -259,7 +259,7 @@ impl Printer {
         }
     }
 
-    /// Une vue et ses modifiers, un par ligne.
+    /// A view and its modifiers, one per line.
     fn chain(&mut self, e: &Expr, indent: usize) {
         let mut mods = Vec::new();
         let mut base = e;
@@ -333,7 +333,7 @@ impl Printer {
         }
     }
 
-    /// `min` : précédence minimale sans parenthèses.
+    /// `min`: minimum precedence without parentheses.
     fn expr(&mut self, e: &Expr, min: u8, indent: usize) {
         match &e.kind {
             ExprKind::Bool(b) => self.out.push_str(if *b { "true" } else { "false" }),
@@ -453,7 +453,7 @@ impl Printer {
     }
 }
 
-/// Une vue (ou une vue modifiée) : ses modifiers vont à la ligne.
+/// A view (or a modified view): its modifiers go to the next lines.
 pub(crate) fn is_view_like(e: &Expr) -> bool {
     match &e.kind {
         ExprKind::Ident(n) => n.chars().next().is_some_and(char::is_uppercase),

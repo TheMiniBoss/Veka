@@ -782,7 +782,7 @@ mod formulaire {
             unsafe { CStr::from_ptr(veka_last_error()) }
                 .to_str()
                 .unwrap()
-                .contains("touche inconnue")
+                .contains("unknown key")
         );
     }
 }
@@ -3202,7 +3202,7 @@ mod menus_clavier_en_c {
         touche_pressee(&mut s, K::F(3), M::SHIFT);
         assert_eq!(TOUCHE.with(|t| t.borrow().clone()), "1+f3");
 
-        let p = shown(&s, "Aucun raccourci").center();
+        let p = shown(&s, "No shortcut").center();
         clic(&mut s, p);
         touche_pressee(&mut s, K::Character('p'), M::CONTROL);
         let r = crate::keyboard::veka_state_get_string(std::ptr::null_mut(), raccourci);

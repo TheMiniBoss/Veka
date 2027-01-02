@@ -1,8 +1,8 @@
-//! `veka` : Veka en ligne de commande (`veka help`). Compilé sous le nom `veka-run` (pour ne pas heurter
-//! `veka.dll` / `veka.pdb` de `veka-ffi` dans `target/`) ; les installateurs le copient sous le nom `veka`.
+//! `veka`: Veka on the command line (`veka help`). Compiled under the name `veka-run` (so as not to clash
+//! with `veka.dll` / `veka.pdb` of `veka-ffi` in `target/`); the installers copy it under the name `veka`.
 //!
-//! `cargo run -p veka-run -- apps/hub/hub.vk` ouvre un `.vk` dans une fenêtre, qui suit le fichier et ses
-//! imports : enregistrer le fichier la met à jour, sans perdre les états. Une erreur s'affiche en bandeau rouge.
+//! `cargo run -p veka-run -- apps/hub/hub.vk` opens a `.vk` in a window, which follows the file and its
+//! imports: saving the file updates it, without losing the states. An error shows in a red banner.
 
 use std::path::Path;
 
@@ -66,7 +66,7 @@ fn run(options: &Options) {
     let source = std::fs::read_to_string(&options.path).unwrap_or_default();
     let Some(view) = veka_run::main_view(&source, options.view.as_deref()) else {
         eprintln!(
-            "Veka : {} n'a aucune vue (`view Nom {{ … }}`)",
+            "Veka: {} has no view (`view Name {{ … }}`)",
             options.path.display()
         );
         std::process::exit(2);
@@ -74,7 +74,7 @@ fn run(options: &Options) {
     let title = options.title.clone().unwrap_or_else(|| view.clone());
     let window = Window::new(title).size(Size::new(options.size.0, options.size.1));
     if let Err(e) = App::new().window_vk_with(window, &options.path, &view).run() {
-        eprintln!("Veka : {e}");
+        eprintln!("Veka: {e}");
         std::process::exit(1);
     }
 }
@@ -86,11 +86,11 @@ fn editor(files: &[impl AsRef<Path>]) {
     if let Some(program) = veka_editor::hub::editor_for_this_command() {
         match std::process::Command::new(&program).args(&files).spawn() {
             Ok(_) => return,
-            Err(e) => eprintln!("Veka Editor : {} : {e}", program.display()),
+            Err(e) => eprintln!("Veka Editor: {}: {e}", program.display()),
         }
     }
     if let Err(e) = veka_editor::run(files) {
-        eprintln!("Veka Editor : {e}");
+        eprintln!("Veka Editor: {e}");
         std::process::exit(1);
     }
 }

@@ -1,139 +1,135 @@
 # Veka
 
-Bibliothèque d’interface utilisateur en Rust pour Windows et macOS, utilisable depuis Rust, C, C++, C#, Unreal et Unity.
+A user interface library for Windows and macOS, written in Rust. Write apps in Rust, in C, or in `.vk`, Veka's own
+language, close to SwiftUI and reloaded as you type.
 
-État : **0.8.0** (version de test), étape 14 terminée : contrôles d'éditeur (tableaux, grilles, champs nombre
-déplaçables, menus), thèmes par états, matériau Abstract Waves et son Studio. Le détail de chaque version est dans
-[`Docs/CHANGELOG.md`](Docs/CHANGELOG.md), la conception de l'architecture dans [`Docs/VEKA_ETAPE1.md`](Docs/VEKA_ETAPE1.md).
-Site et documentation : GitHub Pages du dépôt (`site/`).
+- Website and documentation: <https://theminiboss.github.io/Veka/>
+- What changed in each version: [`Docs/CHANGELOG.md`](Docs/CHANGELOG.md)
 
-## Installer
+## Install
 
-Sans Rust : téléchargez l’installateur dans les Releases GitHub du dépôt.
+No Rust needed: download the installer from the [Releases](https://github.com/TheMiniBoss/Veka/releases).
 
-- **Windows** : `VekaSetup-<version>-x64.exe`. Installe Veka dans `%LOCALAPPDATA%\Programs\Veka` (ou
-  `C:\Program Files\Veka` pour tous) et associe `.veka` à Veka. Désinstallation : Paramètres > Applications.
-- **macOS** : `Veka-<version>-macOS.dmg`. Glissez `Veka.app` dans Applications. Désinstallation : la corbeille.
+- **Windows**: `VekaSetup-<version>-x64.exe`. To uninstall: Settings > Apps.
+- **macOS**: `Veka-<version>-macOS.dmg`. Drag `Veka.app` into Applications. To uninstall: the Trash.
 
-Au premier lancement, Veka propose d’installer l’éditeur, sans l’imposer. Dans les réglages de Veka, on installe ce qu’il faut : Veka Editor (avec la commande `veka`), la
-commande `veka` seule, ou le SDK C et C++. Rien ne se télécharge tout seul. Ils vont dans
-`%LOCALAPPDATA%\Veka` (macOS : `~/Library/Application Support/Veka`). La commande et le SDK sont aussi des
-archives de chaque Release, utilisables sans Veka ([`Docs/VEKA_SDKS.md`](Docs/VEKA_SDKS.md)). En Rust, rien à
-installer : `veka = { git = "https://github.com/TheMiniBoss/Veka", tag = "…" }` dans `Cargo.toml`.
-
-La commande `veka` (Windows : dans le `PATH` si l’option est cochée ; macOS :
-`~/Library/Application Support/Veka/bin/veka`) :
+Veka then installs what you ask for, and nothing else: Veka Editor, the `veka` command, or the C and C++ SDK
+([`Docs/VEKA_SDKS.md`](Docs/VEKA_SDKS.md)). The files are not signed yet: at the first launch, choose More info > Run
+anyway (Windows), or right-click > Open (macOS).
 
 ```text
-veka app.vk                    ouvre un .vk dans une fenêtre (aussi : veka run app.vk --size 800x600)
-veka editor MonApp.veka        ouvre Veka Editor
-veka mcp [--root DOSSIER]      serveur MCP pour Claude et les autres agents
+veka app.vk                    opens a .vk in a window (also: veka run app.vk --size 800x600)
+veka editor MyApp.veka         opens Veka Editor
+veka guide                     writes Veka's design rules in the AGENTS.md of a project
+veka mcp [--root FOLDER]       the MCP server, for Claude and other agents
 veka --version | help
 ```
 
-Les fichiers ne sont pas encore signés : au premier lancement, « Informations complémentaires > Exécuter quand
-même » (Windows) ou clic droit > Ouvrir (macOS). Construire soi-même : `cargo xtask package` (voir
-[`Docs/VEKA_INSTALLER.md`](Docs/VEKA_INSTALLER.md)).
+## In Rust
 
-## En Rust
+```toml
+[dependencies]
+veka = { git = "https://github.com/TheMiniBoss/Veka", tag = "…" }
+```
 
 ```rust
 use veka::prelude::*;
 
-fn compteur() -> impl View {
-    let mut clics = State::new(0);
+fn counter() -> impl View {
+    let mut clicks = State::new(0);
 
     VStack![spacing: 16;
-        Text("Bonjour Veka").font(Font::Title),
-        HStack![spacing: 12;
-            RoundedRectangle(12).fill(Color::Blue).frame(80, 48),
-            Capsule().fill(Color::Orange).frame(96, 48),
-            Circle().fill(Color::Green).frame(48, 48),
-        ],
-        Button(format!("Clics : {clics}"), move || clics += 1),
+        Text("Hello Veka").font(Font::Title),
+        Button(format!("Clicks: {clicks}"), move || clicks += 1),
     ]
     .padding(24)
 }
 
 fn main() {
-    App::new().window("Compteur", compteur).run().unwrap();
+    App::new().window("Counter", counter).run().unwrap();
 }
 ```
 
 ```sh
-cargo run --example compteur              # la fenêtre
-cargo run --example compteur_sans_fenetre # sans fenêtre : simule 3 clics
+cargo run --example compteur      # a window
+cargo run --example modern_app    # a modern screen
 ```
 
-## En C
+## In `.vk`
 
-L’en-tête est [`crates/veka-ffi/include/veka.h`](crates/veka-ffi/include/veka.h), l’exemple
-[`examples/c/compteur.c`](examples/c/compteur.c). CMake construit la bibliothèque (`cargo build -p veka-ffi`)
-puis l’exemple :
+```
+view Counter {
+    @State var clicks = 0
+
+    VStack(spacing: 16) {
+        Text("Hello Veka").font(.title)
+        Button("Clicks: \(clicks)") { clicks += 1 }
+    }
+    .padding(24)
+}
+```
+
+More in [`crates/veka/examples/vk/`](crates/veka/examples/vk/). Veka Editor and the hub are written in `.vk`:
+[`apps/editor/editor.vk`](apps/editor/editor.vk), [`apps/hub/hub.vk`](apps/hub/hub.vk).
+
+## In C
+
+The header is [`crates/veka-ffi/include/veka.h`](crates/veka-ffi/include/veka.h). CMake builds the library, then the
+examples of [`examples/c`](examples/c):
 
 ```sh
 cmake -S examples/c -B build/c
 cmake --build build/c
-build/c/compteur                 # Windows : build\c\Debug\compteur.exe
+build/c/compteur                 # Windows: build\c\Debug\compteur.exe
 ```
 
-## En `.vk`
-
-Le langage de Veka, rechargé à chaud : `veka app.vk`. Exemples dans [`crates/veka/examples/vk/`](crates/veka/examples/vk/)
-et [`apps/editor/editor.vk`](apps/editor/editor.vk) (Veka Editor est lui-même écrit en `.vk`).
-
-## Avec une IA (ChatGPT, Claude, Cursor…)
-
-Pour que l’app ait l’air d’aujourd’hui et pas d’un formulaire de 2010, donnez à l’IA
-[`Docs/guidelines/modern-apps.md`](Docs/guidelines/modern-apps.md) : des écrans complets à copier et les règles qui vont
-avec. `veka guide` l’écrit dans l’`AGENTS.md` d’un projet Veka ou d’une app Rust ; les nouveaux projets l’ont déjà.
+## With an AI
 
 **For AI assistants:** read [`Docs/guidelines/modern-apps.md`](Docs/guidelines/modern-apps.md) before writing any Veka
 screen, start from one of its complete screens, and look at the result in light and dark before you say it is done.
 
-## Ce que contient Veka
+`veka guide` writes this in the `AGENTS.md` of a project (new projects already have it), and the
+[MCP server](crates/veka-mcp/README.md) gives an agent the rules, the checks and pictures of its screens.
 
-- **Colora** (couleurs, thèmes, modes de fusion), **Anima** (animations, timelines), **matériaux** (verre, Abstract Waves) :
-  [`Docs/VEKA_MATERIALS.md`](Docs/VEKA_MATERIALS.md).
-- **Veka Editor** et les projets `.veka` : [`Docs/VEKA_EDITEUR.md`](Docs/VEKA_EDITEUR.md).
-- **Plugins** et **add-ons** : [`Docs/PLUGINS.md`](Docs/PLUGINS.md), [`Docs/ADDONS.md`](Docs/ADDONS.md).
-- **Mode hôte** (Veka dans un jeu ou un moteur existant, ex. SFML) : [`Docs/HOST_MODE.md`](Docs/HOST_MODE.md).
-- **Serveur MCP** pour les agents : [`crates/veka-mcp`](crates/veka-mcp/README.md).
-- Versions et mises à jour : [`Docs/VERSIONING.md`](Docs/VERSIONING.md), [`Docs/VEKA_UPDATES.md`](Docs/VEKA_UPDATES.md),
-  [`Docs/VEKA_INSTALLER.md`](Docs/VEKA_INSTALLER.md).
+## Documentation of the repository
 
-## Prérequis
-
-- Rust : la version est fixée par `rust-toolchain.toml` (rustup l’installe tout seul).
-- Windows : outils C++ de Visual Studio (17.11 ou plus récent), avec le composant « C++ ATL ». macOS : Xcode Command Line Tools.
-- Pour l’exemple C : CMake 3.20 ou plus.
-
-## Organisation
-
-| Crate | Rôle |
+| | |
 |---|---|
-| `veka` | façade : `use veka::prelude::*` |
-| `veka-foundation`, `veka-graphics`, `veka-text`, `veka-ui`, `veka-colora`, `veka-anima`, `veka-lang` | le cœur, sans aucun appel au système (compile pour WebAssembly) |
-| `veka-render`, `veka-render-wgpu` | rendu GPU (DirectX 12, Metal) |
-| `veka-platform`, `veka-platform-windows`, `veka-platform-macos`, `veka-system` | fenêtres natives (Win32, AppKit) et réglages du système |
-| `veka-app`, `veka-run` | l'hôte : plateforme → vue → rendu ; lancement des `.vk` |
-| `veka-ffi`, `veka-plugin` | l'interface C (`veka.h`) et l'interface des plugins (`veka_plugin.h`) |
-| `veka-project`, `veka-editor`, `veka-tooling`, `veka-mcp` | projets `.veka`, Veka Editor, outils, serveur MCP |
+| Design rules | [`Docs/guidelines`](Docs/guidelines/README.md), [`Docs/DESIGN_CHECK.md`](Docs/DESIGN_CHECK.md) |
+| Materials (Abstract Waves, glass, blurred) | [`Docs/VEKA_MATERIALS.md`](Docs/VEKA_MATERIALS.md) |
+| Plugins, add-ons and the Library | [`Docs/PLUGINS.md`](Docs/PLUGINS.md), [`Docs/ADDONS.md`](Docs/ADDONS.md), [`Docs/VEKA_LIBRARY.md`](Docs/VEKA_LIBRARY.md) |
+| Veka inside a game or an engine | [`Docs/HOST_MODE.md`](Docs/HOST_MODE.md) |
+| Web pages | [`Docs/VEKA_WEB.md`](Docs/VEKA_WEB.md) |
+| The editor, the hub and the tools | [`Docs/VEKA_EDITOR_REDESIGN.md`](Docs/VEKA_EDITOR_REDESIGN.md), [`Docs/VEKA_HUB.md`](Docs/VEKA_HUB.md), [`Docs/VEKA_ICON_CREATOR.md`](Docs/VEKA_ICON_CREATOR.md) |
+| Releases | [`Docs/VERSIONING.md`](Docs/VERSIONING.md), [`Docs/VEKA_UPDATES.md`](Docs/VEKA_UPDATES.md), [`Docs/VEKA_INSTALLER.md`](Docs/VEKA_INSTALLER.md) |
+| Testing an app by commands | [`Docs/TEST_DRIVER.md`](Docs/TEST_DRIVER.md) |
+| The first design of the architecture (French) | [`Docs/VEKA_ETAPE1.md`](Docs/VEKA_ETAPE1.md) |
 
-Tâches du dépôt (`cargo xtask …`) : `check-core` (cœur sans OS), `header` (régénère `veka.h`), `bump`, `package`, `site`.
+## Crates
 
-## Contribuer
+| Crate | Role |
+|---|---|
+| `veka` | the façade: `use veka::prelude::*` |
+| `veka-foundation`, `veka-graphics`, `veka-text`, `veka-colora`, `veka-anima`, `veka-ui`, `veka-charts`, `veka-symbols`, `veka-lang` | the core, with no call to the system (it compiles to WebAssembly) |
+| `veka-render`, `veka-render-wgpu`, `veka-pdf` | GPU drawing (DirectX 12, Metal), PDF |
+| `veka-platform`, `veka-platform-windows`, `veka-platform-macos`, `veka-system` | native windows (Win32, AppKit) and the services of the system |
+| `veka-app`, `veka-run` | the host: platform → views → drawing; the `veka` command |
+| `veka-ffi`, `veka-plugin` | the C interface (`veka.h`) and the one of plugins (`veka_plugin.h`) |
+| `veka-project`, `veka-tooling`, `veka-mcp` | `.veka` projects, the language tools, the MCP server |
+| `veka-editor`, `veka-hub`, `veka-install`, `veka-docs`, `veka-icon`, `veka-symbols-view` | Veka's apps |
 
-Branches `type/sujet` (`feature/…`, `fix/…`, `chore/…`), commits et PR en anglais. Chaque PR suit
-[`Docs/VERSIONING.md`](Docs/VERSIONING.md) et ajoute une entrée au CHANGELOG (la plus récente en premier).
+## Work on Veka
 
-## Feuille de route
+Rust's version is set by `rust-toolchain.toml`. Windows needs the C++ tools of Visual Studio (17.11 or later) with
+« C++ ATL », macOS the Xcode Command Line Tools, and the C examples CMake 3.20 or later.
 
-- Liaisons C++, C#, Unreal et Unity sur `veka.h`.
-- Langage `.vk` : tout faire sans autre langage (maths, hasard, temps…).
-- Interface multilingue (Veka et l'éditeur), licence de Veka, `OFL.txt` de la police.
-- Essais sur le Mac : mode clair / sombre en direct, vibrancy, étape 2 (transparence, plein écran).
-- Texte et teinte en dégradé, images comme remplissage, chiffres qui défilent, morphing de formes.
-- Verre : clics sur la forme fusionnée, plus de 8 formes par groupe, calques à la taille du groupe.
-- Performances : un seul GPU partagé entre les fenêtres, mesure du coût GPU, rechargement par événements système.
-- Accessibilité : dites ce dont votre projet a besoin en ouvrant une issue.
+```sh
+cargo test --workspace
+cargo xtask check-core           # the core calls no system API
+cargo xtask header               # writes veka.h again
+cargo xtask package              # the installer of this platform
+cargo run --release -p veka --example large_bench   # what a large app costs
+```
+
+Branches are named `type/subject` (`feature/…`, `fix/…`, `chore/…`). Each pull request follows
+[`Docs/VERSIONING.md`](Docs/VERSIONING.md) and adds an entry to the changelog, newest first.

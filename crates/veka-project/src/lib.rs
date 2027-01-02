@@ -1,4 +1,4 @@
-//! Le projet `.veka` : un dossier avec `Sources/`, `Ressources/` et un manifeste en `.vk`.
+//! The `.veka` project: a folder with `Sources/`, `Ressources/` and a manifest in `.vk`.
 //!
 //! ```text
 //! Windows / Linux                 macOS
@@ -8,8 +8,8 @@
 //! └─ Ressources/                  └─ Ressources/
 //! ```
 //!
-//! Ce crate ne dessine rien : l'éditeur, le MCP et l'export s'en servent pour créer, ouvrir et vérifier un
-//! projet de la même façon.
+//! This crate draws nothing: the editor, the MCP server and the export use it to create, open and check a
+//! project in the same way.
 
 pub mod addon;
 pub mod agents;

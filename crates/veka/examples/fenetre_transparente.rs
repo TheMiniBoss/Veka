@@ -1,5 +1,5 @@
-//! Une fenêtre transparente : le bureau se voit autour de la carte et à travers le disque.
-//! `cargo run --example fenetre_transparente`
+//! A transparent window: the desktop shows around the card and through the disc. `cargo run --example
+//! fenetre_transparente`
 
 use veka::prelude::*;
 
@@ -20,8 +20,8 @@ fn vue() -> impl View {
         ],
     ]
     .padding(24)
-    // Le fond de fenêtre du thème : clair ou sombre comme le texte (un blanc fixe rendait le texte
-    // blanc du mode sombre illisible).
+    // The window background of the theme: light or dark as the text (a fixed white made the white text of
+    // dark mode unreadable).
     .background_shape(
         Token::WindowBackground,
         Shape::RoundedRectangle(CornerRadii::all(16.0)),

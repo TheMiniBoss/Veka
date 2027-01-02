@@ -1,14 +1,14 @@
 //! # Veka Platform macOS
 //!
-//! La plateforme macOS de Veka, écrite directement sur AppKit (crates `objc2`) :
+//! Veka's macOS platform, written directly on AppKit (`objc2` crates):
 //!
-//! - `NSApplication` et son délégué, qui envoie `Resumed` au lancement ;
-//! - une `NSWindow` par fenêtre, avec une `NSView` à nous (repère retourné : origine en haut à gauche) ;
-//! - souris avec une `NSTrackingArea` (survol et sortie) ;
-//! - échelle Retina par `backingScaleFactor`, suivie par `viewDidChangeBackingProperties` ;
-//! - redessin à la demande : `setNeedsDisplay` puis `drawRect:`.
+//! - `NSApplication` and its delegate, which sends `Resumed` at launch;
+//! - one `NSWindow` per window, with an `NSView` of ours (flipped space: origin at the top left);
+//! - mouse with an `NSTrackingArea` (hover and exit);
+//! - Retina scale through `backingScaleFactor`, followed by `viewDidChangeBackingProperties`;
+//! - redraw on demand: `setNeedsDisplay` then `drawRect:`.
 //!
-//! wgpu crée sa couche `CAMetalLayer` à partir de la vue. Sur les autres systèmes, la crate est vide.
+//! wgpu creates its `CAMetalLayer` from the view. On other systems, the crate is empty.
 
 #[cfg(target_os = "macos")]
 mod access;

@@ -1,5 +1,5 @@
-//! Anima : une carte à ressort, une liste avec transitions, une couleur animée, la galerie des
-//! courbes, une pastille à géométrie liée et une pulsation en timeline. `cargo run --example anima`
+//! Anima: a card on a spring, a list with transitions, an animated color, the gallery of curves, a dot with a
+//! linked geometry and a pulse as a timeline. `cargo run --example anima`
 
 use veka::prelude::*;
 
@@ -37,8 +37,8 @@ pub fn liste() -> impl View {
             .background_shape(Token::Fill, Shape::Capsule)
             .id(i as i64)
             .transition(Transition::asymmetric(
-                // Descend un peu en apparaissant (les lignes s'ajoutent en tête, sous les boutons),
-                // part en se réduisant.
+                // Comes down a little as it appears (rows are added at the head, under the buttons), goes
+                // away by shrinking.
                 Transition::offset(0.0, -12.0)
                     .combined(Transition::scale(0.9))
                     .combined(Transition::opacity()),

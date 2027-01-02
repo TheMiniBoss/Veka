@@ -1,5 +1,5 @@
-//! Atlas de glyphes : rastérisés par swash, rangés en étagères. Une texture R8 pour la couverture, teintée
-//! par la couleur du texte, et une texture RGBA pour les glyphes en couleur (les emoji).
+//! Glyph atlas: rasterized by swash, placed in shelves. An R8 texture for the coverage, tinted by the color
+//! of the text, and an RGBA texture for color glyphs (emoji).
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -8,15 +8,15 @@ use swash::scale::image::Content;
 use swash::scale::{Render, ScaleContext, Source, StrikeWith};
 use swash::zeno::{Format, Vector};
 
-/// Clé d'un glyphe rastérisé.
+/// Key of a rasterized glyph.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct GlyphKey {
     pub font: u64,
     pub index: u32,
     pub glyph: u32,
-    /// Taille en pixels × 4.
+    /// Size in pixels × 4.
     pub size_q: u32,
-    /// Décalage horizontal sous le pixel, en quarts.
+    /// Horizontal subpixel offset, in quarters.
     pub subpx: u8,
     /// The instance of a variable font ([`GlyphKey::variation_of`]).
     pub variation: u64,
@@ -34,7 +34,7 @@ impl GlyphKey {
     }
 }
 
-/// Où est un glyphe dans l'atlas, et comment le placer.
+/// Where a glyph is in the atlas, and how to place it.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct GlyphEntry {
     pub x: u32,
@@ -69,7 +69,7 @@ pub(crate) struct Atlas {
     generations: u64,
 }
 
-/// L'atlas est plein : il a été agrandi et vidé, l'image doit refaire ses glyphes.
+/// The atlas is full: it was grown and emptied, the frame must do its glyphs again.
 pub(crate) struct Full;
 
 const PAD: u32 = 1;
@@ -138,7 +138,7 @@ impl Atlas {
         }
     }
 
-    /// Le glyphe (rastérisé au besoin), ou `None` s'il n'a pas de pixels (espace).
+    /// The glyph (rasterized if needed), or `None` if it has no pixels (space).
     pub fn get(
         &mut self,
         device: &wgpu::Device,
@@ -229,7 +229,7 @@ impl Atlas {
         Ok(Some(e))
     }
 
-    /// Double la taille de la texture pleine (dans la limite du GPU) et vide l'atlas.
+    /// Doubles the size of the full texture (within the limit of the GPU) and empties the atlas.
     fn grow(&mut self, device: &wgpu::Device, color: bool) {
         let max = device.limits().max_texture_dimension_2d;
         self.generations += 1;

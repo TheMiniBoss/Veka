@@ -1,4 +1,4 @@
-//! Les fonctions système d'un `.vk` : lire, écrire, lister, créer, renommer, supprimer.
+//! The system functions of a `.vk`: read, write, list, create, rename, delete.
 //!
 //! ```text
 //! let texte = readFile("notes.txt")
@@ -6,10 +6,10 @@
 //! ForEach(listDir("Sources")) { f in Text(f.name) }   // f.name, f.path, f.isDir
 //! ```
 //!
-//! Un `.vk` natif a les droits de l'app, comme n'importe quel programme. Les chemins s'écrivent avec `/`
-//! (les `\` de Windows sont acceptés).
+//! A native `.vk` has the rights of the app, as any program. Paths are written with `/` (the `\` of Windows
+//! are accepted).
 //!
-//! Les dialogues viennent de l'hôte ([`Dialogs`]) ; ils rendent le chemin choisi, ou `""` si l'on annule :
+//! The dialogs come from the host ([`Dialogs`]); they return the chosen path, or `""` if it is cancelled:
 //!
 //! ```text
 //! let fichier = openFileDialog(["vk", "veka"])
@@ -17,8 +17,8 @@
 //! let dossier = chooseFolderDialog("Où créer le projet ?")   // un titre facultatif, pour les trois
 //! ```
 //!
-//! Les fichiers que le système a demandé à l'app d'ouvrir (double-clic sur un `.veka`), du plus ancien au
-//! plus récent ; la liste grandit si macOS en envoie d'autres pendant que l'app tourne :
+//! The files that the system asked the app to open (double-click on a `.veka`), from the oldest to the most
+//! recent; the list grows if macOS sends others while the app runs:
 //!
 //! ```text
 //! let fichiers = launchFiles()   // ["C:/Projets/MonApp/MonApp.veka"]
@@ -30,15 +30,15 @@ use std::rc::Rc;
 
 use veka_lang::{System, Val};
 
-/// Les dialogues du système (code par plateforme, fourni par l'app). `None` : annulé.
+/// The dialogs of the system (code per platform, given by the app). `None`: cancelled.
 pub trait Dialogs {
-    /// `title` : la question posée en haut du dialogue (vide : celle du système).
+    /// `title`: the question asked at the top of the dialog (empty: that of the system).
     fn open_file(&self, extensions: &[String], title: &str) -> Option<String>;
     fn save_file(&self, default_name: &str, extensions: &[String], title: &str) -> Option<String>;
     fn choose_folder(&self, title: &str) -> Option<String>;
 }
 
-/// Les fichiers du disque (et les dialogues, si l'hôte les donne), pour
+/// The files of the disk (and the dialogs, if the host gives them), for
 /// [`Program::set_system`](veka_lang::Program::set_system).
 #[derive(Clone, Default)]
 pub struct FsSystem {
@@ -46,7 +46,7 @@ pub struct FsSystem {
     launch_files: LaunchFiles,
 }
 
-/// La liste partagée des fichiers à ouvrir (`launchFiles()`), remplie par l'hôte.
+/// The shared list of files to open (`launchFiles()`), filled by the host.
 pub type LaunchFiles = Rc<std::cell::RefCell<Vec<String>>>;
 
 impl std::fmt::Debug for FsSystem {
@@ -69,14 +69,14 @@ impl FsSystem {
         }
     }
 
-    /// Les fichiers rendus par `launchFiles()` : l'hôte garde la liste et peut la compléter.
+    /// The files returned by `launchFiles()`: the host keeps the list and can add to it.
     pub fn with_launch_files(mut self, files: LaunchFiles) -> Self {
         self.launch_files = files;
         self
     }
 }
 
-/// `openProject(chemin)` et `createProject(dossierParent, nom)` : un projet `.veka` décrit en enregistrement.
+/// `openProject(path)` and `createProject(parentFolder, name)`: a `.veka` project described as a record.
 ///
 /// ```text
 /// { name, root, manifest, entry, startView, sources: ["Sources/App.vk", …], problems: ["…"] }
@@ -94,7 +94,7 @@ fn project_fn(name: &str, args: &[Val]) -> Option<Result<Val, String>> {
         }),
         "createProject" => p(0).and_then(|dir| match args.get(1) {
             Some(Val::Str(nom)) => Project::create(&dir, nom, Layout::native()).map_err(|e| e.to_string()),
-            _ => Err("`createProject(dossier, nom)` : un nom (texte) attendu en argument 2".into()),
+            _ => Err("`createProject(folder, name)`: a name (text) is expected as argument 2".into()),
         }),
         _ => return None,
     };
@@ -133,9 +133,8 @@ fn project_fn(name: &str, args: &[Val]) -> Option<Result<Val, String>> {
     }))
 }
 
-/// `fileTree(dossier)` : le contenu du dossier en arbre, pour `OutlineGroup(arbre, children: .children)`.
-/// Chaque nœud : `{ id, name, path, isDir, children }` (`id` = `path` ; dossiers d'abord ; fichiers cachés
-/// omis).
+/// `fileTree(folder)`: the content of the folder as a tree, for `OutlineGroup(tree, children: .children)`.
+/// Each node: `{ id, name, path, isDir, children }` (`id` = `path`; folders first; hidden files left out).
 fn tree(dir: &std::path::Path) -> Result<Vec<Val>, String> {
     let mut entries: Vec<(bool, String, PathBuf)> = fs::read_dir(dir)
         .map_err(|e| io(dir, e))?
@@ -169,18 +168,18 @@ fn tree(dir: &std::path::Path) -> Result<Vec<Val>, String> {
         .collect()
 }
 
-/// `["vk", "veka"]` ou rien.
+/// `["vk", "veka"]` or nothing.
 fn extensions(name: &str, v: Option<&Val>) -> Result<Vec<String>, String> {
     match v {
         None => Ok(Vec::new()),
         Some(v) => v
             .items()
-            .ok_or_else(|| format!("`{name}` : les extensions sont un tableau de textes, comme [\"vk\"]"))?
+            .ok_or_else(|| format!("`{name}`: the extensions are an array of texts, such as [\"vk\"]"))?
             .into_iter()
             .map(|e| match e {
                 Val::Str(s) => Ok(s.to_string()),
                 e => Err(format!(
-                    "`{name}` : extension texte attendue, trouvé {}",
+                    "`{name}`: a text extension is expected, found {}",
                     e.type_name()
                 )),
             })
@@ -192,21 +191,21 @@ fn path(name: &str, args: &[Val], i: usize) -> Result<PathBuf, String> {
     match args.get(i) {
         Some(Val::Str(s)) => Ok(PathBuf::from(s.to_string())),
         Some(v) => Err(format!(
-            "un chemin (texte) attendu en argument {}, trouvé {}",
+            "a path (text) is expected as argument {}, found {}",
             i + 1,
             v.type_name()
         )),
-        None => Err(format!("`{name}` : argument {} manquant", i + 1)),
+        None => Err(format!("`{name}`: the argument {} is missing", i + 1)),
     }
 }
 
 thread_local! {
-    /// Les images déjà décodées, par chemin : retrouvées tant que le fichier ne change pas.
+    /// The images decoded already, by path: found again as long as the file does not change.
     static IMAGES: std::cell::RefCell<std::collections::HashMap<std::path::PathBuf, (std::time::SystemTime, u64, veka_graphics::Image)>> =
         Default::default();
 }
 
-/// Lit et décode un PNG ou un JPEG (le même fichier n'est décodé qu'une fois tant qu'il ne change pas).
+/// Reads and decodes a PNG or a JPEG (the same file is only decoded once as long as it does not change).
 fn load_image(p: &std::path::Path) -> Result<veka_graphics::Image, String> {
     let meta = fs::metadata(p).map_err(|e| io(p, e))?;
     let stamp = (meta.modified().unwrap_or(std::time::UNIX_EPOCH), meta.len());
@@ -219,7 +218,7 @@ fn load_image(p: &std::path::Path) -> Result<veka_graphics::Image, String> {
         return Ok(i);
     }
     let bytes = fs::read(p).map_err(|e| io(p, e))?;
-    let image = veka_graphics::Image::decode(&bytes).map_err(|e| format!("{} : {e}", p.display()))?;
+    let image = veka_graphics::Image::decode(&bytes).map_err(|e| format!("{}: {e}", p.display()))?;
     IMAGES.with(|c| {
         c.borrow_mut()
             .insert(p.to_path_buf(), (stamp.0, stamp.1, image.clone()))
@@ -228,7 +227,7 @@ fn load_image(p: &std::path::Path) -> Result<veka_graphics::Image, String> {
 }
 
 fn io(p: &std::path::Path, e: std::io::Error) -> String {
-    format!("{} : {e}", p.display())
+    format!("{}: {e}", p.display())
 }
 
 /// Check the unsaved buffer. Recompute before editing so stale locations cannot replace arbitrary bytes.
@@ -378,7 +377,7 @@ impl System for FsSystem {
             "writeFile" => {
                 let p = p(0)?;
                 let Some(Val::Str(text)) = args.get(1) else {
-                    return Err("`writeFile(chemin, texte)` : un texte attendu en argument 2".into());
+                    return Err("`writeFile(path, text)`: a text is expected as argument 2".into());
                 };
                 if let Some(dir) = p.parent().filter(|d| !d.as_os_str().is_empty()) {
                     fs::create_dir_all(dir).map_err(|e| io(dir, e))?;
@@ -401,7 +400,7 @@ impl System for FsSystem {
                         )
                     })
                     .collect();
-                // Les dossiers d'abord, puis l'ordre alphabétique sans tenir compte de la casse.
+                // Folders first, then alphabetical order without regard to case.
                 entries.sort_by(|a, b| {
                     b.0.cmp(&a.0)
                         .then_with(|| a.1.to_lowercase().cmp(&b.1.to_lowercase()))
@@ -450,8 +449,8 @@ impl System for FsSystem {
                 let d = self
                     .dialogs
                     .as_ref()
-                    .ok_or("les dialogues ne sont pas disponibles dans cet hôte")?;
-                // Le dernier argument facultatif : la question en haut du dialogue.
+                    .ok_or("dialogs are not available in this host")?;
+                // The last optional argument: the question at the top of the dialog.
                 let title_at = match name {
                     "openFileDialog" => 1,
                     "saveFileDialog" => 2,
@@ -462,7 +461,7 @@ impl System for FsSystem {
                     Some(Val::Str(s)) => s.to_string(),
                     Some(v) => {
                         return Err(format!(
-                            "`{name}` : le titre du dialogue est un texte, trouvé {}",
+                            "`{name}`: the title of the dialog is a text, found {}",
                             v.type_name()
                         ));
                     }
@@ -475,7 +474,7 @@ impl System for FsSystem {
                             Some(Val::Str(s)) => s.to_string(),
                             Some(v) => {
                                 return Err(format!(
-                                    "un nom de fichier (texte) attendu, trouvé {}",
+                                    "a file name (text) is expected, found {}",
                                     v.type_name()
                                 ));
                             }
@@ -594,7 +593,7 @@ mod tests {
         assert_eq!(count(&sys), 1);
     }
 
-    /// Des dialogues factices : ils notent ce qu'on leur demande et rendent une réponse fixe.
+    /// Fake dialogs: they record what they are asked and return a fixed answer.
     #[derive(Default)]
     struct Fake(RefCell<Vec<String>>);
 
@@ -625,7 +624,7 @@ mod tests {
                 .to_string(),
             "/a/b.vk"
         );
-        // Annulé : un texte vide.
+        // Cancelled: an empty text.
         assert_eq!(
             sys.call("saveFileDialog", &[s("x.vk"), exts])
                 .unwrap()
@@ -653,7 +652,7 @@ mod tests {
         assert!(FsSystem::new().call("chooseFolderDialog", &[]).unwrap().is_err());
     }
 
-    /// Des dialogues qui choisissent toujours le même fichier et le même dossier.
+    /// Dialogs that always choose the same file and the same folder.
     struct Fixed(String, String);
 
     impl Dialogs for Fixed {
@@ -736,7 +735,7 @@ mod tests {
         let _ = fs::remove_dir_all(d);
     }
 
-    /// Des dialogues pilotés par le test : le prochain dossier et le prochain fichier choisis.
+    /// Dialogs driven by the test: the next folder and the next file chosen.
     #[derive(Default)]
     struct Script {
         folder: RefCell<String>,
@@ -755,7 +754,8 @@ mod tests {
         }
     }
 
-    /// Le dossier `Sources` du projet `MyApp` créé dans `d` (dossier sous Windows et Linux, paquet sous macOS).
+    /// The `Sources` folder of the project `MyApp` created in `d` (folder on Windows and Linux, package on
+    /// macOS).
     fn app_sources(d: &std::path::Path) -> PathBuf {
         if d.join("MyApp/Sources").is_dir() {
             d.join("MyApp/Sources")
@@ -764,7 +764,7 @@ mod tests {
         }
     }
 
-    /// L'éditeur (`apps/editor/editor.vk`) sans fenêtre : créer un projet, modifier, enregistrer, rouvrir.
+    /// The editor (`apps/editor/editor.vk`) without a window: create a project, change it, save, open again.
     #[test]
     fn editor_creates_edits_saves_and_reopens_a_project() {
         use veka_ui::{InputEvent, PointerButton};
@@ -824,7 +824,7 @@ mod tests {
             "{texts:?}"
         );
         assert!(texts.iter().any(|t| t == "MyApp"), "{texts:?}");
-        // L'aperçu montre l'app du modèle.
+        // The preview shows the app of the template.
         assert!(texts.iter().any(|t| t == "MyApp"), "{texts:?}");
         // A new project opens in Design mode: the Outline shows the views of the open file.
         assert!(texts.iter().any(|t| t == "VStack"), "{texts:?}");
@@ -851,7 +851,7 @@ mod tests {
         assert!(Program::take_runtime_error().is_none());
         assert!(s.texts().iter().any(|t| t == "Saved: App.vk"), "{:?}", s.texts());
 
-        // Fermer sans changement : la fenêtre se ferme tout de suite.
+        // Closing without a change: the window closes at once.
         assert!(s.request_close());
         s.frame();
         assert!(s.take_force_close());
@@ -868,8 +868,7 @@ mod tests {
         }
         s.frame();
         s.frame();
-        // Avec un changement : la feuille « Enregistrer les modifications » ; « Enregistrer » (le dernier
-        // bouton) écrit le fichier puis ferme.
+        // With a change: the "Save the changes" sheet; "Save" (the last button) writes the file then closes.
         let editeur = s.rects_of("TextEditorFrame")[0];
         click(&mut s, editeur.center());
         s.handle(InputEvent::Char('x'));
@@ -919,7 +918,7 @@ mod tests {
         let _ = fs::remove_dir_all(d);
     }
 
-    /// L'éditeur ouvre tout seul le projet que le système lui donne, au lancement puis pendant qu'il tourne.
+    /// The editor opens by itself the project that the system gives it, at launch then while it runs.
     #[test]
     fn editor_opens_launch_files() {
         let d = tmp("lancement");
@@ -947,7 +946,7 @@ mod tests {
             "{:?}",
             surface.texts()
         );
-        // Un second projet arrive (le Finder, l'app déjà ouverte) : l'éditeur passe dessus.
+        // A second project comes (the Finder, the app open already): the editor moves to it.
         files.borrow_mut().push(b.get("root").unwrap().to_string());
         p.set_model(p.model());
         surface.frame();

@@ -1,14 +1,14 @@
-//! Les dialogues Ouvrir, Enregistrer et Choisir un dossier (`NSOpenPanel`, `NSSavePanel`).
+//! The Open, Save and Choose a folder dialogs (`NSOpenPanel`, `NSSavePanel`).
 //!
-//! Modaux (`runModal`) : pendant ce temps, les événements des fenêtres Veka sont mis en file (`pump` ne
-//! ré-entre pas dans l'application) et traités au retour.
+//! Modal (`runModal`): meanwhile, the events of Veka's windows are queued (`pump` does not enter the
+//! application again) and handled on return.
 
 use objc2::rc::Retained;
 use objc2_app_kit::{NSModalResponseOK, NSOpenPanel, NSSavePanel};
 use objc2_foundation::{MainThreadMarker, NSArray, NSString};
 
-/// Choisit un fichier existant. `extensions` : `["vk", "veka"]`, vide pour tous les fichiers.
-/// `title` : la question en haut du dialogue (vide : aucune).
+/// Chooses an existing file. `extensions`: `["vk", "veka"]`, empty for all files. `title`: the question at
+/// the top of the dialog (empty: none).
 pub fn open_file_dialog(extensions: &[String], title: &str) -> Option<String> {
     let mtm = MainThreadMarker::new()?;
     let panel = NSOpenPanel::openPanel(mtm);
@@ -16,7 +16,7 @@ pub fn open_file_dialog(extensions: &[String], title: &str) -> Option<String> {
     panel.setCanChooseFiles(true);
     panel.setCanChooseDirectories(false);
     panel.setAllowsMultipleSelection(false);
-    // Un paquet `.veka` se choisit comme un fichier.
+    // A `.veka` package is chosen as a file.
     panel.setTreatsFilePackagesAsDirectories(false);
     allow(&panel, extensions);
     run(&panel)
@@ -43,7 +43,7 @@ pub fn open_files_dialog(extensions: &[String], title: &str, multiple: bool) -> 
         .collect()
 }
 
-/// Choisit où enregistrer, avec `default_name` proposé. macOS demande avant d'écraser un fichier.
+/// Chooses where to save, with `default_name` proposed. macOS asks before replacing a file.
 pub fn save_file_dialog(default_name: &str, extensions: &[String], title: &str) -> Option<String> {
     let mtm = MainThreadMarker::new()?;
     let panel = NSSavePanel::savePanel(mtm);
@@ -64,7 +64,7 @@ pub fn save_file_dialog(default_name: &str, extensions: &[String], title: &str) 
     run(&panel)
 }
 
-/// Choisit un dossier.
+/// Chooses a folder.
 pub fn choose_folder_dialog(title: &str) -> Option<String> {
     let mtm = MainThreadMarker::new()?;
     let panel = NSOpenPanel::openPanel(mtm);
@@ -76,7 +76,7 @@ pub fn choose_folder_dialog(title: &str) -> Option<String> {
     run(&panel)
 }
 
-/// La question en haut du dialogue (et le titre de sa fenêtre, quand elle en a un).
+/// The question at the top of the dialog (and the title of its window, when it has one).
 fn message(panel: &NSSavePanel, title: &str) {
     if !title.is_empty() {
         let t = NSString::from_str(title);
@@ -93,7 +93,7 @@ fn allow(panel: &NSSavePanel, extensions: &[String]) {
         .map(NSString::from_str)
         .collect();
     if !exts.is_empty() {
-        // `allowedContentTypes` demande les UTType ; les extensions suffisent ici.
+        // `allowedContentTypes` asks for UTTypes; extensions are enough here.
         #[allow(deprecated)]
         panel.setAllowedFileTypes(Some(&NSArray::from_retained_slice(&exts)));
     }

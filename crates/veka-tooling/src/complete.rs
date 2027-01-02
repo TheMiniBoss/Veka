@@ -1,12 +1,12 @@
-//! L'autocomplétion et le survol d'un texte `.vk`, même à moitié écrit : le contexte est lu sur le texte
-//! avant le curseur (parenthèses ouvertes, appel en cours, paramètre visé), pas sur un arbre complet.
+//! Completion and hover of a `.vk` text, even half written: the context is read on the text before the cursor
+//! (open parentheses, call under way, parameter aimed at), not on a complete tree.
 
 use crate::Packages;
 use veka_lang::ast::{Item, Module, TypeName, ViewDecl};
 use veka_project::Signature;
 use veka_ui::schema::{Entry, EntryKind, Schema, ValueType};
 
-/// La sorte d'une proposition.
+/// The kind of a suggestion.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CompletionKind {
     View,
@@ -25,33 +25,33 @@ pub enum CompletionKind {
 /// Une proposition.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Completion {
-    /// Ce qu'on affiche dans la liste.
+    /// What the list shows.
     pub label: String,
     pub kind: CompletionKind,
-    /// Le texte qui remplace ce qui est déjà tapé (voir [`CompletionList::start_col`]).
+    /// The text that replaces what is typed already (see [`CompletionList::start_col`]).
     pub insert: String,
-    /// Une courte précision (type d'un paramètre…).
+    /// A short detail (type of a parameter…).
     pub detail: String,
     pub doc: String,
     /// The add-on to import for it (`@author/name`), when the file does not yet.
     pub import: Option<String>,
 }
 
-/// Les propositions à un endroit du texte.
+/// The suggestions at a place of the text.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CompletionList {
-    /// Colonne (à partir de 1, en caractères) où commence ce que l'utilisateur a déjà tapé : `insert`
-    /// remplace le texte de cette colonne au curseur.
+    /// Column (from 1, in characters) where what the user typed already starts: `insert` replaces the text
+    /// from this column to the cursor.
     pub start_col: u32,
     pub items: Vec<Completion>,
 }
 
-/// Une explication au survol.
+/// An explanation on hover.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Hover {
     /// En Markdown.
     pub text: String,
-    /// Le mot survolé : ligne, colonne de début et de fin (exclue).
+    /// The hovered word: line, start and end column (excluded).
     pub line: u32,
     pub start_col: u32,
     pub end_col: u32,
@@ -61,7 +61,7 @@ fn is_word(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
-/// Le texte jusqu'au curseur (`line` et `col` à partir de 1, en caractères) et le reste de la ligne.
+/// The text up to the cursor (`line` and `col` from 1, in characters) and the rest of the line.
 fn split_at(source: &str, line: u32, col: u32) -> Option<(String, String)> {
     let mut before = String::new();
     let mut l = 1;
@@ -206,12 +206,12 @@ pub fn expand_snippet(code: &str) -> (String, Vec<std::ops::Range<usize>>) {
     (out, fields.into_iter().map(|(_, r)| r).collect())
 }
 
-// --- Lecture du contexte ---------------------------------------------------------------------
+// --- Reading of the context ------------------------------------------------------------------
 
 #[derive(Clone, Debug, Default)]
 struct Frame {
     open: char,
-    /// L'appelant d'une parenthèse : `Text` dans `Text(`, `padding` dans `.padding(`.
+    /// The caller of a parenthesis: `Text` in `Text(`, `padding` in `.padding(`.
     callee: Option<String>,
     /// The name before its dot, for a parenthesis: `lyoka` in `lyoka.Camera(`.
     qualifier: Option<String>,
@@ -219,12 +219,12 @@ struct Frame {
     block_of: Option<(Option<String>, String)>,
     /// The last call closed at this level.
     last_call: Option<(Option<String>, String)>,
-    /// Libellés déjà donnés, et nombre d'arguments sans libellé.
+    /// Labels given already, and number of arguments without a label.
     labels: Vec<String>,
     positional: usize,
-    /// Le libellé de l'argument en cours (`spacing:` tapé).
+    /// The label of the argument under way (`spacing:` typed).
     current_label: Option<String>,
-    /// Le dernier mot lu à ce niveau.
+    /// The last word read at this level.
     last_word: String,
     /// The parameters of a closure (`{ item in`), and for `ForEach(items) { item in`, `items`.
     params: Vec<String>,
@@ -416,7 +416,7 @@ fn state_fields(module: &Module, line: u32, name: &str, each: bool) -> Vec<Strin
         .unwrap_or_default()
 }
 
-/// Les noms visibles à la position : vues du fichier et de ses imports, variables de la vue en cours.
+/// The names visible at the position: views of the file and of its imports, variables of the current view.
 struct Names {
     /// With what they take. A view imported under an alias has it: `Fw.Fireworks`.
     views: Vec<Signature>,
@@ -705,12 +705,12 @@ fn doc_params(entry: &Entry) -> String {
 
 fn type_name(ty: ValueType) -> String {
     match ty {
-        ValueType::Bool => "booléen".into(),
-        ValueType::Number => "nombre".into(),
-        ValueType::String => "texte".into(),
-        ValueType::Color => "couleur".into(),
-        ValueType::Paint => "peinture".into(),
-        ValueType::Theme => "thème".into(),
+        ValueType::Bool => "boolean".into(),
+        ValueType::Number => "number".into(),
+        ValueType::String => "text".into(),
+        ValueType::Color => "color".into(),
+        ValueType::Paint => "paint".into(),
+        ValueType::Theme => "theme".into(),
         ValueType::Enum(v) => v.iter().map(|n| format!(".{n}")).collect::<Vec<_>>().join(" | "),
         ValueType::Action => "action { }".into(),
         ValueType::Animation => "animation".into(),
@@ -719,8 +719,8 @@ fn type_name(ty: ValueType) -> String {
             "material (.ultraThin | .thin | .regular | .thick | .ultraThick | .panel | .abstractWaves(…))"
                 .into()
         }
-        ValueType::Binding => "état ($nom)".into(),
-        ValueType::Any => "valeur".into(),
+        ValueType::Binding => "state ($name)".into(),
+        ValueType::Any => "value".into(),
         ValueType::Weight => format!(
             "{} | 1…1000",
             type_name(ValueType::Enum(veka_ui::schema::WEIGHTS))
@@ -796,7 +796,7 @@ fn entries(schema: &Schema, kind: EntryKind) -> Vec<Completion> {
         .collect()
 }
 
-/// Le paramètre visé par l'argument en cours d'un appel du schéma.
+/// The parameter aimed at by the argument under way of a schema call.
 fn current_param<'a>(entry: &'a Entry, f: &Frame) -> Option<&'a veka_ui::schema::ParamSpec> {
     if let Some(l) = &f.current_label {
         return entry.params.iter().find(|p| p.name == l);
@@ -808,8 +808,8 @@ fn current_param<'a>(entry: &'a Entry, f: &Frame) -> Option<&'a veka_ui::schema:
         .nth(f.positional)
 }
 
-/// Les propositions au curseur : `line` et `col` à partir de 1, en caractères. `loader` lit les
-/// `import` (pour les vues importées). Liste vide dans un texte ou un commentaire.
+/// The suggestions at the cursor: `line` and `col` from 1, in characters. `loader` reads the `import`s (for
+/// the imported views). Empty list in a text or a comment.
 pub fn complete(
     source: &str,
     line: u32,
@@ -870,7 +870,7 @@ pub fn complete_in(
         v.extend(
             params
                 .iter()
-                .map(|n| item(n, CompletionKind::Variable, n, "paramètre", "")),
+                .map(|n| item(n, CompletionKind::Variable, n, "parameter", "")),
         );
         v.extend(
             nm.funcs
@@ -884,12 +884,12 @@ pub fn complete_in(
     if before_prefix == Some('@') {
         if sc.stack.len() == 1 && sc.stack[0].open == '{' {
             for (n, d) in [
-                ("State", "var nom = valeur : un état de la vue"),
-                ("Param", "var nom = défaut : un réglage donné par l'appelant"),
-                ("Slot", "nom : un emplacement rempli par l'appelant"),
-                ("Event", "nom(Type) : un événement émis par la vue"),
-                ("Timeline", "var nom = Courbes() : une timeline"),
-                ("Clock", "var nom : l'horloge"),
+                ("State", "var name = value: a state of the view"),
+                ("Param", "var name = default: a setting given by the caller"),
+                ("Slot", "name: a slot filled by the caller"),
+                ("Event", "name(Type): an event the view emits"),
+                ("Timeline", "var name = Curves(): a timeline"),
+                ("Clock", "var name: the clock"),
             ] {
                 let ins = if matches!(n, "State" | "Param" | "Timeline" | "Clock") && n != "Slot" {
                     format!("{n} var ")
@@ -909,7 +909,7 @@ pub fn complete_in(
         let member = match lc {
             Some(')' | '}' | ']' | '"') => true,
             Some(c) if is_word(c) => {
-                // Une vue sans parenthèses (`Divider.padding`) : modificateur ; une variable : un champ.
+                // A view without parentheses (`Divider.padding`): modifier; a variable: a field.
                 let mut w = q;
                 while w > 0 && is_word(chars[w - 1]) {
                     w -= 1;
@@ -966,8 +966,8 @@ pub fn complete_in(
                         n,
                         CompletionKind::Variable,
                         n,
-                        "champ",
-                        &format!("le champ `{n}` de `{word}`"),
+                        "field",
+                        &format!("the field `{n}` of `{word}`"),
                     )
                 })
                 .collect();
@@ -1073,7 +1073,7 @@ pub fn complete_in(
                     list.items.extend(
                         nm.views
                             .iter()
-                            .map(|v| item(&v.name, CompletionKind::View, &v.name, "vue du fichier", "")),
+                            .map(|v| item(&v.name, CompletionKind::View, &v.name, "view of the file", "")),
                     );
                     list.items.extend(scope.plugin_views());
                     list.items.extend(scope.addon_views(&parsed(source, line)));
@@ -1088,13 +1088,13 @@ pub fn complete_in(
             }
             None => {
                 for (k, d) in [
-                    ("view", "view Nom { … } : une vue"),
-                    ("import", "import \"fichier.vk\" : les vues d'un autre fichier"),
-                    ("use", "use lyoka : the views of a plugin without their prefix"),
-                    ("func", "func nom(a: Int) -> Int { … } : une fonction"),
-                    ("theme", "theme Nom { … } : un thème de couleurs"),
-                    ("window", "window Nom(title: …) { … } : une fenêtre"),
-                    ("timeline", "timeline Nom { … } : une timeline"),
+                    ("view", "view Name { … }: a view"),
+                    ("import", "import \"file.vk\": the views of another file"),
+                    ("use", "use lyoka: the views of a plugin without their prefix"),
+                    ("func", "func name(a: Int) -> Int { … }: a function"),
+                    ("theme", "theme Name { … }: a color theme"),
+                    ("window", "window Name(title: …) { … }: a window"),
+                    ("timeline", "timeline Name { … }: a timeline"),
                 ] {
                     list.items
                         .push(item(k, CompletionKind::Keyword, &format!("{k} "), "", d));
@@ -1221,7 +1221,7 @@ fn filter(items: &mut Vec<Completion>, prefix: &str, near: &dyn Fn(&Completion) 
     items.dedup_by(|a, b| a.label == b.label && a.kind == b.kind);
 }
 
-/// L'explication du mot sous le curseur : composant, modificateur, paramètre ou variable de la vue.
+/// The explanation of the word under the cursor: component, modifier, parameter or variable of the view.
 pub fn hover(
     source: &str,
     line: u32,
@@ -1250,14 +1250,14 @@ pub fn hover(
     let prev = s.checked_sub(1).map(|i| text[i]);
     let next_non_space = text[e..].iter().find(|c| !c.is_whitespace()).copied();
     let md = if next_non_space == Some(':') && prev != Some('.') {
-        // Un libellé : le paramètre de l'appel dont il fait partie.
+        // A label: the parameter of the call that it is part of.
         let (before, _) = split_at(source, line, s as u32 + 1)?;
         let sc = scan(&before);
         let f = sc.stack.last()?;
         let entry = schema.get(f.callee.as_deref()?)?;
         let ps = entry.params.iter().find(|p| p.name == word)?;
         format!(
-            "**{}** : {}{}\n\n{}",
+            "**{}**: {}{}\n\n{}",
             ps.name,
             type_name(ps.ty),
             if ps.required { "" } else { " (facultatif)" },
@@ -1280,11 +1280,11 @@ pub fn hover(
     } else {
         let nm = names(source, line, &loader);
         if nm.views.iter().any(|v| v.name == word) {
-            format!("**{word}** : vue du fichier")
+            format!("**{word}**: view of the file")
         } else if nm.funcs.contains(&word) {
-            format!("**{word}** : fonction du fichier")
+            format!("**{word}**: function of the file")
         } else if nm.vars.contains(&word) {
-            format!("**{word}** : état, réglage ou nom de la vue")
+            format!("**{word}**: state, setting or name of the view")
         } else {
             return None;
         }

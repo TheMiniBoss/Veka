@@ -1,11 +1,11 @@
-//! Tâches de maintenance du dépôt : `cargo xtask <tâche>`.
+//! Maintenance tasks of the repository: `cargo xtask <task>`.
 //!
-//! - `check-core` : vérifie que le cœur de Veka ne dépend d'aucune API système et qu'il compile
-//!   pour WebAssembly (règle n° 1 de `Docs/VEKA_ETAPE1.md` §3).
-//! - `header` : régénère `crates/veka-ffi/include/veka.h` et `crates/veka-plugin/include/veka_plugin.h` avec cbindgen,
-//!   puis la table `VekaApi` des plugins (`api.rs`).
-//! - `header --check` : échoue si un en-tête n'est pas à jour (CI).
-//! - `bundle [--universal]` (macOS) : `target/package/VekaEditor.app`, l'éditeur en app.
+//! - `check-core`: checks that the core of Veka depends on no system API and that it compiles for WebAssembly
+//!   (rule no. 1 of `Docs/VEKA_ETAPE1.md` §3).
+//! - `header`: generates `crates/veka-ffi/include/veka.h` and `crates/veka-plugin/include/veka_plugin.h` with
+//!   cbindgen, then the `VekaApi` table of plugins (`api.rs`).
+//! - `header --check`: fails if a header is out of date (CI).
+//! - `bundle [--universal]` (macOS): `target/package/VekaEditor.app`, the editor as an app.
 //! - `drive start hub|editor|… | click <view> | shot <file> | …` : tests a Veka app by commands, without
 //!   controlling the screen (`Docs/TEST_DRIVER.md`).
 //! - `site [--out DIR] [--web-controls] [--serve [PORT]]` : builds the website (`site/`) into `target/site`.
@@ -13,7 +13,7 @@
 //! - `symbols <dir>` : rebuilds the built-in symbols from the `@tabler/icons` npm package.
 //! - `registry` : checks every package of `registry/` (the Library), downloading the published ones, and the
 //!   releases Veka ships (`plugins/*/release.json`).
-//! - `package [--universal]` : l'installateur de la plateforme (`VekaSetup-….exe` ou `Veka-….dmg`).
+//! - `package [--universal]`: the installer of the platform (`VekaSetup-….exe` or `Veka-….dmg`).
 
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
@@ -28,7 +28,7 @@ mod registry;
 mod site;
 mod symbols;
 
-/// Les crates du cœur : elles ne doivent jamais voir l'OS.
+/// The crates of the core: they must never see the OS.
 const CORE: &[&str] = &[
     "veka-foundation",
     "veka-colora",
@@ -41,7 +41,7 @@ const CORE: &[&str] = &[
     "veka-charts",
 ];
 
-/// Dépendances interdites dans le cœur (fenêtres, OS, GPU).
+/// Dependencies forbidden in the core (windows, OS, GPU).
 const FORBIDDEN: &[&str] = &[
     "windows",
     "windows-sys",
@@ -92,11 +92,11 @@ fn cargo() -> Command {
     Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
 }
 
-/// La racine du dépôt.
+/// The root of the repository.
 fn root() -> PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
-        .expect("racine du dépôt")
+        .expect("root of the repository")
         .to_path_buf()
 }
 
@@ -119,7 +119,7 @@ fn figma_kit() -> ExitCode {
 fn check_core() -> ExitCode {
     let mut ok = true;
     for krate in CORE {
-        // Toutes les cibles : une dépendance propre à Windows ou macOS compte aussi.
+        // All the targets: a dependency of Windows or macOS alone counts too.
         let out = cargo()
             .args([
                 "tree", "-q", "-p", krate, "-e", "normal", "--target", "all", "--prefix", "none",
@@ -135,7 +135,7 @@ fn check_core() -> ExitCode {
         for line in tree.lines() {
             let name = line.split_whitespace().next().unwrap_or("");
             if FORBIDDEN.contains(&name) {
-                eprintln!("✗ {krate} dépend de `{name}` : le cœur ne doit pas voir l'OS");
+                eprintln!("✗ {krate} depends on `{name}`: the core must not see the system");
                 ok = false;
             }
         }
@@ -146,11 +146,11 @@ fn check_core() -> ExitCode {
         wasm.args(["-p", krate]);
     }
     if !wasm.status().expect("cargo check").success() {
-        eprintln!("✗ le cœur ne compile pas pour WebAssembly");
+        eprintln!("✗ the core does not compile to WebAssembly");
         ok = false;
     }
     if ok {
-        println!("✓ cœur sans dépendance système, compile pour WebAssembly");
+        println!("✓ core without system dependencies, compiles to WebAssembly");
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
@@ -160,7 +160,7 @@ fn check_core() -> ExitCode {
 fn header(check: bool) -> ExitCode {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
-        .expect("racine du dépôt");
+        .expect("root of the repository");
     let mut ok = true;
     let mut veka_h = None;
     for (krate, file) in [("veka-ffi", "veka.h"), ("veka-plugin", "veka_plugin.h")] {
@@ -177,13 +177,14 @@ fn header(check: bool) -> ExitCode {
     if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
-/// Génère `include/<file>` du crate `krate` avec son `cbindgen.toml` ; rend son texte (`None` : échec).
+/// Generates `include/<file>` of the crate `krate` with its `cbindgen.toml`; returns its text (`None`:
+/// failure).
 fn header_of(krate: &std::path::Path, file: &str, check: bool) -> Option<Vec<u8>> {
     let path = krate.join("include").join(file);
     let config = match cbindgen::Config::from_file(krate.join("cbindgen.toml")) {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("cbindgen.toml : {e}");
+            eprintln!("cbindgen.toml: {e}");
             return None;
         }
     };
@@ -196,7 +197,7 @@ fn header_of(krate: &std::path::Path, file: &str, check: bool) -> Option<Vec<u8>
     let bindings = match builder.with_config(config).generate() {
         Ok(b) => b,
         Err(e) => {
-            eprintln!("cbindgen : {e}");
+            eprintln!("cbindgen: {e}");
             return None;
         }
     };
@@ -205,17 +206,14 @@ fn header_of(krate: &std::path::Path, file: &str, check: bool) -> Option<Vec<u8>
     if check {
         let current = std::fs::read(&path).unwrap_or_default();
         if current != generated {
-            eprintln!(
-                "✗ {} n'est pas à jour : lancez `cargo xtask header`",
-                path.display()
-            );
+            eprintln!("✗ {} is out of date: run `cargo xtask header`", path.display());
             return None;
         }
-        println!("✓ {file} est à jour");
+        println!("✓ {file} is up to date");
     } else {
-        std::fs::create_dir_all(path.parent().unwrap()).expect("dossier include");
-        std::fs::write(&path, &generated).expect("écriture de l'en-tête");
-        println!("✓ {} régénéré", path.display());
+        std::fs::create_dir_all(path.parent().unwrap()).expect("include folder");
+        std::fs::write(&path, &generated).expect("writing the header");
+        println!("✓ {} written again", path.display());
     }
     Some(generated)
 }

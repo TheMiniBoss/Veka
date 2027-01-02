@@ -132,7 +132,7 @@ fn projet() {
             .any(|f| f.as_str().unwrap().ends_with(".vk"))
     );
 
-    // Un .vk cassé dans Sources : l'erreur est rattachée à son fichier.
+    // A broken .vk in Sources: the error is tied to its file.
     std::fs::write(p.resolve("Sources/Casse.vk"), "view B {\n  Texte(1)\n}\n").unwrap();
     let r = call("check_project", json!({ "path": racine }));
     let rapport: Value = serde_json::from_str(&texte(&r)).unwrap();
@@ -140,7 +140,7 @@ fn projet() {
     assert_eq!(rapport["problems"][0]["file"], "Sources/Casse.vk");
     assert_eq!(rapport["problems"][0]["line"], 2);
 
-    // Pas un projet.
+    // Not a project.
     assert!(
         call("check_project", json!({ "path": dir.to_string_lossy() }))["isError"]
             .as_bool()
@@ -216,7 +216,7 @@ fn modifications_confinees() {
         json!({ "path": "a.vk", "operation": "remove_modifier", "id": "0", "name": "frame" }),
     );
     assert_eq!(r["isError"], true, "{r}");
-    // Hors du dossier racine.
+    // Out of the root folder.
     let r = appel(
         "write_vk",
         json!({ "path": "../dehors.vk", "content": "view A { Text(\"a\") }" }),

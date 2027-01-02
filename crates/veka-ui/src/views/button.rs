@@ -4,19 +4,19 @@ use veka_graphics::Shape;
 use crate::element::Action;
 use crate::primitive::{EventCx, EventResult, LayoutCx, PaintCx, PointerEvent, Primitive, Proposal};
 
-/// Le primitive `Button`. Comportement (survol, appui, clic) séparé du look (style par défaut ici).
+/// The `Button` primitive. Behavior (hover, press, click) apart from the look (default style here).
 #[derive(Clone, Debug)]
 pub struct ButtonPrim {
     pub action: Action,
 }
 
-/// État d'un bouton.
+/// State of a button.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ButtonState {
     pub hovered: bool,
-    /// Appuyé et le pointeur est encore dans le bouton.
+    /// Pressed and the pointer is still in the button.
     pub pressed: bool,
-    /// Appui en cours (même si le pointeur est sorti).
+    /// Press under way (even if the pointer left).
     pub tracking: bool,
     /// How much the pointer shows on it (0 to 1, eased).
     hover: f32,

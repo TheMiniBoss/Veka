@@ -500,7 +500,7 @@ pub unsafe extern "C" fn veka_cursor_at(
     guard(std::ptr::null_mut(), || {
         // SAFETY: API contract.
         let e = unsafe { take(element) }?;
-        let callback = callback.ok_or("veka_cursor_at: function NULL")?;
+        let callback = callback.ok_or("veka_cursor_at: NULL function")?;
         let user = user as usize;
         Ok(boxed(e.cursor_at(move |p| {
             // SAFETY: function and `user` given by the C code.

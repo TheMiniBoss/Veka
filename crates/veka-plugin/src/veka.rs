@@ -58,7 +58,7 @@ pub enum VekaButtonRole {
     #[doc = " The main action: prominent, the default button, last in a row of actions."]
     Primary,
 }
-#[doc = " La forme d'une animation."]
+#[doc = " The shape of an animation."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaCurve {
@@ -69,30 +69,30 @@ pub enum VekaCurve {
     CircEaseIn,
     CircEaseOut,
     CircEaseInOut,
-    #[doc = " Bézier cubique : `params` = x1, y1, x2, y2."]
+    #[doc = " Cubic Bézier: `params` = x1, y1, x2, y2."]
     Bezier,
-    #[doc = " Ressort : `params` = masse, raideur, amortissement ; la durée est ignorée."]
+    #[doc = " Spring: `params` = mass, stiffness, damping; the duration is ignored."]
     Spring,
 }
-#[doc = " Une animation, passée par valeur. Se construit avec `veka_animation_linear`,"]
-#[doc = " `veka_animation_spring`… puis `veka_animation_delay`, `veka_animation_repeat`…"]
+#[doc = " An animation, passed by value. Built with `veka_animation_linear`, `veka_animation_spring`… then"]
+#[doc = " `veka_animation_delay`, `veka_animation_repeat`…"]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct VekaAnimation {
     pub curve: VekaCurve,
     pub params: [f32; 4],
-    #[doc = " Secondes (ignorée par un ressort)."]
+    #[doc = " Seconds (ignored by a spring)."]
     pub duration: f32,
     pub delay: f32,
     pub speed: f32,
-    #[doc = " Nombre de fois en tout ; 0 ou 1 : une fois ; -1 : sans fin."]
+    #[doc = " Number of times in all; 0 or 1: once; -1: endless."]
     pub repeat: i32,
-    #[doc = " Une itération sur deux à l'envers."]
+    #[doc = " Every other iteration backwards."]
     pub autoreverse: bool,
 }
-#[doc = " Fonction appelée par `veka_with_animation`."]
+#[doc = " Function called by `veka_with_animation`."]
 pub type VekaWithFn = Option<unsafe extern "C" fn(cx: *mut VekaContext, user: *mut c_void)>;
-#[doc = " Une transition d'entrée et de sortie. Opaque, consommée quand elle est passée à une fonction."]
+#[doc = " A transition in and out. Opaque, consumed when it is passed to a function."]
 pub struct VekaTransition {
     _private: [u8; 0],
 }
@@ -105,12 +105,12 @@ pub enum VekaEdge {
     Top,
     Bottom,
 }
-#[doc = " La description d'une timeline : pistes à images clés et événements. Gardée par le C"]
-#[doc = " (`veka_timeline_free`) ; `veka_state_new_timeline` en fait une copie."]
+#[doc = " The description of a timeline: tracks with keyframes and events. Kept by the C side"]
+#[doc = " (`veka_timeline_free`); `veka_state_new_timeline` copies it."]
 pub struct VekaTimeline {
     _private: [u8; 0],
 }
-#[doc = " Fonction appelée pour chaque événement franchi, avec son nom."]
+#[doc = " Function called for each event crossed, with its name."]
 pub type VekaEventFn =
     Option<unsafe extern "C" fn(cx: *mut VekaContext, name: *const c_char, user: *mut c_void)>;
 #[doc = " Draws the view for a phase of `veka_phase_animator`: `content` is a copy of the view (consumed), `phase`"]
@@ -122,28 +122,28 @@ pub type VekaPhaseContentFn = Option<
 pub struct VekaApp {
     _private: [u8; 0],
 }
-#[doc = " Déclare les états de la fenêtre (rappelée avant chaque `body`)."]
+#[doc = " Declares the states of the window (called again before each `body`)."]
 pub type VekaSetupFn = Option<unsafe extern "C" fn(cx: *mut VekaContext, user: *mut c_void)>;
-#[doc = " Construit le contenu de la fenêtre. L'élément renvoyé est consommé par Veka."]
+#[doc = " Builds the content of the window. The element returned is consumed by Veka."]
 pub type VekaBodyFn =
     Option<unsafe extern "C" fn(cx: *mut VekaContext, user: *mut c_void) -> *mut VekaElement>;
-#[doc = " Décoration d'une fenêtre."]
+#[doc = " Decoration of a window."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaChrome {
-    #[doc = " Barre et boutons du système."]
+    #[doc = " Title bar and buttons of the system."]
     System,
-    #[doc = " Barre du système masquée (macOS garde ses feux)."]
+    #[doc = " System title bar hidden (macOS keeps its traffic lights)."]
     Hidden,
-    #[doc = " Aucune décoration du système : Veka dessine tout."]
+    #[doc = " No decoration from the system: Veka draws everything."]
     Custom,
 }
-#[doc = " Tous les réglages d'une fenêtre."]
+#[doc = " All the settings of a window."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct VekaWindowDesc {
     pub title: *const c_char,
-    #[doc = " Taille du contenu, en points."]
+    #[doc = " Size of the content, in points."]
     pub width: f32,
     pub height: f32,
     #[doc = " Taille minimale (0 : aucune)."]
@@ -153,17 +153,17 @@ pub struct VekaWindowDesc {
     pub chrome: VekaChrome,
     #[doc = " `VEKA_CHROME_CUSTOM` : fond transparent."]
     pub transparent: bool,
-    #[doc = " `VEKA_CHROME_CUSTOM` : ombre du système."]
+    #[doc = " `VEKA_CHROME_CUSTOM`: shadow of the system."]
     pub shadow: bool,
-    #[doc = " `VEKA_CHROME_CUSTOM` : rayon des coins, en points."]
+    #[doc = " `VEKA_CHROME_CUSTOM`: radius of the corners, in points."]
     pub corner_radius: f32,
-    #[doc = " Largeur des bords de redimensionnement, en points (0 : 6 points)."]
+    #[doc = " Width of the resize borders, in points (0: 6 points)."]
     pub resize_margin: f32,
-    #[doc = " Matériau du système derrière le contenu (Mica, Acrylic, vibrancy macOS)."]
+    #[doc = " System material behind the content (Mica, Acrylic, macOS vibrancy)."]
     pub backdrop: VekaSystemBackdrop,
 }
-#[doc = " Matériau du système derrière le contenu d'une fenêtre : Windows 11 (Mica, Mica Alt, Acrylic) et"]
-#[doc = " macOS (fond de fenêtre, barre latérale, HUD). Veka se dessine par-dessus, sur un fond transparent."]
+#[doc = " System material behind the content of a window: Windows 11 (Mica, Mica Alt, Acrylic) and macOS (window"]
+#[doc = " background, sidebar, HUD). Veka draws over it, on a transparent background."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaSystemBackdrop {
@@ -402,15 +402,15 @@ pub struct VekaMarksChartOptions {
     #[doc = " A string state: the x value under the pointer, \"\" for none; NULL: kept by the chart."]
     pub x_selection: *mut VekaState,
 }
-#[doc = " Une peinture : couleur, jeton du thème ou dégradé. Opaque."]
+#[doc = " A paint: color, theme token or gradient. Opaque."]
 pub struct VekaPaint {
     _private: [u8; 0],
 }
-#[doc = " Un thème Colora. Opaque."]
+#[doc = " A Colora theme. Opaque."]
 pub struct VekaTheme {
     _private: [u8; 0],
 }
-#[doc = " Un point dans le rectangle d'une forme : (0, 0) en haut à gauche, (1, 1) en bas à droite."]
+#[doc = " A point in the rectangle of a shape: (0, 0) at the top left, (1, 1) at the bottom right."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct VekaUnitPoint {
@@ -426,7 +426,7 @@ pub const VEKA_UNIT_TRAILING: VekaUnitPoint = VekaUnitPoint { x: 1.0, y: 0.5 };
 pub const VEKA_UNIT_BOTTOM_LEADING: VekaUnitPoint = VekaUnitPoint { x: 0.0, y: 1.0 };
 pub const VEKA_UNIT_BOTTOM: VekaUnitPoint = VekaUnitPoint { x: 0.5, y: 1.0 };
 pub const VEKA_UNIT_BOTTOM_TRAILING: VekaUnitPoint = VekaUnitPoint { x: 1.0, y: 1.0 };
-#[doc = " Niveau d'un jeton : 100 %, 60 %, 30 % ou 18 % d'opacité."]
+#[doc = " Level of a token: 100%, 60%, 30% or 18% opacity."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaHierarchy {
@@ -435,7 +435,7 @@ pub enum VekaHierarchy {
     Tertiary,
     Quaternary,
 }
-#[doc = " Espace dans lequel un dégradé interpole (Oklab par défaut)."]
+#[doc = " Space in which a gradient interpolates (Oklab by default)."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaColorSpace {
@@ -444,15 +444,14 @@ pub enum VekaColorSpace {
     Linear,
     Srgb,
 }
-#[doc = " Mode clair ou sombre."]
+#[doc = " Light or dark mode."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaColorScheme {
     Light,
     Dark,
 }
-#[doc = " Un arrêt de dégradé : une couleur, ou un jeton si `token` n'est pas NULL, à la position"]
-#[doc = " `location` (0 à 1)."]
+#[doc = " A gradient stop: a color, or a token if `token` is not NULL, at the position `location` (0 to 1)."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct VekaStop {
@@ -494,13 +493,13 @@ pub enum VekaCommandGroupPlacement {
     WindowList,
     Help,
 }
-#[doc = " Le style d'un `veka_picker`."]
+#[doc = " The style of a `veka_picker`."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaPickerStyle {
-    #[doc = " Des segments côte à côte."]
+    #[doc = " Segments side by side."]
     Segmented,
-    #[doc = " Un bouton qui ouvre un menu."]
+    #[doc = " A button that opens a menu."]
     Menu,
 }
 #[doc = " A document of `veka_app_document_group`. Opaque: valid while its window is open."]
@@ -642,66 +641,64 @@ pub enum VekaChannelRange {
     #[doc = " 0 to 1."]
     Unit,
 }
-#[doc = " Forme découpée par un effet."]
+#[doc = " Shape cut out by an effect."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaBackdropShape {
     Rectangle,
-    #[doc = " Coins arrondis de `corner_radius`."]
+    #[doc = " Corners rounded by `corner_radius`."]
     RoundedRectangle,
     Capsule,
     Circle,
     Ellipse,
 }
-#[doc = " Réglages d'un flou d'arrière-plan. Partir de `veka_backdrop_default` ou de"]
-#[doc = " `veka_frosted_glass_default`."]
+#[doc = " Settings of a backdrop blur. Start from `veka_backdrop_default` or `veka_frosted_glass_default`."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct VekaBackdrop {
-    #[doc = " Rayon du flou, en points."]
+    #[doc = " Radius of the blur, in points."]
     pub radius: f32,
     pub shape: VekaBackdropShape,
     pub corner_radius: f32,
-    #[doc = " Part de la teinte, de 0 à 1."]
+    #[doc = " Share of the tint, from 0 to 1."]
     pub tint_amount: f32,
-    #[doc = " 1 = inchangée."]
+    #[doc = " 1 = unchanged."]
     pub saturation: f32,
-    #[doc = " Grain, de 0 à 1."]
+    #[doc = " Grain, from 0 to 1."]
     pub noise: f32,
 }
-#[doc = " Réglages d'un verre liquide (façon Liquid Glass 27). Partir de `veka_glass_regular` ou de"]
-#[doc = " `veka_glass_clear`."]
+#[doc = " Settings of a liquid glass (as Liquid Glass 27). Start from `veka_glass_regular` or `veka_glass_clear`."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct VekaGlass {
-    #[doc = " De 0 (teinté) à 1 (clair)."]
+    #[doc = " From 0 (tinted) to 1 (clear)."]
     pub clarity: f32,
-    #[doc = " Non nul : le reflet suit le pointeur."]
+    #[doc = " Not zero: the highlight follows the pointer."]
     pub interactive: i32,
     pub shape: VekaBackdropShape,
     pub corner_radius: f32,
-    #[doc = " Déplacement du fond au bord, en points."]
+    #[doc = " Displacement of the background at the edge, in points."]
     pub refraction: f32,
-    #[doc = " Largeur du bord courbe, en points."]
+    #[doc = " Width of the curved edge, in points."]
     pub bezel: f32,
-    #[doc = " Séparation des couleurs au bord, de 0 à 1."]
+    #[doc = " Separation of colors at the edge, from 0 to 1."]
     pub aberration: f32,
-    #[doc = " Reflet du bord, de 0 à 1."]
+    #[doc = " Highlight of the edge, from 0 to 1."]
     pub highlight: f32,
-    #[doc = " Ombre portée, de 0 à 1."]
+    #[doc = " Drop shadow, from 0 to 1."]
     pub shadow: f32,
 }
-#[doc = " Qualité des effets d'arrière-plan."]
+#[doc = " Quality of the backdrop effects."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaBackdropQuality {
-    #[doc = " Aucun effet : une teinte unie à la place."]
+    #[doc = " No effect: a plain tint instead."]
     Off,
-    #[doc = " Un seul niveau de flou, sans grain."]
+    #[doc = " A single level of blur, without grain."]
     Low,
     High,
 }
-#[doc = " Comment une vue se mélange avec ce qui est dessiné derrière elle (mêmes noms qu'en SwiftUI)."]
+#[doc = " How a view blends with what is drawn behind it (same names as in SwiftUI)."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaBlendMode {
@@ -721,18 +718,18 @@ pub enum VekaBlendMode {
     Saturation,
     Color,
     Luminosity,
-    #[doc = " Le groupe ne se dessine que là où le fond est déjà dessiné."]
+    #[doc = " The group only draws where the background is drawn already."]
     SourceAtop,
-    #[doc = " Le groupe passe derrière ce qui est déjà dessiné."]
+    #[doc = " The group goes behind what is drawn already."]
     DestinationOver,
-    #[doc = " Le groupe efface le fond (perce un trou à sa forme)."]
+    #[doc = " The group erases the background (cuts a hole of its shape)."]
     DestinationOut,
     PlusDarker,
     PlusLighter,
-    #[doc = " Ce qui est déjà dessiné ne reste que là où le groupe est opaque (un masque)."]
+    #[doc = " What is drawn already only stays where the group is opaque (a mask)."]
     DestinationIn,
 }
-#[doc = " Style de texte."]
+#[doc = " Text style."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaFont {
@@ -748,7 +745,7 @@ pub enum VekaFont {
     Caption,
     Caption2,
 }
-#[doc = " Graisse du texte."]
+#[doc = " Weight of the text."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaWeight {
@@ -779,7 +776,7 @@ pub enum VekaSymbolVariableValueMode {
     #[doc = " The variable layers (or, without them, the whole outline) draw themselves up to the value."]
     Draw,
 }
-#[doc = " Un bouton de fenêtre."]
+#[doc = " A window button."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaWindowControl {
@@ -1321,19 +1318,19 @@ pub type VekaWindowMovedFn =
     Option<unsafe extern "C" fn(x: f32, y: f32, width: f32, height: f32, user: *mut c_void)>;
 #[doc = " Maj."]
 pub const VEKA_MODIFIER_SHIFT: u32 = 1;
-#[doc = " Ctrl, sur toutes les plateformes."]
+#[doc = " Ctrl, on every platform."]
 pub const VEKA_MODIFIER_CONTROL: u32 = 2;
-#[doc = " Alt (⌥ sur le Mac)."]
+#[doc = " Alt (⌥ on the Mac)."]
 pub const VEKA_MODIFIER_OPTION: u32 = 4;
-#[doc = " ⌘ sur le Mac, Ctrl ailleurs : un seul raccourci pour les deux."]
+#[doc = " ⌘ on the Mac, Ctrl elsewhere: a single shortcut for both."]
 pub const VEKA_MODIFIER_COMMAND: u32 = 16;
-#[doc = " Le langage d'un code coloré (`veka_code_highlighting`)."]
+#[doc = " The language of highlighted code (`veka_code_highlighting`)."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaCodeSyntax {
-    #[doc = " Pas de coloration."]
+    #[doc = " No highlighting."]
     None,
-    #[doc = " Le `.vk` de Veka."]
+    #[doc = " Veka's `.vk`."]
     Vk,
 }
 #[doc = " An alignment on both axes, as SwiftUI's `Alignment`."]
@@ -1350,11 +1347,11 @@ pub enum VekaAlignment2d {
     Bottom,
     BottomTrailing,
 }
-#[doc = " Construit la ligne `index` d'un `veka_for_each`. Renvoie un élément (consommé par Veka)."]
+#[doc = " Builds the row `index` of a `veka_for_each`. Returns an element (consumed by Veka)."]
 pub type VekaRowFn =
     Option<unsafe extern "C" fn(cx: *mut VekaContext, index: usize, user: *mut c_void) -> *mut VekaElement>;
-#[doc = " L'alignement des enfants d'une pile sur l'axe croisé (pour une pile horizontale : `Leading` est le"]
-#[doc = " haut et `Trailing` le bas)."]
+#[doc = " The alignment of the children of a stack on the cross axis (for a horizontal stack: `Leading` is the top"]
+#[doc = " and `Trailing` the bottom)."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaAlignment {
@@ -1362,18 +1359,18 @@ pub enum VekaAlignment {
     Center,
     Trailing,
 }
-#[doc = " L'apparence des listes."]
+#[doc = " The look of lists."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaListStyle {
-    #[doc = " Les lignes d'un bord à l'autre (par défaut)."]
+    #[doc = " Rows from edge to edge (by default)."]
     Plain,
-    #[doc = " Chaque section dans un groupe aux coins arrondis."]
+    #[doc = " Each section in a group with rounded corners."]
     Inset,
     #[doc = " The rows of a sidebar: no lines between them, the chosen one a capsule."]
     Sidebar,
 }
-#[doc = " Reçoit les identités des lignes à effacer (`count` entiers, valides pendant l'appel)."]
+#[doc = " Receives the identities of the rows to delete (`count` integers, valid during the call)."]
 pub type VekaDeleteFn =
     Option<unsafe extern "C" fn(cx: *mut VekaContext, ids: *const i64, count: usize, user: *mut c_void)>;
 #[doc = " How a column of a `veka_lazy_vgrid` takes its width."]
@@ -1636,8 +1633,8 @@ pub struct VekaMaterial {
 }
 #[doc = " An `veka_overflow_priority` that keeps the item in the row, whatever the room."]
 pub const VEKA_OVERFLOW_NEVER: f32 = 1.0e30;
-#[doc = " Fonction appelée quand le curseur d'un `TextEditor` bouge : `line` et `column` (à partir de 1), `offset`"]
-#[doc = " (octets), et le rectangle du curseur dans la fenêtre."]
+#[doc = " Function called when the cursor of a `TextEditor` moves: `line` and `column` (from 1), `offset` (bytes),"]
+#[doc = " and the rectangle of the cursor in the window."]
 pub type VekaCursorFn = Option<
     unsafe extern "C" fn(
         cx: *mut VekaContext,
@@ -1705,29 +1702,29 @@ pub type VekaPageFn = Option<
 pub type VekaFractionsFn = Option<
     unsafe extern "C" fn(cx: *mut VekaContext, fractions: *const f32, count: usize, user: *mut c_void),
 >;
-#[doc = " Défile verticalement."]
+#[doc = " Scrolls vertically."]
 pub const VEKA_SCROLL_VERTICAL: u32 = 1;
-#[doc = " Défile horizontalement."]
+#[doc = " Scrolls horizontally."]
 pub const VEKA_SCROLL_HORIZONTAL: u32 = 2;
-#[doc = " Les barres de défilement."]
+#[doc = " The scroll bars."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaScrollIndicators {
-    #[doc = " Pendant le défilement et au survol."]
+    #[doc = " While scrolling and on hover."]
     Automatic,
-    #[doc = " Toujours, quand le contenu dépasse."]
+    #[doc = " Always, when the content is larger."]
     Visible,
     Hidden,
 }
-#[doc = " Les bords élastiques."]
+#[doc = " The elastic edges."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaScrollBounce {
-    #[doc = " Toujours (par défaut)."]
+    #[doc = " Always (by default)."]
     Always,
-    #[doc = " Seulement quand le contenu dépasse."]
+    #[doc = " Only when the content is larger."]
     BasedOnSize,
-    #[doc = " Jamais : le défilement s'arrête net aux bords."]
+    #[doc = " Never: scrolling stops dead at the edges."]
     Never,
 }
 #[doc = " Where a scroll view stops after a gesture, the wheel or Page Down."]
@@ -1826,7 +1823,7 @@ pub enum VekaPreferenceReduce {
 }
 #[doc = " The number of a preference, once it is known and each time it changes."]
 pub type VekaPreferenceFn = Option<unsafe extern "C" fn(cx: *mut VekaContext, value: f64, user: *mut c_void)>;
-#[doc = " Un état. Opaque : c'est une poignée, pas un pointeur à libérer."]
+#[doc = " A state. Opaque: it is a handle, not a pointer to free."]
 pub struct VekaState {
     _private: [u8; 0],
 }
@@ -2009,7 +2006,7 @@ pub enum VekaTipFrequency {
     Weekly = 3,
     Monthly = 4,
 }
-#[doc = " Une couleur sRGB, composantes de 0 à 1."]
+#[doc = " An sRGB color, components from 0 to 1."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct VekaColor {
@@ -2018,16 +2015,16 @@ pub struct VekaColor {
     pub b: f32,
     pub a: f32,
 }
-#[doc = " Fonction appelée par une action (clic sur un bouton, toucher…)."]
+#[doc = " Function called by an action (click on a button, tap…)."]
 pub type VekaActionFn = Option<unsafe extern "C" fn(cx: *mut VekaContext, user: *mut c_void)>;
-#[doc = " Une action : la fonction et son pointeur `user`."]
+#[doc = " An action: the function and its pointer `user`."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct VekaAction {
     pub callback: VekaActionFn,
     pub user: *mut c_void,
 }
-#[doc = " Type d'une [`VekaValue`]."]
+#[doc = " Type of a [`VekaValue`]."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaValueKind {
@@ -2036,23 +2033,23 @@ pub enum VekaValueKind {
     Number,
     String,
     Color,
-    #[doc = " Une valeur d'énumération par son nom (`\"title\"`, `\"leading\"`…), dans `string`."]
+    #[doc = " An enum value by its name (`\"title\"`, `\"leading\"`…), in `string`."]
     Enum,
     Action,
-    #[doc = " Une peinture (`VekaPaint*`, copiée : le C la garde)."]
+    #[doc = " A paint (`VekaPaint*`, copied: the C side keeps it)."]
     Paint,
-    #[doc = " Un thème (`VekaTheme*`, partagé : le C le garde)."]
+    #[doc = " A theme (`VekaTheme*`, shared: the C side keeps it)."]
     Theme,
-    #[doc = " Une spec d'animation, par valeur."]
+    #[doc = " An animation spec, by value."]
     Animation,
-    #[doc = " Une transition (`VekaTransition*`, copiée : le C la garde)."]
+    #[doc = " A transition (`VekaTransition*`, copied: the C side keeps it)."]
     Transition,
     #[doc = " An action that owns its `user` (`veka_action_owned`): consumed by the element it is given to."]
     OwnedAction,
     #[doc = " A state read and changed by the view (`veka_state_value`), like `$name` in `.vk`."]
     State,
 }
-#[doc = " Contenu d'une [`VekaValue`], selon son type."]
+#[doc = " Content of a [`VekaValue`], according to its type."]
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub union VekaValueData {
@@ -2086,14 +2083,14 @@ pub struct VekaStateValue {
     pub state: *mut VekaState,
     pub kind: VekaStateKind,
 }
-#[doc = " Une valeur de paramètre. Se construit avec `veka_number`, `veka_string`…"]
+#[doc = " A parameter value. Built with `veka_number`, `veka_string`…"]
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct VekaValue {
     pub kind: VekaValueKind,
     pub data: VekaValueData,
 }
-#[doc = " Un paramètre nommé, par exemple `{ \"spacing\", veka_number(16) }`."]
+#[doc = " A named parameter, for example `{ \"spacing\", veka_number(16) }`."]
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct VekaParam {
@@ -2150,19 +2147,19 @@ pub enum VekaVideoStatus {
     #[doc = " It cannot be played."]
     Failed = 3,
 }
-#[doc = " Un fichier `.vk` chargé. Opaque ; à libérer avec `veka_vk_free`."]
+#[doc = " A loaded `.vk` file. Opaque; to free with `veka_vk_free`."]
 pub struct VekaVk {
     _private: [u8; 0],
 }
-#[doc = " Une donnée pour (ou de) un fichier `.vk` : nombre, texte, booléen, tableau, enregistrement."]
-#[doc = " Opaque. Celles que crée le C lui appartiennent jusqu'à ce qu'il les donne (`veka_data_push`,"]
-#[doc = " `veka_data_set`, `veka_vk_set_model` les consomment)."]
+#[doc = " A piece of data for (or from) a `.vk` file: number, text, boolean, array, record. Opaque. Those that C"]
+#[doc = " creates belong to it until it gives them (`veka_data_push`, `veka_data_set`, `veka_vk_set_model` consume"]
+#[doc = " them)."]
 #[doc = ""]
-#[doc = " (Côté Rust, un pointeur `VekaData` est un pointeur vers une `Val`.)"]
+#[doc = " (On the Rust side, a `VekaData` pointer is a pointer to a `Val`.)"]
 pub struct VekaData {
     _private: [u8; 0],
 }
-#[doc = " La nature d'une `VekaData`."]
+#[doc = " The kind of a `VekaData`."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaDataKind {
@@ -2173,11 +2170,11 @@ pub enum VekaDataKind {
     String,
     Array,
     Record,
-    #[doc = " Couleur, symbole, peinture… : lisible seulement en texte."]
+    #[doc = " Color, symbol, paint…: only readable as text."]
     Other,
 }
-#[doc = " Reçoit un `emit` qu'aucune vue du fichier n'écoute. `value` n'est valable que pendant l'appel"]
-#[doc = " (NULL pour un événement sans valeur)."]
+#[doc = " Receives an `emit` that no view of the file listens to. `value` is only valid during the call (NULL for an"]
+#[doc = " event without a value)."]
 pub type VekaVkEventFn = Option<
     unsafe extern "C" fn(
         view: *const c_char,
@@ -2243,32 +2240,32 @@ pub struct VekaApi {
     pub animation_circ_ease_in: unsafe extern "C" fn(duration: f32) -> VekaAnimation,
     pub animation_circ_ease_out: unsafe extern "C" fn(duration: f32) -> VekaAnimation,
     pub animation_circ_ease_in_out: unsafe extern "C" fn(duration: f32) -> VekaAnimation,
-    #[doc = " Bézier cubique, comme `cubic-bezier(x1, y1, x2, y2)` en CSS."]
+    #[doc = " Cubic Bézier, as `cubic-bezier(x1, y1, x2, y2)` in CSS."]
     pub animation_timing_curve:
         unsafe extern "C" fn(x1: f32, y1: f32, x2: f32, y2: f32, duration: f32) -> VekaAnimation,
-    #[doc = " Ressort : `response` = période (s), `damping_fraction` = 1 sans rebond."]
+    #[doc = " Spring: `response` = period (s), `damping_fraction` = 1 without a bounce."]
     pub animation_spring: unsafe extern "C" fn(response: f32, damping_fraction: f32) -> VekaAnimation,
-    #[doc = " Ressort aux paramètres physiques."]
+    #[doc = " Spring with physical parameters."]
     pub animation_interpolating_spring:
         unsafe extern "C" fn(mass: f32, stiffness: f32, damping: f32) -> VekaAnimation,
-    #[doc = " Le ressort sans rebond (l'animation par défaut)."]
+    #[doc = " The spring without a bounce (the default animation)."]
     pub animation_smooth: unsafe extern "C" fn() -> VekaAnimation,
-    #[doc = " Un ressort au léger rebond."]
+    #[doc = " A spring with a slight bounce."]
     pub animation_snappy: unsafe extern "C" fn() -> VekaAnimation,
-    #[doc = " Un ressort au rebond visible."]
+    #[doc = " A spring with a visible bounce."]
     pub animation_bouncy: unsafe extern "C" fn() -> VekaAnimation,
-    #[doc = " Commence après `seconds`."]
+    #[doc = " Starts after `seconds`."]
     pub animation_delay: unsafe extern "C" fn(animation: VekaAnimation, seconds: f32) -> VekaAnimation,
-    #[doc = " Multiplie la vitesse."]
+    #[doc = " Multiplies the speed."]
     pub animation_speed: unsafe extern "C" fn(animation: VekaAnimation, speed: f32) -> VekaAnimation,
-    #[doc = " Joue `count` fois en tout."]
+    #[doc = " Plays `count` times in all."]
     pub animation_repeat:
         unsafe extern "C" fn(animation: VekaAnimation, count: u32, autoreverse: bool) -> VekaAnimation,
-    #[doc = " Joue sans fin."]
+    #[doc = " Plays endlessly."]
     pub animation_repeat_forever:
         unsafe extern "C" fn(animation: VekaAnimation, autoreverse: bool) -> VekaAnimation,
-    #[doc = " Appelle `f` : ce que changent les états modifiés dedans s'anime avec `animation` (layout,"]
-    #[doc = " couleurs, opacité, entrées et sorties). Comme `withAnimation` de SwiftUI."]
+    #[doc = " Calls `f`: what the states changed inside change animates with `animation` (layout, colors, opacity,"]
+    #[doc = " entrances and exits). As SwiftUI's `withAnimation`."]
     pub with_animation: unsafe extern "C" fn(
         cx: *mut VekaContext,
         animation: VekaAnimation,
@@ -2277,69 +2274,69 @@ pub struct VekaApi {
     ),
     #[doc = " Aucun effet."]
     pub transition_identity: unsafe extern "C" fn() -> *mut VekaTransition,
-    #[doc = " Le fondu (la transition par défaut)."]
+    #[doc = " The fade (the default transition)."]
     pub transition_opacity: unsafe extern "C" fn() -> *mut VekaTransition,
-    #[doc = " Grandit depuis l'échelle `from` (0 : depuis rien)."]
+    #[doc = " Grows from the scale `from` (0: from nothing)."]
     pub transition_scale: unsafe extern "C" fn(from: f32) -> *mut VekaTransition,
-    #[doc = " Entre par le bord de début, sort par celui de fin."]
+    #[doc = " Comes in by the leading edge, goes out by the trailing one."]
     pub transition_slide: unsafe extern "C" fn() -> *mut VekaTransition,
-    #[doc = " Entre et sort par `edge`."]
+    #[doc = " Comes in and goes out by `edge`."]
     pub transition_move: unsafe extern "C" fn(edge: VekaEdge) -> *mut VekaTransition,
-    #[doc = " Entre par `from`, sort par le bord opposé, en fondu."]
+    #[doc = " Comes in by `from`, goes out by the opposite edge, fading."]
     pub transition_push: unsafe extern "C" fn(from: VekaEdge) -> *mut VekaTransition,
-    #[doc = " Décalée de (x, y) points quand elle est absente."]
+    #[doc = " Moved by (x, y) points when it is absent."]
     pub transition_offset: unsafe extern "C" fn(x: f32, y: f32) -> *mut VekaTransition,
-    #[doc = " Floue quand elle est absente (rendu par un fondu pour l'instant)."]
+    #[doc = " Blurred when it is absent (rendered as a fade for now)."]
     pub transition_blur: unsafe extern "C" fn(radius: f32) -> *mut VekaTransition,
-    #[doc = " Les deux à la fois (les deux sont consommées)."]
+    #[doc = " Both at once (both are consumed)."]
     pub transition_combined:
         unsafe extern "C" fn(a: *mut VekaTransition, b: *mut VekaTransition) -> *mut VekaTransition,
-    #[doc = " Une transition pour l'entrée, une autre pour la sortie (les deux sont consommées)."]
+    #[doc = " One transition for the entrance, another one for the exit (both are consumed)."]
     pub transition_asymmetric: unsafe extern "C" fn(
         insertion: *mut VekaTransition,
         removal: *mut VekaTransition,
     ) -> *mut VekaTransition,
-    #[doc = " Libère une transition donnée à personne."]
+    #[doc = " Frees a transition given to nobody."]
     pub transition_free: unsafe extern "C" fn(t: *mut VekaTransition),
-    #[doc = " Opacité (0 à 1), animable."]
+    #[doc = " Opacity (0 to 1), animatable."]
     pub opacity: unsafe extern "C" fn(element: *mut VekaElement, opacity: f32) -> *mut VekaElement,
-    #[doc = " Décale le dessin sans changer le layout, animable."]
+    #[doc = " Moves the drawing without changing the layout, animatable."]
     pub offset: unsafe extern "C" fn(element: *mut VekaElement, x: f32, y: f32) -> *mut VekaElement,
-    #[doc = " Agrandit le dessin autour de son centre, animable."]
+    #[doc = " Scales the drawing around its center, animatable."]
     pub scale_effect: unsafe extern "C" fn(element: *mut VekaElement, scale: f32) -> *mut VekaElement,
-    #[doc = " Comme `veka_scale_effect`, un facteur par axe."]
+    #[doc = " As `veka_scale_effect`, with one factor per axis."]
     pub scale_effect_xy: unsafe extern "C" fn(element: *mut VekaElement, x: f32, y: f32) -> *mut VekaElement,
-    #[doc = " Tourne le dessin autour de son centre (degrés, sens horaire), animable."]
+    #[doc = " Turns the drawing around its center (degrees, clockwise), animatable."]
     pub rotation_effect: unsafe extern "C" fn(element: *mut VekaElement, degrees: f32) -> *mut VekaElement,
-    #[doc = " Anime le contenu avec `*animation` chaque fois que `value` change. `animation` NULL : ne pas"]
-    #[doc = " animer, même dans un `veka_with_animation`."]
+    #[doc = " Animates the content with `*animation` each time `value` changes. `animation` NULL: do not animate, even"]
+    #[doc = " in a `veka_with_animation`."]
     pub animation: unsafe extern "C" fn(
         element: *mut VekaElement,
         animation: *const VekaAnimation,
         value: i64,
     ) -> *mut VekaElement,
-    #[doc = " Comment le contenu entre et sort pendant une animation. La transition est consommée."]
+    #[doc = " How the content comes in and goes out during an animation. The transition is consumed."]
     pub transition:
         unsafe extern "C" fn(element: *mut VekaElement, transition: *mut VekaTransition) -> *mut VekaElement,
-    #[doc = " Relie le contenu aux vues de même `id` : quand l'une disparaît et que l'autre apparaît dans la"]
-    #[doc = " même animation, la nouvelle part de la place de l'ancienne."]
+    #[doc = " Links the content to the views with the same `id`: when one disappears and the other appears in the same"]
+    #[doc = " animation, the new one starts from the place of the old one."]
     pub matched_geometry_effect:
         unsafe extern "C" fn(element: *mut VekaElement, id: *const c_char) -> *mut VekaElement,
-    #[doc = " L'identité de l'élément parmi ses frères (comme `.id()` en Rust) : une ligne garde son état et"]
-    #[doc = " ses animations quand la liste change, et entre ou sort seule avec sa transition."]
+    #[doc = " The identity of the element among its siblings (as `.id()` in Rust): a row keeps its state and animations"]
+    #[doc = " when the list changes, and comes in or goes out alone with its transition."]
     pub id: unsafe extern "C" fn(element: *mut VekaElement, id: i64) -> *mut VekaElement,
-    #[doc = " Anime le contenu même si le système demande de réduire les animations."]
+    #[doc = " Animates the content even when the system asks to reduce motion."]
     pub ignore_reduce_motion: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
-    #[doc = " Appelle `callback` quand les animations du contenu sont finies."]
+    #[doc = " Calls `callback` when the animations of the content are over."]
     pub on_animation_end: unsafe extern "C" fn(
         element: *mut VekaElement,
         callback: VekaActionFn,
         user: *mut c_void,
     ) -> *mut VekaElement,
-    #[doc = " Une timeline vide (vitesse 1, sans boucle)."]
+    #[doc = " An empty timeline (speed 1, no loop)."]
     pub timeline_new: unsafe extern "C" fn() -> *mut VekaTimeline,
-    #[doc = " Ajoute une image clé à la piste `track` (créée au besoin) : `value` à `time` secondes, `curve`"]
-    #[doc = " adoucissant le segment qui part de cette clé."]
+    #[doc = " Adds a keyframe to the track `track` (created if needed): `value` at `time` seconds, `curve` easing the"]
+    #[doc = " segment that starts from this key."]
     pub timeline_key: unsafe extern "C" fn(
         t: *mut VekaTimeline,
         track: *const c_char,
@@ -2347,48 +2344,48 @@ pub struct VekaApi {
         value: f32,
         curve: VekaCurve,
     ),
-    #[doc = " Un événement nommé à `time` secondes (voir `veka_timeline_on_event`)."]
+    #[doc = " A named event at `time` seconds (see `veka_timeline_on_event`)."]
     pub timeline_event: unsafe extern "C" fn(t: *mut VekaTimeline, time: f32, name: *const c_char),
-    #[doc = " La durée en secondes (0 : jusqu'à la dernière clé ou au dernier événement)."]
+    #[doc = " The duration in seconds (0: up to the last key or the last event)."]
     pub timeline_length: unsafe extern "C" fn(t: *mut VekaTimeline, seconds: f32),
-    #[doc = " Recommence au début une fois au bout."]
+    #[doc = " Starts again from the beginning once at the end."]
     pub timeline_looping: unsafe extern "C" fn(t: *mut VekaTimeline, looping: bool),
-    #[doc = " Multiplie la vitesse de lecture."]
+    #[doc = " Multiplies the playback speed."]
     pub timeline_speed: unsafe extern "C" fn(t: *mut VekaTimeline, speed: f32),
     pub timeline_free: unsafe extern "C" fn(t: *mut VekaTimeline),
-    #[doc = " Un état timeline (créé la première fois avec une copie de `*timeline`, retrouvé ensuite), comme"]
-    #[doc = " les autres `veka_state_new_*`. `autoplay` : lancé dès sa création."]
+    #[doc = " A timeline state (created the first time with a copy of `*timeline`, found again afterwards), as the other"]
+    #[doc = " `veka_state_new_*`. `autoplay`: started as soon as it is created."]
     pub state_new_timeline: unsafe extern "C" fn(
         cx: *mut VekaContext,
         timeline: *const VekaTimeline,
         autoplay: bool,
     ) -> *mut VekaState,
-    #[doc = " Lance (ou reprend) la lecture ; arrivée au bout, elle repart du début."]
+    #[doc = " Starts (or resumes) the playback; at the end, it starts again from the beginning."]
     pub timeline_play: unsafe extern "C" fn(cx: *mut VekaContext, s: *mut VekaState),
     pub timeline_pause: unsafe extern "C" fn(cx: *mut VekaContext, s: *mut VekaState),
-    #[doc = " Met en pause et revient au début."]
+    #[doc = " Pauses and goes back to the beginning."]
     pub timeline_stop: unsafe extern "C" fn(cx: *mut VekaContext, s: *mut VekaState),
-    #[doc = " Va à `time` secondes."]
+    #[doc = " Goes to `time` seconds."]
     pub timeline_seek: unsafe extern "C" fn(cx: *mut VekaContext, s: *mut VekaState, time: f32),
-    #[doc = " Change de sens depuis l'instant présent."]
+    #[doc = " Changes direction from the present moment."]
     pub timeline_reverse: unsafe extern "C" fn(cx: *mut VekaContext, s: *mut VekaState),
-    #[doc = " La valeur de la piste `track` à l'instant présent (0 si elle n'existe pas)."]
+    #[doc = " The value of the track `track` at the present moment (0 if it does not exist)."]
     pub timeline_value:
         unsafe extern "C" fn(cx: *mut VekaContext, s: *mut VekaState, track: *const c_char) -> f32,
-    #[doc = " L'instant présent, en secondes."]
+    #[doc = " The present moment, in seconds."]
     pub timeline_time: unsafe extern "C" fn(cx: *mut VekaContext, s: *mut VekaState) -> f32,
     pub timeline_is_playing: unsafe extern "C" fn(cx: *mut VekaContext, s: *mut VekaState) -> bool,
-    #[doc = " Appelle `callback` pour chaque événement franchi pendant la lecture. Peut être rappelée à chaque"]
-    #[doc = " `body` (la dernière fonction donnée est gardée)."]
+    #[doc = " Calls `callback` for each event crossed during playback. May be called again at each `body` (the last"]
+    #[doc = " function given is kept)."]
     pub timeline_on_event: unsafe extern "C" fn(
         cx: *mut VekaContext,
         s: *mut VekaState,
         callback: VekaEventFn,
         user: *mut c_void,
     ),
-    #[doc = " Crée une application vide."]
+    #[doc = " Creates an empty application."]
     pub app_new: unsafe extern "C" fn() -> *mut VekaApp,
-    #[doc = " Ajoute une fenêtre de `width` × `height` points. Renvoie 0, ou -1 en cas d'erreur."]
+    #[doc = " Adds a window of `width` × `height` points. Returns 0, or -1 on error."]
     pub app_add_window: unsafe extern "C" fn(
         app: *mut VekaApp,
         title: *const c_char,
@@ -2398,9 +2395,9 @@ pub struct VekaApi {
         body: VekaBodyFn,
         user: *mut c_void,
     ) -> i32,
-    #[doc = " Réglages par défaut : 480 × 320, redimensionnable, décoration du système."]
+    #[doc = " Default settings: 480 × 320, resizable, decoration of the system."]
     pub window_desc_default: unsafe extern "C" fn(title: *const c_char) -> VekaWindowDesc,
-    #[doc = " Ajoute une fenêtre avec tous ses réglages. Renvoie 0, ou -1 en cas d'erreur."]
+    #[doc = " Adds a window with all its settings. Returns 0, or -1 on error."]
     pub app_add_window_ex: unsafe extern "C" fn(
         app: *mut VekaApp,
         desc: *const VekaWindowDesc,
@@ -2408,9 +2405,8 @@ pub struct VekaApi {
         body: VekaBodyFn,
         user: *mut c_void,
     ) -> i32,
-    #[doc = " Déclare une fenêtre sans l'ouvrir, sous le nom `id` (comme `Window(id:)` de SwiftUI). Elle"]
-    #[doc = " s'ouvre par `veka_open_window(id)`, et passe devant si elle est déjà ouverte. Renvoie 0, ou -1 en"]
-    #[doc = " cas d'erreur."]
+    #[doc = " Declares a window without opening it, under the name `id` (as SwiftUI's `Window(id:)`). It opens with"]
+    #[doc = " `veka_open_window(id)`, and comes to the front if it is open already. Returns 0, or -1 on error."]
     pub app_window_group: unsafe extern "C" fn(
         app: *mut VekaApp,
         id: *const c_char,
@@ -2419,18 +2415,17 @@ pub struct VekaApi {
         body: VekaBodyFn,
         user: *mut c_void,
     ) -> i32,
-    #[doc = " Ouvre la fenêtre déclarée sous le nom `id` (`veka_app_window_group`, ou `window` d'un `.vk`), ou"]
-    #[doc = " la passe devant si elle est déjà ouverte. À appeler dans une action. Renvoie 0, ou -1 en cas"]
-    #[doc = " d'erreur."]
+    #[doc = " Opens the window declared under the name `id` (`veka_app_window_group`, or `window` of a `.vk`), or brings"]
+    #[doc = " it to the front if it is open already. To call in an action. Returns 0, or -1 on error."]
     pub open_window: unsafe extern "C" fn(id: *const c_char) -> i32,
-    #[doc = " Ferme la fenêtre de la vue en cours (`dismissWindow()` de SwiftUI). À appeler dans une action."]
+    #[doc = " Closes the window of the current view (SwiftUI's `dismissWindow()`). To call in an action."]
     pub dismiss_window: unsafe extern "C" fn(),
-    #[doc = " Ferme la fenêtre déclarée sous le nom `id`, si elle est ouverte. Renvoie 0, ou -1 en cas d'erreur."]
+    #[doc = " Closes the window declared under the name `id`, if it is open. Returns 0, or -1 on error."]
     pub dismiss_window_id: unsafe extern "C" fn(id: *const c_char) -> i32,
-    #[doc = " Ouvre les fenêtres et bloque jusqu'à la fermeture de la dernière. Libère `app`."]
-    #[doc = " Renvoie 0, ou 1 en cas d'erreur (voir `veka_last_error`)."]
+    #[doc = " Opens the windows and blocks until the last one closes. Frees `app`. Returns 0, or 1 on error (see"]
+    #[doc = " `veka_last_error`)."]
     pub app_run: unsafe extern "C" fn(app: *mut VekaApp) -> i32,
-    #[doc = " Libère une application qui n'a pas été lancée."]
+    #[doc = " Frees an application that was not run."]
     pub app_free: unsafe extern "C" fn(app: *mut VekaApp),
     #[doc = " A solid stroke `width` points wide, with butt ends and miter corners."]
     pub stroke_style: unsafe extern "C" fn(width: f32) -> VekaStrokeStyle,
@@ -2590,21 +2585,21 @@ pub struct VekaApi {
     #[doc = " The data of `kind` on the clipboard and its length in `len`, or NULL when there is none. Valid until"]
     #[doc = " the next call."]
     pub clipboard_data: unsafe extern "C" fn(kind: *const c_char, len: *mut usize) -> *const u8,
-    #[doc = " Un point quelconque (`VEKA_UNIT_CENTER`… pour les points usuels)."]
+    #[doc = " Any point (`VEKA_UNIT_CENTER`… for the usual ones)."]
     pub unit_point: unsafe extern "C" fn(x: f32, y: f32) -> VekaUnitPoint,
     #[doc = " Une couleur unie."]
     pub solid: unsafe extern "C" fn(color: VekaColor) -> *mut VekaPaint,
-    #[doc = " Un jeton du thème par son nom (`\"Accent\"`, `\"Foreground\"`, `\"Marque.Fond\"`…). Un jeton inconnu"]
-    #[doc = " s'affiche en magenta."]
+    #[doc = " A theme token by its name (`\"Accent\"`, `\"Foreground\"`, `\"Brand.Background\"`…). An unknown token shows in"]
+    #[doc = " magenta."]
     pub token: unsafe extern "C" fn(name: *const c_char, hierarchy: VekaHierarchy) -> *mut VekaPaint,
-    #[doc = " Dégradé linéaire de `from` à `to`, couleurs réparties régulièrement."]
+    #[doc = " Linear gradient from `from` to `to`, colors spread evenly."]
     pub linear_gradient: unsafe extern "C" fn(
         colors: *const VekaColor,
         count: usize,
         from: VekaUnitPoint,
         to: VekaUnitPoint,
     ) -> *mut VekaPaint,
-    #[doc = " Dégradé radial autour de `center`, rayons en points."]
+    #[doc = " Radial gradient around `center`, radii in points."]
     pub radial_gradient: unsafe extern "C" fn(
         colors: *const VekaColor,
         count: usize,
@@ -2612,7 +2607,7 @@ pub struct VekaApi {
         start_radius: f32,
         end_radius: f32,
     ) -> *mut VekaPaint,
-    #[doc = " Dégradé elliptique : rayons en fraction de la demi-taille de la forme (0 à 1)."]
+    #[doc = " Elliptical gradient: radii as a fraction of half the size of the shape (0 to 1)."]
     pub elliptical_gradient: unsafe extern "C" fn(
         colors: *const VekaColor,
         count: usize,
@@ -2620,7 +2615,7 @@ pub struct VekaApi {
         start_fraction: f32,
         end_fraction: f32,
     ) -> *mut VekaPaint,
-    #[doc = " Dégradé angulaire autour de `center` : angles en degrés, sens horaire depuis la droite."]
+    #[doc = " Angular gradient around `center`: angles in degrees, clockwise from the right."]
     pub angular_gradient: unsafe extern "C" fn(
         colors: *const VekaColor,
         count: usize,
@@ -2628,84 +2623,84 @@ pub struct VekaApi {
         start_angle: f32,
         end_angle: f32,
     ) -> *mut VekaPaint,
-    #[doc = " Dégradé maillé de `width` × `height` points (au moins 2 × 2), couleurs ligne par ligne."]
-    #[doc = " `positions` peut être NULL : grille régulière."]
+    #[doc = " Mesh gradient of `width` × `height` points (at least 2 × 2), colors row by row. `positions` may be NULL:"]
+    #[doc = " regular grid."]
     pub mesh_gradient: unsafe extern "C" fn(
         width: usize,
         height: usize,
         positions: *const VekaUnitPoint,
         colors: *const VekaColor,
     ) -> *mut VekaPaint,
-    #[doc = " Remplace les arrêts d'un dégradé (pour y mettre des jetons ou des positions libres). Pour un"]
-    #[doc = " dégradé maillé, les couleurs des points dans l'ordre (les positions des arrêts sont ignorées)."]
-    #[doc = " `paint` est consommé ; renvoie la peinture modifiée, ou NULL."]
+    #[doc = " Replaces the stops of a gradient (to put tokens or free positions in it). For a mesh gradient, the colors"]
+    #[doc = " of the points in order (the positions of the stops are ignored). `paint` is consumed; returns the changed"]
+    #[doc = " paint, or NULL."]
     pub paint_stops:
         unsafe extern "C" fn(paint: *mut VekaPaint, stops: *const VekaStop, count: usize) -> *mut VekaPaint,
-    #[doc = " Choisit l'espace d'interpolation d'un dégradé. `paint` est consommé ; renvoie la peinture"]
-    #[doc = " modifiée (inchangée si ce n'est pas un dégradé)."]
+    #[doc = " Chooses the interpolation space of a gradient. `paint` is consumed; returns the changed paint (unchanged"]
+    #[doc = " if it is not a gradient)."]
     pub paint_space: unsafe extern "C" fn(paint: *mut VekaPaint, space: VekaColorSpace) -> *mut VekaPaint,
-    #[doc = " Une copie de la peinture (qui, elle, n'est pas consommée)."]
+    #[doc = " A copy of the paint (which is not consumed)."]
     pub paint_copy: unsafe extern "C" fn(paint: *const VekaPaint) -> *mut VekaPaint,
-    #[doc = " Libère une peinture qui n'a été donnée à personne."]
+    #[doc = " Frees a paint that was given to nobody."]
     pub paint_free: unsafe extern "C" fn(paint: *mut VekaPaint),
-    #[doc = " Remplit une forme avec une peinture (consommée)."]
+    #[doc = " Fills a shape with a paint (consumed)."]
     pub fill_paint:
         unsafe extern "C" fn(element: *mut VekaElement, paint: *mut VekaPaint) -> *mut VekaElement,
-    #[doc = " Contour d'une forme avec une peinture (consommée)."]
+    #[doc = " Outline of a shape with a paint (consumed)."]
     pub stroke_paint: unsafe extern "C" fn(
         element: *mut VekaElement,
         paint: *mut VekaPaint,
         line_width: f32,
     ) -> *mut VekaElement,
-    #[doc = " Couleur du texte et des formes non remplies du contenu (peinture consommée)."]
+    #[doc = " Color of the text and of the unfilled shapes of the content (paint consumed)."]
     pub foreground_paint:
         unsafe extern "C" fn(element: *mut VekaElement, paint: *mut VekaPaint) -> *mut VekaElement,
-    #[doc = " Couleur d'accent du contenu (peinture consommée)."]
+    #[doc = " Accent color of the content (paint consumed)."]
     pub tint_paint:
         unsafe extern "C" fn(element: *mut VekaElement, paint: *mut VekaPaint) -> *mut VekaElement,
-    #[doc = " Fond derrière le contenu (peinture consommée)."]
+    #[doc = " Background behind the content (paint consumed)."]
     pub background_paint:
         unsafe extern "C" fn(element: *mut VekaElement, paint: *mut VekaPaint) -> *mut VekaElement,
-    #[doc = " Applique un thème au contenu. Le thème n'est pas consommé."]
+    #[doc = " Applies a theme to the content. The theme is not consumed."]
     pub theme: unsafe extern "C" fn(element: *mut VekaElement, theme: *const VekaTheme) -> *mut VekaElement,
-    #[doc = " Force le mode clair ou sombre du contenu (sinon : celui du système)."]
+    #[doc = " Forces the light or dark mode of the content (otherwise: the one of the system)."]
     pub color_scheme:
         unsafe extern "C" fn(element: *mut VekaElement, scheme: VekaColorScheme) -> *mut VekaElement,
-    #[doc = " Ajoute `amount` (-1 à 1) à chaque composante des couleurs du contenu."]
+    #[doc = " Adds `amount` (-1 to 1) to each component of the colors of the content."]
     pub brightness: unsafe extern "C" fn(element: *mut VekaElement, amount: f32) -> *mut VekaElement,
-    #[doc = " Contraste du contenu (1 = inchangé)."]
+    #[doc = " Contrast of the content (1 = unchanged)."]
     pub contrast: unsafe extern "C" fn(element: *mut VekaElement, amount: f32) -> *mut VekaElement,
-    #[doc = " Saturation du contenu (0 = gris, 1 = inchangé)."]
+    #[doc = " Saturation of the content (0 = gray, 1 = unchanged)."]
     pub saturation: unsafe extern "C" fn(element: *mut VekaElement, amount: f32) -> *mut VekaElement,
-    #[doc = " Rotation de teinte du contenu, en degrés."]
+    #[doc = " Hue rotation of the content, in degrees."]
     pub hue_rotation: unsafe extern "C" fn(element: *mut VekaElement, amount: f32) -> *mut VekaElement,
-    #[doc = " Niveaux de gris (0 = inchangé, 1 = entièrement gris)."]
+    #[doc = " Grayscale (0 = unchanged, 1 = entirely gray)."]
     pub grayscale: unsafe extern "C" fn(element: *mut VekaElement, amount: f32) -> *mut VekaElement,
-    #[doc = " Un thème vide : tout jeton absent vient de `parent` (qui peut être NULL), puis de Veka."]
-    #[doc = " Le parent est copié : le modifier ensuite ne change pas ce thème."]
+    #[doc = " An empty theme: any missing token comes from `parent` (which may be NULL), then from Veka. The parent is"]
+    #[doc = " copied: changing it afterwards does not change this theme."]
     pub theme_new: unsafe extern "C" fn(name: *const c_char, parent: *const VekaTheme) -> *mut VekaTheme,
-    #[doc = " Valeur d'un jeton en mode clair et en mode sombre (`dark` NULL : la même). Les peintures sont"]
-    #[doc = " consommées. Renvoie 0, ou -1 en cas d'erreur."]
+    #[doc = " Value of a token in light mode and in dark mode (`dark` NULL: the same). The paints are consumed. Returns"]
+    #[doc = " 0, or -1 on error."]
     pub theme_set_color: unsafe extern "C" fn(
         theme: *mut VekaTheme,
         token: *const c_char,
         light: *mut VekaPaint,
         dark: *mut VekaPaint,
     ) -> i32,
-    #[doc = " Une mesure de design du thème (`\"CornerRadius.Card\"`…). Renvoie 0, ou -1 en cas d'erreur."]
+    #[doc = " A design measure of the theme (`\"CornerRadius.Card\"`…). Returns 0, or -1 on error."]
     pub theme_set_metric: unsafe extern "C" fn(theme: *mut VekaTheme, name: *const c_char, value: f32) -> i32,
-    #[doc = " Libère un thème. Les éléments qui l'utilisent gardent leur copie."]
+    #[doc = " Frees a theme. The elements that use it keep their copy."]
     pub theme_free: unsafe extern "C" fn(theme: *mut VekaTheme),
-    #[doc = " Un interrupteur avec un libellé (NULL : aucun), relié à un état booléen."]
+    #[doc = " A switch with a label (NULL: none), bound to a boolean state."]
     pub toggle: unsafe extern "C" fn(title: *const c_char, is_on: *mut VekaState) -> *mut VekaElement,
-    #[doc = " Une glissière reliée à un état nombre, de `min` à `max` ; `step` > 0 la fait aller de pas en pas."]
+    #[doc = " A slider bound to a number state, from `min` to `max`; `step` > 0 makes it go step by step."]
     pub slider:
         unsafe extern "C" fn(value: *mut VekaState, min: f64, max: f64, step: f64) -> *mut VekaElement,
     #[doc = " The slider `element` (from `veka_slider`) also lets its value be typed (`on`): a click that does not move"]
     #[doc = " opens a number field in its place (Enter or a click elsewhere keeps the value typed, Escape goes back);"]
     #[doc = " dragging still moves the knob."]
     pub slider_exact_entry: unsafe extern "C" fn(element: *mut VekaElement, on: bool) -> *mut VekaElement,
-    #[doc = " Deux boutons − et + avec un libellé, reliés à un état entier, de `min` à `max` par pas de `step`."]
+    #[doc = " Two buttons − and + with a label, bound to an integer state, from `min` to `max` by steps of `step`."]
     pub stepper: unsafe extern "C" fn(
         title: *const c_char,
         value: *mut VekaState,
@@ -2713,7 +2708,7 @@ pub struct VekaApi {
         max: i64,
         step: i64,
     ) -> *mut VekaElement,
-    #[doc = " Un choix parmi `count` libellés, relié à un état entier : la place du choix (0, 1…)."]
+    #[doc = " A choice among `count` labels, bound to an integer state: the place of the choice (0, 1…)."]
     pub picker: unsafe extern "C" fn(
         title: *const c_char,
         selection: *mut VekaState,
@@ -2721,7 +2716,7 @@ pub struct VekaApi {
         count: usize,
         style: VekaPickerStyle,
     ) -> *mut VekaElement,
-    #[doc = " Un filet : horizontal dans une `veka_vstack`, vertical dans une `veka_hstack`."]
+    #[doc = " A thin line: horizontal in a `veka_vstack`, vertical in a `veka_hstack`."]
     pub divider: unsafe extern "C" fn() -> *mut VekaElement,
     #[doc = " `element` can be dragged with one item of `kind` (NULL: `\"text\"`) and the `len` bytes at `data`"]
     #[doc = " (copied). The view follows the pointer in transparency; a text or file goes out to other apps."]
@@ -2847,42 +2842,42 @@ pub struct VekaApi {
     #[doc = " only its state."]
     pub interactive_dismiss_disabled:
         unsafe extern "C" fn(element: *mut VekaElement, disabled: bool) -> *mut VekaElement,
-    #[doc = " Flou d'arrière-plan : rayon 20, rectangle, teinte du fond de la fenêtre à 15 %, saturation 1,4."]
+    #[doc = " Backdrop blur: radius 20, rectangle, tint of the window background at 15%, saturation 1.4."]
     pub backdrop_default: unsafe extern "C" fn() -> VekaBackdrop,
-    #[doc = " Verre dépoli : rayon 30, coins de 16, teinte à 35 %, saturation 1,6, un peu de grain."]
+    #[doc = " Frosted glass: radius 30, corners of 16, tint at 35%, saturation 1.6, a little grain."]
     pub frosted_glass_default: unsafe extern "C" fn() -> VekaBackdrop,
-    #[doc = " Floute ce qui est dessiné derrière `element` (consommé). `tint` (consommée) peut être NULL : teinte"]
-    #[doc = " du fond de la fenêtre."]
+    #[doc = " Blurs what is drawn behind `element` (consumed). `tint` (consumed) may be NULL: tint of the window"]
+    #[doc = " background."]
     pub backdrop: unsafe extern "C" fn(
         element: *mut VekaElement,
         blur: *const VekaBackdrop,
         tint: *mut VekaPaint,
     ) -> *mut VekaElement,
-    #[doc = " Flou d'arrière-plan de rayon `radius` (rectangle, réglages par défaut)."]
+    #[doc = " Backdrop blur of radius `radius` (rectangle, default settings)."]
     pub backdrop_blur: unsafe extern "C" fn(element: *mut VekaElement, radius: f32) -> *mut VekaElement,
-    #[doc = " Verre dépoli avec ses réglages par défaut."]
+    #[doc = " Frosted glass with its default settings."]
     pub frosted_glass: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
-    #[doc = " Le réglage « Par défaut » : clarté 0,4, capsule, réfraction 22, bord 18."]
+    #[doc = " The \"Default\" setting: clarity 0.4, capsule, refraction 22, edge 18."]
     pub glass_regular: unsafe extern "C" fn() -> VekaGlass,
-    #[doc = " Le réglage « Clair » : comme `veka_glass_regular`, clarté 0,9."]
+    #[doc = " The \"Clear\" setting: as `veka_glass_regular`, clarity 0.9."]
     pub glass_clear: unsafe extern "C" fn() -> VekaGlass,
-    #[doc = " Pose un verre liquide sous `element` (consommé). `glass` NULL : `veka_glass_regular`. `tint`"]
-    #[doc = " (consommée) peut être NULL. Dans un `veka_glass_group`, l'élément donne seulement sa forme au groupe."]
+    #[doc = " Puts a liquid glass under `element` (consumed). `glass` NULL: `veka_glass_regular`. `tint` (consumed) may"]
+    #[doc = " be NULL. In a `veka_glass_group`, the element only gives its shape to the group."]
     pub glass: unsafe extern "C" fn(
         element: *mut VekaElement,
         glass: *const VekaGlass,
         tint: *mut VekaPaint,
     ) -> *mut VekaElement,
-    #[doc = " Un seul verre pour tous les `veka_glass` de `element` (consommé) : leurs formes fusionnent comme des"]
-    #[doc = " gouttes à moins de `smoothness` points. `glass` (NULL : par défaut) et `tint` règlent ce verre."]
+    #[doc = " A single glass for all the `veka_glass` of `element` (consumed): their shapes merge like drops within"]
+    #[doc = " `smoothness` points. `glass` (NULL: by default) and `tint` set this glass."]
     pub glass_group: unsafe extern "C" fn(
         element: *mut VekaElement,
         smoothness: f32,
         glass: *const VekaGlass,
         tint: *mut VekaPaint,
     ) -> *mut VekaElement,
-    #[doc = " Le fond ondule dans la forme d'`element` (consommé) : `strength` points de déplacement, vagues de"]
-    #[doc = " `scale` points, `speed` 1 = normal, 0 = figé."]
+    #[doc = " The background ripples in the shape of `element` (consumed): `strength` points of displacement, waves of"]
+    #[doc = " `scale` points, `speed` 1 = normal, 0 = frozen."]
     pub liquid_distortion: unsafe extern "C" fn(
         element: *mut VekaElement,
         strength: f32,
@@ -2891,17 +2886,16 @@ pub struct VekaApi {
         shape: VekaBackdropShape,
         corner_radius: f32,
     ) -> *mut VekaElement,
-    #[doc = " Règle la qualité des effets d'arrière-plan de toutes les fenêtres (par défaut : `HIGH`)."]
+    #[doc = " Sets the quality of the backdrop effects of all windows (by default: `HIGH`)."]
     pub app_set_backdrop_quality:
         unsafe extern "C" fn(app: *mut VekaApp, quality: VekaBackdropQuality) -> i32,
-    #[doc = " Mélange `element` avec ce qui est dessiné derrière lui, d'un bloc (le sous-arbre est d'abord"]
-    #[doc = " dessiné à part). Reprend `element`."]
+    #[doc = " Blends `element` with what is drawn behind it, as a whole (the subtree is first drawn apart). Takes"]
+    #[doc = " `element` back."]
     pub blend_mode: unsafe extern "C" fn(element: *mut VekaElement, mode: VekaBlendMode) -> *mut VekaElement,
-    #[doc = " Dessine `element` à part avant de le composer : une opacité appliquée ensuite le rend transparent"]
-    #[doc = " d'un bloc. Reprend `element`."]
+    #[doc = " Draws `element` apart before compositing it: an opacity applied afterwards makes it transparent as a"]
+    #[doc = " whole. Takes `element` back."]
     pub compositing_group: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
-    #[doc = " Construit n'importe quel composant du schéma par son nom (`\"VStack\"`, `\"Text\"`…)."]
-    #[doc = " Les enfants sont consommés."]
+    #[doc = " Builds any component of the schema by its name (`\"VStack\"`, `\"Text\"`…). The children are consumed."]
     pub element: unsafe extern "C" fn(
         name: *const c_char,
         params_ptr: *const VekaParam,
@@ -2909,74 +2903,73 @@ pub struct VekaApi {
         children: *const *mut VekaElement,
         children_count: usize,
     ) -> *mut VekaElement,
-    #[doc = " Applique n'importe quel modifier du schéma par son nom (`\"padding\"`, `\"fill\"`…)."]
-    #[doc = " `element` est consommé."]
+    #[doc = " Applies any modifier of the schema by its name (`\"padding\"`, `\"fill\"`…). `element` is consumed."]
     pub modifier: unsafe extern "C" fn(
         element: *mut VekaElement,
         name: *const c_char,
         params_ptr: *const VekaParam,
         params_count: usize,
     ) -> *mut VekaElement,
-    #[doc = " Libère un élément qui n'a été donné à personne."]
+    #[doc = " Frees an element that was given to nobody."]
     pub element_free: unsafe extern "C" fn(element: *mut VekaElement),
-    #[doc = " Du texte (UTF-8, copié), traduit par les catalogues chargés (`veka_strings_load`) quand ils l'ont ;"]
-    #[doc = " `veka_text_verbatim` ne l'est jamais."]
+    #[doc = " Text (UTF-8, copied), translated by the loaded catalogs (`veka_strings_load`) when they have it;"]
+    #[doc = " `veka_text_verbatim` never is."]
     pub text: unsafe extern "C" fn(content: *const c_char) -> *mut VekaElement,
     pub rectangle: unsafe extern "C" fn() -> *mut VekaElement,
     pub rounded_rect: unsafe extern "C" fn(corner_radius: f32) -> *mut VekaElement,
     pub capsule: unsafe extern "C" fn() -> *mut VekaElement,
     pub circle: unsafe extern "C" fn() -> *mut VekaElement,
     pub ellipse: unsafe extern "C" fn() -> *mut VekaElement,
-    #[doc = " Espace flexible dans une pile."]
+    #[doc = " Flexible space in a stack."]
     pub spacer: unsafe extern "C" fn() -> *mut VekaElement,
-    #[doc = " Bouton : `action` est appelée à chaque clic avec `user`. NULL : le bouton ne fait rien (le bouton"]
-    #[doc = " « Annuler » d'une `veka_alert`, par exemple)."]
+    #[doc = " Button: `action` is called at each click with `user`. NULL: the button does nothing (the \"Cancel\" button"]
+    #[doc = " of a `veka_alert`, for instance)."]
     pub button: unsafe extern "C" fn(
         title: *const c_char,
         callback: VekaActionFn,
         user: *mut c_void,
     ) -> *mut VekaElement,
-    #[doc = " Pile verticale. Les `count` éléments sont consommés."]
+    #[doc = " Vertical stack. The `count` elements are consumed."]
     pub vstack:
         unsafe extern "C" fn(spacing: f32, items: *const *mut VekaElement, count: usize) -> *mut VekaElement,
-    #[doc = " Pile horizontale. Les `count` éléments sont consommés."]
+    #[doc = " Horizontal stack. The `count` elements are consumed."]
     pub hstack:
         unsafe extern "C" fn(spacing: f32, items: *const *mut VekaElement, count: usize) -> *mut VekaElement,
-    #[doc = " Pile en profondeur (le premier élément est au fond). Les `count` éléments sont consommés."]
+    #[doc = " Stack in depth (the first element is at the back). The `count` elements are consumed."]
     pub zstack: unsafe extern "C" fn(items: *const *mut VekaElement, count: usize) -> *mut VekaElement,
-    #[doc = " Marge identique sur les quatre côtés."]
+    #[doc = " Same margin on the four sides."]
     pub padding: unsafe extern "C" fn(element: *mut VekaElement, all: f32) -> *mut VekaElement,
-    #[doc = " Taille imposée. Une valeur négative laisse cette dimension libre."]
+    #[doc = " Imposed size. A negative value leaves this dimension free."]
     pub frame: unsafe extern "C" fn(element: *mut VekaElement, width: f32, height: f32) -> *mut VekaElement,
-    #[doc = " Remplit une forme."]
+    #[doc = " Fills a shape."]
     pub fill: unsafe extern "C" fn(element: *mut VekaElement, c: VekaColor) -> *mut VekaElement,
-    #[doc = " Trace le contour d'une forme."]
+    #[doc = " Strokes the outline of a shape."]
     pub stroke:
         unsafe extern "C" fn(element: *mut VekaElement, c: VekaColor, line_width: f32) -> *mut VekaElement,
-    #[doc = " Couleur du texte et des formes non remplies du contenu."]
+    #[doc = " Color of the text and of the unfilled shapes of the content."]
     pub foreground: unsafe extern "C" fn(element: *mut VekaElement, c: VekaColor) -> *mut VekaElement,
-    #[doc = " Couleur d'accent (boutons…)."]
+    #[doc = " Accent color (buttons…)."]
     pub tint: unsafe extern "C" fn(element: *mut VekaElement, c: VekaColor) -> *mut VekaElement,
-    #[doc = " Fond coloré derrière le contenu."]
+    #[doc = " Colored background behind the content."]
     pub background: unsafe extern "C" fn(element: *mut VekaElement, c: VekaColor) -> *mut VekaElement,
-    #[doc = " Style du texte du contenu."]
+    #[doc = " Style of the text of the content."]
     pub font: unsafe extern "C" fn(element: *mut VekaElement, font: VekaFont) -> *mut VekaElement,
-    #[doc = " Graisse du texte du contenu."]
+    #[doc = " Weight of the text of the content."]
     pub font_weight: unsafe extern "C" fn(element: *mut VekaElement, weight: VekaWeight) -> *mut VekaElement,
-    #[doc = " Appelle `callback` quand on touche (clique) le contenu."]
+    #[doc = " Calls `callback` when the content is tapped (clicked)."]
     pub on_tap: unsafe extern "C" fn(
         element: *mut VekaElement,
         callback: VekaActionFn,
         user: *mut c_void,
     ) -> *mut VekaElement,
-    #[doc = " La vue déplace la fenêtre quand on la tire (double-clic : agrandir)."]
+    #[doc = " The view moves the window when it is dragged (double-click: zoom)."]
     pub window_drag_area: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
-    #[doc = " La vue devient le bouton `control` de la fenêtre."]
+    #[doc = " The view becomes the button `control` of the window."]
     pub window_control:
         unsafe extern "C" fn(element: *mut VekaElement, control: VekaWindowControl) -> *mut VekaElement,
-    #[doc = " Un bouton de fenêtre dessiné par Veka, au style du système."]
+    #[doc = " A window button drawn by Veka, in the style of the system."]
     pub window_button: unsafe extern "C" fn(control: VekaWindowControl) -> *mut VekaElement,
-    #[doc = " Une barre de titre prête à l'emploi (titre et boutons placés comme sur le système)."]
+    #[doc = " A ready-made title bar (title and buttons placed as on the system)."]
     pub title_bar: unsafe extern "C" fn(title: *const c_char) -> *mut VekaElement,
     #[doc = " Registers the font file at `path` (TTF, OTF or a collection). Returns its first family, for"]
     #[doc = " `veka_font_custom`, or `\"\"` when the file can't be read or isn't a font. Valid until the next call."]
@@ -3174,108 +3167,107 @@ pub struct VekaApi {
     #[doc = " Forgets the host's texture (the views showing it draw nothing). Only Veka's handle is freed: the"]
     #[doc = " texture stays the host's. Call it before `veka_host_free`."]
     pub texture_free: unsafe extern "C" fn(texture: *mut VekaTexture),
-    #[doc = " Crée un état texte (la première fois) ou retrouve le même (les fois suivantes)."]
+    #[doc = " Creates a text state (the first time) or finds the same one again (the next times)."]
     pub state_new_string:
         unsafe extern "C" fn(cx: *mut VekaContext, initial: *const c_char) -> *mut VekaState,
-    #[doc = " Le texte de l'état, en UTF-8. Valable jusqu'au prochain appel de `veka_state_get_string`."]
+    #[doc = " The text of the state, in UTF-8. Valid until the next call of `veka_state_get_string`."]
     pub state_get_string: unsafe extern "C" fn(cx: *mut VekaContext, s: *mut VekaState) -> *const c_char,
-    #[doc = " Change le texte : la vue sera reconstruite avant la prochaine image."]
+    #[doc = " Changes the text: the view will be rebuilt before the next frame."]
     pub state_set_string: unsafe extern "C" fn(cx: *mut VekaContext, s: *mut VekaState, value: *const c_char),
-    #[doc = " Un champ de texte d'une ligne, relié à un état texte. `placeholder` peut être NULL."]
+    #[doc = " A single-line text field, bound to a text state. `placeholder` may be NULL."]
     pub text_field:
         unsafe extern "C" fn(placeholder: *const c_char, text: *mut VekaState) -> *mut VekaElement,
-    #[doc = " Un champ de mot de passe : des points à la place des caractères, sans copier."]
+    #[doc = " A password field: dots instead of the characters, without copying."]
     pub secure_field:
         unsafe extern "C" fn(placeholder: *const c_char, text: *mut VekaState) -> *mut VekaElement,
-    #[doc = " Un texte sur plusieurs lignes, relié à un état texte : Entrée va à la ligne, les lignes se coupent à"]
-    #[doc = " la largeur, et la vue défile pour suivre le curseur. Il prend la place proposée : `veka_frame` règle"]
-    #[doc = " sa taille."]
+    #[doc = " A text over several lines, bound to a text state: Return goes to the next line, lines wrap at the width,"]
+    #[doc = " and the view scrolls to follow the cursor. It takes the room proposed: `veka_frame` sets its size."]
     pub text_editor: unsafe extern "C" fn(text: *mut VekaState) -> *mut VekaElement,
-    #[doc = " Action à l'appui sur Entrée dans un champ du sous-arbre."]
+    #[doc = " Action when Return is pressed in a field of the subtree."]
     pub on_submit: unsafe extern "C" fn(
         element: *mut VekaElement,
         callback: VekaActionFn,
         user: *mut c_void,
     ) -> *mut VekaElement,
-    #[doc = " Champs du sous-arbre sans cadre (`true`), ou avec le cadre arrondi (`false`, par défaut)."]
+    #[doc = " Fields of the subtree without a frame (`true`), or with the rounded frame (`false`, by default)."]
     pub text_field_plain: unsafe extern "C" fn(element: *mut VekaElement, plain: bool) -> *mut VekaElement,
-    #[doc = " Le code des `TextEditor` du sous-arbre est coloré dans le langage donné."]
+    #[doc = " The code of the `TextEditor`s of the subtree is highlighted in the given language."]
     pub code_highlighting:
         unsafe extern "C" fn(element: *mut VekaElement, syntax: VekaCodeSyntax) -> *mut VekaElement,
-    #[doc = " Les champs du sous-arbre en lecture seule (`true`) : le texte se sélectionne et se copie, sans se modifier."]
+    #[doc = " The fields of the subtree are read-only (`true`): the text can be selected and copied, not changed."]
     pub read_only: unsafe extern "C" fn(element: *mut VekaElement, read_only: bool) -> *mut VekaElement,
-    #[doc = " La vue prend le focus du clavier (clic, Tab)."]
+    #[doc = " The view takes the keyboard focus (click, Tab)."]
     pub focusable: unsafe extern "C" fn(element: *mut VekaElement) -> *mut VekaElement,
-    #[doc = " Relie le focus à un état entier : l'état vaut `value` quand ce sous-arbre a le focus, et 0 quand"]
-    #[doc = " plus rien ne l'a. Changer l'état depuis le code donne le focus (comme `@FocusState`)."]
+    #[doc = " Binds the focus to an integer state: the state is `value` when this subtree has the focus, and 0 when"]
+    #[doc = " nothing has it any more. Changing the state from the code gives the focus (as `@FocusState`)."]
     pub focused: unsafe extern "C" fn(
         element: *mut VekaElement,
         focus: *mut VekaState,
         value: i64,
     ) -> *mut VekaElement,
-    #[doc = " Action à l'appui d'une touche (`\"return\"`, `\"escape\"`, `\"r\"`…), quand ce sous-arbre a le focus ou"]
-    #[doc = " que rien ne l'a. La touche est prise : elle ne remonte pas plus haut."]
+    #[doc = " Action when a key is pressed (`\"return\"`, `\"escape\"`, `\"r\"`…), when this subtree has the focus or nothing"]
+    #[doc = " has it. The key is taken: it does not go further up."]
     pub on_key_press: unsafe extern "C" fn(
         element: *mut VekaElement,
         key: *const c_char,
         callback: VekaActionFn,
         user: *mut c_void,
     ) -> *mut VekaElement,
-    #[doc = " Déclenche le bouton du sous-arbre depuis n'importe où dans la fenêtre : `\"escape\"` et 0 pour"]
-    #[doc = " annuler, `\"s\"` et `VEKA_MODIFIER_COMMAND` pour ⌘S / Ctrl+S…"]
+    #[doc = " Triggers the button of the subtree from anywhere in the window: `\"escape\"` and 0 to cancel, `\"s\"` and"]
+    #[doc = " `VEKA_MODIFIER_COMMAND` for ⌘S / Ctrl+S…"]
     pub keyboard_shortcut: unsafe extern "C" fn(
         element: *mut VekaElement,
         key: *const c_char,
         modifiers: u32,
     ) -> *mut VekaElement,
-    #[doc = " `count` lignes construites à la demande par `row(cx, i, user)`, à mettre dans `veka_lazy_vstack` ou"]
-    #[doc = " `veka_lazy_hstack` : seules les lignes proches de la zone visible sont construites, au moment où elles"]
-    #[doc = " vont se voir. `user` doit rester valide tant que la vue existe."]
+    #[doc = " `count` rows built on demand by `row(cx, i, user)`, to put in `veka_lazy_vstack` or `veka_lazy_hstack`:"]
+    #[doc = " only the rows near the visible area are built, when they are about to show. `user` must stay valid as long"]
+    #[doc = " as the view exists."]
     pub for_each: unsafe extern "C" fn(count: usize, row: VekaRowFn, user: *mut c_void) -> *mut VekaElement,
-    #[doc = " Pile verticale paresseuse : dans une `veka_scroll_view`, seules les lignes proches de la zone visible"]
-    #[doc = " sont construites. Les `count` éléments (des vues ou des `veka_for_each`) sont consommés."]
+    #[doc = " Lazy vertical stack: in a `veka_scroll_view`, only the rows near the visible area are built. The `count`"]
+    #[doc = " elements (views or `veka_for_each`) are consumed."]
     pub lazy_vstack:
         unsafe extern "C" fn(spacing: f32, items: *const *mut VekaElement, count: usize) -> *mut VekaElement,
-    #[doc = " Pile horizontale paresseuse. Les `count` éléments sont consommés."]
+    #[doc = " Lazy horizontal stack. The `count` elements are consumed."]
     pub lazy_hstack:
         unsafe extern "C" fn(spacing: f32, items: *const *mut VekaElement, count: usize) -> *mut VekaElement,
-    #[doc = " Pile verticale dont les enfants sont alignés à gauche, au centre ou à droite. Les `count` éléments"]
-    #[doc = " sont consommés."]
+    #[doc = " Vertical stack whose children are aligned to the left, the center or the right. The `count` elements are"]
+    #[doc = " consumed."]
     pub vstack_aligned: unsafe extern "C" fn(
         spacing: f32,
         alignment: VekaAlignment,
         items: *const *mut VekaElement,
         count: usize,
     ) -> *mut VekaElement,
-    #[doc = " Pile horizontale dont les enfants sont alignés en haut, au centre ou en bas. Les `count` éléments"]
-    #[doc = " sont consommés."]
+    #[doc = " Horizontal stack whose children are aligned to the top, the center or the bottom. The `count` elements are"]
+    #[doc = " consumed."]
     pub hstack_aligned: unsafe extern "C" fn(
         spacing: f32,
         alignment: VekaAlignment,
         items: *const *mut VekaElement,
         count: usize,
     ) -> *mut VekaElement,
-    #[doc = " Une liste qui défile et ne construit que les lignes visibles, avec des filets entre les lignes."]
-    #[doc = " `selection` est un état entier (ou NULL : pas de sélection) qui vaut l'identité de la ligne choisie"]
-    #[doc = " (son `veka_id`, sinon sa place), ou -1 quand rien n'est choisi. Les `count` éléments (des"]
-    #[doc = " `veka_for_each`, des `veka_section` ou des vues) sont consommés."]
+    #[doc = " A list that scrolls and only builds the visible rows, with thin lines between the rows. `selection` is an"]
+    #[doc = " integer state (or NULL: no selection) equal to the identity of the chosen row (its `veka_id`, otherwise"]
+    #[doc = " its place), or -1 when nothing is chosen. The `count` elements (`veka_for_each`, `veka_section` or views)"]
+    #[doc = " are consumed."]
     pub list: unsafe extern "C" fn(
         selection: *mut VekaState,
         items: *const *mut VekaElement,
         count: usize,
     ) -> *mut VekaElement,
-    #[doc = " Une section de `veka_list` : un titre au-dessus des lignes et un texte en dessous (NULL : aucun)."]
-    #[doc = " Les `count` éléments sont consommés."]
+    #[doc = " A section of `veka_list`: a title above the rows and a text below (NULL: none). The `count` elements are"]
+    #[doc = " consumed."]
     pub section: unsafe extern "C" fn(
         header: *const c_char,
         footer: *const c_char,
         items: *const *mut VekaElement,
         count: usize,
     ) -> *mut VekaElement,
-    #[doc = " Le style des listes du sous-arbre."]
+    #[doc = " The style of the lists of the subtree."]
     pub list_style: unsafe extern "C" fn(element: *mut VekaElement, style: VekaListStyle) -> *mut VekaElement,
-    #[doc = " Suppr (ou ⌫) dans une liste du sous-arbre appelle `callback` avec les identités des lignes choisies,"]
-    #[doc = " dans l'ordre. Les lignes identifiées par un texte (en `.vk`) ne sont pas passées."]
+    #[doc = " Delete (or ⌫) in a list of the subtree calls `callback` with the identities of the chosen rows, in order."]
+    #[doc = " Rows identified by a text (in `.vk`) are not passed."]
     pub on_delete: unsafe extern "C" fn(
         element: *mut VekaElement,
         callback: VekaDeleteFn,
@@ -3319,70 +3311,70 @@ pub struct VekaApi {
         waves: *const VekaAbstractWaves,
         spectrum: *mut VekaPaint,
     ) -> *mut VekaElement,
-    #[doc = " Un bouton qui ouvre un menu. Les `count` éléments sont consommés : les `veka_button` sont les"]
-    #[doc = " lignes (avec leur `veka_keyboard_shortcut` affiché à droite), les `veka_divider` des filets, un"]
-    #[doc = " `veka_menu` un sous-menu, un `veka_toggle` une ligne cochée, un `veka_picker` un sous-menu de choix,"]
-    #[doc = " une `veka_section` un groupe titré, le reste du texte qu'on ne choisit pas."]
+    #[doc = " A button that opens a menu. The `count` elements are consumed: `veka_button`s are the rows (with their"]
+    #[doc = " `veka_keyboard_shortcut` shown on the right), `veka_divider`s thin lines, a `veka_menu` a submenu, a"]
+    #[doc = " `veka_toggle` a checked row, a `veka_picker` a submenu of choices, a `veka_section` a titled group, the"]
+    #[doc = " rest text that cannot be chosen."]
     pub menu: unsafe extern "C" fn(
         title: *const c_char,
         items: *const *mut VekaElement,
         count: usize,
     ) -> *mut VekaElement,
-    #[doc = " Donne à `element` (consommé) un menu qui s'ouvre au clic droit. Les `count` éléments sont consommés."]
+    #[doc = " Gives `element` (consumed) a menu that opens with a right click. The `count` elements are consumed."]
     pub context_menu: unsafe extern "C" fn(
         element: *mut VekaElement,
         items: *const *mut VekaElement,
         count: usize,
     ) -> *mut VekaElement,
-    #[doc = " Ajoute une barre d'outils au-dessus de `element` (consommé). Les `count` éléments sont rangés de gauche"]
-    #[doc = " à droite ; un `veka_spacer` pousse les suivants à droite. Consommés eux aussi. Those that do not fit go"]
-    #[doc = " into a « … » menu at the end of the bar (see `veka_overflow_stack`)."]
+    #[doc = " Adds a toolbar above `element` (consumed). The `count` elements are placed from left to right; a"]
+    #[doc = " `veka_spacer` pushes the next ones to the right. Consumed too. Those that do not fit go into a \"…\" menu at"]
+    #[doc = " the end of the bar (see `veka_overflow_stack`)."]
     pub toolbar: unsafe extern "C" fn(
         element: *mut VekaElement,
         items: *const *mut VekaElement,
         count: usize,
     ) -> *mut VekaElement,
-    #[doc = " Des onglets : `titles[i]` est le titre de l'onglet dont la vue est `contents[i]` (consommées). `selection`"]
-    #[doc = " est un état entier : le numéro de l'onglet choisi."]
+    #[doc = " Tabs: `titles[i]` is the title of the tab whose view is `contents[i]` (consumed). `selection` is an"]
+    #[doc = " integer state: the number of the chosen tab."]
     pub tab_view: unsafe extern "C" fn(
         selection: *mut VekaState,
         titles: *const *const c_char,
         contents: *const *mut VekaElement,
         count: usize,
     ) -> *mut VekaElement,
-    #[doc = " Une feuille modale au centre de la fenêtre tant que `is_presented` (un état booléen) est vrai. `element`"]
-    #[doc = " et `content` sont consommés. Échap la ferme (l'état passe à faux)."]
+    #[doc = " A modal sheet in the center of the window as long as `is_presented` (a boolean state) is true. `element`"]
+    #[doc = " and `content` are consumed. Escape closes it (the state becomes false)."]
     pub sheet: unsafe extern "C" fn(
         element: *mut VekaElement,
         is_presented: *mut VekaState,
         content: *mut VekaElement,
     ) -> *mut VekaElement,
-    #[doc = " Une bulle sous `element` tant que `is_presented` est vrai ; un clic à côté ou Échap la ferme. `element`"]
-    #[doc = " et `content` sont consommés."]
+    #[doc = " A bubble under `element` as long as `is_presented` is true; a click outside or Escape closes it. `element`"]
+    #[doc = " and `content` are consumed."]
     pub popover: unsafe extern "C" fn(
         element: *mut VekaElement,
         is_presented: *mut VekaState,
         content: *mut VekaElement,
     ) -> *mut VekaElement,
-    #[doc = " Appelle `callback` quand le curseur d'un `TextEditor` de `element` (consommé) bouge. `user` doit rester"]
-    #[doc = " valide tant que la vue existe."]
+    #[doc = " Calls `callback` when the cursor of a `TextEditor` of `element` (consumed) moves. `user` must stay valid"]
+    #[doc = " as long as the view exists."]
     pub on_cursor_change: unsafe extern "C" fn(
         element: *mut VekaElement,
         callback: VekaCursorFn,
         user: *mut c_void,
     ) -> *mut VekaElement,
-    #[doc = " Un sélecteur de couleur : un libellé et une pastille qui ouvre des couleurs toutes faites et les curseurs"]
-    #[doc = " R, V, B. `selection` est un état couleur (`veka_state_new_color`) ; `with_opacity` ajoute le curseur d'opacité."]
+    #[doc = " A color picker: a label and a swatch that opens ready-made colors and the R, G, B sliders. `selection` is"]
+    #[doc = " a color state (`veka_state_new_color`); `with_opacity` adds the opacity slider."]
     pub color_picker: unsafe extern "C" fn(
         title: *const c_char,
         selection: *mut VekaState,
         with_opacity: bool,
     ) -> *mut VekaElement,
-    #[doc = " Une image à partir de pixels RGBA 8 bits (`width × height × 4` octets, alpha non prémultiplié) : copiés,"]
-    #[doc = " le C garde les siens. Sans `veka_modifier(…, \"resizable\")` elle garde sa taille (un pixel, un point)."]
+    #[doc = " An image from 8-bit RGBA pixels (`width × height × 4` bytes, alpha not premultiplied): copied, the C side"]
+    #[doc = " keeps its own. Without `veka_modifier(…, \"resizable\")` it keeps its size (one pixel, one point)."]
     pub image_rgba: unsafe extern "C" fn(width: u32, height: u32, pixels: *const u8) -> *mut VekaElement,
-    #[doc = " Une image à partir des octets d'un fichier PNG ou JPEG (copiés). NULL (et `veka_last_error`) si le"]
-    #[doc = " format n'est pas reconnu ou si le fichier est abîmé."]
+    #[doc = " An image from the bytes of a PNG or JPEG file (copied). NULL (and `veka_last_error`) if the format is not"]
+    #[doc = " recognized or if the file is damaged."]
     pub image_decode: unsafe extern "C" fn(data: *const u8, len: usize) -> *mut VekaElement,
     #[doc = " `veka_context_menu` that opens only on `target`. A right click on a list row chooses it first."]
     pub context_menu_on: unsafe extern "C" fn(
@@ -3430,21 +3422,21 @@ pub struct VekaApi {
     pub context_menu_open: unsafe extern "C" fn(x: f32, y: f32),
     #[doc = " Opens the context menu of the view under the pointer (a menu key, Shift+F10)."]
     pub context_menu_open_at_pointer: unsafe extern "C" fn(),
-    #[doc = " Des panneaux côte à côte, séparés par des poignées que l'on glisse. Les `count` éléments sont"]
-    #[doc = " consommés. `.frame(minWidth:…)` (par `veka_modifier`) règle chaque panneau."]
+    #[doc = " Panels side by side, separated by handles that can be dragged. The `count` elements are consumed."]
+    #[doc = " `.frame(minWidth:…)` (through `veka_modifier`) sets each panel."]
     pub hsplit_view: unsafe extern "C" fn(items: *const *mut VekaElement, count: usize) -> *mut VekaElement,
-    #[doc = " Des panneaux l'un sous l'autre, séparés par des poignées. Les `count` éléments sont consommés."]
+    #[doc = " Panels one under the other, separated by handles. The `count` elements are consumed."]
     pub vsplit_view: unsafe extern "C" fn(items: *const *mut VekaElement, count: usize) -> *mut VekaElement,
-    #[doc = " Un titre qui montre ou cache `content` (consommé). `is_expanded` : un état booléen qui garde"]
-    #[doc = " l'ouverture ; NULL : le groupe la garde lui-même, replié au départ."]
+    #[doc = " A title that shows or hides `content` (consumed). `is_expanded`: a boolean state that keeps the opening;"]
+    #[doc = " NULL: the group keeps it itself, folded at the start."]
     pub disclosure_group: unsafe extern "C" fn(
         title: *const c_char,
         is_expanded: *mut VekaState,
         content: *mut VekaElement,
     ) -> *mut VekaElement,
-    #[doc = " Un arbre dont chaque nœud se déplie. `parents` donne, pour chacun des `count` nœuds, le numéro de"]
-    #[doc = " son parent, ou -1 pour un nœud du premier niveau. `row(cx, i, user)` construit la ligne du nœud `i`"]
-    #[doc = " (seuls les nœuds dépliés sont construits). `user` doit rester valide tant que la vue existe."]
+    #[doc = " A tree whose every node unfolds. `parents` gives, for each of the `count` nodes, the number of its parent,"]
+    #[doc = " or -1 for a node of the first level. `row(cx, i, user)` builds the row of the node `i` (only unfolded"]
+    #[doc = " nodes are built). `user` must stay valid as long as the view exists."]
     pub outline_group: unsafe extern "C" fn(
         parents: *const i32,
         count: usize,
@@ -3467,26 +3459,26 @@ pub struct VekaApi {
         expanded: *mut bool,
         reveal: *mut VekaState,
     ) -> *mut VekaElement,
-    #[doc = " Une vue qui défile : `axes` est `VEKA_SCROLL_VERTICAL`, `VEKA_SCROLL_HORIZONTAL` ou les deux."]
-    #[doc = " `content` est consommé."]
+    #[doc = " A view that scrolls: `axes` is `VEKA_SCROLL_VERTICAL`, `VEKA_SCROLL_HORIZONTAL` or both. `content` is"]
+    #[doc = " consumed."]
     pub scroll_view: unsafe extern "C" fn(axes: u32, content: *mut VekaElement) -> *mut VekaElement,
-    #[doc = " Les barres des vues qui défilent dans le sous-arbre."]
+    #[doc = " The bars of the views that scroll in the subtree."]
     pub scroll_indicators:
         unsafe extern "C" fn(element: *mut VekaElement, visibility: VekaScrollIndicators) -> *mut VekaElement,
-    #[doc = " Les vues qui défilent dans le sous-arbre ne bougent plus (`true`)."]
+    #[doc = " The views that scroll in the subtree no longer move (`true`)."]
     pub scroll_disabled: unsafe extern "C" fn(element: *mut VekaElement, disabled: bool) -> *mut VekaElement,
-    #[doc = " Les bords élastiques des vues qui défilent dans le sous-arbre."]
+    #[doc = " The elastic edges of the views that scroll in the subtree."]
     pub scroll_bounce:
         unsafe extern "C" fn(element: *mut VekaElement, bounce: VekaScrollBounce) -> *mut VekaElement,
-    #[doc = " Fait défiler jusqu'à la vue qui porte `veka_id(…, id)`, son point `anchor` aligné sur le même point"]
-    #[doc = " de la vue qui défile. Animé dans `veka_with_animation`. À appeler dans une action."]
+    #[doc = " Scrolls to the view that has `veka_id(…, id)`, its point `anchor` aligned with the same point of the view"]
+    #[doc = " that scrolls. Animated in `veka_with_animation`. To call in an action."]
     pub scroll_to: unsafe extern "C" fn(id: i64, anchor: VekaUnitPoint),
-    #[doc = " Comme `veka_scroll_to`, avec un identifiant texte (`.id(\"haut\")` en `.vk`)."]
+    #[doc = " As `veka_scroll_to`, with a text identifier (`.id(\"top\")` in `.vk`)."]
     pub scroll_to_named: unsafe extern "C" fn(id: *const c_char, anchor: VekaUnitPoint),
-    #[doc = " Crée un état entier (la première fois) ou retrouve le même (les fois suivantes)."]
+    #[doc = " Creates an integer state (the first time) or finds the same one again (the next times)."]
     pub state_new_int: unsafe extern "C" fn(cx: *mut VekaContext, initial: i64) -> *mut VekaState,
     pub state_get_int: unsafe extern "C" fn(cx: *mut VekaContext, s: *mut VekaState) -> i64,
-    #[doc = " Change la valeur : la vue sera reconstruite avant la prochaine image."]
+    #[doc = " Changes the value: the view will be rebuilt before the next frame."]
     pub state_set_int: unsafe extern "C" fn(cx: *mut VekaContext, s: *mut VekaState, value: i64),
     pub state_new_number: unsafe extern "C" fn(cx: *mut VekaContext, initial: f64) -> *mut VekaState,
     pub state_get_number: unsafe extern "C" fn(cx: *mut VekaContext, s: *mut VekaState) -> f64,
@@ -3494,7 +3486,7 @@ pub struct VekaApi {
     pub state_new_bool: unsafe extern "C" fn(cx: *mut VekaContext, initial: bool) -> *mut VekaState,
     pub state_get_bool: unsafe extern "C" fn(cx: *mut VekaContext, s: *mut VekaState) -> bool,
     pub state_set_bool: unsafe extern "C" fn(cx: *mut VekaContext, s: *mut VekaState, value: bool),
-    #[doc = " Crée un état couleur (la première fois) ou retrouve le même (les fois suivantes)."]
+    #[doc = " Creates a color state (the first time) or finds the same one again (the next times)."]
     pub state_new_color: unsafe extern "C" fn(cx: *mut VekaContext, initial: VekaColor) -> *mut VekaState,
     pub state_get_color: unsafe extern "C" fn(cx: *mut VekaContext, s: *mut VekaState) -> VekaColor,
     pub state_set_color: unsafe extern "C" fn(cx: *mut VekaContext, s: *mut VekaState, value: VekaColor),
@@ -3533,48 +3525,46 @@ pub struct VekaApi {
     ) -> *mut VekaElement,
     #[doc = " Couleur opaque."]
     pub rgb: unsafe extern "C" fn(r: f32, g: f32, b: f32) -> VekaColor,
-    #[doc = " Couleur avec opacité."]
+    #[doc = " Color with an opacity."]
     pub rgba: unsafe extern "C" fn(r: f32, g: f32, b: f32, a: f32) -> VekaColor,
-    #[doc = " Couleur depuis un entier `0xRRGGBB`."]
+    #[doc = " Color from an integer `0xRRGGBB`."]
     pub hex: unsafe extern "C" fn(rgb: u32) -> VekaColor,
     pub bool_: unsafe extern "C" fn(value: bool) -> VekaValue,
     pub int_: unsafe extern "C" fn(value: i64) -> VekaValue,
     pub number: unsafe extern "C" fn(value: f64) -> VekaValue,
-    #[doc = " Chaîne UTF-8, copiée au moment de la construction de l'élément."]
+    #[doc = " UTF-8 string, copied when the element is built."]
     pub string: unsafe extern "C" fn(value: *const c_char) -> VekaValue,
     pub color: unsafe extern "C" fn(value: VekaColor) -> VekaValue,
-    #[doc = " Valeur d'énumération par son nom : `veka_enum(\"title\")`."]
+    #[doc = " Enum value by its name: `veka_enum(\"title\")`."]
     pub enum_: unsafe extern "C" fn(name: *const c_char) -> VekaValue,
     pub action: unsafe extern "C" fn(callback: VekaActionFn, user: *mut c_void) -> VekaValue,
-    #[doc = " Une peinture comme valeur de paramètre (`fill`, `foregroundColor`…). Elle est copiée au moment"]
-    #[doc = " de la construction de l'élément : le C la garde et la libère."]
+    #[doc = " A paint as a parameter value (`fill`, `foregroundColor`…). It is copied when the element is built: the C"]
+    #[doc = " side keeps it and frees it."]
     pub paint_value: unsafe extern "C" fn(paint: *const VekaPaint) -> VekaValue,
-    #[doc = " Un thème comme valeur de paramètre (modifier `theme`). Le C le garde."]
+    #[doc = " A theme as a parameter value (`theme` modifier). The C side keeps it."]
     pub theme_value: unsafe extern "C" fn(theme: *const VekaTheme) -> VekaValue,
-    #[doc = " Une spec d'animation comme valeur de paramètre."]
+    #[doc = " An animation spec as a parameter value."]
     pub animation_value: unsafe extern "C" fn(animation: VekaAnimation) -> VekaValue,
-    #[doc = " Une transition comme valeur de paramètre (copiée à l'usage : le C la garde)."]
+    #[doc = " A transition as a parameter value (copied when used: the C side keeps it)."]
     pub transition_value: unsafe extern "C" fn(transition: *const VekaTransition) -> VekaValue,
-    #[doc = " Charge un fichier `.vk` depuis son texte. NULL si le texte a des erreurs (`veka_last_error`"]
-    #[doc = " les donne, une par ligne, avec leur position)."]
+    #[doc = " Loads a `.vk` file from its text. NULL if the text has errors (`veka_last_error` gives them, one per line,"]
+    #[doc = " with their position)."]
     pub vk_load: unsafe extern "C" fn(source: *const c_char) -> *mut VekaVk,
-    #[doc = " Charge un fichier `.vk` depuis le disque ; ses `import` sont relatifs à son dossier."]
+    #[doc = " Loads a `.vk` file from the disk; its `import`s are relative to its folder."]
     pub vk_load_file: unsafe extern "C" fn(path: *const c_char) -> *mut VekaVk,
-    #[doc = " Remplace le texte du fichier ; les états des vues affichées gardent leurs valeurs. Renvoie 0,"]
-    #[doc = " ou -1 si le nouveau texte a des erreurs (l'ancien reste alors en place)."]
+    #[doc = " Replaces the text of the file; the states of the views shown keep their values. Returns 0, or -1 if the"]
+    #[doc = " new text has errors (the old one then stays in place)."]
     pub vk_reload: unsafe extern "C" fn(vk: *mut VekaVk, source: *const c_char) -> i32,
-    #[doc = " La vue `name` du fichier, comme un élément (à donner à une pile ou à renvoyer de `body`)."]
+    #[doc = " The view `name` of the file, as an element (to give to a stack or to return from `body`)."]
     pub vk_view: unsafe extern "C" fn(vk: *mut VekaVk, name: *const c_char) -> *mut VekaElement,
-    #[doc = " Donne ses données au fichier (`model` dans le `.vk`) ; consomme `model`. Les vues affichées"]
-    #[doc = " sont ré-évaluées."]
+    #[doc = " Gives its data to the file (`model` in the `.vk`); consumes `model`. The views shown are evaluated again."]
     pub vk_set_model: unsafe extern "C" fn(vk: *mut VekaVk, model: *mut VekaData) -> i32,
-    #[doc = " Installe le rappel d'événements du fichier (remplace le précédent)."]
+    #[doc = " Installs the event callback of the file (replaces the previous one)."]
     pub vk_on_event: unsafe extern "C" fn(vk: *mut VekaVk, f: VekaVkEventFn, user: *mut c_void) -> i32,
-    #[doc = " Libère un fichier `.vk` (les vues déjà construites restent valables)."]
+    #[doc = " Frees a `.vk` file (the views built already stay valid)."]
     pub vk_free: unsafe extern "C" fn(vk: *mut VekaVk),
-    #[doc = " Ajoute une fenêtre qui affiche la vue `view` du fichier `path`, relu à chaud en debug. Rend le"]
-    #[doc = " fichier chargé (pour `veka_vk_set_model` et `veka_vk_on_event`), à libérer avec"]
-    #[doc = " `veka_vk_free` ; NULL en cas d'erreur."]
+    #[doc = " Adds a window that shows the view `view` of the file `path`, hot reloaded in debug. Returns the loaded"]
+    #[doc = " file (for `veka_vk_set_model` and `veka_vk_on_event`), to free with `veka_vk_free`; NULL on error."]
     pub app_add_window_vk: unsafe extern "C" fn(
         app: *mut VekaApp,
         desc: *const VekaWindowDesc,
@@ -3584,34 +3574,34 @@ pub struct VekaApi {
     pub data_int: unsafe extern "C" fn(v: i64) -> *mut VekaData,
     pub data_float: unsafe extern "C" fn(v: f64) -> *mut VekaData,
     pub data_bool: unsafe extern "C" fn(v: bool) -> *mut VekaData,
-    #[doc = " Un texte (copié). NULL si `s` n'est pas une chaîne UTF-8."]
+    #[doc = " A text (copied). NULL if `s` is not a UTF-8 string."]
     pub data_string: unsafe extern "C" fn(s: *const c_char) -> *mut VekaData,
-    #[doc = " Un tableau vide (`veka_data_push` le remplit)."]
+    #[doc = " An empty array (`veka_data_push` fills it)."]
     pub data_array: unsafe extern "C" fn() -> *mut VekaData,
-    #[doc = " Un enregistrement vide (`veka_data_set` le remplit)."]
+    #[doc = " An empty record (`veka_data_set` fills it)."]
     pub data_record: unsafe extern "C" fn() -> *mut VekaData,
-    #[doc = " Ajoute `item` à la fin du tableau `array` ; consomme `item`. Renvoie 0, ou -1."]
+    #[doc = " Adds `item` at the end of the array `array`; consumes `item`. Returns 0, or -1."]
     pub data_push: unsafe extern "C" fn(array: *mut VekaData, item: *mut VekaData) -> i32,
-    #[doc = " Donne au champ `key` de l'enregistrement `record` la valeur `value` ; consomme `value`."]
+    #[doc = " Gives the value `value` to the field `key` of the record `record`; consumes `value`."]
     pub data_set:
         unsafe extern "C" fn(record: *mut VekaData, key: *const c_char, value: *mut VekaData) -> i32,
-    #[doc = " Libère une donnée que le C n'a donnée à personne."]
+    #[doc = " Frees data that C gave to nobody."]
     pub data_free: unsafe extern "C" fn(d: *mut VekaData),
-    #[doc = " La nature de `d` (`VEKA_DATA_KIND_NONE` pour NULL)."]
+    #[doc = " The kind of `d` (`VEKA_DATA_KIND_NONE` for NULL)."]
     pub data_kind: unsafe extern "C" fn(d: *const VekaData) -> VekaDataKind,
-    #[doc = " Un nombre (entier ou non) ; 0 sinon."]
+    #[doc = " A number (integer or not); 0 otherwise."]
     pub data_as_float: unsafe extern "C" fn(d: *const VekaData) -> f64,
-    #[doc = " Un entier (un nombre est arrondi vers zéro) ; 0 sinon."]
+    #[doc = " An integer (a number is rounded towards zero); 0 otherwise."]
     pub data_as_int: unsafe extern "C" fn(d: *const VekaData) -> i64,
     pub data_as_bool: unsafe extern "C" fn(d: *const VekaData) -> bool,
-    #[doc = " La donnée en texte, copiée dans `buffer` (`size` octets, zéro final compris). Renvoie la"]
-    #[doc = " longueur complète en octets (sans le zéro), même si elle ne tient pas."]
+    #[doc = " The data as text, copied into `buffer` (`size` bytes, final zero included). Returns the full length in"]
+    #[doc = " bytes (without the zero), even if it does not fit."]
     pub data_text: unsafe extern "C" fn(d: *const VekaData, buffer: *mut c_char, size: usize) -> usize,
-    #[doc = " Le nombre d'éléments d'un tableau (ou de champs d'un enregistrement) ; 0 sinon."]
+    #[doc = " The number of elements of an array (or of fields of a record); 0 otherwise."]
     pub data_len: unsafe extern "C" fn(d: *const VekaData) -> usize,
-    #[doc = " L'élément `i` d'un tableau, emprunté (valable tant que `d` l'est) ; NULL hors du tableau."]
+    #[doc = " The element `i` of an array, borrowed (valid as long as `d` is); NULL out of the array."]
     pub data_at: unsafe extern "C" fn(d: *const VekaData, i: usize) -> *const VekaData,
-    #[doc = " Le champ `key` d'un enregistrement, emprunté (valable tant que `d` l'est) ; NULL s'il manque."]
+    #[doc = " The field `key` of a record, borrowed (valid as long as `d` is); NULL if it is missing."]
     pub data_get: unsafe extern "C" fn(d: *const VekaData, key: *const c_char) -> *const VekaData,
     #[doc = " Like `veka_action`, but the action owns `user`: `free(user)` is called when Veka no longer needs the"]
     #[doc = " action (the view that holds it is gone), never before. For views built again and again (a plugin's"]

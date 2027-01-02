@@ -1,5 +1,5 @@
-//! Les modifiers. Chacun enveloppe l'élément dans un primitive (`padding`, `frame`…) ou modifie
-//! directement le primitive quand c'est le sien (`fill` sur une forme).
+//! The modifiers. Each one wraps the element in a primitive (`padding`, `frame`…) or changes the primitive
+//! directly when it is its own (`fill` on a shape).
 
 use std::sync::Arc;
 
@@ -14,7 +14,7 @@ use crate::primitive::{EventCx, EventResult, LayoutCx, PaintCx, PointerEvent, Pr
 use crate::views::ShapePrim;
 use veka_text::Weight;
 
-/// Une longueur en points : accepte `24`, `24.0`, `24u32`…
+/// A length in points: accepts `24`, `24.0`, `24u32`…
 pub trait Length {
     fn points(self) -> f32;
 }
@@ -24,7 +24,7 @@ macro_rules! impl_length {
 }
 impl_length!(i32, i64, u32, u64, usize, f32, f64);
 
-/// Modifier d'environnement (police, couleur de premier plan…).
+/// Environment modifier (font, foreground color…).
 #[derive(Clone, Debug, PartialEq)]
 pub enum EnvModifier {
     Font(Font),
@@ -181,7 +181,7 @@ fn adjust_parts(a: ColorAdjust) -> (u64, f32) {
     }
 }
 
-/// Fond : une forme remplie derrière le contenu, à sa taille.
+/// Background: a filled shape behind the content, at its size.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Background {
     pub paint: Paint,
@@ -276,7 +276,7 @@ impl Primitive for Clipped {
     }
 }
 
-/// Action au clic sur n'importe quelle vue (`.on_tap`).
+/// Action on a click on any view (`.on_tap`).
 #[derive(Clone, Debug)]
 pub struct TapGesture {
     pub action: Action,
@@ -349,14 +349,14 @@ impl Primitive for TapGesture {
 }
 
 impl Element {
-    /// Marges égales sur les quatre côtés.
+    /// Same margins on the four sides.
     #[track_caller]
     pub fn padding(self, all: impl Into<crate::Gap>) -> Element {
         let gap = all.into();
         self.padding_hv(gap, gap)
     }
 
-    /// Marges horizontales et verticales.
+    /// Horizontal and vertical margins.
     #[track_caller]
     pub fn padding_hv(self, horizontal: impl Into<crate::Gap>, vertical: impl Into<crate::Gap>) -> Element {
         let caller = std::panic::Location::caller();
@@ -370,7 +370,7 @@ impl Element {
         self.wrap(Padding::Fixed(insets))
     }
 
-    /// Taille imposée (largeur × hauteur).
+    /// Imposed size (width × height).
     pub fn frame(self, width: impl Length, height: impl Length) -> Element {
         self.wrap(Frame {
             width: Some(width.points()),
@@ -379,9 +379,9 @@ impl Element {
         })
     }
 
-    /// Taille souple, comme `.frame(minWidth:idealWidth:maxWidth:minHeight:idealHeight:maxHeight:)` de
-    /// SwiftUI : `.frame_flex(Flex::new().min(150).max(400), Flex::new())`. Avec un maximum, la vue
-    /// prend toute la place proposée jusque-là (`Flex::new().max(f32::INFINITY)` : toute la place).
+    /// Flexible size, as SwiftUI's `.frame(minWidth:idealWidth:maxWidth:minHeight:idealHeight:maxHeight:)`:
+    /// `.frame_flex(Flex::new().min(150).max(400), Flex::new())`. With a maximum, the view takes all the room
+    /// proposed up to it (`Flex::new().max(f32::INFINITY)`: all the room).
     pub fn frame_flex(self, width: Flex, height: Flex) -> Element {
         self.wrap(FlexFrame {
             width,
@@ -406,7 +406,7 @@ impl Element {
         })
     }
 
-    /// Remplit une forme : couleur, jeton ou dégradé (sur une autre vue : premier plan).
+    /// Fills a shape: color, token or gradient (on another view: foreground).
     pub fn fill(self, paint: impl Into<Paint>) -> Element {
         let paint = paint.into();
         let p = paint.clone();
@@ -420,7 +420,7 @@ impl Element {
         }
     }
 
-    /// Dessine seulement le contour d'une forme.
+    /// Only draws the outline of a shape.
     pub fn stroke(self, paint: impl Into<Paint>, width: impl Length) -> Element {
         let (paint, w) = (paint.into(), width.points());
         match self.map_primitive(move |s: ShapePrim| ShapePrim {
@@ -432,12 +432,12 @@ impl Element {
         }
     }
 
-    /// Couleur du texte et des formes du sous-arbre.
+    /// Color of the text and of the shapes of the subtree.
     pub fn foreground(self, paint: impl Into<Paint>) -> Element {
         self.wrap(EnvModifier::Foreground(paint.into()))
     }
 
-    /// Couleur d'accent (fond des boutons…).
+    /// Accent color (background of buttons…).
     pub fn tint(self, paint: impl Into<Paint>) -> Element {
         self.wrap(EnvModifier::Accent(paint.into()))
     }
@@ -499,7 +499,7 @@ impl Element {
         })
     }
 
-    /// Fond de la forme donnée (ex. `.background_shape(Color::Blue, Shape::Capsule)`).
+    /// Background of the given shape (such as `.background_shape(Color::Blue, Shape::Capsule)`).
     pub fn background_shape(self, paint: impl Into<Paint>, shape: Shape) -> Element {
         self.wrap(Background {
             paint: paint.into(),
@@ -513,49 +513,49 @@ impl Element {
         self.wrap(Clipped)
     }
 
-    /// Thème Colora du sous-arbre.
+    /// Colora theme of the subtree.
     pub fn theme(self, theme: impl Into<Arc<Theme>>) -> Element {
         self.wrap(EnvModifier::Theme(ThemeRef(theme.into())))
     }
 
-    /// Force le mode clair ou sombre du sous-arbre.
+    /// Forces the light or dark mode of the subtree.
     pub fn color_scheme(self, scheme: ColorScheme) -> Element {
         self.wrap(EnvModifier::ColorScheme(scheme))
     }
 
-    /// Le mode clair ou sombre de **toute la fenêtre**, barre de titre du système comprise (comme
-    /// `preferredColorScheme` en SwiftUI). `None` : celui du système. La première vue qui le demande
-    /// (en partant de la racine) l'emporte.
+    /// The light or dark mode of **the whole window**, title bar of the system included (as
+    /// `preferredColorScheme` in SwiftUI). `None`: that of the system. The first view that asks for it (from
+    /// the root) wins.
     pub fn preferred_color_scheme(self, scheme: Option<ColorScheme>) -> Element {
         self.wrap(PreferredColorScheme { scheme })
     }
 
-    /// Ajoute `amount` (-1 à 1) à chaque composante.
+    /// Adds `amount` (-1 to 1) to each component.
     pub fn brightness(self, amount: f32) -> Element {
         self.wrap(EnvModifier::ColorAdjust(ColorAdjust::Brightness(amount)))
     }
 
-    /// 1 = inchangé.
+    /// 1 = unchanged.
     pub fn contrast(self, amount: f32) -> Element {
         self.wrap(EnvModifier::ColorAdjust(ColorAdjust::Contrast(amount)))
     }
 
-    /// 0 = gris, 1 = inchangé.
+    /// 0 = gray, 1 = unchanged.
     pub fn saturation(self, amount: f32) -> Element {
         self.wrap(EnvModifier::ColorAdjust(ColorAdjust::Saturation(amount)))
     }
 
-    /// Rotation de teinte, en degrés.
+    /// Hue rotation, in degrees.
     pub fn hue_rotation(self, degrees: f32) -> Element {
         self.wrap(EnvModifier::ColorAdjust(ColorAdjust::HueRotation(degrees)))
     }
 
-    /// 0 = inchangé, 1 = gris.
+    /// 0 = unchanged, 1 = gray.
     pub fn grayscale(self, amount: f32) -> Element {
         self.wrap(EnvModifier::ColorAdjust(ColorAdjust::Grayscale(amount)))
     }
 
-    /// Action au clic.
+    /// Action on a click.
     pub fn on_tap(self, action: impl FnMut() + 'static) -> Element {
         self.wrap(TapGesture {
             action: Action::new(action),
@@ -563,7 +563,7 @@ impl Element {
     }
 }
 
-/// Mode clair ou sombre demandé pour toute la fenêtre (`.preferred_color_scheme`).
+/// Light or dark mode asked for the whole window (`.preferred_color_scheme`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct PreferredColorScheme {
     pub scheme: Option<ColorScheme>,

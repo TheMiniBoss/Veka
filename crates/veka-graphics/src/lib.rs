@@ -1,9 +1,9 @@
 //! # Veka Graphics
 //!
-//! Formes analytiques (SDF), peintures et **liste de dessin**.
+//! Analytic shapes (SDF), paints and **draw list**.
 //!
-//! La liste de dessin est ce que le cœur de Veka produit à chaque image. Elle ne contient que des
-//! données : n'importe quel renderer (wgpu, Unreal, Unity…) peut la dessiner.
+//! The draw list is what the core of Veka produces at each frame. It only holds data: any renderer (wgpu,
+//! Unreal, Unity…) can draw it.
 
 mod blend;
 mod draw_list;

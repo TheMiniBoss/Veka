@@ -103,8 +103,8 @@ pub enum PlatformError {
 impl std::fmt::Display for PlatformError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            PlatformError::Unsupported(m) => write!(f, "non pris en charge : {m}"),
-            PlatformError::Os(m) => write!(f, "erreur du système : {m}"),
+            PlatformError::Unsupported(m) => write!(f, "not supported: {m}"),
+            PlatformError::Os(m) => write!(f, "system error: {m}"),
         }
     }
 }
@@ -125,7 +125,7 @@ pub enum Chrome {
     System,
     /// Barre masquée : macOS garde les « feux », Windows garde la bordure.
     Hidden,
-    /// Aucune décoration du système : Veka dessine tout.
+    /// No decoration from the system: Veka draws everything.
     Custom {
         /// Fond de fenêtre transparent.
         transparent: bool,
@@ -195,7 +195,7 @@ pub struct WindowDesc {
     /// window opened at launch has none, one of `App::window_group` has the name it was declared with.
     pub id: Option<String>,
     pub title: String,
-    /// Taille du contenu, en points.
+    /// Size of the content, in points.
     pub size: Size,
     /// Taille minimale du contenu, en points.
     pub min_size: Option<Size>,
@@ -551,7 +551,7 @@ pub type Waker = std::sync::Arc<dyn Fn() + Send + Sync>;
 /// Une fenêtre ouverte. Ses poignées `raw-window-handle` servent au renderer.
 pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn id(&self) -> WindowId;
-    /// Taille du contenu, en points.
+    /// Size of the content, in points.
     fn size(&self) -> Size;
     /// Taille du contenu, en pixels.
     fn pixel_size(&self) -> (u32, u32);

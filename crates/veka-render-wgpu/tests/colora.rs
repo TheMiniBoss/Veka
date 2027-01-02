@@ -1,5 +1,5 @@
-//! L'exemple `colora` rendu hors écran, en clair et en sombre.
-//! `VEKA_DUMP_DIR=dossier` y écrit les images brutes (RGBA).
+//! The `colora` example rendered offscreen, in light and dark. `VEKA_DUMP_DIR=folder` writes the raw images
+//! (RGBA) there.
 
 #[allow(dead_code)]
 #[path = "../../veka/examples/colora.rs"]
@@ -35,7 +35,7 @@ fn colora_clair_et_sombre() {
         if let Ok(dir) = std::env::var("VEKA_DUMP_DIR") {
             std::fs::write(format!("{dir}/colora_{nom}.rgba"), &img).unwrap();
         }
-        // Le coin de la fenêtre : fond de fenêtre du mode.
+        // The corner of the window: window background of the mode.
         let fond = &img[..4];
         match scheme {
             ColorScheme::Light => assert_eq!(fond, [0xF2, 0xF2, 0xF7, 0xFF]),

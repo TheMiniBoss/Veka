@@ -1,5 +1,6 @@
-//! Défilement (étape 10) : une longue liste, des cartes qui défilent de côté, des boutons qui vont en
-//! haut, au milieu et en bas, et des notes sur plusieurs lignes (`TextEditor`). `cargo run --example liste` (même dessin que `vk/liste.vk`, testé).
+//! Scrolling (step 10): a long list, cards that scroll sideways, buttons that go to the top, middle and
+//! bottom, and notes over several lines (`TextEditor`). `cargo run --example liste` (same drawing as
+//! `vk/liste.vk`, tested).
 
 use veka::prelude::*;
 
@@ -27,7 +28,7 @@ pub fn vue() -> impl View {
         let cartes = ScrollView![.horizontal;
             stack(Axis::Horizontal, Some(12.0), (0..12).map(carte).collect()).padding_hv(16, 0)
         ]
-        // « Haut » revient tout en haut, cartes comprises.
+        // "Haut" goes back to the very top, cards included.
         .id(-1);
         let mut contenu = vec![cartes];
         contenu.extend((0..100).map(ligne));

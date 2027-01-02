@@ -1,7 +1,7 @@
-//! Les fenêtres dessinées par Veka : zones de déplacement, boutons de fenêtre, barre de titre.
+//! The windows drawn by Veka: drag areas, window buttons, title bar.
 //!
-//! Le cœur ne parle pas au système : il décrit des **régions** (voir [`Surface::regions`]) et
-//! met les **actions** demandées (réduire, agrandir…) dans une file que l'hôte vide
+//! The core does not talk to the system: it describes **regions** (see [`Surface::regions`]) and puts the
+//! **actions** asked for (minimize, maximize…) in a queue that the host empties
 //! ([`Surface::take_window_actions`]).
 //!
 //! [`Surface::regions`]: crate::Surface::regions
@@ -27,7 +27,7 @@ thread_local! {
     static ACTIONS: RefCell<Vec<WindowAction>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Demande une action sur la fenêtre de la vue en cours (pendant un événement ou une action).
+/// Asks for an action on the window of the current view (during an event or an action).
 pub fn perform_window_action(action: WindowAction) {
     ACTIONS.with(|a| a.borrow_mut().push(action));
 }
@@ -36,12 +36,12 @@ pub(crate) fn take_actions() -> Vec<WindowAction> {
     ACTIONS.with(|a| std::mem::take(&mut *a.borrow_mut()))
 }
 
-/// Une demande faite à l'application : ouvrir ou fermer une fenêtre déclarée par son nom.
+/// A request made to the application: open or close a window declared by its name.
 #[derive(Clone, Debug, PartialEq)]
 pub enum WindowRequest {
-    /// `open_window("Reglages")` : l'ouvre, ou la passe devant si elle est déjà ouverte.
+    /// `open_window("Settings")`: opens it, or brings it to the front if it is open already.
     Open(String),
-    /// `dismiss_window_id("Reglages")` : la ferme si elle est ouverte.
+    /// `dismiss_window_id("Settings")`: closes it if it is open.
     Dismiss(String),
     /// `show_window("dock")`.
     Show(String),
@@ -61,14 +61,14 @@ thread_local! {
     static REQUESTS: RefCell<Vec<WindowRequest>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Ouvre la fenêtre déclarée sous le nom `id` (`App::window_group`), comme `openWindow(id:)` de
-/// SwiftUI. Si elle est déjà ouverte, elle passe devant.
+/// Opens the window declared under the name `id` (`App::window_group`), as SwiftUI's `openWindow(id:)`. If it
+/// is open already, it comes to the front.
 pub fn open_window(id: impl Into<String>) {
     REQUESTS.with(|r| r.borrow_mut().push(WindowRequest::Open(id.into())));
 }
 
-/// Ferme la fenêtre de la vue en cours, comme `dismissWindow()` de SwiftUI. Sans passer par
-/// `.on_close_request` : c'est l'appel qui confirme la fermeture.
+/// Closes the window of the current view, as SwiftUI's `dismissWindow()`. Without going through
+/// `.on_close_request`: this is the call that confirms the closing.
 pub fn dismiss_window() {
     FORCE_CLOSE.with(|f| f.set(true));
 }
@@ -77,7 +77,7 @@ pub(crate) fn take_force_close() -> bool {
     FORCE_CLOSE.with(|f| f.replace(false))
 }
 
-/// Ferme la fenêtre déclarée sous le nom `id`, si elle est ouverte (`dismissWindow(id:)`).
+/// Closes the window declared under the name `id`, if it is open (`dismissWindow(id:)`).
 pub fn dismiss_window_id(id: impl Into<String>) {
     REQUESTS.with(|r| r.borrow_mut().push(WindowRequest::Dismiss(id.into())));
 }
@@ -149,7 +149,7 @@ pub fn has_window_requests() -> bool {
     REQUESTS.with(|r| !r.borrow().is_empty())
 }
 
-/// Les demandes faites depuis le dernier appel, à traiter par l'hôte.
+/// The requests made since the last call, for the host to handle.
 pub fn take_window_requests() -> Vec<WindowRequest> {
     REQUESTS.with(|r| std::mem::take(&mut *r.borrow_mut()))
 }
@@ -165,9 +165,9 @@ impl WindowActionExt for WindowAction {
     }
 }
 
-// --- Zone de déplacement -----------------------------------------------------------------------
+// --- Drag area ---------------------------------------------------------------------------------
 
-/// `.window_drag_area()` : la zone déplace la fenêtre.
+/// `.window_drag_area()`: the area moves the window.
 #[derive(Clone, Debug)]
 pub struct WindowDragArea;
 
@@ -217,16 +217,16 @@ impl Primitive for BehindWindow {
     }
 }
 
-// --- Bouton de fenêtre sur n'importe quelle vue ------------------------------------------------
+// --- Window button on any view -----------------------------------------------------------------
 
-/// `.window_control(c)` : la vue devient le bouton `c` de la fenêtre. Ses enfants ne reçoivent
-/// plus le pointeur.
+/// `.window_control(c)`: the view becomes the button `c` of the window. Its children no longer receive the
+/// pointer.
 #[derive(Clone, Debug)]
 pub struct WindowControlArea {
     pub control: WindowControl,
 }
 
-/// Survol et appui d'un bouton de fenêtre.
+/// Hover and press of a window button.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WindowButtonState {
     pub hovered: bool,
@@ -300,8 +300,8 @@ impl Primitive for WindowControlArea {
 }
 
 impl Element {
-    /// La vue déplace la fenêtre quand on la tire (double-clic : agrandir / restaurer).
-    /// Les vues interactives qu'elle contient (boutons…) restent cliquables.
+    /// The view moves the window when it is dragged (double-click: maximize / restore). The interactive views
+    /// that it contains (buttons…) can still be clicked.
     pub fn window_drag_area(self) -> Element {
         self.wrap(WindowDragArea)
     }
@@ -322,15 +322,16 @@ impl Element {
         })
     }
 
-    /// La vue devient le bouton `control` de la fenêtre.
+    /// The view becomes the button `control` of the window.
     pub fn window_control(self, control: WindowControl) -> Element {
         self.wrap(WindowControlArea { control })
     }
 }
 
-// --- Boutons de la barre prête à l'emploi -----------------------------------------------------
+// --- Buttons of the ready-made bar ------------------------------------------------------------
 
-/// Style des boutons et de la barre : celui de Windows (à droite) ou de macOS (feux, à gauche).
+/// Style of the buttons and of the bar: that of Windows (on the right) or macOS (traffic lights, on the
+/// left).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TitleBarStyle {
     Windows,
@@ -338,7 +339,7 @@ pub enum TitleBarStyle {
 }
 
 impl TitleBarStyle {
-    /// Le style du système pour lequel Veka est compilé.
+    /// The style of the system that Veka is compiled for.
     pub const fn native() -> Self {
         if cfg!(target_os = "macos") {
             TitleBarStyle::Mac
@@ -356,7 +357,7 @@ impl TitleBarStyle {
     }
 }
 
-/// Un bouton de fenêtre dessiné par Veka (icône de Windows ou feu de macOS).
+/// A window button drawn by Veka (Windows icon or macOS traffic light).
 #[derive(Clone, Debug)]
 pub struct WindowButtonPrim {
     pub control: WindowControl,
@@ -452,7 +453,7 @@ fn paint_windows_glyph(
         }
         WindowControl::Maximize | WindowControl::Fullscreen => {
             if env.window.maximized || env.window.fullscreen {
-                // Restaurer : deux carrés décalés.
+                // Restore: two squares, one offset from the other.
                 list.stroke(
                     Shape::Rectangle,
                     Rect::new(c.x - 3.0, c.y - 5.0, 8.0, 8.0),
@@ -525,8 +526,8 @@ fn paint_mac_light(
     }
 }
 
-/// Le symbole sombre qu'affiche un feu de macOS au survol : ×, −, ou les deux flèches du plein écran
-/// (vers le centre pour en sortir). `alpha` : son apparition.
+/// The dark symbol that a macOS traffic light shows on hover: ×, −, or the two full screen arrows (towards
+/// the center to leave it). `alpha`: how far it has appeared.
 fn paint_mac_glyph(cx: &mut PaintCx<'_>, rect: Rect, control: WindowControl, env: &Environment, alpha: f32) {
     let ink = env.adjusted(Color::Black.with_alpha(0.55 * alpha));
     let exit = env.window.fullscreen;
@@ -571,8 +572,8 @@ fn paint_mac_glyph(cx: &mut PaintCx<'_>, rect: Rect, control: WindowControl, env
             );
         }
         WindowControl::Fullscreen => {
-            // Deux triangles pleins, en haut à gauche et en bas à droite, comme les flèches d'Apple :
-            // pointés vers les coins pour entrer en plein écran, vers le centre pour en sortir.
+            // Two filled triangles, at the top left and bottom right, as Apple's arrows: pointing to the
+            // corners to enter full screen, to the center to leave it.
             let k = 3.3 * s;
             let g = if exit { 0.5 * s } else { 0.35 * s };
             let mut path = veka_graphics::Path::new();
@@ -600,12 +601,12 @@ fn paint_mac_glyph(cx: &mut PaintCx<'_>, rect: Rect, control: WindowControl, env
     }
 }
 
-/// Un bouton de fenêtre au style du système.
+/// A window button in the style of the system.
 pub fn WindowButton(control: WindowControl) -> Element {
     WindowButtonWith(control, TitleBarStyle::native())
 }
 
-/// Un bouton de fenêtre au style donné.
+/// A window button in the given style.
 pub fn WindowButtonWith(control: WindowControl, style: TitleBarStyle) -> Element {
     Element::new(WindowButtonPrim { control, style }, vec![])
 }
@@ -1109,10 +1110,9 @@ fn window_controls(
     }
 }
 
-// --- Barre de titre ---------------------------------------------------------------------------
+// --- Title bar --------------------------------------------------------------------------------
 
-/// Le fond et le comportement de la barre de titre : zone de déplacement, texte atténué quand la
-/// fenêtre n'est pas active.
+/// The background and the behavior of the title bar: drag area, dimmed text when the window is not active.
 #[derive(Clone, Debug)]
 pub struct TitleBarPrim {
     pub style: TitleBarStyle,
@@ -1125,7 +1125,7 @@ impl Primitive for TitleBarPrim {
 
     fn update_env(&self, env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         if !env.window.active {
-            // Sans les réglages de couleur : ils seront appliqués une fois, au dessin.
+            // Without the color adjustments: they will be applied once, when drawing.
             let raw = veka_colora::Palette {
                 matrix: &veka_colora::ColorMatrix::IDENTITY,
                 ..env.palette()
@@ -1159,13 +1159,13 @@ impl Primitive for TitleBarPrim {
     }
 }
 
-/// Une barre de titre prête à l'emploi : titre et boutons placés comme sur le système
-/// (à droite sur Windows, feux à gauche sur macOS). Elle déplace la fenêtre.
+/// A ready-made title bar: title and buttons placed as on the system (on the right on Windows, traffic lights
+/// on the left on macOS). It moves the window.
 pub fn TitleBar(title: impl Into<String>) -> Element {
     TitleBarWith(title, TitleBarStyle::native())
 }
 
-/// Comme [`TitleBar`], avec un style imposé.
+/// As [`TitleBar`], with an imposed style.
 pub fn TitleBarWith(title: impl Into<String>, style: TitleBarStyle) -> Element {
     let title: String = title.into();
     let content = match style {

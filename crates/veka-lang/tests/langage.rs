@@ -1,4 +1,4 @@
-//! Le langage : erreurs avec positions, rechargement qui garde les états, actions.
+//! The language: errors with positions, reload that keeps the states, actions.
 
 use veka_lang::{Program, parse, parse_expr, print, print_expr};
 use veka_ui::prelude::*;
@@ -72,17 +72,20 @@ fn vue_et_modifier_inconnus_avec_suggestion() {
 
 #[test]
 fn erreur_a_l_execution_dans_la_vue() {
-    let p = Program::new("view A {\n    Text(inconnu)\n}\n");
+    let p = Program::new("view A {\n    Text(missing)\n}\n");
     let s = surface(p.view("A"));
     let t = s.texts();
-    assert!(t[0].starts_with("2:10") && t[0].contains("inconnu"), "{t:?}");
+    assert!(
+        t[0].starts_with("2:10") && t[0].contains("unknown `missing`"),
+        "{t:?}"
+    );
 }
 
 #[test]
 fn type_d_etat_verifie() {
     let p = Program::new("view A {\n    @State var n: Int = \"x\"\n    Text(\"\\(n)\")\n}\n");
     let s = surface(p.view("A"));
-    assert!(s.texts()[0].contains("`Int` attendu"), "{:?}", s.texts());
+    assert!(s.texts()[0].contains("`Int` is expected"), "{:?}", s.texts());
 }
 
 #[test]
@@ -93,12 +96,12 @@ fn rechargement_garde_les_etats() {
     click_first_button(&mut s);
     click_first_button(&mut s);
     assert_eq!(s.texts(), ["n = 2"]);
-    // Nouveau texte, nouvel état : `n` garde sa valeur, `m` prend la sienne.
+    // New text, new state: `n` keeps its value, `m` takes its own.
     let v2 = "view A {\n    @State var n = 0\n    @State var m = 10\n    Button(\"n + m = \\(n + m)\") {\n        n += 1\n    }\n}\n";
     p.reload(v2).unwrap();
     s.frame();
     assert_eq!(s.texts(), ["n + m = 12"]);
-    // Un fichier faux : l'ancien reste.
+    // A wrong file: the old one stays.
     let e = p.reload("view A {\n    Text(\n}\n").unwrap_err();
     assert!(!e.is_empty());
     s.frame();
@@ -198,8 +201,8 @@ fn multiline_record_alone_and_in_array() {
     assert!(matches!(e.kind, ExprKind::Record(f) if f.len() == 2));
 }
 
-/// Un appel système avec des arguments constants (`readFile("x")`, `launchFiles()`) n'est pas une
-/// constante : il est relu à chaque évaluation.
+/// A system call with constant arguments (`readFile("x")`, `launchFiles()`) is not a constant: it is read
+/// again at each evaluation.
 #[test]
 fn system_calls_are_never_constant() {
     use std::cell::Cell;
@@ -241,7 +244,7 @@ fn plugin_functions() {
     let src = "func hi(n: String) -> String { testplug.greet(n) }\nview A {\n    VStack {\n        Text(hi(\"Ada\"))\n        Text(testplug.greet(\"Bob\"))\n    }\n}\nview B {\n    Text(testplug.fail())\n}\nview C {\n    Text(testplug.missing())\n}\n";
     let before = Program::new(src);
     assert!(
-        messages(&before).iter().any(|m| m.contains("`testplug` inconnu")),
+        messages(&before).iter().any(|m| m.contains("unknown `testplug`")),
         "{:?}",
         messages(&before)
     );
@@ -253,15 +256,13 @@ fn plugin_functions() {
     assert_eq!(s.texts(), ["Hello Ada", "Hello Bob"]);
     let s = surface(p.view("B"));
     assert!(
-        s.texts().iter().any(|t| t.contains("`testplug.fail` : no")),
+        s.texts().iter().any(|t| t.contains("`testplug.fail`: no")),
         "{:?}",
         s.texts()
     );
     let s = surface(p.view("C"));
     assert!(
-        s.texts()
-            .iter()
-            .any(|t| t.contains("n'a pas de fonction `missing`")),
+        s.texts().iter().any(|t| t.contains("has no function `missing`")),
         "{:?}",
         s.texts()
     );
@@ -328,7 +329,7 @@ fn plugin_short_names() {
     let both = errors("use shorta\nuse shortb\nview A {\n    Both()\n}\n");
     assert!(
         both.iter()
-            .any(|m| m.contains("`Both` est une vue de plusieurs plugins (`shorta.Both`, `shortb.Both`)")),
+            .any(|m| m.contains("`Both` is a view of several plugins (`shorta.Both`, `shortb.Both`)")),
         "{both:?}"
     );
     // The full name settles it.
@@ -336,14 +337,12 @@ fn plugin_short_names() {
     let veka = errors("use shorta\nview A {\n    Divider()\n}\n");
     assert!(
         veka.iter()
-            .any(|m| m.contains("`Divider` est une vue de Veka et de `shorta`")),
+            .any(|m| m.contains("`Divider` is a view of Veka and of `shorta`")),
         "{veka:?}"
     );
     let unknown = errors("use nope\nview A {\n    Text(\"x\")\n}\n");
     assert!(
-        unknown
-            .iter()
-            .any(|m| m.contains("`use nope` : aucun plugin activé")),
+        unknown.iter().any(|m| m.contains("`use nope`: no plugin active")),
         "{unknown:?}"
     );
     // Without `use`: a short name is still unknown, and `Divider` is Veka's.
@@ -404,12 +403,12 @@ fn plugin_views_named_by_a_value() {
 }
 
 #[test]
-fn what_was_expected_agrees_in_gender() {
+fn what_was_expected_is_said() {
     let first = |src: &str| Program::new(src).errors()[0].to_string();
     let e = first("view App {\n    let x = )\n}\n");
-    assert!(e.contains("une expression attendue"), "{e}");
+    assert!(e.contains("an expression is expected"), "{e}");
     let e = first("view 3 {\n}\n");
-    assert!(e.contains("le nom de la vue attendu,"), "{e}");
+    assert!(e.contains("the name of the view is expected,"), "{e}");
 }
 
 const DRAWN: &str = "view Dial {
@@ -452,10 +451,10 @@ fn a_button_shows_its_own_drawing() {
 #[test]
 fn a_label_is_for_a_button_without_a_title() {
     let error = |body: &str| messages(&Program::new(&format!("view V {{\n{body}\n}}\n"))).join("\n");
-    assert!(error("Button(\"A\") { } label: { Circle() }").contains("pas les deux"));
-    assert!(error("VStack { } label: { Circle() }").contains("seul un `Button`"));
-    assert!(error("Button { } label: { Circl() }").contains("vue `Circl` inconnue"));
-    assert!(error("Button { } label: { Circle().fill(nope) }").contains("`nope` inconnu"));
+    assert!(error("Button(\"A\") { } label: { Circle() }").contains("not both"));
+    assert!(error("VStack { } label: { Circle() }").contains("only a `Button`"));
+    assert!(error("Button { } label: { Circl() }").contains("unknown view `Circl`"));
+    assert!(error("Button { } label: { Circle().fill(nope) }").contains("unknown `nope`"));
     assert_eq!(error("Button(role: .cancel) { } label: { Text(\"A\") }"), "");
 }
 
@@ -497,7 +496,7 @@ view App {
     let p = Program::new("view App {\n    Rectangle().fill(.Accent.opacity(\"a\"))\n}\n");
     let _ = surface(p.view("App"));
     assert!(
-        messages(&p).join("\n").contains("un nombre attendu"),
+        messages(&p).join("\n").contains("a number is expected"),
         "{:?}",
         messages(&p)
     );

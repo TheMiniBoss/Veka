@@ -1,4 +1,4 @@
-//! `Canvas` : ce qu'il dessine arrive dans la liste, à sa place, avec ses transformations.
+//! `Canvas`: what it draws comes in the list, in its place, with its transforms.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -36,7 +36,7 @@ fn le_canvas_dessine_a_sa_place() {
     let (s, cmds) = frame(view);
     assert_eq!(taille.get(), Size::new(120.0, 80.0));
     assert_eq!(s.rects_of("Canvas")[0].size, Size::new(120.0, 80.0));
-    // Le repère du canvas : son coin en haut à gauche.
+    // The space of the canvas: its top left corner.
     let at = s.rects_of("Canvas")[0].origin;
     let i = cmds
         .iter()
@@ -46,7 +46,7 @@ fn le_canvas_dessine_a_sa_place() {
         cmds[i - 1],
         DrawCommand::PushTransform(Transform2D::translation(at.x, at.y))
     );
-    // Le trait est dans sa portée (déplacé, découpé), et sa couleur est résolue (pas de jeton).
+    // The stroke is in its scope (moved, clipped), and its color is resolved (no token).
     let j = cmds
         .iter()
         .position(|c| matches!(c, DrawCommand::StrokePath { .. }))
@@ -59,7 +59,7 @@ fn le_canvas_dessine_a_sa_place() {
         unreachable!()
     };
     assert!(matches!(paint, Paint::Solid(_)), "{paint:?}");
-    // Le texte : des glyphes après le trait, puis la fin du repère.
+    // The text: glyphs after the stroke, then the end of the space.
     assert!(cmds[j..].iter().any(|c| matches!(c, DrawCommand::Glyphs(_))));
 }
 

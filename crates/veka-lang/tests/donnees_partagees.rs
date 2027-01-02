@@ -102,7 +102,7 @@ fn erreurs_des_objets() {
     let mut s = Surface::new(p.view("Vue"));
     s.resize(Size::new(300.0, 100.0), 1.0);
     s.frame();
-    assert!(s.texts()[0].contains("aucun `D`"), "{:?}", s.texts());
+    assert!(s.texts()[0].contains("no `D`"), "{:?}", s.texts());
 }
 
 #[test]

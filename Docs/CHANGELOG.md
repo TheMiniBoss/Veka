@@ -23,6 +23,17 @@ Le plus récent en premier.
 - The MKX200 and VRCA220 lenses are read as ordinary fisheyes: straight lines bend a little near the edges.
 - Protected videos and the pages of streaming sites do not play, nor do videos in Unreal and Unity.
 
+## 0.128.4: Every message in English
+### Changed
+- Errors of a `.vk`, of a project, of the C API, of `veka` on the command line, of the MCP server and of completion are in
+  English, as the rest of Veka: about 800 of them were still in French. An error reads `12:3: unknown view ...`, without a space
+  before the colon.
+- `ShortcutRecorder` says "No shortcut" and "Type the shortcut…", and the menu that macOS gets when an app declares
+  none is in English. Both are in French on a French system.
+- The README is in English and up to date.
+### Removed
+- Internal functions that nothing called, and compiled Python files.
+
 ## 0.128.3: Large apps stay fast
 ### Added
 - `component_with(props, render)` in Rust: a view evaluated again only when its `props` change. `EnvironmentKey::same` says

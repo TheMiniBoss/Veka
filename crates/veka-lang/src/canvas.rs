@@ -40,11 +40,11 @@ fn labelled<'a>(args: &'a Args, name: &str) -> Option<&'a Val> {
 fn number(v: Option<&Val>, what: &str) -> Result<f32, String> {
     v.and_then(Val::as_f64)
         .map(|n| n as f32)
-        .ok_or_else(|| format!("{what} : un nombre attendu"))
+        .ok_or_else(|| format!("{what}: a number is expected"))
 }
 
 fn point(v: Option<&Val>, what: &str) -> Result<Point, String> {
-    let v = v.ok_or_else(|| format!("{what} : un point `[x, y]` attendu"))?;
+    let v = v.ok_or_else(|| format!("{what}: a point `[x, y]` is expected"))?;
     let (x, y) = match v {
         Val::Array(a) if a.len() == 2 => (a[0].as_f64(), a[1].as_f64()),
         Val::Record(_) => (
@@ -56,7 +56,7 @@ fn point(v: Option<&Val>, what: &str) -> Result<Point, String> {
     match (x, y) {
         (Some(x), Some(y)) => Ok(Point::new(x as f32, y as f32)),
         _ => Err(format!(
-            "{what} : un point `[x, y]` ou `{{ x, y }}` attendu, trouvé {v}"
+            "{what}: a point `[x, y]` or `{{ x, y }}` is expected, found {v}"
         )),
     }
 }
@@ -64,7 +64,7 @@ fn point(v: Option<&Val>, what: &str) -> Result<Point, String> {
 fn points(v: Option<&Val>, what: &str) -> Result<Vec<Point>, String> {
     let items = v
         .and_then(Val::items)
-        .ok_or_else(|| format!("{what} : un tableau de points attendu"))?;
+        .ok_or_else(|| format!("{what}: an array of points is expected"))?;
     items.iter().map(|p| point(Some(p), what)).collect()
 }
 
@@ -82,10 +82,10 @@ fn path_of(v: Option<&Val>, what: &str) -> Result<Arc<Path>, String> {
     match v {
         Some(Val::Path(p)) => Ok(p.clone()),
         Some(v) => Err(format!(
-            "{what} : un chemin (`Path.…`) attendu, trouvé {}",
+            "{what}: a path (`Path.…`) is expected, found {}",
             v.type_name()
         )),
-        None => Err(format!("{what} : un chemin (`Path.…`) attendu")),
+        None => Err(format!("{what}: a path (`Path.…`) is expected")),
     }
 }
 
@@ -135,7 +135,7 @@ pub(crate) fn path_value(name: &str, args: &Args) -> Result<Val, String> {
             let mut p = Path::new();
             for item in arg(args, "paths", 0)
                 .and_then(Val::items)
-                .ok_or_else(|| format!("{w} : un tableau de chemins attendu"))?
+                .ok_or_else(|| format!("{w}: an array of paths is expected"))?
             {
                 p.elements
                     .extend(path_of(Some(&item), w)?.elements.iter().copied());
@@ -144,7 +144,7 @@ pub(crate) fn path_value(name: &str, args: &Args) -> Result<Val, String> {
         }
         _ => {
             return Err(format!(
-                "`Path.{name}` inconnu ; possibles : line, polyline, polygon, rect, roundedRect, ellipse, circle, arc, quadCurve, curve, join"
+                "unknown `Path.{name}`; possible: line, polyline, polygon, rect, roundedRect, ellipse, circle, arc, quadCurve, curve, join"
             ));
         }
     };
@@ -164,8 +164,8 @@ pub(crate) fn context_call(g: &mut GraphicsContext<'_>, name: &str, args: &Args)
     let what = format!("`ctx.{name}`");
     let w = what.as_str();
     let paint = |i: usize| -> Result<veka_colora::Paint, String> {
-        let v = arg(args, "with", i).ok_or_else(|| format!("{w} : une couleur ou un dégradé attendu"))?;
-        to_paint(v).map_err(|m| format!("{w} : {m}"))
+        let v = arg(args, "with", i).ok_or_else(|| format!("{w}: a color or a gradient is expected"))?;
+        to_paint(v).map_err(|m| format!("{w}: {m}"))
     };
     match name {
         "fill" => {
@@ -173,9 +173,7 @@ pub(crate) fn context_call(g: &mut GraphicsContext<'_>, name: &str, args: &Args)
                 None | Some("nonZero") => FillRule::NonZero,
                 Some("evenOdd") => FillRule::EvenOdd,
                 Some(o) => {
-                    return Err(format!(
-                        "{w} : `rule: .{o}` inconnu ; possibles : .nonZero, .evenOdd"
-                    ));
+                    return Err(format!("{w}: unknown `rule: .{o}`; possible: .nonZero, .evenOdd"));
                 }
             };
             g.fill_with(path_of(arg(args, "path", 0), w)?, paint(1)?, rule);
@@ -191,7 +189,7 @@ pub(crate) fn context_call(g: &mut GraphicsContext<'_>, name: &str, args: &Args)
                 Some("square") => LineCap::Square,
                 Some(o) => {
                     return Err(format!(
-                        "{w} : `lineCap: .{o}` inconnu ; possibles : .butt, .round, .square"
+                        "{w}: unknown `lineCap: .{o}`; possible: .butt, .round, .square"
                     ));
                 }
             };
@@ -201,7 +199,7 @@ pub(crate) fn context_call(g: &mut GraphicsContext<'_>, name: &str, args: &Args)
                 Some("bevel") => LineJoin::Bevel,
                 Some(o) => {
                     return Err(format!(
-                        "{w} : `lineJoin: .{o}` inconnu ; possibles : .miter, .round, .bevel"
+                        "{w}: unknown `lineJoin: .{o}`; possible: .miter, .round, .bevel"
                     ));
                 }
             };
@@ -211,7 +209,7 @@ pub(crate) fn context_call(g: &mut GraphicsContext<'_>, name: &str, args: &Args)
             if let Some(v) = labelled(args, "dash") {
                 let items = v
                     .items()
-                    .ok_or_else(|| format!("{w} : `dash:` un tableau de longueurs attendu"))?;
+                    .ok_or_else(|| format!("{w}: `dash:` expects an array of lengths"))?;
                 style.dash = items
                     .iter()
                     .map(|d| number(Some(d), w))
@@ -226,7 +224,7 @@ pub(crate) fn context_call(g: &mut GraphicsContext<'_>, name: &str, args: &Args)
             let text = match arg(args, "text", 0) {
                 Some(Val::Str(s)) => s.to_string(),
                 Some(v) => v.to_string(),
-                None => return Err(format!("{w} : un texte attendu")),
+                None => return Err(format!("{w}: a text is expected")),
             };
             let at = Point::new(number(arg(args, "x", 1), w)?, number(arg(args, "y", 2), w)?);
             let mut style = g.environment().text_style();
@@ -234,14 +232,14 @@ pub(crate) fn context_call(g: &mut GraphicsContext<'_>, name: &str, args: &Args)
                 style.size = number(Some(v), w)?;
             }
             if let Some(v) = labelled(args, "color") {
-                let p = to_paint(v).map_err(|m| format!("{w} : {m}"))?;
+                let p = to_paint(v).map_err(|m| format!("{w}: {m}"))?;
                 style.color = g.environment().color(&p);
             }
             g.draw_text_styled(&text, at, style);
         }
         "drawImage" => {
             let Some(Val::Image(img)) = arg(args, "image", 0) else {
-                return Err(format!("{w} : une image (`loadImage(…)`) attendue"));
+                return Err(format!("{w}: an image (`loadImage(…)`) is expected"));
             };
             let img = img.clone();
             let r = Rect::new(
@@ -258,7 +256,7 @@ pub(crate) fn context_call(g: &mut GraphicsContext<'_>, name: &str, args: &Args)
             match labelled(args, "tint") {
                 // Its colors multiplied by the tint (a white sprite takes its color).
                 Some(t) => {
-                    let tint = to_paint(t).map_err(|m| format!("{w} : `tint:` : {m}"))?;
+                    let tint = to_paint(t).map_err(|m| format!("{w}: `tint:`: {m}"))?;
                     g.draw_image_tinted(&img, r, Rect::new(0.0, 0.0, 1.0, 1.0), filter, tint);
                 }
                 None => g.draw_image_region(&img, r, Rect::new(0.0, 0.0, 1.0, 1.0), filter),
@@ -278,7 +276,7 @@ pub(crate) fn context_call(g: &mut GraphicsContext<'_>, name: &str, args: &Args)
         "opacity" => g.opacity(number(arg(args, "opacity", 0), w)?),
         _ => {
             return Err(format!(
-                "`ctx.{name}` inconnu ; possibles : fill, stroke, drawText, drawImage, clip, translate, scale, rotate, opacity, drawLayer"
+                "unknown `ctx.{name}`; possible: fill, stroke, drawText, drawImage, clip, translate, scale, rotate, opacity, drawLayer"
             ));
         }
     }

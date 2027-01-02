@@ -1,4 +1,4 @@
-//! `Menu`, `.contextMenu`, `.toolbar` et `TabView` en `.vk`.
+//! `Menu`, `.contextMenu`, `.toolbar` and `TabView` in `.vk`.
 
 use veka_lang::{Program, parse, print};
 use veka_ui::prelude::*;
@@ -86,13 +86,13 @@ view Zone {
 }
 "#);
     let mut s = surface(p.view("Zone"), 400.0, 300.0);
-    // La barre d'outils est en haut, avec l'état.
+    // The toolbar is at the top, with the state.
     assert_eq!(s.texts()[0], "rien");
     let aide = s.rects_of("Button")[0];
     assert!(aide.max_y() < 60.0 && aide.max_x() > 350.0, "{aide:?}");
     click(&mut s, aide.center());
     assert_eq!(s.texts()[0], "aide");
-    // Clic droit au milieu de la zone.
+    // Right click in the middle of the area.
     click_with(&mut s, Point::new(200.0, 150.0), PointerButton::Secondary);
     let items = s.rects_of("MenuItem");
     assert_eq!(items.len(), 2, "le menu est ouvert");

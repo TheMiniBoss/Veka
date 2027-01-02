@@ -1,4 +1,4 @@
-//! Le texte sur Windows (étape 9) : le presse-papiers (`CF_UNICODETEXT`) et l'IME (IMM32).
+//! Text on Windows (step 9): the clipboard (`CF_UNICODETEXT`) and the IME (IMM32).
 
 use veka_platform::{Ime, Rect};
 use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND, POINT, RECT};
@@ -15,24 +15,24 @@ use windows::Win32::UI::Input::Ime::{
 use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE};
 use windows::core::w;
 
-/// `CF_UNICODETEXT` (dans `Win32_System_Ole`, qu'on n'importe pas pour une constante).
+/// `CF_UNICODETEXT` (in `Win32_System_Ole`, not imported for one constant).
 const CF_UNICODETEXT: u32 = 13;
 
 thread_local! {
-    /// Une fenêtre « message-only », créée au besoin quand ce fil n'a aucune fenêtre Veka (mode
-    /// hôte) : sans propriétaire, `EmptyClipboard` fait échouer `SetClipboardData`.
+    /// A "message-only" window, created if needed when this thread has no Veka window (host mode): without an
+    /// owner, `EmptyClipboard` makes `SetClipboardData` fail.
     static OWNER: std::cell::Cell<Option<HWND>> = const { std::cell::Cell::new(None) };
 }
 
-/// La fenêtre qui possède le presse-papiers : une fenêtre Veka de ce fil, sinon une fenêtre cachée.
+/// The window that owns the clipboard: a Veka window of this thread, otherwise a hidden window.
 fn clipboard_owner() -> Option<HWND> {
     if let Some(h) = super::win::any_hwnd() {
         return Some(h);
     }
     OWNER.with(|cell| {
         if cell.get().is_none() {
-            // SAFETY : la classe `STATIC` est prédéfinie ; la fenêtre, enfant de `HWND_MESSAGE`, ne
-            // s'affiche jamais et vit jusqu'à la fin du fil.
+            // SAFETY: the `STATIC` class is predefined; the window, a child of `HWND_MESSAGE`, never shows
+            // and lives until the end of the thread.
             let hwnd = unsafe {
                 CreateWindowExW(
                     WINDOW_EX_STYLE(0),
@@ -55,12 +55,12 @@ fn clipboard_owner() -> Option<HWND> {
     })
 }
 
-/// Ouvre le presse-papiers, le temps de `f`. Une fenêtre doit le posséder pour pouvoir y écrire.
+/// Opens the clipboard for the time of `f`. A window must own it to be able to write in it.
 fn with_clipboard<T>(f: impl FnOnce() -> Option<T>) -> Option<T> {
     let owner = clipboard_owner();
-    // SAFETY : `owner` est une fenêtre de ce fil, ou aucune ; le presse-papiers est refermé ensuite.
+    // SAFETY: `owner` is a window of this thread, or none; the clipboard is closed afterwards.
     unsafe {
-        // Une autre app peut le tenir un instant : on réessaie un peu.
+        // Another app may hold it for a moment: tries again a little.
         let mut open = false;
         for _ in 0..5 {
             if OpenClipboard(owner).is_ok() {
@@ -78,11 +78,11 @@ fn with_clipboard<T>(f: impl FnOnce() -> Option<T>) -> Option<T> {
     }
 }
 
-/// Le texte du presse-papiers du système.
+/// The text of the system clipboard.
 pub fn clipboard_text() -> Option<String> {
     with_clipboard(|| {
-        // SAFETY : presse-papiers ouvert ; la mémoire est verrouillée pendant la lecture et le texte
-        // s'arrête au premier zéro, dans la taille du bloc.
+        // SAFETY: clipboard open; the memory is locked while it is read and the text stops at the first zero,
+        // within the size of the block.
         unsafe {
             IsClipboardFormatAvailable(CF_UNICODETEXT).ok()?;
             let handle = GetClipboardData(CF_UNICODETEXT).ok()?;
@@ -175,7 +175,7 @@ pub fn set_clipboard_rtf(text: &str, rtf: &[u8]) {
     });
 }
 
-/// Met du texte dans le presse-papiers du système. Les fins de ligne deviennent `\r\n`.
+/// Puts text in the system clipboard. Line ends become `\r\n`.
 pub fn set_clipboard_text(text: &str) {
     let units: Vec<u16> = text
         .replace("\r\n", "\n")
@@ -184,8 +184,8 @@ pub fn set_clipboard_text(text: &str) {
         .chain(std::iter::once(0))
         .collect();
     with_clipboard(|| {
-        // SAFETY : presse-papiers ouvert ; le bloc alloué a la taille du texte, et il appartient au
-        // système après `SetClipboardData` (on ne le libère qu'en cas d'échec).
+        // SAFETY: clipboard open; the block allocated has the size of the text, and it belongs to the system
+        // after `SetClipboardData` (it is only freed on failure).
         unsafe {
             EmptyClipboard().ok()?;
             let mem = GlobalAlloc(GMEM_MOVEABLE, units.len() * 2).ok()?;
@@ -204,16 +204,16 @@ pub fn set_clipboard_text(text: &str) {
     });
 }
 
-/// Branche l'IME (`Some`) ou le coupe (`None`) pour la fenêtre, et place sa fenêtre de candidats sous la
-/// zone (en points).
+/// Connects the IME (`Some`) or cuts it (`None`) for the window, and places its candidate window under the
+/// area (in points).
 ///
 /// # Safety
-/// `hwnd` doit être une fenêtre valide de ce fil.
+/// `hwnd` must be a valid window of this thread.
 pub unsafe fn set_ime_area(hwnd: HWND, area: Option<Rect>, scale: f32) {
-    // SAFETY : voir la fonction.
+    // SAFETY: see the function.
     unsafe {
         let Some(area) = area else {
-            // Pas de champ : les touches arrivent telles quelles, sans composition.
+            // No field: keys come as they are, without composition.
             let _ = ImmAssociateContextEx(hwnd, HIMC::default(), 0);
             return;
         };
@@ -222,10 +222,10 @@ pub unsafe fn set_ime_area(hwnd: HWND, area: Option<Rect>, scale: f32) {
     }
 }
 
-/// Place les fenêtres de l'IME sous la zone.
+/// Places the windows of the IME under the area.
 ///
 /// # Safety
-/// `hwnd` doit être une fenêtre valide de ce fil.
+/// `hwnd` must be a valid window of this thread.
 pub unsafe fn place_ime(hwnd: HWND, area: Rect, scale: f32) {
     let rect = RECT {
         left: (area.x() * scale).floor() as i32,
@@ -233,7 +233,7 @@ pub unsafe fn place_ime(hwnd: HWND, area: Rect, scale: f32) {
         right: (area.max_x() * scale).ceil() as i32,
         bottom: (area.max_y() * scale).ceil() as i32,
     };
-    // SAFETY : voir la fonction ; le contexte est rendu après usage.
+    // SAFETY: see the function; the context is given back after use.
     unsafe {
         let himc = ImmGetContext(hwnd);
         if himc.is_invalid() {
@@ -262,13 +262,13 @@ pub unsafe fn place_ime(hwnd: HWND, area: Rect, scale: f32) {
     }
 }
 
-/// Lit `WM_IME_COMPOSITION` : le texte choisi d'abord, puis le texte en cours.
+/// Reads `WM_IME_COMPOSITION`: first the chosen text, then the text under way.
 ///
 /// # Safety
-/// `hwnd` doit être une fenêtre valide de ce fil.
+/// `hwnd` must be a valid window of this thread.
 pub unsafe fn composition(hwnd: HWND, flags: u32) -> Vec<Ime> {
     let mut out = Vec::new();
-    // SAFETY : voir la fonction ; les tampons ont la taille annoncée par IMM32.
+    // SAFETY: see the function; the buffers have the size told by IMM32.
     unsafe {
         let himc = ImmGetContext(hwnd);
         if himc.is_invalid() {
@@ -300,9 +300,9 @@ pub unsafe fn composition(hwnd: HWND, flags: u32) -> Vec<Ime> {
     out
 }
 
-/// Une chaîne de la composition, en UTF-16.
+/// A string of the composition, in UTF-16.
 unsafe fn read(himc: HIMC, kind: IME_COMPOSITION_STRING) -> Option<Vec<u16>> {
-    // SAFETY : la taille est demandée d'abord, puis le tampon a exactement cette taille.
+    // SAFETY: the size is asked for first, then the buffer has exactly this size.
     unsafe {
         let bytes = ImmGetCompositionStringW(himc, kind, None, 0);
         if bytes < 0 {
@@ -316,7 +316,7 @@ unsafe fn read(himc: HIMC, kind: IME_COMPOSITION_STRING) -> Option<Vec<u16>> {
     }
 }
 
-/// La position en octets UTF-8 qui correspond à `units` unités UTF-16 du texte.
+/// The position in UTF-8 bytes that matches `units` UTF-16 units of the text.
 fn byte_offset(text: &[u16], units: usize) -> usize {
     char::decode_utf16(text[..units.min(text.len())].iter().copied())
         .map(|c| c.map_or(3, char::len_utf8))

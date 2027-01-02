@@ -1,8 +1,7 @@
-//! Modes de fusion et calques (étape 8) : le GPU donne les mêmes couleurs que les formules de référence
-//! (`veka_graphics::composite`), un groupe à 50 % ne laisse pas voir ses recouvrements, les groupes
-//! s'imbriquent.
+//! Blend modes and layers (step 8): the GPU gives the same colors as the reference formulas
+//! (`veka_graphics::composite`), a group at 50% does not show its overlaps, groups nest.
 //!
-//! Sans GPU (ni logiciel comme lavapipe ou WARP), les tests s'arrêtent sans échouer.
+//! Without a GPU (not even a software one such as lavapipe or WARP), the tests stop without failing.
 
 use veka_foundation::{Color, Rect};
 use veka_graphics::{BackdropEffect, BlendMode, BlurEffect, DrawCommand, DrawList, Shape, composite};
@@ -47,12 +46,12 @@ fn encode(c: f32) -> f32 {
     }
 }
 
-/// Le pixel attendu (sRGB 8 bits) : la formule de référence sur les couleurs du test.
+/// The expected pixel (8-bit sRGB): the reference formula on the colors of the test.
 fn expected(mode: BlendMode, back: Color, front: Color, alpha: f32) -> [u8; 4] {
     let b = back.to_linear_premultiplied();
     let s = front.opacity(alpha).to_linear_premultiplied();
     let o = composite(mode, b, s);
-    // La texture garde des valeurs prémultipliées (encodées en sRGB).
+    // The texture keeps premultiplied values (encoded in sRGB).
     let c = [encode(o[0]), encode(o[1]), encode(o[2]), o[3]];
     c.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
 }
@@ -82,7 +81,7 @@ fn chaque_mode_suit_la_formule() {
         let want = expected(mode, back, front, 0.75);
         let got = px(&img, 32, 16);
         assert!(close(got, want, 2), "{mode:?} : {got:?} au lieu de {want:?}");
-        // Hors du groupe, le fond ne bouge pas (un masque, lui, l'efface).
+        // Outside the group, the background does not change (a mask erases it).
         if mode == BlendMode::DestinationIn {
             assert_eq!(px(&img, 4, 16)[3], 0, "{mode:?}");
             continue;
@@ -147,10 +146,10 @@ fn l_opacite_d_un_groupe_cache_les_recouvrements() {
         l.push(DrawCommand::PopLayer);
         render_to_rgba_with_stats(&gpu, &l, frame())
     };
-    // Sans groupe, chaque forme est à 50 % : le recouvrement est plus sombre.
+    // Without a group, each shape is at 50%: the overlap is darker.
     let (img, _) = draw(false);
     assert!(px(&img, 32, 16)[0] < px(&img, 8, 16)[0]);
-    // Avec le groupe, tout est à 50 % d'un bloc.
+    // With the group, everything is at 50% as a whole.
     let (img, stats) = draw(true);
     assert_eq!(stats.groups, 1);
     assert!(
@@ -189,7 +188,7 @@ fn destination_out_perce_le_groupe() {
     l.push(DrawCommand::PopGroup);
     let (img, stats) = render_to_rgba_with_stats(&gpu, &l, frame());
     assert_eq!(stats.groups, 2);
-    // Le rouge est percé : on voit le bleu du fond.
+    // The red is cut through: the blue of the background shows.
     assert!(
         close(px(&img, 32, 16), [0, 0, 255, 255], 1),
         "{:?}",
@@ -202,7 +201,7 @@ fn destination_out_perce_le_groupe() {
 fn un_flou_dans_un_groupe_lit_le_groupe() {
     let Some(gpu) = gpu() else { return };
     let mut l = DrawList::new();
-    // Fond vert, groupe en multiply : dedans, un flou sur du blanc reste blanc (il ne voit pas le vert).
+    // Green background, group in multiply: inside, a blur over white stays white (it does not see the green).
     l.fill(
         Shape::Rectangle,
         Rect::new(0.0, 0.0, W as f32, H as f32),
@@ -241,8 +240,8 @@ fn un_flou_dans_un_groupe_lit_le_groupe() {
 #[allow(dead_code)]
 mod exemple;
 
-/// L'exemple `fusion` : une découpe perce bien la case jusqu'au fond de la fenêtre, et l'opacité d'un
-/// groupe ne laisse pas voir le recouvrement. `VEKA_DUMP=chemin.rgba` écrit l'image.
+/// The `fusion` example: a cutout does go through the cell to the background of the window, and the opacity
+/// of a group does not show the overlap. `VEKA_DUMP=path.rgba` writes the image.
 #[test]
 fn l_exemple_fusion() {
     use veka::prelude::*;
@@ -263,14 +262,14 @@ fn l_exemple_fusion() {
     if let Ok(path) = std::env::var("VEKA_DUMP") {
         std::fs::write(path, &img).unwrap();
     }
-    // `normal` dans une case opaque ne crée pas de calque ; les autres oui (et la case autour).
+    // `normal` in an opaque cell creates no layer; the others do (and the cell around).
     assert!(stats.groups >= 40, "{stats:?}");
     let at = |p: Point| {
         let i = (((p.y * scale) as u32 * w + (p.x * scale) as u32) * 4) as usize;
         [img[i], img[i + 1], img[i + 2], img[i + 3]]
     };
     let fond = at(Point::new(4.0, 4.0));
-    // Les cases, dans l'ordre : la 19e est `destinationOut` (elle perce la case au centre).
+    // The cells, in order: the 19th is `destinationOut` (it cuts through the cell in the center).
     let cases = surface.rects_of("RoundedRectangle");
     assert_eq!(cases.len(), 21);
     let trou = at(cases[18].center());
@@ -279,10 +278,10 @@ fn l_exemple_fusion() {
     assert!(!close(plein, fond, 8), "{plein:?}");
 }
 
-/// La scène de référence (SwiftUI, `.blendMode(.multiply)`) : un rectangle dégradé bleu-cyan et un cercle
-/// dégradé rouge-jaune par-dessus, sur le fond sombre de la fenêtre. Comme SwiftUI, le cercle se mélange
-/// avec ce que l'interface a dessiné, pas avec le fond de la fenêtre : hors du rectangle, il garde ses
-/// couleurs ; sur le rectangle, il fonce (vert sombre).
+/// The reference scene (SwiftUI, `.blendMode(.multiply)`): a rectangle with a blue-cyan gradient and a circle
+/// with a red-yellow gradient over it, on the dark background of the window. As in SwiftUI, the circle blends
+/// with what the interface drew, not with the background of the window: outside the rectangle, it keeps its
+/// colors; over the rectangle, it darkens (dark green).
 #[test]
 fn multiply_ne_melange_pas_le_fond_de_la_fenetre() {
     use veka::prelude::*;
@@ -331,10 +330,10 @@ fn multiply_ne_melange_pas_le_fond_de_la_fenetre() {
         [img[i], img[i + 1], img[i + 2], img[i + 3]]
     };
     let (cx, cy) = (w / 2 + 80, h / 2 - 10);
-    // Hors du rectangle (moitié droite du cercle) : orange vif, pas noirci par le fond sombre.
+    // Outside the rectangle (right half of the circle): bright orange, not blackened by the dark background.
     let dehors = at(cx + 60, cy);
     assert!(dehors[0] > 200 && dehors[1] > 100, "{dehors:?}");
-    // Sur le rectangle : cyan × orange = vert sombre.
+    // Over the rectangle: cyan × orange = dark green.
     let dedans = at(cx - 60, cy);
     assert!(
         dedans[0] < 40 && dedans[1] > 40 && dedans[1] < 160 && dedans[2] < 90,
@@ -342,9 +341,9 @@ fn multiply_ne_melange_pas_le_fond_de_la_fenetre() {
     );
 }
 
-/// Comme SwiftUI : `.blendMode` sur une pile mélange chaque forme à son tour, y compris avec les formes
-/// de la pile déjà dessinées. Un rouge et un bleu en `multiply` sur du blanc : leur recouvrement est noir
-/// (pas bleu, comme s'ils étaient d'abord composés ensemble).
+/// As in SwiftUI: `.blendMode` on a stack blends each shape in turn, also with the shapes of the stack drawn
+/// already. A red and a blue in `multiply` over white: their overlap is black (not blue, as if they were
+/// first composited together).
 #[test]
 fn blend_mode_melange_aussi_les_formes_entre_elles() {
     use veka::prelude::*;
@@ -384,17 +383,17 @@ fn blend_mode_melange_aussi_les_formes_entre_elles() {
         let i = ((y * w + x) * 4) as usize;
         [img[i], img[i + 1], img[i + 2], img[i + 3]]
     };
-    // Au centre, les deux cercles se recouvrent : rouge × bleu = noir.
+    // In the center, the two circles overlap: red × blue = black.
     let milieu = at(w / 2, h / 2);
     assert!(milieu[0] < 10 && milieu[1] < 10 && milieu[2] < 10, "{milieu:?}");
-    // Seul, chaque cercle garde sa couleur (multiplié par le blanc).
+    // Alone, each circle keeps its color (multiplied by white).
     let rouge = at(w / 2 - 35, h / 2);
     assert!(rouge[0] > 240 && rouge[2] < 10, "{rouge:?}");
     let bleu = at(w / 2 + 35, h / 2);
     assert!(bleu[2] > 240 && bleu[0] < 10, "{bleu:?}");
 }
 
-/// `.mask` : la vue ne se voit que sous le masque (un cercle dans un carré rouge), le fond reste autour.
+/// `.mask`: the view only shows under the mask (a circle in a red square), the background stays around it.
 #[test]
 fn un_masque_ne_garde_que_sa_forme() {
     use veka::prelude::*;
@@ -426,11 +425,11 @@ fn un_masque_ne_garde_que_sa_forme() {
         let i = ((y * w + x) * 4) as usize;
         [img[i], img[i + 1], img[i + 2], img[i + 3]]
     };
-    // Au centre : le rouge, sous le cercle.
+    // In the center: the red, under the circle.
     assert!(close(at(60, 60), [255, 0, 0, 255], 2), "{:?}", at(60, 60));
-    // Dans le carré mais hors du cercle : le bleu du fond (le rouge est masqué).
+    // In the square but outside the circle: the blue of the background (the red is masked).
     assert!(close(at(15, 15), [0, 0, 255, 255], 2), "{:?}", at(15, 15));
-    // Hors du carré : le fond.
+    // Outside the square: the background.
     assert!(close(at(2, 60), [0, 0, 255, 255], 2), "{:?}", at(2, 60));
 }
 

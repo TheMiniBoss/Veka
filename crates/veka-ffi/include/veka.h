@@ -89,22 +89,22 @@
 // Maj.
 #define VEKA_MODIFIER_SHIFT 1
 
-// Ctrl, sur toutes les plateformes.
+// Ctrl, on every platform.
 #define VEKA_MODIFIER_CONTROL 2
 
-// Alt (⌥ sur le Mac).
+// Alt (⌥ on the Mac).
 #define VEKA_MODIFIER_OPTION 4
 
-// ⌘ sur le Mac, Ctrl ailleurs : un seul raccourci pour les deux.
+// ⌘ on the Mac, Ctrl elsewhere: a single shortcut for both.
 #define VEKA_MODIFIER_COMMAND 16
 
 // An `veka_overflow_priority` that keeps the item in the row, whatever the room.
 #define VEKA_OVERFLOW_NEVER 1.0e30
 
-// Défile verticalement.
+// Scrolls vertically.
 #define VEKA_SCROLL_VERTICAL 1
 
-// Défile horizontalement.
+// Scrolls horizontally.
 #define VEKA_SCROLL_HORIZONTAL 2
 
 // What becomes of the views inside one made an element (`veka_accessibility_element`).
@@ -129,7 +129,7 @@ typedef enum VekaButtonRole {
   VEKA_BUTTON_ROLE_PRIMARY,
 } VekaButtonRole;
 
-// La forme d'une animation.
+// The shape of an animation.
 typedef enum VekaCurve {
   VEKA_CURVE_LINEAR,
   VEKA_CURVE_EASE_IN,
@@ -138,9 +138,9 @@ typedef enum VekaCurve {
   VEKA_CURVE_CIRC_EASE_IN,
   VEKA_CURVE_CIRC_EASE_OUT,
   VEKA_CURVE_CIRC_EASE_IN_OUT,
-  // Bézier cubique : `params` = x1, y1, x2, y2.
+  // Cubic Bézier: `params` = x1, y1, x2, y2.
   VEKA_CURVE_BEZIER,
-  // Ressort : `params` = masse, raideur, amortissement ; la durée est ignorée.
+  // Spring: `params` = mass, stiffness, damping; the duration is ignored.
   VEKA_CURVE_SPRING,
 } VekaCurve;
 
@@ -152,18 +152,18 @@ typedef enum VekaEdge {
   VEKA_EDGE_BOTTOM,
 } VekaEdge;
 
-// Décoration d'une fenêtre.
+// Decoration of a window.
 typedef enum VekaChrome {
-  // Barre et boutons du système.
+  // Title bar and buttons of the system.
   VEKA_CHROME_SYSTEM,
-  // Barre du système masquée (macOS garde ses feux).
+  // System title bar hidden (macOS keeps its traffic lights).
   VEKA_CHROME_HIDDEN,
-  // Aucune décoration du système : Veka dessine tout.
+  // No decoration from the system: Veka draws everything.
   VEKA_CHROME_CUSTOM,
 } VekaChrome;
 
-// Matériau du système derrière le contenu d'une fenêtre : Windows 11 (Mica, Mica Alt, Acrylic) et
-// macOS (fond de fenêtre, barre latérale, HUD). Veka se dessine par-dessus, sur un fond transparent.
+// System material behind the content of a window: Windows 11 (Mica, Mica Alt, Acrylic) and macOS (window
+// background, sidebar, HUD). Veka draws over it, on a transparent background.
 typedef enum VekaSystemBackdrop {
   VEKA_SYSTEM_BACKDROP_NONE,
   VEKA_SYSTEM_BACKDROP_MICA,
@@ -247,7 +247,7 @@ typedef enum VekaMarkKind {
   VEKA_MARK_KIND_SECTOR = 7,
 } VekaMarkKind;
 
-// Niveau d'un jeton : 100 %, 60 %, 30 % ou 18 % d'opacité.
+// Level of a token: 100%, 60%, 30% or 18% opacity.
 typedef enum VekaHierarchy {
   VEKA_HIERARCHY_PRIMARY,
   VEKA_HIERARCHY_SECONDARY,
@@ -255,7 +255,7 @@ typedef enum VekaHierarchy {
   VEKA_HIERARCHY_QUATERNARY,
 } VekaHierarchy;
 
-// Espace dans lequel un dégradé interpole (Oklab par défaut).
+// Space in which a gradient interpolates (Oklab by default).
 typedef enum VekaColorSpace {
   VEKA_COLOR_SPACE_OKLAB,
   VEKA_COLOR_SPACE_OK_LCH,
@@ -263,7 +263,7 @@ typedef enum VekaColorSpace {
   VEKA_COLOR_SPACE_SRGB,
 } VekaColorSpace;
 
-// Mode clair ou sombre.
+// Light or dark mode.
 typedef enum VekaColorScheme {
   VEKA_COLOR_SCHEME_LIGHT,
   VEKA_COLOR_SCHEME_DARK,
@@ -300,11 +300,11 @@ typedef enum VekaCommandGroupPlacement {
   VEKA_COMMAND_GROUP_PLACEMENT_HELP,
 } VekaCommandGroupPlacement;
 
-// Le style d'un `veka_picker`.
+// The style of a `veka_picker`.
 typedef enum VekaPickerStyle {
-  // Des segments côte à côte.
+  // Segments side by side.
   VEKA_PICKER_STYLE_SEGMENTED,
-  // Un bouton qui ouvre un menu.
+  // A button that opens a menu.
   VEKA_PICKER_STYLE_MENU,
 } VekaPickerStyle;
 
@@ -348,26 +348,26 @@ typedef enum VekaChannelRange {
   VEKA_CHANNEL_RANGE_UNIT,
 } VekaChannelRange;
 
-// Forme découpée par un effet.
+// Shape cut out by an effect.
 typedef enum VekaBackdropShape {
   VEKA_BACKDROP_SHAPE_RECTANGLE,
-  // Coins arrondis de `corner_radius`.
+  // Corners rounded by `corner_radius`.
   VEKA_BACKDROP_SHAPE_ROUNDED_RECTANGLE,
   VEKA_BACKDROP_SHAPE_CAPSULE,
   VEKA_BACKDROP_SHAPE_CIRCLE,
   VEKA_BACKDROP_SHAPE_ELLIPSE,
 } VekaBackdropShape;
 
-// Qualité des effets d'arrière-plan.
+// Quality of the backdrop effects.
 typedef enum VekaBackdropQuality {
-  // Aucun effet : une teinte unie à la place.
+  // No effect: a plain tint instead.
   VEKA_BACKDROP_QUALITY_OFF,
-  // Un seul niveau de flou, sans grain.
+  // A single level of blur, without grain.
   VEKA_BACKDROP_QUALITY_LOW,
   VEKA_BACKDROP_QUALITY_HIGH,
 } VekaBackdropQuality;
 
-// Comment une vue se mélange avec ce qui est dessiné derrière elle (mêmes noms qu'en SwiftUI).
+// How a view blends with what is drawn behind it (same names as in SwiftUI).
 typedef enum VekaBlendMode {
   VEKA_BLEND_MODE_NORMAL,
   VEKA_BLEND_MODE_MULTIPLY,
@@ -385,35 +385,35 @@ typedef enum VekaBlendMode {
   VEKA_BLEND_MODE_SATURATION,
   VEKA_BLEND_MODE_COLOR,
   VEKA_BLEND_MODE_LUMINOSITY,
-  // Le groupe ne se dessine que là où le fond est déjà dessiné.
+  // The group only draws where the background is drawn already.
   VEKA_BLEND_MODE_SOURCE_ATOP,
-  // Le groupe passe derrière ce qui est déjà dessiné.
+  // The group goes behind what is drawn already.
   VEKA_BLEND_MODE_DESTINATION_OVER,
-  // Le groupe efface le fond (perce un trou à sa forme).
+  // The group erases the background (cuts a hole of its shape).
   VEKA_BLEND_MODE_DESTINATION_OUT,
   VEKA_BLEND_MODE_PLUS_DARKER,
   VEKA_BLEND_MODE_PLUS_LIGHTER,
-  // Ce qui est déjà dessiné ne reste que là où le groupe est opaque (un masque).
+  // What is drawn already only stays where the group is opaque (a mask).
   VEKA_BLEND_MODE_DESTINATION_IN,
 } VekaBlendMode;
 
-// Type d'une [`VekaValue`].
+// Type of a [`VekaValue`].
 typedef enum VekaValueKind {
   VEKA_VALUE_KIND_BOOL,
   VEKA_VALUE_KIND_INT,
   VEKA_VALUE_KIND_NUMBER,
   VEKA_VALUE_KIND_STRING,
   VEKA_VALUE_KIND_COLOR,
-  // Une valeur d'énumération par son nom (`"title"`, `"leading"`…), dans `string`.
+  // An enum value by its name (`"title"`, `"leading"`…), in `string`.
   VEKA_VALUE_KIND_ENUM,
   VEKA_VALUE_KIND_ACTION,
-  // Une peinture (`VekaPaint*`, copiée : le C la garde).
+  // A paint (`VekaPaint*`, copied: the C side keeps it).
   VEKA_VALUE_KIND_PAINT,
-  // Un thème (`VekaTheme*`, partagé : le C le garde).
+  // A theme (`VekaTheme*`, shared: the C side keeps it).
   VEKA_VALUE_KIND_THEME,
-  // Une spec d'animation, par valeur.
+  // An animation spec, by value.
   VEKA_VALUE_KIND_ANIMATION,
-  // Une transition (`VekaTransition*`, copiée : le C la garde).
+  // A transition (`VekaTransition*`, copied: the C side keeps it).
   VEKA_VALUE_KIND_TRANSITION,
   // An action that owns its `user` (`veka_action_owned`): consumed by the element it is given to.
   VEKA_VALUE_KIND_OWNED_ACTION,
@@ -430,7 +430,7 @@ typedef enum VekaStateKind {
   VEKA_STATE_KIND_STRING,
 } VekaStateKind;
 
-// Style de texte.
+// Text style.
 typedef enum VekaFont {
   VEKA_FONT_LARGE_TITLE,
   VEKA_FONT_TITLE,
@@ -445,7 +445,7 @@ typedef enum VekaFont {
   VEKA_FONT_CAPTION2,
 } VekaFont;
 
-// Graisse du texte.
+// Weight of the text.
 typedef enum VekaWeight {
   VEKA_WEIGHT_THIN,
   VEKA_WEIGHT_ULTRA_LIGHT,
@@ -473,7 +473,7 @@ typedef enum VekaSymbolVariableValueMode {
   VEKA_SYMBOL_VARIABLE_VALUE_MODE_DRAW,
 } VekaSymbolVariableValueMode;
 
-// Un bouton de fenêtre.
+// A window button.
 typedef enum VekaWindowControl {
   VEKA_WINDOW_CONTROL_CLOSE,
   VEKA_WINDOW_CONTROL_MINIMIZE,
@@ -616,8 +616,8 @@ typedef enum VekaAlignment2d {
   VEKA_ALIGNMENT2D_BOTTOM_TRAILING,
 } VekaAlignment2d;
 
-// L'alignement des enfants d'une pile sur l'axe croisé (pour une pile horizontale : `Leading` est le
-// haut et `Trailing` le bas).
+// The alignment of the children of a stack on the cross axis (for a horizontal stack: `Leading` is the top
+// and `Trailing` the bottom).
 typedef enum VekaAlignment {
   VEKA_ALIGNMENT_LEADING,
   VEKA_ALIGNMENT_CENTER,
@@ -724,19 +724,19 @@ typedef enum VekaWindowChangeKind {
   VEKA_WINDOW_CHANGE_KIND_CLOSE,
 } VekaWindowChangeKind;
 
-// Le langage d'un code coloré (`veka_code_highlighting`).
+// The language of highlighted code (`veka_code_highlighting`).
 typedef enum VekaCodeSyntax {
-  // Pas de coloration.
+  // No highlighting.
   VEKA_CODE_SYNTAX_NONE,
-  // Le `.vk` de Veka.
+  // Veka's `.vk`.
   VEKA_CODE_SYNTAX_VK,
 } VekaCodeSyntax;
 
-// L'apparence des listes.
+// The look of lists.
 typedef enum VekaListStyle {
-  // Les lignes d'un bord à l'autre (par défaut).
+  // Rows from edge to edge (by default).
   VEKA_LIST_STYLE_PLAIN,
-  // Chaque section dans un groupe aux coins arrondis.
+  // Each section in a group with rounded corners.
   VEKA_LIST_STYLE_INSET,
   // The rows of a sidebar: no lines between them, the chosen one a capsule.
   VEKA_LIST_STYLE_SIDEBAR,
@@ -912,22 +912,22 @@ typedef enum VekaSearchFieldPlacement {
   VEKA_SEARCH_FIELD_PLACEMENT_SIDEBAR,
 } VekaSearchFieldPlacement;
 
-// Les barres de défilement.
+// The scroll bars.
 typedef enum VekaScrollIndicators {
-  // Pendant le défilement et au survol.
+  // While scrolling and on hover.
   VEKA_SCROLL_INDICATORS_AUTOMATIC,
-  // Toujours, quand le contenu dépasse.
+  // Always, when the content is larger.
   VEKA_SCROLL_INDICATORS_VISIBLE,
   VEKA_SCROLL_INDICATORS_HIDDEN,
 } VekaScrollIndicators;
 
-// Les bords élastiques.
+// The elastic edges.
 typedef enum VekaScrollBounce {
-  // Toujours (par défaut).
+  // Always (by default).
   VEKA_SCROLL_BOUNCE_ALWAYS,
-  // Seulement quand le contenu dépasse.
+  // Only when the content is larger.
   VEKA_SCROLL_BOUNCE_BASED_ON_SIZE,
-  // Jamais : le défilement s'arrête net aux bords.
+  // Never: scrolling stops dead at the edges.
   VEKA_SCROLL_BOUNCE_NEVER,
 } VekaScrollBounce;
 
@@ -1045,7 +1045,7 @@ typedef enum VekaVideoStereo {
   VEKA_VIDEO_STEREO_TOP_BOTTOM = 3,
 } VekaVideoStereo;
 
-// La nature d'une `VekaData`.
+// The kind of a `VekaData`.
 typedef enum VekaDataKind {
   VEKA_DATA_KIND_NONE,
   VEKA_DATA_KIND_BOOL,
@@ -1054,7 +1054,7 @@ typedef enum VekaDataKind {
   VEKA_DATA_KIND_STRING,
   VEKA_DATA_KIND_ARRAY,
   VEKA_DATA_KIND_RECORD,
-  // Couleur, symbole, peinture… : lisible seulement en texte.
+  // Color, symbol, paint…: only readable as text.
   VEKA_DATA_KIND_OTHER,
 } VekaDataKind;
 
@@ -1084,11 +1084,11 @@ typedef struct VekaCanvasCtx VekaCanvasCtx;
 // Le contexte passé aux fonctions de rappel. Opaque ; à repasser tel quel à Veka.
 typedef struct VekaContext VekaContext;
 
-// Une donnée pour (ou de) un fichier `.vk` : nombre, texte, booléen, tableau, enregistrement.
-// Opaque. Celles que crée le C lui appartiennent jusqu'à ce qu'il les donne (`veka_data_push`,
-// `veka_data_set`, `veka_vk_set_model` les consomment).
+// A piece of data for (or from) a `.vk` file: number, text, boolean, array, record. Opaque. Those that C
+// creates belong to it until it gives them (`veka_data_push`, `veka_data_set`, `veka_vk_set_model` consume
+// them).
 //
-// (Côté Rust, un pointeur `VekaData` est un pointeur vers une `Val`.)
+// (On the Rust side, a `VekaData` pointer is a pointer to a `Val`.)
 typedef struct VekaData VekaData;
 
 // A document of `veka_app_document_group`. Opaque: valid while its window is open.
@@ -1115,7 +1115,7 @@ typedef struct VekaMaterial VekaMaterial;
 // An action that owns `user` (`veka_action_owned`). Opaque.
 typedef struct VekaOwnedAction VekaOwnedAction;
 
-// Une peinture : couleur, jeton du thème ou dégradé. Opaque.
+// A paint: color, theme token or gradient. Opaque.
 typedef struct VekaPaint VekaPaint;
 
 // A path: lines, curves and shapes, drawn by `veka_canvas_fill` and `veka_canvas_stroke`. Opaque.
@@ -1125,34 +1125,34 @@ typedef struct VekaPath VekaPath;
 // evaluated again when the C says it changed, and only them.
 typedef struct VekaShared VekaShared;
 
-// Un état. Opaque : c'est une poignée, pas un pointeur à libérer.
+// A state. Opaque: it is a handle, not a pointer to free.
 typedef struct VekaState VekaState;
 
 // A texture of the host shown by Veka (a game viewport, a sprite atlas). Opaque; free it with
 // `veka_texture_free`, before its host.
 typedef struct VekaTexture VekaTexture;
 
-// Un thème Colora. Opaque.
+// A Colora theme. Opaque.
 typedef struct VekaTheme VekaTheme;
 
-// La description d'une timeline : pistes à images clés et événements. Gardée par le C
-// (`veka_timeline_free`) ; `veka_state_new_timeline` en fait une copie.
+// The description of a timeline: tracks with keyframes and events. Kept by the C side
+// (`veka_timeline_free`); `veka_state_new_timeline` copies it.
 typedef struct VekaTimeline VekaTimeline;
 
-// Une transition d'entrée et de sortie. Opaque, consommée quand elle est passée à une fonction.
+// A transition in and out. Opaque, consumed when it is passed to a function.
 typedef struct VekaTransition VekaTransition;
 
 // A video being played. Free it with `veka_video_free`: it closes once no view shows it either.
 typedef struct VekaVideo VekaVideo;
 
-// Un fichier `.vk` chargé. Opaque ; à libérer avec `veka_vk_free`.
+// A loaded `.vk` file. Opaque; to free with `veka_vk_free`.
 typedef struct VekaVk VekaVk;
 
 // A web page: what it shows, where it goes. Opaque; freed with `veka_web_page_free`. The views that show it
 // keep it.
 typedef struct VekaWebPage VekaWebPage;
 
-// Fonction appelée par une action (clic sur un bouton, toucher…).
+// Function called by an action (click on a button, tap…).
 typedef void (*VekaActionFn)(struct VekaContext *cx, void *user);
 
 // A swipe up (`increment` true) or down on an adjustable element.
@@ -1175,25 +1175,25 @@ typedef struct VekaAccessNode {
   float height;
 } VekaAccessNode;
 
-// Une animation, passée par valeur. Se construit avec `veka_animation_linear`,
-// `veka_animation_spring`… puis `veka_animation_delay`, `veka_animation_repeat`…
+// An animation, passed by value. Built with `veka_animation_linear`, `veka_animation_spring`… then
+// `veka_animation_delay`, `veka_animation_repeat`…
 typedef struct VekaAnimation {
   enum VekaCurve curve;
   float params[4];
-  // Secondes (ignorée par un ressort).
+  // Seconds (ignored by a spring).
   float duration;
   float delay;
   float speed;
-  // Nombre de fois en tout ; 0 ou 1 : une fois ; -1 : sans fin.
+  // Number of times in all; 0 or 1: once; -1: endless.
   int32_t repeat;
-  // Une itération sur deux à l'envers.
+  // Every other iteration backwards.
   bool autoreverse;
 } VekaAnimation;
 
-// Fonction appelée par `veka_with_animation`.
+// Function called by `veka_with_animation`.
 typedef void (*VekaWithFn)(struct VekaContext *cx, void *user);
 
-// Fonction appelée pour chaque événement franchi, avec son nom.
+// Function called for each event crossed, with its name.
 typedef void (*VekaEventFn)(struct VekaContext *cx, const char *name, void *user);
 
 // Draws the view for a phase of `veka_phase_animator`: `content` is a copy of the view (consumed), `phase`
@@ -1202,16 +1202,16 @@ typedef struct VekaElement *(*VekaPhaseContentFn)(struct VekaElement *content,
                                                   size_t phase,
                                                   void *user);
 
-// Déclare les états de la fenêtre (rappelée avant chaque `body`).
+// Declares the states of the window (called again before each `body`).
 typedef void (*VekaSetupFn)(struct VekaContext *cx, void *user);
 
-// Construit le contenu de la fenêtre. L'élément renvoyé est consommé par Veka.
+// Builds the content of the window. The element returned is consumed by Veka.
 typedef struct VekaElement *(*VekaBodyFn)(struct VekaContext *cx, void *user);
 
-// Tous les réglages d'une fenêtre.
+// All the settings of a window.
 typedef struct VekaWindowDesc {
   const char *title;
-  // Taille du contenu, en points.
+  // Size of the content, in points.
   float width;
   float height;
   // Taille minimale (0 : aucune).
@@ -1221,13 +1221,13 @@ typedef struct VekaWindowDesc {
   enum VekaChrome chrome;
   // `VEKA_CHROME_CUSTOM` : fond transparent.
   bool transparent;
-  // `VEKA_CHROME_CUSTOM` : ombre du système.
+  // `VEKA_CHROME_CUSTOM`: shadow of the system.
   bool shadow;
-  // `VEKA_CHROME_CUSTOM` : rayon des coins, en points.
+  // `VEKA_CHROME_CUSTOM`: radius of the corners, in points.
   float corner_radius;
-  // Largeur des bords de redimensionnement, en points (0 : 6 points).
+  // Width of the resize borders, in points (0: 6 points).
   float resize_margin;
-  // Matériau du système derrière le contenu (Mica, Acrylic, vibrancy macOS).
+  // System material behind the content (Mica, Acrylic, macOS vibrancy).
   enum VekaSystemBackdrop backdrop;
 } VekaWindowDesc;
 
@@ -1307,7 +1307,7 @@ typedef struct VekaStrokeStyle {
 // Draws a canvas of `width` × `height` points (coordinates from its top left corner).
 typedef void (*VekaCanvasFn)(struct VekaCanvasCtx *ctx, float width, float height, void *user);
 
-// Une couleur sRGB, composantes de 0 à 1.
+// An sRGB color, components from 0 to 1.
 typedef struct VekaColor {
   float r;
   float g;
@@ -1379,14 +1379,13 @@ typedef struct VekaMark {
   float inner_radius;
 } VekaMark;
 
-// Un point dans le rectangle d'une forme : (0, 0) en haut à gauche, (1, 1) en bas à droite.
+// A point in the rectangle of a shape: (0, 0) at the top left, (1, 1) at the bottom right.
 typedef struct VekaUnitPoint {
   float x;
   float y;
 } VekaUnitPoint;
 
-// Un arrêt de dégradé : une couleur, ou un jeton si `token` n'est pas NULL, à la position
-// `location` (0 à 1).
+// A gradient stop: a color, or a token if `token` is not NULL, at the position `location` (0 to 1).
 typedef struct VekaStop {
   struct VekaColor color;
   const char *token;
@@ -1476,43 +1475,41 @@ typedef struct VekaNumberFormat {
 // `editing` is `true` when a text field begins editing (takes the focus), `false` when it ends.
 typedef void (*VekaEditingFn)(struct VekaContext *cx, bool editing, void *user);
 
-// Réglages d'un flou d'arrière-plan. Partir de `veka_backdrop_default` ou de
-// `veka_frosted_glass_default`.
+// Settings of a backdrop blur. Start from `veka_backdrop_default` or `veka_frosted_glass_default`.
 typedef struct VekaBackdrop {
-  // Rayon du flou, en points.
+  // Radius of the blur, in points.
   float radius;
   enum VekaBackdropShape shape;
   float corner_radius;
-  // Part de la teinte, de 0 à 1.
+  // Share of the tint, from 0 to 1.
   float tint_amount;
-  // 1 = inchangée.
+  // 1 = unchanged.
   float saturation;
-  // Grain, de 0 à 1.
+  // Grain, from 0 to 1.
   float noise;
 } VekaBackdrop;
 
-// Réglages d'un verre liquide (façon Liquid Glass 27). Partir de `veka_glass_regular` ou de
-// `veka_glass_clear`.
+// Settings of a liquid glass (as Liquid Glass 27). Start from `veka_glass_regular` or `veka_glass_clear`.
 typedef struct VekaGlass {
-  // De 0 (teinté) à 1 (clair).
+  // From 0 (tinted) to 1 (clear).
   float clarity;
-  // Non nul : le reflet suit le pointeur.
+  // Not zero: the highlight follows the pointer.
   int32_t interactive;
   enum VekaBackdropShape shape;
   float corner_radius;
-  // Déplacement du fond au bord, en points.
+  // Displacement of the background at the edge, in points.
   float refraction;
-  // Largeur du bord courbe, en points.
+  // Width of the curved edge, in points.
   float bezel;
-  // Séparation des couleurs au bord, de 0 à 1.
+  // Separation of colors at the edge, from 0 to 1.
   float aberration;
-  // Reflet du bord, de 0 à 1.
+  // Highlight of the edge, from 0 to 1.
   float highlight;
-  // Ombre portée, de 0 à 1.
+  // Drop shadow, from 0 to 1.
   float shadow;
 } VekaGlass;
 
-// Une action : la fonction et son pointeur `user`.
+// An action: the function and its pointer `user`.
 typedef struct VekaAction {
   VekaActionFn callback;
   void *user;
@@ -1524,7 +1521,7 @@ typedef struct VekaStateValue {
   enum VekaStateKind kind;
 } VekaStateValue;
 
-// Contenu d'une [`VekaValue`], selon son type.
+// Content of a [`VekaValue`], according to its type.
 typedef union VekaValueData {
   bool boolean;
   int64_t integer;
@@ -1540,13 +1537,13 @@ typedef union VekaValueData {
   struct VekaStateValue state;
 } VekaValueData;
 
-// Une valeur de paramètre. Se construit avec `veka_number`, `veka_string`…
+// A parameter value. Built with `veka_number`, `veka_string`…
 typedef struct VekaValue {
   enum VekaValueKind kind;
   union VekaValueData data;
 } VekaValue;
 
-// Un paramètre nommé, par exemple `{ "spacing", veka_number(16) }`.
+// A named parameter, for example `{ "spacing", veka_number(16) }`.
 typedef struct VekaParam {
   const char *name;
   struct VekaValue value;
@@ -1796,10 +1793,10 @@ typedef void (*VekaWindowFn)(const struct VekaWindowChange *change, void *user);
 // A function of a floating window: the person moved it (its new frame), or asked to close it.
 typedef void (*VekaWindowMovedFn)(float x, float y, float width, float height, void *user);
 
-// Construit la ligne `index` d'un `veka_for_each`. Renvoie un élément (consommé par Veka).
+// Builds the row `index` of a `veka_for_each`. Returns an element (consumed by Veka).
 typedef struct VekaElement *(*VekaRowFn)(struct VekaContext *cx, size_t index, void *user);
 
-// Reçoit les identités des lignes à effacer (`count` entiers, valides pendant l'appel).
+// Receives the identities of the rows to delete (`count` integers, valid during the call).
 typedef void (*VekaDeleteFn)(struct VekaContext *cx, const int64_t *ids, size_t count, void *user);
 
 // A column of a `veka_lazy_vgrid` (`max` ≤ 0: no limit).
@@ -1894,8 +1891,8 @@ typedef struct VekaAbstractWaves {
   struct VekaWavesTuning tuning;
 } VekaAbstractWaves;
 
-// Fonction appelée quand le curseur d'un `TextEditor` bouge : `line` et `column` (à partir de 1), `offset`
-// (octets), et le rectangle du curseur dans la fenêtre.
+// Function called when the cursor of a `TextEditor` moves: `line` and `column` (from 1), `offset` (bytes),
+// and the rectangle of the cursor in the window.
 typedef void (*VekaCursorFn)(struct VekaContext *cx,
                              int64_t line,
                              int64_t column,
@@ -2108,8 +2105,8 @@ typedef struct VekaTip {
 // Frees the `user` of an owned action.
 typedef void (*VekaFreeFn)(void *user);
 
-// Reçoit un `emit` qu'aucune vue du fichier n'écoute. `value` n'est valable que pendant l'appel
-// (NULL pour un événement sans valeur).
+// Receives an `emit` that no view of the file listens to. `value` is only valid during the call (NULL for an
+// event without a value).
 typedef void (*VekaVkEventFn)(const char *view,
                               const char *event,
                               const struct VekaData *value,
@@ -2273,47 +2270,47 @@ struct VekaAnimation veka_animation_circ_ease_out(float duration);
 
 struct VekaAnimation veka_animation_circ_ease_in_out(float duration);
 
-// Bézier cubique, comme `cubic-bezier(x1, y1, x2, y2)` en CSS.
+// Cubic Bézier, as `cubic-bezier(x1, y1, x2, y2)` in CSS.
 struct VekaAnimation veka_animation_timing_curve(float x1,
                                                  float y1,
                                                  float x2,
                                                  float y2,
                                                  float duration);
 
-// Ressort : `response` = période (s), `damping_fraction` = 1 sans rebond.
+// Spring: `response` = period (s), `damping_fraction` = 1 without a bounce.
 struct VekaAnimation veka_animation_spring(float response, float damping_fraction);
 
-// Ressort aux paramètres physiques.
+// Spring with physical parameters.
 struct VekaAnimation veka_animation_interpolating_spring(float mass,
                                                          float stiffness,
                                                          float damping);
 
-// Le ressort sans rebond (l'animation par défaut).
+// The spring without a bounce (the default animation).
 struct VekaAnimation veka_animation_smooth(void);
 
-// Un ressort au léger rebond.
+// A spring with a slight bounce.
 struct VekaAnimation veka_animation_snappy(void);
 
-// Un ressort au rebond visible.
+// A spring with a visible bounce.
 struct VekaAnimation veka_animation_bouncy(void);
 
-// Commence après `seconds`.
+// Starts after `seconds`.
 struct VekaAnimation veka_animation_delay(struct VekaAnimation animation, float seconds);
 
-// Multiplie la vitesse.
+// Multiplies the speed.
 struct VekaAnimation veka_animation_speed(struct VekaAnimation animation, float speed);
 
-// Joue `count` fois en tout.
+// Plays `count` times in all.
 struct VekaAnimation veka_animation_repeat(struct VekaAnimation animation,
                                            uint32_t count,
                                            bool autoreverse);
 
-// Joue sans fin.
+// Plays endlessly.
 struct VekaAnimation veka_animation_repeat_forever(struct VekaAnimation animation,
                                                    bool autoreverse);
 
-// Appelle `f` : ce que changent les états modifiés dedans s'anime avec `animation` (layout,
-// couleurs, opacité, entrées et sorties). Comme `withAnimation` de SwiftUI.
+// Calls `f`: what the states changed inside change animates with `animation` (layout, colors, opacity,
+// entrances and exits). As SwiftUI's `withAnimation`.
 void veka_with_animation(struct VekaContext *_cx,
                          struct VekaAnimation animation,
                          VekaWithFn f,
@@ -2322,141 +2319,142 @@ void veka_with_animation(struct VekaContext *_cx,
 // Aucun effet.
 struct VekaTransition *veka_transition_identity(void);
 
-// Le fondu (la transition par défaut).
+// The fade (the default transition).
 struct VekaTransition *veka_transition_opacity(void);
 
-// Grandit depuis l'échelle `from` (0 : depuis rien).
+// Grows from the scale `from` (0: from nothing).
 struct VekaTransition *veka_transition_scale(float from);
 
-// Entre par le bord de début, sort par celui de fin.
+// Comes in by the leading edge, goes out by the trailing one.
 struct VekaTransition *veka_transition_slide(void);
 
-// Entre et sort par `edge`.
+// Comes in and goes out by `edge`.
 struct VekaTransition *veka_transition_move(enum VekaEdge edge);
 
-// Entre par `from`, sort par le bord opposé, en fondu.
+// Comes in by `from`, goes out by the opposite edge, fading.
 struct VekaTransition *veka_transition_push(enum VekaEdge from);
 
-// Décalée de (x, y) points quand elle est absente.
+// Moved by (x, y) points when it is absent.
 struct VekaTransition *veka_transition_offset(float x, float y);
 
-// Floue quand elle est absente (rendu par un fondu pour l'instant).
+// Blurred when it is absent (rendered as a fade for now).
 struct VekaTransition *veka_transition_blur(float radius);
 
 // Out of the control marked `veka_matched_transition_source(…, source_id)`, and back into it.
 struct VekaTransition *veka_transition_zoom(const char *source_id);
 
-// Les deux à la fois (les deux sont consommées).
+// Both at once (both are consumed).
 struct VekaTransition *veka_transition_combined(struct VekaTransition *a, struct VekaTransition *b);
 
-// Une transition pour l'entrée, une autre pour la sortie (les deux sont consommées).
+// One transition for the entrance, another one for the exit (both are consumed).
 struct VekaTransition *veka_transition_asymmetric(struct VekaTransition *insertion,
                                                   struct VekaTransition *removal);
 
-// Libère une transition donnée à personne.
+// Frees a transition given to nobody.
 void veka_transition_free(struct VekaTransition *t);
 
-// Opacité (0 à 1), animable.
+// Opacity (0 to 1), animatable.
 struct VekaElement *veka_opacity(struct VekaElement *element, float opacity);
 
-// Décale le dessin sans changer le layout, animable.
+// Moves the drawing without changing the layout, animatable.
 struct VekaElement *veka_offset(struct VekaElement *element, float x, float y);
 
-// Agrandit le dessin autour de son centre, animable.
+// Scales the drawing around its center, animatable.
 struct VekaElement *veka_scale_effect(struct VekaElement *element, float scale);
 
-// Comme `veka_scale_effect`, un facteur par axe.
+// As `veka_scale_effect`, with one factor per axis.
 struct VekaElement *veka_scale_effect_xy(struct VekaElement *element, float x, float y);
 
-// Tourne le dessin autour de son centre (degrés, sens horaire), animable.
+// Turns the drawing around its center (degrees, clockwise), animatable.
 struct VekaElement *veka_rotation_effect(struct VekaElement *element, float degrees);
 
-// Anime le contenu avec `*animation` chaque fois que `value` change. `animation` NULL : ne pas
-// animer, même dans un `veka_with_animation`.
+// Animates the content with `*animation` each time `value` changes. `animation` NULL: do not animate, even
+// in a `veka_with_animation`.
 struct VekaElement *veka_animation(struct VekaElement *element,
                                    const struct VekaAnimation *animation,
                                    int64_t value);
 
-// Comment le contenu entre et sort pendant une animation. La transition est consommée.
+// How the content comes in and goes out during an animation. The transition is consumed.
 struct VekaElement *veka_transition(struct VekaElement *element, struct VekaTransition *transition);
 
-// Relie le contenu aux vues de même `id` : quand l'une disparaît et que l'autre apparaît dans la
-// même animation, la nouvelle part de la place de l'ancienne.
-struct VekaElement *veka_matched_geometry_effect(struct VekaElement *element, const char *id);
+// Links the content to the views with the same `id`: when one disappears and the other appears in the same
+// animation, the new one starts from the place of the old one.
+struct VekaElement *veka_matched_geometry_effect(struct VekaElement *element,
+                                                 const char *id);
 
 // The control a panel comes out of: the panel has `veka_transition_zoom(id)`, grows out of the control when
 // it enters, and goes back into it when it leaves.
 struct VekaElement *veka_matched_transition_source(struct VekaElement *element,
                                                    const char *id);
 
-// L'identité de l'élément parmi ses frères (comme `.id()` en Rust) : une ligne garde son état et
-// ses animations quand la liste change, et entre ou sort seule avec sa transition.
+// The identity of the element among its siblings (as `.id()` in Rust): a row keeps its state and animations
+// when the list changes, and comes in or goes out alone with its transition.
 struct VekaElement *veka_id(struct VekaElement *element,
                             int64_t id);
 
-// Anime le contenu même si le système demande de réduire les animations.
+// Animates the content even when the system asks to reduce motion.
 struct VekaElement *veka_ignore_reduce_motion(struct VekaElement *element);
 
-// Appelle `callback` quand les animations du contenu sont finies.
+// Calls `callback` when the animations of the content are over.
 struct VekaElement *veka_on_animation_end(struct VekaElement *element,
                                           VekaActionFn callback,
                                           void *user);
 
-// Une timeline vide (vitesse 1, sans boucle).
+// An empty timeline (speed 1, no loop).
 struct VekaTimeline *veka_timeline_new(void);
 
-// Ajoute une image clé à la piste `track` (créée au besoin) : `value` à `time` secondes, `curve`
-// adoucissant le segment qui part de cette clé.
+// Adds a keyframe to the track `track` (created if needed): `value` at `time` seconds, `curve` easing the
+// segment that starts from this key.
 void veka_timeline_key(struct VekaTimeline *t,
                        const char *track,
                        float time,
                        float value,
                        enum VekaCurve curve);
 
-// Un événement nommé à `time` secondes (voir `veka_timeline_on_event`).
+// A named event at `time` seconds (see `veka_timeline_on_event`).
 void veka_timeline_event(struct VekaTimeline *t, float time, const char *name);
 
-// La durée en secondes (0 : jusqu'à la dernière clé ou au dernier événement).
+// The duration in seconds (0: up to the last key or the last event).
 void veka_timeline_length(struct VekaTimeline *t, float seconds);
 
-// Recommence au début une fois au bout.
+// Starts again from the beginning once at the end.
 void veka_timeline_looping(struct VekaTimeline *t, bool looping);
 
-// Multiplie la vitesse de lecture.
+// Multiplies the playback speed.
 void veka_timeline_speed(struct VekaTimeline *t, float speed);
 
 void veka_timeline_free(struct VekaTimeline *t);
 
-// Un état timeline (créé la première fois avec une copie de `*timeline`, retrouvé ensuite), comme
-// les autres `veka_state_new_*`. `autoplay` : lancé dès sa création.
+// A timeline state (created the first time with a copy of `*timeline`, found again afterwards), as the other
+// `veka_state_new_*`. `autoplay`: started as soon as it is created.
 struct VekaState *veka_state_new_timeline(struct VekaContext *_cx,
                                           const struct VekaTimeline *timeline,
                                           bool autoplay);
 
-// Lance (ou reprend) la lecture ; arrivée au bout, elle repart du début.
+// Starts (or resumes) the playback; at the end, it starts again from the beginning.
 void veka_timeline_play(struct VekaContext *_cx, struct VekaState *s);
 
 void veka_timeline_pause(struct VekaContext *_cx, struct VekaState *s);
 
-// Met en pause et revient au début.
+// Pauses and goes back to the beginning.
 void veka_timeline_stop(struct VekaContext *_cx, struct VekaState *s);
 
-// Va à `time` secondes.
+// Goes to `time` seconds.
 void veka_timeline_seek(struct VekaContext *_cx, struct VekaState *s, float time);
 
-// Change de sens depuis l'instant présent.
+// Changes direction from the present moment.
 void veka_timeline_reverse(struct VekaContext *_cx, struct VekaState *s);
 
-// La valeur de la piste `track` à l'instant présent (0 si elle n'existe pas).
+// The value of the track `track` at the present moment (0 if it does not exist).
 float veka_timeline_value(struct VekaContext *_cx, struct VekaState *s, const char *track);
 
-// L'instant présent, en secondes.
+// The present moment, in seconds.
 float veka_timeline_time(struct VekaContext *_cx, struct VekaState *s);
 
 bool veka_timeline_is_playing(struct VekaContext *_cx, struct VekaState *s);
 
-// Appelle `callback` pour chaque événement franchi pendant la lecture. Peut être rappelée à chaque
-// `body` (la dernière fonction donnée est gardée).
+// Calls `callback` for each event crossed during playback. May be called again at each `body` (the last
+// function given is kept).
 void veka_timeline_on_event(struct VekaContext *_cx,
                             struct VekaState *s,
                             VekaEventFn callback,
@@ -2474,10 +2472,10 @@ struct VekaElement *veka_phase_animator(struct VekaElement *element,
                                         VekaPhaseContentFn content,
                                         void *user);
 
-// Crée une application vide.
+// Creates an empty application.
 struct VekaApp *veka_app_new(void);
 
-// Ajoute une fenêtre de `width` × `height` points. Renvoie 0, ou -1 en cas d'erreur.
+// Adds a window of `width` × `height` points. Returns 0, or -1 on error.
 int32_t veka_app_add_window(struct VekaApp *app,
                             const char *title,
                             float width,
@@ -2486,19 +2484,18 @@ int32_t veka_app_add_window(struct VekaApp *app,
                             VekaBodyFn body,
                             void *user);
 
-// Réglages par défaut : 480 × 320, redimensionnable, décoration du système.
+// Default settings: 480 × 320, resizable, decoration of the system.
 struct VekaWindowDesc veka_window_desc_default(const char *title);
 
-// Ajoute une fenêtre avec tous ses réglages. Renvoie 0, ou -1 en cas d'erreur.
+// Adds a window with all its settings. Returns 0, or -1 on error.
 int32_t veka_app_add_window_ex(struct VekaApp *app,
                                const struct VekaWindowDesc *desc,
                                VekaSetupFn setup,
                                VekaBodyFn body,
                                void *user);
 
-// Déclare une fenêtre sans l'ouvrir, sous le nom `id` (comme `Window(id:)` de SwiftUI). Elle
-// s'ouvre par `veka_open_window(id)`, et passe devant si elle est déjà ouverte. Renvoie 0, ou -1 en
-// cas d'erreur.
+// Declares a window without opening it, under the name `id` (as SwiftUI's `Window(id:)`). It opens with
+// `veka_open_window(id)`, and comes to the front if it is open already. Returns 0, or -1 on error.
 int32_t veka_app_window_group(struct VekaApp *app,
                               const char *id,
                               const struct VekaWindowDesc *desc,
@@ -2588,22 +2585,21 @@ void *veka_window_native_handle(const char *id);
 // window is not open.
 uint64_t veka_window_gpu(const char *id);
 
-// Ouvre la fenêtre déclarée sous le nom `id` (`veka_app_window_group`, ou `window` d'un `.vk`), ou
-// la passe devant si elle est déjà ouverte. À appeler dans une action. Renvoie 0, ou -1 en cas
-// d'erreur.
+// Opens the window declared under the name `id` (`veka_app_window_group`, or `window` of a `.vk`), or brings
+// it to the front if it is open already. To call in an action. Returns 0, or -1 on error.
 int32_t veka_open_window(const char *id);
 
-// Ferme la fenêtre de la vue en cours (`dismissWindow()` de SwiftUI). À appeler dans une action.
+// Closes the window of the current view (SwiftUI's `dismissWindow()`). To call in an action.
 void veka_dismiss_window(void);
 
-// Ferme la fenêtre déclarée sous le nom `id`, si elle est ouverte. Renvoie 0, ou -1 en cas d'erreur.
+// Closes the window declared under the name `id`, if it is open. Returns 0, or -1 on error.
 int32_t veka_dismiss_window_id(const char *id);
 
-// Ouvre les fenêtres et bloque jusqu'à la fermeture de la dernière. Libère `app`.
-// Renvoie 0, ou 1 en cas d'erreur (voir `veka_last_error`).
+// Opens the windows and blocks until the last one closes. Frees `app`. Returns 0, or 1 on error (see
+// `veka_last_error`).
 int32_t veka_app_run(struct VekaApp *app);
 
-// Libère une application qui n'a pas été lancée.
+// Frees an application that was not run.
 void veka_app_free(struct VekaApp *app);
 
 // Sets whether the app shows in the Dock, as `NSApplication.ActivationPolicy`. No effect outside macOS.
@@ -2859,120 +2855,123 @@ void veka_clipboard_set(const char *text,
 const uint8_t *veka_clipboard_data(const char *kind,
                                    size_t *len);
 
-// Un point quelconque (`VEKA_UNIT_CENTER`… pour les points usuels).
+// Any point (`VEKA_UNIT_CENTER`… for the usual ones).
 struct VekaUnitPoint veka_unit_point(float x, float y);
 
 // Une couleur unie.
 struct VekaPaint *veka_solid(struct VekaColor color);
 
-// Un jeton du thème par son nom (`"Accent"`, `"Foreground"`, `"Marque.Fond"`…). Un jeton inconnu
-// s'affiche en magenta.
-struct VekaPaint *veka_token(const char *name, enum VekaHierarchy hierarchy);
+// A theme token by its name (`"Accent"`, `"Foreground"`, `"Brand.Background"`…). An unknown token shows in
+// magenta.
+struct VekaPaint *veka_token(const char *name,
+                             enum VekaHierarchy hierarchy);
 
-// Dégradé linéaire de `from` à `to`, couleurs réparties régulièrement.
+// Linear gradient from `from` to `to`, colors spread evenly.
 struct VekaPaint *veka_linear_gradient(const struct VekaColor *colors,
                                        size_t count,
                                        struct VekaUnitPoint from,
                                        struct VekaUnitPoint to);
 
-// Dégradé radial autour de `center`, rayons en points.
+// Radial gradient around `center`, radii in points.
 struct VekaPaint *veka_radial_gradient(const struct VekaColor *colors,
                                        size_t count,
                                        struct VekaUnitPoint center,
                                        float start_radius,
                                        float end_radius);
 
-// Dégradé elliptique : rayons en fraction de la demi-taille de la forme (0 à 1).
+// Elliptical gradient: radii as a fraction of half the size of the shape (0 to 1).
 struct VekaPaint *veka_elliptical_gradient(const struct VekaColor *colors,
                                            size_t count,
                                            struct VekaUnitPoint center,
                                            float start_fraction,
                                            float end_fraction);
 
-// Dégradé angulaire autour de `center` : angles en degrés, sens horaire depuis la droite.
+// Angular gradient around `center`: angles in degrees, clockwise from the right.
 struct VekaPaint *veka_angular_gradient(const struct VekaColor *colors,
                                         size_t count,
                                         struct VekaUnitPoint center,
                                         float start_angle,
                                         float end_angle);
 
-// Dégradé maillé de `width` × `height` points (au moins 2 × 2), couleurs ligne par ligne.
-// `positions` peut être NULL : grille régulière.
+// Mesh gradient of `width` × `height` points (at least 2 × 2), colors row by row. `positions` may be NULL:
+// regular grid.
 struct VekaPaint *veka_mesh_gradient(size_t width,
                                      size_t height,
                                      const struct VekaUnitPoint *positions,
                                      const struct VekaColor *colors);
 
-// Remplace les arrêts d'un dégradé (pour y mettre des jetons ou des positions libres). Pour un
-// dégradé maillé, les couleurs des points dans l'ordre (les positions des arrêts sont ignorées).
-// `paint` est consommé ; renvoie la peinture modifiée, ou NULL.
+// Replaces the stops of a gradient (to put tokens or free positions in it). For a mesh gradient, the colors
+// of the points in order (the positions of the stops are ignored). `paint` is consumed; returns the changed
+// paint, or NULL.
 struct VekaPaint *veka_paint_stops(struct VekaPaint *paint,
                                    const struct VekaStop *stops,
                                    size_t count);
 
-// Choisit l'espace d'interpolation d'un dégradé. `paint` est consommé ; renvoie la peinture
-// modifiée (inchangée si ce n'est pas un dégradé).
-struct VekaPaint *veka_paint_space(struct VekaPaint *paint, enum VekaColorSpace space);
+// Chooses the interpolation space of a gradient. `paint` is consumed; returns the changed paint (unchanged
+// if it is not a gradient).
+struct VekaPaint *veka_paint_space(struct VekaPaint *paint,
+                                   enum VekaColorSpace space);
 
-// Une copie de la peinture (qui, elle, n'est pas consommée).
+// A copy of the paint (which is not consumed).
 struct VekaPaint *veka_paint_copy(const struct VekaPaint *paint);
 
-// Libère une peinture qui n'a été donnée à personne.
+// Frees a paint that was given to nobody.
 void veka_paint_free(struct VekaPaint *paint);
 
-// Remplit une forme avec une peinture (consommée).
+// Fills a shape with a paint (consumed).
 struct VekaElement *veka_fill_paint(struct VekaElement *element, struct VekaPaint *paint);
 
-// Contour d'une forme avec une peinture (consommée).
+// Outline of a shape with a paint (consumed).
 struct VekaElement *veka_stroke_paint(struct VekaElement *element,
                                       struct VekaPaint *paint,
                                       float line_width);
 
-// Couleur du texte et des formes non remplies du contenu (peinture consommée).
+// Color of the text and of the unfilled shapes of the content (paint consumed).
 struct VekaElement *veka_foreground_paint(struct VekaElement *element, struct VekaPaint *paint);
 
-// Couleur d'accent du contenu (peinture consommée).
+// Accent color of the content (paint consumed).
 struct VekaElement *veka_tint_paint(struct VekaElement *element, struct VekaPaint *paint);
 
-// Fond derrière le contenu (peinture consommée).
+// Background behind the content (paint consumed).
 struct VekaElement *veka_background_paint(struct VekaElement *element, struct VekaPaint *paint);
 
-// Applique un thème au contenu. Le thème n'est pas consommé.
+// Applies a theme to the content. The theme is not consumed.
 struct VekaElement *veka_theme(struct VekaElement *element, const struct VekaTheme *theme);
 
-// Force le mode clair ou sombre du contenu (sinon : celui du système).
+// Forces the light or dark mode of the content (otherwise: the one of the system).
 struct VekaElement *veka_color_scheme(struct VekaElement *element, enum VekaColorScheme scheme);
 
-// Ajoute `amount` (-1 à 1) à chaque composante des couleurs du contenu.
+// Adds `amount` (-1 to 1) to each component of the colors of the content.
 struct VekaElement *veka_brightness(struct VekaElement *element, float amount);
 
-// Contraste du contenu (1 = inchangé).
+// Contrast of the content (1 = unchanged).
 struct VekaElement *veka_contrast(struct VekaElement *element, float amount);
 
-// Saturation du contenu (0 = gris, 1 = inchangé).
+// Saturation of the content (0 = gray, 1 = unchanged).
 struct VekaElement *veka_saturation(struct VekaElement *element, float amount);
 
-// Rotation de teinte du contenu, en degrés.
+// Hue rotation of the content, in degrees.
 struct VekaElement *veka_hue_rotation(struct VekaElement *element, float amount);
 
-// Niveaux de gris (0 = inchangé, 1 = entièrement gris).
+// Grayscale (0 = unchanged, 1 = entirely gray).
 struct VekaElement *veka_grayscale(struct VekaElement *element, float amount);
 
-// Un thème vide : tout jeton absent vient de `parent` (qui peut être NULL), puis de Veka.
-// Le parent est copié : le modifier ensuite ne change pas ce thème.
-struct VekaTheme *veka_theme_new(const char *name, const struct VekaTheme *parent);
+// An empty theme: any missing token comes from `parent` (which may be NULL), then from Veka. The parent is
+// copied: changing it afterwards does not change this theme.
+struct VekaTheme *veka_theme_new(const char *name,
+                                 const struct VekaTheme *parent);
 
-// Valeur d'un jeton en mode clair et en mode sombre (`dark` NULL : la même). Les peintures sont
-// consommées. Renvoie 0, ou -1 en cas d'erreur.
+// Value of a token in light mode and in dark mode (`dark` NULL: the same). The paints are consumed. Returns
+// 0, or -1 on error.
 int32_t veka_theme_set_color(struct VekaTheme *theme,
                              const char *token,
                              struct VekaPaint *light,
                              struct VekaPaint *dark);
 
-// Une mesure de design du thème (`"CornerRadius.Card"`…). Renvoie 0, ou -1 en cas d'erreur.
+// A design measure of the theme (`"CornerRadius.Card"`…). Returns 0, or -1 on error.
 int32_t veka_theme_set_metric(struct VekaTheme *theme, const char *name, float value);
 
-// Libère un thème. Les éléments qui l'utilisent gardent leur copie.
+// Frees a theme. The elements that use it keep their copy.
 void veka_theme_free(struct VekaTheme *theme);
 
 // The menus of the app on `element` (consumed), its root view: the `count` items (consumed) are
@@ -3016,14 +3015,11 @@ const char *veka_host_menu_bar(struct VekaHost *host,
 int32_t veka_host_perform_menu_item(struct VekaHost *host,
                                     uint32_t id);
 
-// Un interrupteur avec un libellé (NULL : aucun), relié à un état booléen.
+// A switch with a label (NULL: none), bound to a boolean state.
 struct VekaElement *veka_toggle(const char *title, struct VekaState *is_on);
 
-// Une glissière reliée à un état nombre, de `min` à `max` ; `step` > 0 la fait aller de pas en pas.
-struct VekaElement *veka_slider(struct VekaState *value,
-                                double min,
-                                double max,
-                                double step);
+// A slider bound to a number state, from `min` to `max`; `step` > 0 makes it go step by step.
+struct VekaElement *veka_slider(struct VekaState *value, double min, double max, double step);
 
 // The slider `element` (from `veka_slider`) also lets its value be typed (`on`): a click that does not move
 // opens a number field in its place (Enter or a click elsewhere keeps the value typed, Escape goes back);
@@ -3036,21 +3032,21 @@ struct VekaElement *veka_slider_exact_entry(struct VekaElement *element,
 struct VekaElement *veka_toggle_mixed(struct VekaElement *element,
                                       bool mixed);
 
-// Deux boutons − et + avec un libellé, reliés à un état entier, de `min` à `max` par pas de `step`.
+// Two buttons − and + with a label, bound to an integer state, from `min` to `max` by steps of `step`.
 struct VekaElement *veka_stepper(const char *title,
                                  struct VekaState *value,
                                  int64_t min,
                                  int64_t max,
                                  int64_t step);
 
-// Un choix parmi `count` libellés, relié à un état entier : la place du choix (0, 1…).
+// A choice among `count` labels, bound to an integer state: the place of the choice (0, 1…).
 struct VekaElement *veka_picker(const char *title,
                                 struct VekaState *selection,
                                 const char *const *labels,
                                 size_t count,
                                 enum VekaPickerStyle style);
 
-// Un filet : horizontal dans une `veka_vstack`, vertical dans une `veka_hstack`.
+// A thin line: horizontal in a `veka_vstack`, vertical in a `veka_hstack`.
 struct VekaElement *veka_divider(void);
 
 // Makes `app` a document app: its documents are files of the kind `type_name` (« Note »), with the
@@ -3253,45 +3249,45 @@ struct VekaElement *veka_color_picker_inline(const char *title,
 struct VekaElement *veka_interactive_dismiss_disabled(struct VekaElement *element,
                                                       bool disabled);
 
-// Flou d'arrière-plan : rayon 20, rectangle, teinte du fond de la fenêtre à 15 %, saturation 1,4.
+// Backdrop blur: radius 20, rectangle, tint of the window background at 15%, saturation 1.4.
 struct VekaBackdrop veka_backdrop_default(void);
 
-// Verre dépoli : rayon 30, coins de 16, teinte à 35 %, saturation 1,6, un peu de grain.
+// Frosted glass: radius 30, corners of 16, tint at 35%, saturation 1.6, a little grain.
 struct VekaBackdrop veka_frosted_glass_default(void);
 
-// Floute ce qui est dessiné derrière `element` (consommé). `tint` (consommée) peut être NULL : teinte
-// du fond de la fenêtre.
+// Blurs what is drawn behind `element` (consumed). `tint` (consumed) may be NULL: tint of the window
+// background.
 struct VekaElement *veka_backdrop(struct VekaElement *element,
                                   const struct VekaBackdrop *blur,
                                   struct VekaPaint *tint);
 
-// Flou d'arrière-plan de rayon `radius` (rectangle, réglages par défaut).
+// Backdrop blur of radius `radius` (rectangle, default settings).
 struct VekaElement *veka_backdrop_blur(struct VekaElement *element, float radius);
 
-// Verre dépoli avec ses réglages par défaut.
+// Frosted glass with its default settings.
 struct VekaElement *veka_frosted_glass(struct VekaElement *element);
 
-// Le réglage « Par défaut » : clarté 0,4, capsule, réfraction 22, bord 18.
+// The "Default" setting: clarity 0.4, capsule, refraction 22, edge 18.
 struct VekaGlass veka_glass_regular(void);
 
-// Le réglage « Clair » : comme `veka_glass_regular`, clarté 0,9.
+// The "Clear" setting: as `veka_glass_regular`, clarity 0.9.
 struct VekaGlass veka_glass_clear(void);
 
-// Pose un verre liquide sous `element` (consommé). `glass` NULL : `veka_glass_regular`. `tint`
-// (consommée) peut être NULL. Dans un `veka_glass_group`, l'élément donne seulement sa forme au groupe.
+// Puts a liquid glass under `element` (consumed). `glass` NULL: `veka_glass_regular`. `tint` (consumed) may
+// be NULL. In a `veka_glass_group`, the element only gives its shape to the group.
 struct VekaElement *veka_glass(struct VekaElement *element,
                                const struct VekaGlass *glass,
                                struct VekaPaint *tint);
 
-// Un seul verre pour tous les `veka_glass` de `element` (consommé) : leurs formes fusionnent comme des
-// gouttes à moins de `smoothness` points. `glass` (NULL : par défaut) et `tint` règlent ce verre.
+// A single glass for all the `veka_glass` of `element` (consumed): their shapes merge like drops within
+// `smoothness` points. `glass` (NULL: by default) and `tint` set this glass.
 struct VekaElement *veka_glass_group(struct VekaElement *element,
                                      float smoothness,
                                      const struct VekaGlass *glass,
                                      struct VekaPaint *tint);
 
-// Le fond ondule dans la forme d'`element` (consommé) : `strength` points de déplacement, vagues de
-// `scale` points, `speed` 1 = normal, 0 = figé.
+// The background ripples in the shape of `element` (consumed): `strength` points of displacement, waves of
+// `scale` points, `speed` 1 = normal, 0 = frozen.
 struct VekaElement *veka_liquid_distortion(struct VekaElement *element,
                                            float strength,
                                            float scale,
@@ -3299,37 +3295,36 @@ struct VekaElement *veka_liquid_distortion(struct VekaElement *element,
                                            enum VekaBackdropShape shape,
                                            float corner_radius);
 
-// Règle la qualité des effets d'arrière-plan de toutes les fenêtres (par défaut : `HIGH`).
+// Sets the quality of the backdrop effects of all windows (by default: `HIGH`).
 int32_t veka_app_set_backdrop_quality(struct VekaApp *app, enum VekaBackdropQuality quality);
 
-// Mélange `element` avec ce qui est dessiné derrière lui, d'un bloc (le sous-arbre est d'abord
-// dessiné à part). Reprend `element`.
-struct VekaElement *veka_blend_mode(struct VekaElement *element, enum VekaBlendMode mode);
+// Blends `element` with what is drawn behind it, as a whole (the subtree is first drawn apart). Takes
+// `element` back.
+struct VekaElement *veka_blend_mode(struct VekaElement *element,
+                                    enum VekaBlendMode mode);
 
-// Dessine `element` à part avant de le composer : une opacité appliquée ensuite le rend transparent
-// d'un bloc. Reprend `element`.
+// Draws `element` apart before compositing it: an opacity applied afterwards makes it transparent as a
+// whole. Takes `element` back.
 struct VekaElement *veka_compositing_group(struct VekaElement *element);
 
-// Construit n'importe quel composant du schéma par son nom (`"VStack"`, `"Text"`…).
-// Les enfants sont consommés.
+// Builds any component of the schema by its name (`"VStack"`, `"Text"`…). The children are consumed.
 struct VekaElement *veka_element(const char *name,
                                  const struct VekaParam *params_ptr,
                                  size_t params_count,
                                  struct VekaElement *const *children,
                                  size_t children_count);
 
-// Applique n'importe quel modifier du schéma par son nom (`"padding"`, `"fill"`…).
-// `element` est consommé.
+// Applies any modifier of the schema by its name (`"padding"`, `"fill"`…). `element` is consumed.
 struct VekaElement *veka_modifier(struct VekaElement *element,
                                   const char *name,
                                   const struct VekaParam *params_ptr,
                                   size_t params_count);
 
-// Libère un élément qui n'a été donné à personne.
+// Frees an element that was given to nobody.
 void veka_element_free(struct VekaElement *element);
 
-// Du texte (UTF-8, copié), traduit par les catalogues chargés (`veka_strings_load`) quand ils l'ont ;
-// `veka_text_verbatim` ne l'est jamais.
+// Text (UTF-8, copied), translated by the loaded catalogs (`veka_strings_load`) when they have it;
+// `veka_text_verbatim` never is.
 struct VekaElement *veka_text(const char *content);
 
 struct VekaElement *veka_rectangle(void);
@@ -3342,49 +3337,49 @@ struct VekaElement *veka_circle(void);
 
 struct VekaElement *veka_ellipse(void);
 
-// Espace flexible dans une pile.
+// Flexible space in a stack.
 struct VekaElement *veka_spacer(void);
 
-// Bouton : `action` est appelée à chaque clic avec `user`. NULL : le bouton ne fait rien (le bouton
-// « Annuler » d'une `veka_alert`, par exemple).
+// Button: `action` is called at each click with `user`. NULL: the button does nothing (the "Cancel" button
+// of a `veka_alert`, for instance).
 struct VekaElement *veka_button(const char *title,
                                 VekaActionFn callback,
                                 void *user);
 
-// Pile verticale. Les `count` éléments sont consommés.
+// Vertical stack. The `count` elements are consumed.
 struct VekaElement *veka_vstack(float spacing, struct VekaElement *const *items, size_t count);
 
-// Pile horizontale. Les `count` éléments sont consommés.
+// Horizontal stack. The `count` elements are consumed.
 struct VekaElement *veka_hstack(float spacing, struct VekaElement *const *items, size_t count);
 
-// Pile en profondeur (le premier élément est au fond). Les `count` éléments sont consommés.
+// Stack in depth (the first element is at the back). The `count` elements are consumed.
 struct VekaElement *veka_zstack(struct VekaElement *const *items, size_t count);
 
-// Marge identique sur les quatre côtés.
+// Same margin on the four sides.
 struct VekaElement *veka_padding(struct VekaElement *element, float all);
 
-// Taille imposée. Une valeur négative laisse cette dimension libre.
+// Imposed size. A negative value leaves this dimension free.
 struct VekaElement *veka_frame(struct VekaElement *element, float width, float height);
 
-// Remplit une forme.
+// Fills a shape.
 struct VekaElement *veka_fill(struct VekaElement *element, struct VekaColor c);
 
-// Trace le contour d'une forme.
+// Strokes the outline of a shape.
 struct VekaElement *veka_stroke(struct VekaElement *element, struct VekaColor c, float line_width);
 
-// Couleur du texte et des formes non remplies du contenu.
+// Color of the text and of the unfilled shapes of the content.
 struct VekaElement *veka_foreground(struct VekaElement *element, struct VekaColor c);
 
-// Couleur d'accent (boutons…).
+// Accent color (buttons…).
 struct VekaElement *veka_tint(struct VekaElement *element, struct VekaColor c);
 
-// Fond coloré derrière le contenu.
+// Colored background behind the content.
 struct VekaElement *veka_background(struct VekaElement *element, struct VekaColor c);
 
-// Style du texte du contenu.
+// Style of the text of the content.
 struct VekaElement *veka_font(struct VekaElement *element, enum VekaFont font);
 
-// Graisse du texte du contenu.
+// Weight of the text of the content.
 struct VekaElement *veka_font_weight(struct VekaElement *element, enum VekaWeight weight);
 
 // Any weight of the content, from 1 to 1000 (400 regular, 700 bold): symbols follow it continuously.
@@ -3398,24 +3393,24 @@ struct VekaElement *veka_image_scale(struct VekaElement *element, enum VekaImage
 struct VekaElement *veka_symbol_variable_value_mode(struct VekaElement *element,
                                                     enum VekaSymbolVariableValueMode mode);
 
-// Appelle `callback` quand on touche (clique) le contenu.
+// Calls `callback` when the content is tapped (clicked).
 struct VekaElement *veka_on_tap(struct VekaElement *element, VekaActionFn callback, void *user);
 
-// La vue déplace la fenêtre quand on la tire (double-clic : agrandir).
+// The view moves the window when it is dragged (double-click: zoom).
 struct VekaElement *veka_window_drag_area(struct VekaElement *element);
 
-// La vue devient le bouton `control` de la fenêtre.
+// The view becomes the button `control` of the window.
 struct VekaElement *veka_window_control(struct VekaElement *element,
                                         enum VekaWindowControl control);
 
-// Un bouton de fenêtre dessiné par Veka, au style du système.
+// A window button drawn by Veka, in the style of the system.
 struct VekaElement *veka_window_button(enum VekaWindowControl control);
 
 // The buttons of the window together, in the style of the system: the traffic lights of macOS (close,
 // minimize, zoom: full screen, maximize with ⌥) or the buttons of Windows. For a custom title bar.
 struct VekaElement *veka_window_controls(void);
 
-// Une barre de titre prête à l'emploi (titre et boutons placés comme sur le système).
+// A ready-made title bar (title and buttons placed as on the system).
 struct VekaElement *veka_title_bar(const char *title);
 
 // A symbol by its name (UTF-8, copied), as `Image(systemName:)`: `"star.fill"`, `"wifi"`,
@@ -4093,24 +4088,23 @@ int32_t veka_host_window_render(struct VekaHost *host,
                                 double now,
                                 const struct VekaHostTarget *target);
 
-// Crée un état texte (la première fois) ou retrouve le même (les fois suivantes).
+// Creates a text state (the first time) or finds the same one again (the next times).
 struct VekaState *veka_state_new_string(struct VekaContext *_cx, const char *initial);
 
-// Le texte de l'état, en UTF-8. Valable jusqu'au prochain appel de `veka_state_get_string`.
+// The text of the state, in UTF-8. Valid until the next call of `veka_state_get_string`.
 const char *veka_state_get_string(struct VekaContext *_cx, struct VekaState *s);
 
-// Change le texte : la vue sera reconstruite avant la prochaine image.
+// Changes the text: the view will be rebuilt before the next frame.
 void veka_state_set_string(struct VekaContext *_cx, struct VekaState *s, const char *value);
 
-// Un champ de texte d'une ligne, relié à un état texte. `placeholder` peut être NULL.
+// A single-line text field, bound to a text state. `placeholder` may be NULL.
 struct VekaElement *veka_text_field(const char *placeholder, struct VekaState *text);
 
-// Un champ de mot de passe : des points à la place des caractères, sans copier.
+// A password field: dots instead of the characters, without copying.
 struct VekaElement *veka_secure_field(const char *placeholder, struct VekaState *text);
 
-// Un texte sur plusieurs lignes, relié à un état texte : Entrée va à la ligne, les lignes se coupent à
-// la largeur, et la vue défile pour suivre le curseur. Il prend la place proposée : `veka_frame` règle
-// sa taille.
+// A text over several lines, bound to a text state: Return goes to the next line, lines wrap at the width,
+// and the view scrolls to follow the cursor. It takes the room proposed: `veka_frame` sets its size.
 struct VekaElement *veka_text_editor(struct VekaState *text);
 
 // As `veka_text_editor`, on a text written in Markdown and shown with its styles: bold, italic,
@@ -4122,16 +4116,16 @@ struct VekaElement *veka_rich_text_editor(struct VekaState *markdown);
 // `veka_commands` with the other menus.
 struct VekaElement *veka_format_menu(void);
 
-// Action à l'appui sur Entrée dans un champ du sous-arbre.
+// Action when Return is pressed in a field of the subtree.
 struct VekaElement *veka_on_submit(struct VekaElement *element, VekaActionFn callback, void *user);
 
-// Champs du sous-arbre sans cadre (`true`), ou avec le cadre arrondi (`false`, par défaut).
+// Fields of the subtree without a frame (`true`), or with the rounded frame (`false`, by default).
 struct VekaElement *veka_text_field_plain(struct VekaElement *element, bool plain);
 
-// Le code des `TextEditor` du sous-arbre est coloré dans le langage donné.
+// The code of the `TextEditor`s of the subtree is highlighted in the given language.
 struct VekaElement *veka_code_highlighting(struct VekaElement *element, enum VekaCodeSyntax syntax);
 
-// Les champs du sous-arbre en lecture seule (`true`) : le texte se sélectionne et se copie, sans se modifier.
+// The fields of the subtree are read-only (`true`): the text can be selected and copied, not changed.
 struct VekaElement *veka_read_only(struct VekaElement *element,
                                    bool read_only);
 
@@ -4139,24 +4133,24 @@ struct VekaElement *veka_read_only(struct VekaElement *element,
 // not know are underlined in red, and a right click on one offers its corrections.
 struct VekaElement *veka_spell_checking(struct VekaElement *element, bool on);
 
-// La vue prend le focus du clavier (clic, Tab).
+// The view takes the keyboard focus (click, Tab).
 struct VekaElement *veka_focusable(struct VekaElement *element);
 
-// Relie le focus à un état entier : l'état vaut `value` quand ce sous-arbre a le focus, et 0 quand
-// plus rien ne l'a. Changer l'état depuis le code donne le focus (comme `@FocusState`).
+// Binds the focus to an integer state: the state is `value` when this subtree has the focus, and 0 when
+// nothing has it any more. Changing the state from the code gives the focus (as `@FocusState`).
 struct VekaElement *veka_focused(struct VekaElement *element,
                                  struct VekaState *focus,
                                  int64_t value);
 
-// Action à l'appui d'une touche (`"return"`, `"escape"`, `"r"`…), quand ce sous-arbre a le focus ou
-// que rien ne l'a. La touche est prise : elle ne remonte pas plus haut.
+// Action when a key is pressed (`"return"`, `"escape"`, `"r"`…), when this subtree has the focus or nothing
+// has it. The key is taken: it does not go further up.
 struct VekaElement *veka_on_key_press(struct VekaElement *element,
                                       const char *key,
                                       VekaActionFn callback,
                                       void *user);
 
-// Déclenche le bouton du sous-arbre depuis n'importe où dans la fenêtre : `"escape"` et 0 pour
-// annuler, `"s"` et `VEKA_MODIFIER_COMMAND` pour ⌘S / Ctrl+S…
+// Triggers the button of the subtree from anywhere in the window: `"escape"` and 0 to cancel, `"s"` and
+// `VEKA_MODIFIER_COMMAND` for ⌘S / Ctrl+S…
 struct VekaElement *veka_keyboard_shortcut(struct VekaElement *element,
                                            const char *key,
                                            uint32_t modifiers);
@@ -4198,56 +4192,56 @@ struct VekaElement *veka_z_index(struct VekaElement *element,
 struct VekaElement *veka_frame_alignment(struct VekaElement *element,
                                          enum VekaAlignment2d alignment_);
 
-// `count` lignes construites à la demande par `row(cx, i, user)`, à mettre dans `veka_lazy_vstack` ou
-// `veka_lazy_hstack` : seules les lignes proches de la zone visible sont construites, au moment où elles
-// vont se voir. `user` doit rester valide tant que la vue existe.
+// `count` rows built on demand by `row(cx, i, user)`, to put in `veka_lazy_vstack` or `veka_lazy_hstack`:
+// only the rows near the visible area are built, when they are about to show. `user` must stay valid as long
+// as the view exists.
 struct VekaElement *veka_for_each(size_t count,
                                   VekaRowFn row,
                                   void *user);
 
-// Pile verticale paresseuse : dans une `veka_scroll_view`, seules les lignes proches de la zone visible
-// sont construites. Les `count` éléments (des vues ou des `veka_for_each`) sont consommés.
+// Lazy vertical stack: in a `veka_scroll_view`, only the rows near the visible area are built. The `count`
+// elements (views or `veka_for_each`) are consumed.
 struct VekaElement *veka_lazy_vstack(float spacing,
                                      struct VekaElement *const *items,
                                      size_t count);
 
-// Pile horizontale paresseuse. Les `count` éléments sont consommés.
+// Lazy horizontal stack. The `count` elements are consumed.
 struct VekaElement *veka_lazy_hstack(float spacing, struct VekaElement *const *items, size_t count);
 
-// Pile verticale dont les enfants sont alignés à gauche, au centre ou à droite. Les `count` éléments
-// sont consommés.
+// Vertical stack whose children are aligned to the left, the center or the right. The `count` elements are
+// consumed.
 struct VekaElement *veka_vstack_aligned(float spacing,
                                         enum VekaAlignment alignment,
                                         struct VekaElement *const *items,
                                         size_t count);
 
-// Pile horizontale dont les enfants sont alignés en haut, au centre ou en bas. Les `count` éléments
-// sont consommés.
+// Horizontal stack whose children are aligned to the top, the center or the bottom. The `count` elements are
+// consumed.
 struct VekaElement *veka_hstack_aligned(float spacing,
                                         enum VekaAlignment alignment,
                                         struct VekaElement *const *items,
                                         size_t count);
 
-// Une liste qui défile et ne construit que les lignes visibles, avec des filets entre les lignes.
-// `selection` est un état entier (ou NULL : pas de sélection) qui vaut l'identité de la ligne choisie
-// (son `veka_id`, sinon sa place), ou -1 quand rien n'est choisi. Les `count` éléments (des
-// `veka_for_each`, des `veka_section` ou des vues) sont consommés.
+// A list that scrolls and only builds the visible rows, with thin lines between the rows. `selection` is an
+// integer state (or NULL: no selection) equal to the identity of the chosen row (its `veka_id`, otherwise
+// its place), or -1 when nothing is chosen. The `count` elements (`veka_for_each`, `veka_section` or views)
+// are consumed.
 struct VekaElement *veka_list(struct VekaState *selection,
                               struct VekaElement *const *items,
                               size_t count);
 
-// Une section de `veka_list` : un titre au-dessus des lignes et un texte en dessous (NULL : aucun).
-// Les `count` éléments sont consommés.
+// A section of `veka_list`: a title above the rows and a text below (NULL: none). The `count` elements are
+// consumed.
 struct VekaElement *veka_section(const char *header,
                                  const char *footer,
                                  struct VekaElement *const *items,
                                  size_t count);
 
-// Le style des listes du sous-arbre.
+// The style of the lists of the subtree.
 struct VekaElement *veka_list_style(struct VekaElement *element, enum VekaListStyle style);
 
-// Suppr (ou ⌫) dans une liste du sous-arbre appelle `callback` avec les identités des lignes choisies,
-// dans l'ordre. Les lignes identifiées par un texte (en `.vk`) ne sont pas passées.
+// Delete (or ⌫) in a list of the subtree calls `callback` with the identities of the chosen rows, in order.
+// Rows identified by a text (in `.vk`) are not passed.
 struct VekaElement *veka_on_delete(struct VekaElement *element,
                                    VekaDeleteFn callback,
                                    void *user);
@@ -4417,22 +4411,22 @@ struct VekaElement *veka_material_id(struct VekaElement *element,
 struct VekaElement *veka_material_transition(struct VekaElement *element,
                                              enum VekaMaterialTransition transition);
 
-// Un bouton qui ouvre un menu. Les `count` éléments sont consommés : les `veka_button` sont les
-// lignes (avec leur `veka_keyboard_shortcut` affiché à droite), les `veka_divider` des filets, un
-// `veka_menu` un sous-menu, un `veka_toggle` une ligne cochée, un `veka_picker` un sous-menu de choix,
-// une `veka_section` un groupe titré, le reste du texte qu'on ne choisit pas.
+// A button that opens a menu. The `count` elements are consumed: `veka_button`s are the rows (with their
+// `veka_keyboard_shortcut` shown on the right), `veka_divider`s thin lines, a `veka_menu` a submenu, a
+// `veka_toggle` a checked row, a `veka_picker` a submenu of choices, a `veka_section` a titled group, the
+// rest text that cannot be chosen.
 struct VekaElement *veka_menu(const char *title,
                               struct VekaElement *const *items,
                               size_t count);
 
-// Donne à `element` (consommé) un menu qui s'ouvre au clic droit. Les `count` éléments sont consommés.
+// Gives `element` (consumed) a menu that opens with a right click. The `count` elements are consumed.
 struct VekaElement *veka_context_menu(struct VekaElement *element,
                                       struct VekaElement *const *items,
                                       size_t count);
 
-// Ajoute une barre d'outils au-dessus de `element` (consommé). Les `count` éléments sont rangés de gauche
-// à droite ; un `veka_spacer` pousse les suivants à droite. Consommés eux aussi. Those that do not fit go
-// into a « … » menu at the end of the bar (see `veka_overflow_stack`).
+// Adds a toolbar above `element` (consumed). The `count` elements are placed from left to right; a
+// `veka_spacer` pushes the next ones to the right. Consumed too. Those that do not fit go into a "…" menu at
+// the end of the bar (see `veka_overflow_stack`).
 struct VekaElement *veka_toolbar(struct VekaElement *element,
                                  struct VekaElement *const *items,
                                  size_t count);
@@ -4455,15 +4449,15 @@ struct VekaElement *veka_view_that_fits(uint32_t axes,
                                         struct VekaElement *const *variants,
                                         size_t count);
 
-// Des onglets : `titles[i]` est le titre de l'onglet dont la vue est `contents[i]` (consommées). `selection`
-// est un état entier : le numéro de l'onglet choisi.
+// Tabs: `titles[i]` is the title of the tab whose view is `contents[i]` (consumed). `selection` is an
+// integer state: the number of the chosen tab.
 struct VekaElement *veka_tab_view(struct VekaState *selection,
                                   const char *const *titles,
                                   struct VekaElement *const *contents,
                                   size_t count);
 
-// Une feuille modale au centre de la fenêtre tant que `is_presented` (un état booléen) est vrai. `element`
-// et `content` sont consommés. Échap la ferme (l'état passe à faux).
+// A modal sheet in the center of the window as long as `is_presented` (a boolean state) is true. `element`
+// and `content` are consumed. Escape closes it (the state becomes false).
 struct VekaElement *veka_sheet(struct VekaElement *element,
                                struct VekaState *is_presented,
                                struct VekaElement *content);
@@ -4474,8 +4468,8 @@ struct VekaElement *veka_inspector(struct VekaElement *element,
                                    struct VekaState *is_presented,
                                    struct VekaElement *content);
 
-// Une bulle sous `element` tant que `is_presented` est vrai ; un clic à côté ou Échap la ferme. `element`
-// et `content` sont consommés.
+// A bubble under `element` as long as `is_presented` is true; a click outside or Escape closes it. `element`
+// and `content` are consumed.
 struct VekaElement *veka_popover(struct VekaElement *element,
                                  struct VekaState *is_presented,
                                  struct VekaElement *content);
@@ -4487,26 +4481,26 @@ struct VekaElement *veka_on_option_click(struct VekaElement *element,
                                          VekaCursorFn callback,
                                          void *user);
 
-// Appelle `callback` quand le curseur d'un `TextEditor` de `element` (consommé) bouge. `user` doit rester
-// valide tant que la vue existe.
+// Calls `callback` when the cursor of a `TextEditor` of `element` (consumed) moves. `user` must stay valid
+// as long as the view exists.
 struct VekaElement *veka_on_cursor_change(struct VekaElement *element,
                                           VekaCursorFn callback,
                                           void *user);
 
-// Un sélecteur de couleur : un libellé et une pastille qui ouvre des couleurs toutes faites et les curseurs
-// R, V, B. `selection` est un état couleur (`veka_state_new_color`) ; `with_opacity` ajoute le curseur d'opacité.
+// A color picker: a label and a swatch that opens ready-made colors and the R, G, B sliders. `selection` is
+// a color state (`veka_state_new_color`); `with_opacity` adds the opacity slider.
 struct VekaElement *veka_color_picker(const char *title,
                                       struct VekaState *selection,
                                       bool with_opacity);
 
-// Une image à partir de pixels RGBA 8 bits (`width × height × 4` octets, alpha non prémultiplié) : copiés,
-// le C garde les siens. Sans `veka_modifier(…, "resizable")` elle garde sa taille (un pixel, un point).
+// An image from 8-bit RGBA pixels (`width × height × 4` bytes, alpha not premultiplied): copied, the C side
+// keeps its own. Without `veka_modifier(…, "resizable")` it keeps its size (one pixel, one point).
 struct VekaElement *veka_image_rgba(uint32_t width,
                                     uint32_t height,
                                     const uint8_t *pixels);
 
-// Une image à partir des octets d'un fichier PNG ou JPEG (copiés). NULL (et `veka_last_error`) si le
-// format n'est pas reconnu ou si le fichier est abîmé.
+// An image from the bytes of a PNG or JPEG file (copied). NULL (and `veka_last_error`) if the format is not
+// recognized or if the file is damaged.
 struct VekaElement *veka_image_decode(const uint8_t *data,
                                       size_t len);
 
@@ -4612,14 +4606,12 @@ struct VekaElement *veka_search_suggestions(struct VekaElement *element,
 // The text a search suggestion (`element`, consumed) puts in the field when it is chosen.
 struct VekaElement *veka_search_completion(struct VekaElement *element, const char *text);
 
-// Des panneaux côte à côte, séparés par des poignées que l'on glisse. Les `count` éléments sont
-// consommés. `.frame(minWidth:…)` (par `veka_modifier`) règle chaque panneau.
-struct VekaElement *veka_hsplit_view(struct VekaElement *const *items,
-                                     size_t count);
+// Panels side by side, separated by handles that can be dragged. The `count` elements are consumed.
+// `.frame(minWidth:…)` (through `veka_modifier`) sets each panel.
+struct VekaElement *veka_hsplit_view(struct VekaElement *const *items, size_t count);
 
-// Des panneaux l'un sous l'autre, séparés par des poignées. Les `count` éléments sont consommés.
-struct VekaElement *veka_vsplit_view(struct VekaElement *const *items,
-                                     size_t count);
+// Panels one under the other, separated by handles. The `count` elements are consumed.
+struct VekaElement *veka_vsplit_view(struct VekaElement *const *items, size_t count);
 
 // A split view whose shares are kept by the app (to save a layout): side by side, or one under the other
 // when `vertical`. `fractions` (NULL: their ideal sizes) gives the share of each of the `count` panels
@@ -4632,15 +4624,15 @@ struct VekaElement *veka_split_view_fractions(bool vertical,
                                               VekaFractionsFn changed,
                                               void *user);
 
-// Un titre qui montre ou cache `content` (consommé). `is_expanded` : un état booléen qui garde
-// l'ouverture ; NULL : le groupe la garde lui-même, replié au départ.
+// A title that shows or hides `content` (consumed). `is_expanded`: a boolean state that keeps the opening;
+// NULL: the group keeps it itself, folded at the start.
 struct VekaElement *veka_disclosure_group(const char *title,
                                           struct VekaState *is_expanded,
                                           struct VekaElement *content);
 
-// Un arbre dont chaque nœud se déplie. `parents` donne, pour chacun des `count` nœuds, le numéro de
-// son parent, ou -1 pour un nœud du premier niveau. `row(cx, i, user)` construit la ligne du nœud `i`
-// (seuls les nœuds dépliés sont construits). `user` doit rester valide tant que la vue existe.
+// A tree whose every node unfolds. `parents` gives, for each of the `count` nodes, the number of its parent,
+// or -1 for a node of the first level. `row(cx, i, user)` builds the row of the node `i` (only unfolded
+// nodes are built). `user` must stay valid as long as the view exists.
 struct VekaElement *veka_outline_group(const int32_t *parents,
                                        size_t count,
                                        VekaRowFn row,
@@ -4717,26 +4709,27 @@ int32_t veka_print(struct VekaElement *element,
                    float paper_height,
                    float margin);
 
-// Une vue qui défile : `axes` est `VEKA_SCROLL_VERTICAL`, `VEKA_SCROLL_HORIZONTAL` ou les deux.
-// `content` est consommé.
-struct VekaElement *veka_scroll_view(uint32_t axes, struct VekaElement *content);
+// A view that scrolls: `axes` is `VEKA_SCROLL_VERTICAL`, `VEKA_SCROLL_HORIZONTAL` or both. `content` is
+// consumed.
+struct VekaElement *veka_scroll_view(uint32_t axes,
+                                     struct VekaElement *content);
 
-// Les barres des vues qui défilent dans le sous-arbre.
+// The bars of the views that scroll in the subtree.
 struct VekaElement *veka_scroll_indicators(struct VekaElement *element,
                                            enum VekaScrollIndicators visibility);
 
-// Les vues qui défilent dans le sous-arbre ne bougent plus (`true`).
+// The views that scroll in the subtree no longer move (`true`).
 struct VekaElement *veka_scroll_disabled(struct VekaElement *element, bool disabled);
 
-// Les bords élastiques des vues qui défilent dans le sous-arbre.
+// The elastic edges of the views that scroll in the subtree.
 struct VekaElement *veka_scroll_bounce(struct VekaElement *element, enum VekaScrollBounce bounce);
 
-// Fait défiler jusqu'à la vue qui porte `veka_id(…, id)`, son point `anchor` aligné sur le même point
-// de la vue qui défile. Animé dans `veka_with_animation`. À appeler dans une action.
+// Scrolls to the view that has `veka_id(…, id)`, its point `anchor` aligned with the same point of the view
+// that scrolls. Animated in `veka_with_animation`. To call in an action.
 void veka_scroll_to(int64_t id,
                     struct VekaUnitPoint anchor);
 
-// Comme `veka_scroll_to`, avec un identifiant texte (`.id("haut")` en `.vk`).
+// As `veka_scroll_to`, with a text identifier (`.id("top")` in `.vk`).
 void veka_scroll_to_named(const char *id, struct VekaUnitPoint anchor);
 
 // Where the scroll views inside `element` stop: a page at a time, or on the edge of a view.
@@ -4879,12 +4872,12 @@ struct VekaElement *veka_on_preference_change(struct VekaElement *element,
                                               VekaPreferenceFn changed,
                                               void *user);
 
-// Crée un état entier (la première fois) ou retrouve le même (les fois suivantes).
+// Creates an integer state (the first time) or finds the same one again (the next times).
 struct VekaState *veka_state_new_int(struct VekaContext *_cx, int64_t initial);
 
 int64_t veka_state_get_int(struct VekaContext *_cx, struct VekaState *s);
 
-// Change la valeur : la vue sera reconstruite avant la prochaine image.
+// Changes the value: the view will be rebuilt before the next frame.
 void veka_state_set_int(struct VekaContext *_cx, struct VekaState *s, int64_t value);
 
 struct VekaState *veka_state_new_number(struct VekaContext *_cx, double initial);
@@ -4899,7 +4892,7 @@ bool veka_state_get_bool(struct VekaContext *_cx, struct VekaState *s);
 
 void veka_state_set_bool(struct VekaContext *_cx, struct VekaState *s, bool value);
 
-// Crée un état couleur (la première fois) ou retrouve le même (les fois suivantes).
+// Creates a color state (the first time) or finds the same one again (the next times).
 struct VekaState *veka_state_new_color(struct VekaContext *_cx, struct VekaColor initial);
 
 struct VekaColor veka_state_get_color(struct VekaContext *_cx, struct VekaState *s);
@@ -5191,10 +5184,10 @@ void veka_undo_remove_all(void);
 // Couleur opaque.
 struct VekaColor veka_rgb(float r, float g, float b);
 
-// Couleur avec opacité.
+// Color with an opacity.
 struct VekaColor veka_rgba(float r, float g, float b, float a);
 
-// Couleur depuis un entier `0xRRGGBB`.
+// Color from an integer `0xRRGGBB`.
 struct VekaColor veka_hex(uint32_t rgb);
 
 // A state as a parameter (`veka_state_new_…` of the same `kind`), read and changed by the view: like
@@ -5208,12 +5201,12 @@ struct VekaValue veka_int(int64_t value);
 
 struct VekaValue veka_number(double value);
 
-// Chaîne UTF-8, copiée au moment de la construction de l'élément.
+// UTF-8 string, copied when the element is built.
 struct VekaValue veka_string(const char *value);
 
 struct VekaValue veka_color(struct VekaColor value);
 
-// Valeur d'énumération par son nom : `veka_enum("title")`.
+// Enum value by its name: `veka_enum("title")`.
 struct VekaValue veka_enum(const char *name);
 
 struct VekaValue veka_action(VekaActionFn callback, void *user);
@@ -5226,17 +5219,17 @@ struct VekaValue veka_action_owned(VekaActionFn callback,
                                    void *user,
                                    VekaFreeFn free);
 
-// Une peinture comme valeur de paramètre (`fill`, `foregroundColor`…). Elle est copiée au moment
-// de la construction de l'élément : le C la garde et la libère.
+// A paint as a parameter value (`fill`, `foregroundColor`…). It is copied when the element is built: the C
+// side keeps it and frees it.
 struct VekaValue veka_paint_value(const struct VekaPaint *paint);
 
-// Un thème comme valeur de paramètre (modifier `theme`). Le C le garde.
+// A theme as a parameter value (`theme` modifier). The C side keeps it.
 struct VekaValue veka_theme_value(const struct VekaTheme *theme);
 
-// Une spec d'animation comme valeur de paramètre.
+// An animation spec as a parameter value.
 struct VekaValue veka_animation_value(struct VekaAnimation animation);
 
-// Une transition comme valeur de paramètre (copiée à l'usage : le C la garde).
+// A transition as a parameter value (copied when used: the C side keeps it).
 struct VekaValue veka_transition_value(const struct VekaTransition *transition);
 
 // The video at `url` (UTF-8): a path, `file://`, `http://` or `https://`. It opens when a view shows it, or when
@@ -5312,33 +5305,33 @@ void veka_video_on_ended(struct VekaVideo *video,
                          void (*f)(void *user),
                          void *user);
 
-// Charge un fichier `.vk` depuis son texte. NULL si le texte a des erreurs (`veka_last_error`
-// les donne, une par ligne, avec leur position).
+// Loads a `.vk` file from its text. NULL if the text has errors (`veka_last_error` gives them, one per line,
+// with their position).
 struct VekaVk *veka_vk_load(const char *source);
 
-// Charge un fichier `.vk` depuis le disque ; ses `import` sont relatifs à son dossier.
+// Loads a `.vk` file from the disk; its `import`s are relative to its folder.
 struct VekaVk *veka_vk_load_file(const char *path);
 
-// Remplace le texte du fichier ; les états des vues affichées gardent leurs valeurs. Renvoie 0,
-// ou -1 si le nouveau texte a des erreurs (l'ancien reste alors en place).
-int32_t veka_vk_reload(struct VekaVk *vk, const char *source);
+// Replaces the text of the file; the states of the views shown keep their values. Returns 0, or -1 if the
+// new text has errors (the old one then stays in place).
+int32_t veka_vk_reload(struct VekaVk *vk,
+                       const char *source);
 
-// La vue `name` du fichier, comme un élément (à donner à une pile ou à renvoyer de `body`).
+// The view `name` of the file, as an element (to give to a stack or to return from `body`).
 struct VekaElement *veka_vk_view(struct VekaVk *vk, const char *name);
 
-// Donne ses données au fichier (`model` dans le `.vk`) ; consomme `model`. Les vues affichées
-// sont ré-évaluées.
-int32_t veka_vk_set_model(struct VekaVk *vk, struct VekaData *model);
+// Gives its data to the file (`model` in the `.vk`); consumes `model`. The views shown are evaluated again.
+int32_t veka_vk_set_model(struct VekaVk *vk,
+                          struct VekaData *model);
 
-// Installe le rappel d'événements du fichier (remplace le précédent).
+// Installs the event callback of the file (replaces the previous one).
 int32_t veka_vk_on_event(struct VekaVk *vk, VekaVkEventFn f, void *user);
 
-// Libère un fichier `.vk` (les vues déjà construites restent valables).
+// Frees a `.vk` file (the views built already stay valid).
 void veka_vk_free(struct VekaVk *vk);
 
-// Ajoute une fenêtre qui affiche la vue `view` du fichier `path`, relu à chaud en debug. Rend le
-// fichier chargé (pour `veka_vk_set_model` et `veka_vk_on_event`), à libérer avec
-// `veka_vk_free` ; NULL en cas d'erreur.
+// Adds a window that shows the view `view` of the file `path`, hot reloaded in debug. Returns the loaded
+// file (for `veka_vk_set_model` and `veka_vk_on_event`), to free with `veka_vk_free`; NULL on error.
 struct VekaVk *veka_app_add_window_vk(struct VekaApp *app,
                                       const struct VekaWindowDesc *desc,
                                       const char *path,
@@ -5350,46 +5343,48 @@ struct VekaData *veka_data_float(double v);
 
 struct VekaData *veka_data_bool(bool v);
 
-// Un texte (copié). NULL si `s` n'est pas une chaîne UTF-8.
+// A text (copied). NULL if `s` is not a UTF-8 string.
 struct VekaData *veka_data_string(const char *s);
 
-// Un tableau vide (`veka_data_push` le remplit).
+// An empty array (`veka_data_push` fills it).
 struct VekaData *veka_data_array(void);
 
-// Un enregistrement vide (`veka_data_set` le remplit).
+// An empty record (`veka_data_set` fills it).
 struct VekaData *veka_data_record(void);
 
-// Ajoute `item` à la fin du tableau `array` ; consomme `item`. Renvoie 0, ou -1.
+// Adds `item` at the end of the array `array`; consumes `item`. Returns 0, or -1.
 int32_t veka_data_push(struct VekaData *array, struct VekaData *item);
 
-// Donne au champ `key` de l'enregistrement `record` la valeur `value` ; consomme `value`.
+// Gives the value `value` to the field `key` of the record `record`; consumes `value`.
 int32_t veka_data_set(struct VekaData *record, const char *key, struct VekaData *value);
 
-// Libère une donnée que le C n'a donnée à personne.
+// Frees data that C gave to nobody.
 void veka_data_free(struct VekaData *d);
 
-// La nature de `d` (`VEKA_DATA_KIND_NONE` pour NULL).
+// The kind of `d` (`VEKA_DATA_KIND_NONE` for NULL).
 enum VekaDataKind veka_data_kind(const struct VekaData *d);
 
-// Un nombre (entier ou non) ; 0 sinon.
+// A number (integer or not); 0 otherwise.
 double veka_data_as_float(const struct VekaData *d);
 
-// Un entier (un nombre est arrondi vers zéro) ; 0 sinon.
+// An integer (a number is rounded towards zero); 0 otherwise.
 int64_t veka_data_as_int(const struct VekaData *d);
 
 bool veka_data_as_bool(const struct VekaData *d);
 
-// La donnée en texte, copiée dans `buffer` (`size` octets, zéro final compris). Renvoie la
-// longueur complète en octets (sans le zéro), même si elle ne tient pas.
-size_t veka_data_text(const struct VekaData *d, char *buffer, size_t size);
+// The data as text, copied into `buffer` (`size` bytes, final zero included). Returns the full length in
+// bytes (without the zero), even if it does not fit.
+size_t veka_data_text(const struct VekaData *d,
+                      char *buffer,
+                      size_t size);
 
-// Le nombre d'éléments d'un tableau (ou de champs d'un enregistrement) ; 0 sinon.
+// The number of elements of an array (or of fields of a record); 0 otherwise.
 size_t veka_data_len(const struct VekaData *d);
 
-// L'élément `i` d'un tableau, emprunté (valable tant que `d` l'est) ; NULL hors du tableau.
+// The element `i` of an array, borrowed (valid as long as `d` is); NULL out of the array.
 const struct VekaData *veka_data_at(const struct VekaData *d, size_t i);
 
-// Le champ `key` d'un enregistrement, emprunté (valable tant que `d` l'est) ; NULL s'il manque.
+// The field `key` of a record, borrowed (valid as long as `d` is); NULL if it is missing.
 const struct VekaData *veka_data_get(const struct VekaData *d, const char *key);
 
 // An empty web page. `profile` names where its cookies and its extensions are kept from one launch to the

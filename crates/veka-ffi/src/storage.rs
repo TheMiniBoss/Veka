@@ -46,7 +46,7 @@ fn text(p: *const c_char) -> Result<String, String> {
     unsafe { CStr::from_ptr(p) }
         .to_str()
         .map(str::to_owned)
-        .map_err(|_| "texte non UTF-8".into())
+        .map_err(|_| "text that is not UTF-8".into())
 }
 
 /// A whole number setting kept by the app under `key` (UTF-8, copied), `initial` until it has one: every view
@@ -248,8 +248,8 @@ pub extern "C" fn veka_app_storage_set_backend(
     user: *mut c_void,
 ) -> i32 {
     guard(-1, || {
-        let load = load.ok_or("veka_app_storage_set_backend : load NULL")?;
-        let save = save.ok_or("veka_app_storage_set_backend : save NULL")?;
+        let load = load.ok_or("veka_app_storage_set_backend: NULL load")?;
+        let save = save.ok_or("veka_app_storage_set_backend: NULL save")?;
         veka_ui::set_standard_defaults(UserDefaults::with_backend(HostStorage { load, save, user }));
         Ok(0)
     })

@@ -1,5 +1,5 @@
-//! L'exemple de l'étape 1 : une fenêtre avec du texte, des formes, des piles et un bouton qui
-//! compte les clics. `cargo run --example compteur`
+//! The step 1 example: a window with text, shapes, stacks and a button that counts the clicks. `cargo run
+//! --example compteur`
 
 use veka::prelude::*;
 

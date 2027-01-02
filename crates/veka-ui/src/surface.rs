@@ -522,7 +522,7 @@ impl Surface {
         }
     }
 
-    /// Le réglage « Réduire les animations » du système, donné par l'hôte.
+    /// The "Reduce motion" setting of the system, given by the host.
     pub fn set_reduce_motion(&mut self, reduce: bool) {
         if self.env.reduce_motion != reduce {
             self.env = Rc::new(Environment {

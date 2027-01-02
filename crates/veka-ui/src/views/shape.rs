@@ -6,14 +6,14 @@ use crate::element::Element;
 use crate::env::Environment;
 use crate::primitive::{LayoutCx, PaintCx, Primitive, Proposal};
 
-/// Le primitive des formes : remplissage (par défaut la couleur de premier plan) et trait optionnel.
+/// The primitive of shapes: fill (the foreground color by default) and optional stroke.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShapePrim {
     pub shape: Shape,
     pub(super) radius: Option<super::CornerRadius>,
-    /// `None` : couleur de premier plan de l'environnement.
+    /// `None`: foreground color of the environment.
     pub fill: Option<Paint>,
-    /// Trait seul (sans remplissage) : peinture et épaisseur.
+    /// Stroke alone (without fill): paint and width.
     pub stroke: Option<(Paint, f32)>,
 }
 
@@ -41,7 +41,7 @@ impl ShapePrim {
     }
 }
 
-/// Taille idéale d'une forme quand rien n'est proposé (comme SwiftUI).
+/// Ideal size of a shape when nothing is proposed (as SwiftUI).
 const IDEAL: f32 = 10.0;
 
 impl Primitive for ShapePrim {
@@ -58,7 +58,7 @@ impl Primitive for ShapePrim {
     }
 
     fn size_that_fits(&self, _cx: &mut LayoutCx<'_>, p: Proposal) -> Size {
-        // Une forme prend toute la place proposée.
+        // A shape takes all the room proposed.
         Size::new(p.width.unwrap_or(IDEAL), p.height.unwrap_or(IDEAL))
     }
 

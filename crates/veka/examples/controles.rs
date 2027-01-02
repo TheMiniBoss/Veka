@@ -1,5 +1,6 @@
-//! Les contrôles : `Toggle`, `Slider`, `Stepper`, `Picker` (segmenté et en menu) et `Divider`, qui règlent
-//! une forme en direct, et les trois styles de bouton. `cargo run --example controles` (même dessin que `vk/controles.vk`, testé).
+//! The controls: `Toggle`, `Slider`, `Stepper`, `Picker` (segmented and as a menu) and `Divider`, which set a
+//! shape live, and the three button styles. `cargo run --example controles` (same drawing as
+//! `vk/controles.vk`, tested).
 
 use veka::prelude::*;
 

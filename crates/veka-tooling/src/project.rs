@@ -2,18 +2,18 @@ use crate::{Problem, Severity, check_file};
 use std::path::{Path, PathBuf};
 use veka_project::Project;
 
-/// Un problème d'un projet, rattaché à un fichier (relatif à la racine du projet).
+/// A problem of a project, tied to a file (relative to the root of the project).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileProblem {
     pub file: String,
-    /// Ligne et colonne (à partir de 1) pour une erreur dans un `.vk` ; 0 pour un défaut de structure.
+    /// Line and column (from 1) for an error in a `.vk`; 0 for a structure problem.
     pub line: u32,
     pub col: u32,
     pub severity: Severity,
     pub message: String,
 }
 
-/// Le résultat de [`check_project`].
+/// The result of [`check_project`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProjectReport {
     pub name: String,
@@ -42,9 +42,9 @@ fn from_vk(file: &str, p: Problem) -> FileProblem {
     }
 }
 
-/// Vérifie un projet `.veka` : manifeste, structure (fichiers cités, `Sources/`), puis chaque `.vk`
-/// de `Sources/` (syntaxe, composants, imports) et la présence de la vue annoncée dans le manifeste.
-/// `path` : le fichier `.veka`, le dossier du projet ou le paquet. Erreur si le projet ne s'ouvre pas.
+/// Checks a `.veka` project: manifest, structure (files named, `Sources/`), then each `.vk` of `Sources/`
+/// (syntax, components, imports) and that the view announced in the manifest exists. `path`: the `.veka`
+/// file, the folder of the project or the package. Error if the project does not open.
 pub fn check_project(path: &Path) -> Result<ProjectReport, String> {
     let project = Project::open(path).map_err(|e| e.to_string())?;
     let mut problems: Vec<FileProblem> = project
@@ -71,7 +71,7 @@ pub fn check_project(path: &Path) -> Result<ProjectReport, String> {
             }),
         }
     }
-    // La vue du manifeste doit exister dans le fichier d'entrée (ou ses imports).
+    // The view of the manifest must exist in the entry file (or its imports).
     let entry = project.resolve(&project.manifest.entree);
     if let Ok(src) = std::fs::read_to_string(&entry) {
         let dir = entry.parent().map(Path::to_path_buf).unwrap_or_default();
@@ -98,7 +98,7 @@ pub fn check_project(path: &Path) -> Result<ProjectReport, String> {
                 col: 0,
                 severity: Severity::Error,
                 message: format!(
-                    "la vue « {} » du manifeste n'existe pas (vues : {})",
+                    "the view \"{}\" of the manifest does not exist (views: {})",
                     project.manifest.vue,
                     program.view_names().join(", ")
                 ),
@@ -114,7 +114,7 @@ pub fn check_project(path: &Path) -> Result<ProjectReport, String> {
     })
 }
 
-/// Tous les fichiers d'un projet (`Sources/` et `Ressources/`), triés, relatifs à la racine, avec `/`.
+/// All the files of a project (`Sources/` and `Ressources/`), sorted, relative to the root, with `/`.
 pub fn project_files(path: &Path) -> Result<Vec<String>, String> {
     let project = Project::open(path).map_err(|e| e.to_string())?;
     let mut out = Vec::new();

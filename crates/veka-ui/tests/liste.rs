@@ -1,5 +1,5 @@
-//! `List` (étape 11, PR Y), sans fenêtre : lignes paresseuses, sélection au clic et au clavier (Maj, ⌘ ou
-//! Ctrl), suppression, sections et style `.inset`.
+//! `List` (step 11, PR Y), without a window: lazy rows, selection by click and keyboard (Shift, ⌘ or Ctrl),
+//! deletion, sections and `.inset` style.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -27,7 +27,7 @@ fn click(s: &mut Surface, p: Point) {
     s.frame();
 }
 
-/// Les touches tenues (un relâchement qui porte les modificateurs).
+/// The keys held down (a release that carries the modifiers).
 fn hold(s: &mut Surface, m: Modifiers) {
     s.handle(InputEvent::Key {
         key: KeyEquivalent::Character('x'),
@@ -60,7 +60,7 @@ fn seules_les_lignes_visibles_sont_construites() {
     let s = surface(component(|| List![nombres()]));
     let rows = s.rects_of("ListRow");
     assert!(!rows.is_empty() && rows.len() < 60, "{} lignes", rows.len());
-    // Hauteur minimum d'une ligne : 32.
+    // Minimum height of a row: 32.
     assert!(rows[0].height() >= 32.0, "{:?}", rows[0]);
     assert!(s.texts().contains(&"Ligne 0".to_string()));
 }
@@ -111,7 +111,7 @@ fn maj_etend_et_commande_ajoute() {
     click(&mut s, p);
     let attendu: HashSet<Key> = [1, 3, 4, 7].into_iter().map(Key::Int).collect();
     assert_eq!(choix.get(), attendu);
-    // Maj + ↓ étend depuis l'ancre (la dernière ligne cliquée).
+    // Shift + ↓ extends from the anchor (the last row clicked).
     hold(&mut s, Modifiers::NONE);
     let p = row(&s, 5);
     click(&mut s, p);
@@ -172,13 +172,13 @@ fn sections_avec_titres_et_pieds() {
     for m in ["Fruits", "Pomme", "Poire", "2 fruits", "Légumes", "Chou"] {
         assert!(t.contains(&m.to_string()), "{m} dans {t:?}");
     }
-    // ↓ saute le pied et l'en-tête.
+    // ↓ skips the footer and the header.
     let p = row(&s, 1);
     click(&mut s, p);
     assert_eq!(choix.get(), Some(Key::from("Poire")));
     key(&mut s, KeyEquivalent::ArrowDown, Modifiers::NONE);
     assert_eq!(choix.get(), Some(Key::from("Chou")));
-    // Cliquer un en-tête ne choisit rien.
+    // Clicking a header chooses nothing.
     let h = s.rects_of("ListHeader")[0].center();
     click(&mut s, h);
     assert_eq!(choix.get(), Some(Key::from("Chou")));
@@ -190,7 +190,7 @@ fn le_style_inset_met_des_marges() {
         List![Section!["A"; nombres()]].list_style(ListStyle::Inset)
     }));
     let r = s.rects_of("ListRow")[0];
-    // La ligne prend toute la largeur ; son texte est décalé de la marge du groupe (16) et de la ligne (12).
+    // The row takes the whole width; its text is moved by the margin of the group (16) and of the row (12).
     let t = s
         .rects_of("Text")
         .into_iter()
@@ -201,7 +201,7 @@ fn le_style_inset_met_des_marges() {
 
 #[test]
 fn une_liste_vide_ne_plante_pas() {
-    // Aucune section (une recherche sans résultat), une section vide, puis des morceaux vides entre d'autres.
+    // No section (a search without a result), an empty section, then empty pieces between others.
     let mut s = surface(component(|| List![Vec::<Section>::new()]));
     assert!(s.rects_of("ListRow").is_empty());
     s.frame();
@@ -226,7 +226,7 @@ fn une_liste_vide_ne_plante_pas() {
 
 #[test]
 fn les_touches_tenues_viennent_avec_le_clic() {
-    // L'hôte envoie les touches tenues avant le clic (Maj et Ctrl n'ont pas d'événement de touche à eux).
+    // The host sends the keys held down before the click (Shift and Ctrl have no key event of their own).
     let cell = Rc::new(Cell::new(None));
     let c = cell.clone();
     let mut s = surface(component(move || {

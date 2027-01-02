@@ -1,5 +1,4 @@
-//! Le langage `.vk` depuis le C : charger un fichier, en construire les vues, lui donner des
-//! données (`VekaData`) et recevoir ses événements.
+//! The `.vk` language from C: load a file, build its views, give it data (`VekaData`) and receive its events.
 
 use std::ffi::{CString, c_char, c_void};
 use std::path::PathBuf;
@@ -10,7 +9,7 @@ use veka_lang::{Program, Val};
 use crate::app::{VekaApp, VekaWindowDesc, window_desc};
 use crate::{VekaElement, boxed, guard, set_error, string};
 
-/// Un fichier `.vk` chargé. Opaque ; à libérer avec `veka_vk_free`.
+/// A loaded `.vk` file. Opaque; to free with `veka_vk_free`.
 pub struct VekaVk {
     program: Program,
 }
@@ -23,16 +22,16 @@ impl VekaVk {
     }
 }
 
-/// Une donnée pour (ou de) un fichier `.vk` : nombre, texte, booléen, tableau, enregistrement.
-/// Opaque. Celles que crée le C lui appartiennent jusqu'à ce qu'il les donne (`veka_data_push`,
-/// `veka_data_set`, `veka_vk_set_model` les consomment).
+/// A piece of data for (or from) a `.vk` file: number, text, boolean, array, record. Opaque. Those that C
+/// creates belong to it until it gives them (`veka_data_push`, `veka_data_set`, `veka_vk_set_model` consume
+/// them).
 ///
-/// (Côté Rust, un pointeur `VekaData` est un pointeur vers une `Val`.)
+/// (On the Rust side, a `VekaData` pointer is a pointer to a `Val`.)
 pub struct VekaData {
     _private: [u8; 0],
 }
 
-/// La nature d'une `VekaData`.
+/// The kind of a `VekaData`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaDataKind {
@@ -43,7 +42,7 @@ pub enum VekaDataKind {
     String,
     Array,
     Record,
-    /// Couleur, symbole, peinture… : lisible seulement en texte.
+    /// Color, symbol, paint…: only readable as text.
     Other,
 }
 
@@ -57,19 +56,19 @@ fn lend(v: &Val) -> *const VekaData {
 
 unsafe fn take_data(d: *mut VekaData) -> Result<Val, String> {
     if d.is_null() {
-        return Err("donnée NULL".into());
+        return Err("NULL data".into());
     }
-    // SAFETY : obtenue de `data` et pas encore consommée (contrat de l'API).
+    // SAFETY: obtained from `data` and not consumed yet (contract of the API).
     Ok(*unsafe { Box::from_raw(d.cast::<Val>()) })
 }
 
 unsafe fn borrow_data<'a>(d: *const VekaData) -> Option<&'a Val> {
-    // SAFETY : `d` est NULL ou une donnée valide (contrat de l'API).
+    // SAFETY: `d` is NULL or valid data (contract of the API).
     unsafe { d.cast::<Val>().as_ref() }
 }
 
 unsafe fn borrow_data_mut<'a>(d: *mut VekaData) -> Option<&'a mut Val> {
-    // SAFETY : `d` est NULL ou une donnée du C, pas empruntée ailleurs (contrat de l'API).
+    // SAFETY: `d` is NULL or data of the C side, not borrowed elsewhere (contract of the API).
     unsafe { d.cast::<Val>().as_mut() }
 }
 
@@ -83,13 +82,13 @@ fn errors_text(p: &Program) -> Option<String> {
     (!e.is_empty()).then(|| e.join("\n"))
 }
 
-/// Charge un fichier `.vk` depuis son texte. NULL si le texte a des erreurs (`veka_last_error`
-/// les donne, une par ligne, avec leur position).
+/// Loads a `.vk` file from its text. NULL if the text has errors (`veka_last_error` gives them, one per line,
+/// with their position).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_vk_load(source: *const c_char) -> *mut VekaVk {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
-        let source = unsafe { string(source, "texte .vk") }?;
+        // SAFETY: contract of the API.
+        let source = unsafe { string(source, ".vk text") }?;
         let program = Program::new(source);
         match errors_text(&program) {
             Some(e) => Err(e),
@@ -98,13 +97,13 @@ pub unsafe extern "C" fn veka_vk_load(source: *const c_char) -> *mut VekaVk {
     })
 }
 
-/// Charge un fichier `.vk` depuis le disque ; ses `import` sont relatifs à son dossier.
+/// Loads a `.vk` file from the disk; its `import`s are relative to its folder.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_vk_load_file(path: *const c_char) -> *mut VekaVk {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
-        let path = PathBuf::from(unsafe { string(path, "chemin") }?);
-        let source = std::fs::read_to_string(&path).map_err(|e| format!("{} : {e}", path.display()))?;
+        // SAFETY: contract of the API.
+        let path = PathBuf::from(unsafe { string(path, "path") }?);
+        let source = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         // `import "@author/name"`: an add-on of the file's project; `Image(symbol:)`: its custom symbols.
         let imports = veka_project::loader_for_file(&path);
         // A wrong `.vkglyph` only loses its own symbols.
@@ -119,14 +118,14 @@ pub unsafe extern "C" fn veka_vk_load_file(path: *const c_char) -> *mut VekaVk {
     })
 }
 
-/// Remplace le texte du fichier ; les états des vues affichées gardent leurs valeurs. Renvoie 0,
-/// ou -1 si le nouveau texte a des erreurs (l'ancien reste alors en place).
+/// Replaces the text of the file; the states of the views shown keep their values. Returns 0, or -1 if the
+/// new text has errors (the old one then stays in place).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_vk_reload(vk: *mut VekaVk, source: *const c_char) -> i32 {
     guard(-1, || {
-        // SAFETY : contrat de l'API.
-        let vk = unsafe { vk.as_ref() }.ok_or("fichier .vk NULL")?;
-        let source = unsafe { string(source, "texte .vk") }?;
+        // SAFETY: contract of the API.
+        let vk = unsafe { vk.as_ref() }.ok_or("NULL .vk file")?;
+        let source = unsafe { string(source, ".vk text") }?;
         vk.program
             .reload(source)
             .map(|()| 0)
@@ -134,35 +133,34 @@ pub unsafe extern "C" fn veka_vk_reload(vk: *mut VekaVk, source: *const c_char) 
     })
 }
 
-/// La vue `name` du fichier, comme un élément (à donner à une pile ou à renvoyer de `body`).
+/// The view `name` of the file, as an element (to give to a stack or to return from `body`).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_vk_view(vk: *mut VekaVk, name: *const c_char) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
-        let vk = unsafe { vk.as_ref() }.ok_or("fichier .vk NULL")?;
-        let name = unsafe { string(name, "nom de vue") }?;
+        // SAFETY: contract of the API.
+        let vk = unsafe { vk.as_ref() }.ok_or("NULL .vk file")?;
+        let name = unsafe { string(name, "name of the view") }?;
         if vk.program.module().view(name).is_none() {
-            return Err(format!("vue `{name}` absente du fichier"));
+            return Err(format!("no view `{name}` in the file"));
         }
         Ok(boxed(vk.program.view(name)))
     })
 }
 
-/// Donne ses données au fichier (`model` dans le `.vk`) ; consomme `model`. Les vues affichées
-/// sont ré-évaluées.
+/// Gives its data to the file (`model` in the `.vk`); consumes `model`. The views shown are evaluated again.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_vk_set_model(vk: *mut VekaVk, model: *mut VekaData) -> i32 {
     guard(-1, || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let model = unsafe { take_data(model) }?;
-        let vk = unsafe { vk.as_ref() }.ok_or("fichier .vk NULL")?;
+        let vk = unsafe { vk.as_ref() }.ok_or("NULL .vk file")?;
         vk.program.set_model(model);
         Ok(0)
     })
 }
 
-/// Reçoit un `emit` qu'aucune vue du fichier n'écoute. `value` n'est valable que pendant l'appel
-/// (NULL pour un événement sans valeur).
+/// Receives an `emit` that no view of the file listens to. `value` is only valid during the call (NULL for an
+/// event without a value).
 pub type VekaVkEventFn = Option<
     unsafe extern "C" fn(
         view: *const c_char,
@@ -172,12 +170,12 @@ pub type VekaVkEventFn = Option<
     ),
 >;
 
-/// Installe le rappel d'événements du fichier (remplace le précédent).
+/// Installs the event callback of the file (replaces the previous one).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_vk_on_event(vk: *mut VekaVk, f: VekaVkEventFn, user: *mut c_void) -> i32 {
     guard(-1, || {
-        // SAFETY : contrat de l'API.
-        let vk = unsafe { vk.as_ref() }.ok_or("fichier .vk NULL")?;
+        // SAFETY: contract of the API.
+        let vk = unsafe { vk.as_ref() }.ok_or("NULL .vk file")?;
         let f = f.ok_or("rappel NULL")?;
         let user = user as usize;
         vk.program.on_event(move |view, event, value| {
@@ -187,7 +185,7 @@ pub unsafe extern "C" fn veka_vk_on_event(vk: *mut VekaVk, f: VekaVkEventFn, use
             } else {
                 lend(value)
             };
-            // SAFETY : fonction et `user` fournis par le C ; chaînes et valeur valides pendant l'appel.
+            // SAFETY: function and `user` come from C; strings and value valid during the call.
             unsafe { f(view.as_ptr(), event.as_ptr(), value, user as *mut c_void) };
         });
         Ok(0)
@@ -198,18 +196,17 @@ fn cstring(s: &str) -> CString {
     CString::new(s.replace('\0', " ")).unwrap_or_default()
 }
 
-/// Libère un fichier `.vk` (les vues déjà construites restent valables).
+/// Frees a `.vk` file (the views built already stay valid).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_vk_free(vk: *mut VekaVk) {
     if !vk.is_null() {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         drop(unsafe { Box::from_raw(vk) });
     }
 }
 
-/// Ajoute une fenêtre qui affiche la vue `view` du fichier `path`, relu à chaud en debug. Rend le
-/// fichier chargé (pour `veka_vk_set_model` et `veka_vk_on_event`), à libérer avec
-/// `veka_vk_free` ; NULL en cas d'erreur.
+/// Adds a window that shows the view `view` of the file `path`, hot reloaded in debug. Returns the loaded
+/// file (for `veka_vk_set_model` and `veka_vk_on_event`), to free with `veka_vk_free`; NULL on error.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_app_add_window_vk(
     app: *mut VekaApp,
@@ -219,19 +216,19 @@ pub unsafe extern "C" fn veka_app_add_window_vk(
 ) -> *mut VekaVk {
     guard(std::ptr::null_mut(), || {
         if app.is_null() || desc.is_null() {
-            return Err("application ou réglages NULL".into());
+            return Err("NULL app or settings".into());
         }
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let (app, d) = unsafe { (&mut *app, *desc) };
         let desc = unsafe { window_desc(&d) }?;
-        let path = unsafe { string(path, "chemin") }?;
-        let view = unsafe { string(view, "nom de vue") }?;
+        let path = unsafe { string(path, "path") }?;
+        let view = unsafe { string(view, "name of the view") }?;
         let program = app.app.window_vk_program(desc, path, view);
         Ok(Box::into_raw(Box::new(VekaVk { program })))
     })
 }
 
-// --- Données ----------------------------------------------------------------------------------
+// --- Data -------------------------------------------------------------------------------------
 
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_data_int(v: i64) -> *mut VekaData {
@@ -248,48 +245,48 @@ pub extern "C" fn veka_data_bool(v: bool) -> *mut VekaData {
     data(Val::Bool(v))
 }
 
-/// Un texte (copié). NULL si `s` n'est pas une chaîne UTF-8.
+/// A text (copied). NULL if `s` is not a UTF-8 string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_data_string(s: *const c_char) -> *mut VekaData {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
-        Ok(data(Val::from(unsafe { string(s, "texte") }?)))
+        // SAFETY: contract of the API.
+        Ok(data(Val::from(unsafe { string(s, "text") }?)))
     })
 }
 
-/// Un tableau vide (`veka_data_push` le remplit).
+/// An empty array (`veka_data_push` fills it).
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_data_array() -> *mut VekaData {
     data(Val::from(Vec::new()))
 }
 
-/// Un enregistrement vide (`veka_data_set` le remplit).
+/// An empty record (`veka_data_set` fills it).
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_data_record() -> *mut VekaData {
     data(Val::record(Vec::<(&str, Val)>::new()))
 }
 
-/// Ajoute `item` à la fin du tableau `array` ; consomme `item`. Renvoie 0, ou -1.
+/// Adds `item` at the end of the array `array`; consumes `item`. Returns 0, or -1.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_data_push(array: *mut VekaData, item: *mut VekaData) -> i32 {
     guard(-1, || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let item = unsafe { take_data(item) }?;
-        let array = unsafe { borrow_data_mut(array) }.ok_or("tableau NULL")?;
+        let array = unsafe { borrow_data_mut(array) }.ok_or("NULL array")?;
         match array {
             Val::Array(a) => {
                 Rc::make_mut(a).push(item);
                 Ok(0)
             }
             v => Err(format!(
-                "veka_data_push : un tableau attendu, trouvé {}",
+                "veka_data_push: an array is expected, found {}",
                 v.type_name()
             )),
         }
     })
 }
 
-/// Donne au champ `key` de l'enregistrement `record` la valeur `value` ; consomme `value`.
+/// Gives the value `value` to the field `key` of the record `record`; consumes `value`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_data_set(
     record: *mut VekaData,
@@ -297,13 +294,13 @@ pub unsafe extern "C" fn veka_data_set(
     value: *mut VekaData,
 ) -> i32 {
     guard(-1, || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let value = unsafe { take_data(value) }?;
-        let key = unsafe { string(key, "champ") }?;
+        let key = unsafe { string(key, "field") }?;
         let record = unsafe { borrow_data_mut(record) }.ok_or("enregistrement NULL")?;
         if !matches!(record, Val::Record(_)) {
             return Err(format!(
-                "veka_data_set : un enregistrement attendu, trouvé {}",
+                "veka_data_set: a record is expected, found {}",
                 record.type_name()
             ));
         }
@@ -312,17 +309,17 @@ pub unsafe extern "C" fn veka_data_set(
     })
 }
 
-/// Libère une donnée que le C n'a donnée à personne.
+/// Frees data that C gave to nobody.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_data_free(d: *mut VekaData) {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     drop(unsafe { take_data(d) });
 }
 
-/// La nature de `d` (`VEKA_DATA_KIND_NONE` pour NULL).
+/// The kind of `d` (`VEKA_DATA_KIND_NONE` for NULL).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_data_kind(d: *const VekaData) -> VekaDataKind {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     match unsafe { borrow_data(d) } {
         None | Some(Val::Unit) => VekaDataKind::None,
         Some(Val::Bool(_)) => VekaDataKind::Bool,
@@ -335,17 +332,17 @@ pub unsafe extern "C" fn veka_data_kind(d: *const VekaData) -> VekaDataKind {
     }
 }
 
-/// Un nombre (entier ou non) ; 0 sinon.
+/// A number (integer or not); 0 otherwise.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_data_as_float(d: *const VekaData) -> f64 {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { borrow_data(d) }.and_then(Val::as_f64).unwrap_or(0.0)
 }
 
-/// Un entier (un nombre est arrondi vers zéro) ; 0 sinon.
+/// An integer (a number is rounded towards zero); 0 otherwise.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_data_as_int(d: *const VekaData) -> i64 {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     match unsafe { borrow_data(d) } {
         Some(Val::Int(i)) => *i,
         Some(v) => v.as_f64().map_or(0, |f| f as i64),
@@ -355,22 +352,22 @@ pub unsafe extern "C" fn veka_data_as_int(d: *const VekaData) -> i64 {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_data_as_bool(d: *const VekaData) -> bool {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { borrow_data(d) }.and_then(Val::as_bool).unwrap_or(false)
 }
 
-/// La donnée en texte, copiée dans `buffer` (`size` octets, zéro final compris). Renvoie la
-/// longueur complète en octets (sans le zéro), même si elle ne tient pas.
+/// The data as text, copied into `buffer` (`size` bytes, final zero included). Returns the full length in
+/// bytes (without the zero), even if it does not fit.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_data_text(d: *const VekaData, buffer: *mut c_char, size: usize) -> usize {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     let text = unsafe { borrow_data(d) }
         .map(ToString::to_string)
         .unwrap_or_default();
     let bytes = text.as_bytes();
     if !buffer.is_null() && size > 0 {
         let n = bytes.len().min(size - 1);
-        // SAFETY : `buffer` a `size` octets (contrat de l'API).
+        // SAFETY: `buffer` has `size` bytes (contract of the API).
         unsafe {
             std::ptr::copy_nonoverlapping(bytes.as_ptr().cast(), buffer, n);
             *buffer.add(n) = 0;
@@ -379,10 +376,10 @@ pub unsafe extern "C" fn veka_data_text(d: *const VekaData, buffer: *mut c_char,
     bytes.len()
 }
 
-/// Le nombre d'éléments d'un tableau (ou de champs d'un enregistrement) ; 0 sinon.
+/// The number of elements of an array (or of fields of a record); 0 otherwise.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_data_len(d: *const VekaData) -> usize {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     match unsafe { borrow_data(d) } {
         Some(Val::Array(a)) => a.len(),
         Some(Val::Record(r)) => r.len(),
@@ -391,22 +388,22 @@ pub unsafe extern "C" fn veka_data_len(d: *const VekaData) -> usize {
     }
 }
 
-/// L'élément `i` d'un tableau, emprunté (valable tant que `d` l'est) ; NULL hors du tableau.
+/// The element `i` of an array, borrowed (valid as long as `d` is); NULL out of the array.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_data_at(d: *const VekaData, i: usize) -> *const VekaData {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     match unsafe { borrow_data(d) } {
         Some(Val::Array(a)) => a.get(i).map_or(std::ptr::null(), lend),
         _ => std::ptr::null(),
     }
 }
 
-/// Le champ `key` d'un enregistrement, emprunté (valable tant que `d` l'est) ; NULL s'il manque.
+/// The field `key` of a record, borrowed (valid as long as `d` is); NULL if it is missing.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_data_get(d: *const VekaData, key: *const c_char) -> *const VekaData {
-    // SAFETY : contrat de l'API.
-    let Ok(key) = (unsafe { string(key, "champ") }) else {
-        set_error("veka_data_get : champ invalide");
+    // SAFETY: contract of the API.
+    let Ok(key) = (unsafe { string(key, "field") }) else {
+        set_error("veka_data_get: invalid field");
         return std::ptr::null();
     };
     match unsafe { borrow_data(d) } {
