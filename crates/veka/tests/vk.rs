@@ -900,16 +900,14 @@ fn les_reglages_des_exemples() {
     );
     assert_eq!(s.rects_of("TextField")[0].width(), 200.0);
     // Anima: the settings are accepted and the view draws.
-    for (src, vue, params, taille) in [(
+    let s = avec(
         ANIMA,
         "Anima",
         vec![("vitesse", Val::Float(2.0)), ("rebond", Val::Float(1.0))],
         Size::new(860.0, 720.0),
-    )] {
-        let s = avec(src, vue, params, taille);
-        assert!(!s.texts().iter().any(|t| is_error_text(t)), "{:?}", s.texts());
-        assert!(!s.texts().is_empty());
-    }
+    );
+    assert!(!s.texts().iter().any(|t| is_error_text(t)), "{:?}", s.texts());
+    assert!(!s.texts().is_empty());
 }
 
 #[test]

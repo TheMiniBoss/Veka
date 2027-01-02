@@ -567,12 +567,9 @@ mod tests {
         let products = root.join("products");
         std::fs::create_dir_all(&products).unwrap();
         let command = if cfg!(windows) { "veka-run.exe" } else { "veka-run" };
-        let plugin = if cfg!(windows) {
-            BUNDLED_PLUGINS[0].2
-        } else {
-            BUNDLED_PLUGINS[0].3
-        };
-        for file in [command, plugin, "libveka.a"] {
+        let plugins =
+            BUNDLED_PLUGINS.map(|(_, _, windows, macos)| if cfg!(windows) { windows } else { macos });
+        for file in plugins.into_iter().chain([command, "libveka.a"]) {
             std::fs::write(products.join(file), file).unwrap();
         }
         let version = Version::from_id("0.108.0-261223.1").unwrap();
