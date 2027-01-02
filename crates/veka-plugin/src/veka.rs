@@ -1925,6 +1925,22 @@ pub type VekaAuthorizationFn = Option<unsafe extern "C" fn(granted: bool, user: 
 #[doc = " during the call."]
 pub type VekaNotificationResponseFn =
     Option<unsafe extern "C" fn(notification: *const c_char, action: *const c_char, user: *mut c_void)>;
+#[doc = " No progress on the icon of the app."]
+pub const VEKA_APP_PROGRESS_NONE: u32 = 0;
+#[doc = " A value from 0 to 1."]
+pub const VEKA_APP_PROGRESS_VALUE: u32 = 1;
+#[doc = " Work of an unknown length."]
+pub const VEKA_APP_PROGRESS_INDETERMINATE: u32 = 2;
+#[doc = " Paused at a value."]
+pub const VEKA_APP_PROGRESS_PAUSED: u32 = 3;
+#[doc = " Stopped by an error at a value."]
+pub const VEKA_APP_PROGRESS_ERROR: u32 = 4;
+#[doc = " The app does not open at login."]
+pub const VEKA_LOGIN_DISABLED: i32 = 0;
+#[doc = " The app opens at login."]
+pub const VEKA_LOGIN_ENABLED: i32 = 1;
+#[doc = " The app asked for it, and the user turned it off in the settings of the system."]
+pub const VEKA_LOGIN_NEEDS_APPROVAL: i32 = 2;
 #[doc = " The look of an underline or a strikethrough."]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -5039,4 +5055,40 @@ pub struct VekaApi {
         effect: *const VekaBackdropShader,
         tint: *mut VekaPaint,
     ) -> *mut VekaElement,
+    #[doc = " Calls `callback` when `key` is pressed with `modifiers` (`VEKA_MODIFIER_*`), even while another app has the"]
+    #[doc = " keyboard, as long as this view is in an open window."]
+    pub on_global_shortcut: unsafe extern "C" fn(
+        element: *mut VekaElement,
+        key: *const c_char,
+        modifiers: u32,
+        callback: VekaActionFn,
+        user: *mut c_void,
+    ) -> *mut VekaElement,
+    #[doc = " Takes `key` with `modifiers` (`VEKA_MODIFIER_*`) in every app: `callback` is called even while another app"]
+    #[doc = " has the keyboard. Returns its number for `veka_global_shortcut_unregister`, or 0 on error (another app has"]
+    #[doc = " this shortcut: see `veka_last_error`). For a shortcut that lives with a view: `veka_on_global_shortcut`."]
+    pub global_shortcut_register: unsafe extern "C" fn(
+        key: *const c_char,
+        modifiers: u32,
+        callback: VekaActionFn,
+        user: *mut c_void,
+    ) -> u32,
+    #[doc = " Gives back a shortcut of `veka_global_shortcut_register` (0: nothing to do)."]
+    pub global_shortcut_unregister: unsafe extern "C" fn(shortcut: u32),
+    #[doc = " Whether the app opens when the user logs in: `VEKA_LOGIN_*`."]
+    pub launch_at_login: unsafe extern "C" fn() -> i32,
+    #[doc = " Opens the app when the user logs in, or no longer. Only do it when the user asks. Returns 0, or -1 on error"]
+    #[doc = " (an app not packaged on macOS, or turned off by the user in the settings of the system)."]
+    pub set_launch_at_login: unsafe extern "C" fn(on: bool) -> i32,
+    #[doc = " A number or a short text on the icon of the app, in the Dock or the taskbar. `\"0\"`, `\"\"` or NULL removes it."]
+    pub app_icon_set_badge: unsafe extern "C" fn(label: *const c_char),
+    #[doc = " The progress on the icon of the app, in the Dock or the taskbar: `state` is a `VEKA_APP_PROGRESS_*`, and"]
+    #[doc = " `value` goes from 0 to 1."]
+    pub app_icon_set_progress: unsafe extern "C" fn(state: u32, value: f32),
+    #[doc = " Reads the secret `key` of the app (a password, a token), decrypted by the system: `value` receives it, or"]
+    #[doc = " NULL when there is none. It is valid until the next call of `veka_secret_get`. Returns 0, or -1 on error."]
+    pub secret_get: unsafe extern "C" fn(key: *const c_char, value: *mut *const c_char) -> i32,
+    #[doc = " Keeps `value` under `key`, encrypted by the system for this user: the Keychain on macOS, DPAPI on Windows."]
+    #[doc = " NULL removes it. Returns 0, or -1 on error."]
+    pub secret_set: unsafe extern "C" fn(key: *const c_char, value: *const c_char) -> i32,
 }

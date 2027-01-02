@@ -12,6 +12,7 @@ mod key;
 pub mod menu;
 mod notification;
 pub mod startup;
+mod system;
 mod time;
 mod window;
 
@@ -21,5 +22,6 @@ pub use drag::{DropOffer, DropOperation, DropOperations};
 pub use geometry::{Insets, Point, Rect, Size, Transform2D, Vector};
 pub use key::{Key, Modifiers, NAMED_KEYS, ScrollPhase, parse_shortcut_id, shortcut_id, shortcut_label};
 pub use notification::{Notification, NotificationAction, NotificationResponse};
+pub use system::{AppProgress, LoginItemStatus, SystemError};
 pub use time::Instant;
 pub use window::{RegionKind, Screen, WindowAction, WindowControl, WindowInfo, WindowLevel, WindowRegion};

@@ -681,3 +681,12 @@ veka_web_clear_data
 veka_backdrop_shader_default
 veka_backdrop_effect
 veka_backdrop_effect_group
+veka_on_global_shortcut
+veka_global_shortcut_register
+veka_global_shortcut_unregister
+veka_launch_at_login
+veka_set_launch_at_login
+veka_app_icon_set_badge
+veka_app_icon_set_progress
+veka_secret_get
+veka_secret_set

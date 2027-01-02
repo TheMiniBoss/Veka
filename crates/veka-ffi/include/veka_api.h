@@ -702,6 +702,15 @@ typedef struct VekaApi {
     struct VekaBackdropShader (*backdrop_shader_default)(void);
     struct VekaElement *(*backdrop_effect)(struct VekaElement *element, const struct VekaBackdropShader *effect, struct VekaPaint *tint);
     struct VekaElement *(*backdrop_effect_group)(struct VekaElement *element, float smoothness, const struct VekaBackdropShader *effect, struct VekaPaint *tint);
+    struct VekaElement *(*on_global_shortcut)(struct VekaElement *element, const char *key, uint32_t modifiers, VekaActionFn callback, void *user);
+    uint32_t (*global_shortcut_register)(const char *key, uint32_t modifiers, VekaActionFn callback, void *user);
+    void (*global_shortcut_unregister)(uint32_t shortcut);
+    int32_t (*launch_at_login)(void);
+    int32_t (*set_launch_at_login)(bool on);
+    void (*app_icon_set_badge)(const char *label);
+    void (*app_icon_set_progress)(uint32_t state, float value);
+    int32_t (*secret_get)(const char *key, const char **value);
+    int32_t (*secret_set)(const char *key, const char *value);
 } VekaApi;
 
 /* Whether `api` (a const VekaApi *) has the function `f`: false with an older Veka. */

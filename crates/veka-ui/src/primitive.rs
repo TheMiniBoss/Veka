@@ -394,6 +394,10 @@ pub trait Primitive: Any {
         Box::new(())
     }
 
+    /// The element was given again: `self` is the new one, `state` what [`create_state`](Self::create_state)
+    /// gave. For a primitive whose state holds something outside of the tree.
+    fn updated(&self, _state: &mut dyn Any) {}
+
     /// The animatable values (Anima): numbers and colors, as SwiftUI's `animatableData`. When they change in
     /// an animation, Veka interpolates them and draws [`with_animatable`](Self::with_animatable). `None`:
     /// everything changes at once.

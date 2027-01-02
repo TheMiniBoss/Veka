@@ -652,6 +652,7 @@ impl Tree {
                 let node = &mut self.nodes[id];
                 let manages = prim.manages_children();
                 let same = node.prim.same_layout(prim.as_ref());
+                prim.updated(node.state.as_mut());
                 let old = std::mem::replace(&mut node.prim, prim);
                 // The first replacement since Anima's last pass keeps the former one.
                 if node.prev.is_none() {

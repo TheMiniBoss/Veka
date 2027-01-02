@@ -1,10 +1,20 @@
-//! The services of the system: the status item (`MenuBarExtra`) and notifications.
+//! The services of the system: the status item (`MenuBarExtra`), notifications, global shortcuts, opening at
+//! login, the icon of the app and secrets.
 
+use std::cell::RefCell;
 use std::ffi::{CString, c_char, c_void};
 
-use veka_ui::{Notification, Notifications};
+use veka_foundation::{Key, Modifiers};
+use veka_ui::{
+    AppIcon, AppProgress, GlobalShortcut, LaunchAtLogin, LoginItemStatus, Notification, Notifications,
+    SecureStorage,
+};
 
 use crate::app::{VekaApp, VekaBodyFn, VekaSetupFn, window_view};
+use crate::keyboard::{
+    VEKA_MODIFIER_COMMAND, VEKA_MODIFIER_CONTROL, VEKA_MODIFIER_OPTION, VEKA_MODIFIER_SHIFT,
+};
+use crate::value::{VekaActionFn, action};
 use crate::{guard, string};
 
 /// Adds an icon of the app in the menu bar of macOS or the notification area of Windows, as SwiftUI's
@@ -176,4 +186,165 @@ pub unsafe extern "C" fn veka_notifications_on_response(f: VekaNotificationRespo
             )
         };
     });
+}
+
+/// No progress on the icon of the app.
+pub const VEKA_APP_PROGRESS_NONE: u32 = 0;
+/// A value from 0 to 1.
+pub const VEKA_APP_PROGRESS_VALUE: u32 = 1;
+/// Work of an unknown length.
+pub const VEKA_APP_PROGRESS_INDETERMINATE: u32 = 2;
+/// Paused at a value.
+pub const VEKA_APP_PROGRESS_PAUSED: u32 = 3;
+/// Stopped by an error at a value.
+pub const VEKA_APP_PROGRESS_ERROR: u32 = 4;
+
+/// The app does not open at login.
+pub const VEKA_LOGIN_DISABLED: i32 = 0;
+/// The app opens at login.
+pub const VEKA_LOGIN_ENABLED: i32 = 1;
+/// The app asked for it, and the user turned it off in the settings of the system.
+pub const VEKA_LOGIN_NEEDS_APPROVAL: i32 = 2;
+
+thread_local! {
+    /// The shortcuts of `veka_global_shortcut_register`: the number given to the C is the place, from 1.
+    static SHORTCUTS: RefCell<Vec<Option<GlobalShortcut>>> = const { RefCell::new(Vec::new()) };
+    /// The text returned by `veka_secret_get`, kept until the next call.
+    static LAST_SECRET: RefCell<CString> = RefCell::new(CString::default());
+}
+
+/// Takes `key` with `modifiers` (`VEKA_MODIFIER_*`) in every app: `callback` is called even while another app
+/// has the keyboard. Returns its number for `veka_global_shortcut_unregister`, or 0 on error (another app has
+/// this shortcut: see `veka_last_error`). For a shortcut that lives with a view: `veka_on_global_shortcut`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_global_shortcut_register(
+    key: *const c_char,
+    modifiers: u32,
+    callback: VekaActionFn,
+    user: *mut c_void,
+) -> u32 {
+    guard(0, || {
+        // SAFETY: the contract of the API.
+        let name = unsafe { string(key, "key")? };
+        let key = Key::from_name(name).ok_or_else(|| format!("unknown key: {name}"))?;
+        let held = [
+            (VEKA_MODIFIER_COMMAND, Modifiers::COMMAND),
+            (VEKA_MODIFIER_SHIFT, Modifiers::SHIFT),
+            (VEKA_MODIFIER_OPTION, Modifiers::ALT),
+            (VEKA_MODIFIER_CONTROL, Modifiers::CONTROL),
+        ]
+        .into_iter()
+        .filter(|(bit, _)| modifiers & bit != 0)
+        .fold(Modifiers::NONE, |all, (_, m)| all | m);
+        let action = action(callback, user)?;
+        let taken = GlobalShortcut::new(key, held, move || action.call()).map_err(|e| e.to_string())?;
+        Ok(SHORTCUTS.with(|s| {
+            let mut s = s.borrow_mut();
+            let at = s.iter().position(Option::is_none).unwrap_or_else(|| {
+                s.push(None);
+                s.len() - 1
+            });
+            s[at] = Some(taken);
+            at as u32 + 1
+        }))
+    })
+}
+
+/// Gives back a shortcut of `veka_global_shortcut_register` (0: nothing to do).
+#[unsafe(no_mangle)]
+pub extern "C" fn veka_global_shortcut_unregister(shortcut: u32) {
+    let taken = SHORTCUTS.with(|s| {
+        let at = (shortcut as usize).checked_sub(1)?;
+        s.borrow_mut().get_mut(at)?.take()
+    });
+    drop(taken);
+}
+
+/// Whether the app opens when the user logs in: `VEKA_LOGIN_*`.
+#[unsafe(no_mangle)]
+pub extern "C" fn veka_launch_at_login() -> i32 {
+    match LaunchAtLogin::status() {
+        LoginItemStatus::Disabled => VEKA_LOGIN_DISABLED,
+        LoginItemStatus::Enabled => VEKA_LOGIN_ENABLED,
+        LoginItemStatus::NeedsApproval => VEKA_LOGIN_NEEDS_APPROVAL,
+    }
+}
+
+/// Opens the app when the user logs in, or no longer. Only do it when the user asks. Returns 0, or -1 on error
+/// (an app not packaged on macOS, or turned off by the user in the settings of the system).
+#[unsafe(no_mangle)]
+pub extern "C" fn veka_set_launch_at_login(on: bool) -> i32 {
+    guard(-1, || {
+        LaunchAtLogin::set_enabled(on).map_err(|e| e.to_string())?;
+        Ok(0)
+    })
+}
+
+/// A number or a short text on the icon of the app, in the Dock or the taskbar. `"0"`, `""` or NULL removes it.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_app_icon_set_badge(label: *const c_char) {
+    guard((), || {
+        // SAFETY: the contract of the API.
+        AppIcon::set_badge(unsafe { opt(label, "label")? }.unwrap_or_default());
+        Ok(())
+    })
+}
+
+/// The progress on the icon of the app, in the Dock or the taskbar: `state` is a `VEKA_APP_PROGRESS_*`, and
+/// `value` goes from 0 to 1.
+#[unsafe(no_mangle)]
+pub extern "C" fn veka_app_icon_set_progress(state: u32, value: f32) {
+    guard((), || {
+        AppIcon::set_progress(match state {
+            VEKA_APP_PROGRESS_NONE => None,
+            VEKA_APP_PROGRESS_VALUE => Some(AppProgress::Value(value)),
+            VEKA_APP_PROGRESS_INDETERMINATE => Some(AppProgress::Indeterminate),
+            VEKA_APP_PROGRESS_PAUSED => Some(AppProgress::Paused(value)),
+            VEKA_APP_PROGRESS_ERROR => Some(AppProgress::Error(value)),
+            _ => return Err(format!("unknown progress state: {state}")),
+        });
+        Ok(())
+    })
+}
+
+/// Reads the secret `key` of the app (a password, a token), decrypted by the system: `value` receives it, or
+/// NULL when there is none. It is valid until the next call of `veka_secret_get`. Returns 0, or -1 on error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_secret_get(key: *const c_char, value: *mut *const c_char) -> i32 {
+    guard(-1, || {
+        if value.is_null() {
+            return Err("veka_secret_get: NULL value".into());
+        }
+        // SAFETY: the contract of the API.
+        let key = unsafe {
+            *value = std::ptr::null();
+            string(key, "key")?
+        };
+        if let Some(secret) = SecureStorage::get(key).map_err(|e| e.to_string())? {
+            let secret = CString::new(secret).map_err(|_| "this secret holds a zero byte".to_string())?;
+            let kept = LAST_SECRET.with(|l| {
+                *l.borrow_mut() = secret;
+                l.borrow().as_ptr()
+            });
+            // SAFETY: the contract of the API.
+            unsafe { *value = kept };
+        }
+        Ok(0)
+    })
+}
+
+/// Keeps `value` under `key`, encrypted by the system for this user: the Keychain on macOS, DPAPI on Windows.
+/// NULL removes it. Returns 0, or -1 on error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn veka_secret_set(key: *const c_char, value: *const c_char) -> i32 {
+    guard(-1, || {
+        // SAFETY: the contract of the API.
+        let (key, value) = unsafe { (string(key, "key")?, opt(value, "value")?) };
+        match value {
+            Some(v) => SecureStorage::set(key, &v),
+            None => SecureStorage::remove(key),
+        }
+        .map_err(|e| e.to_string())?;
+        Ok(0)
+    })
 }

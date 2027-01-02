@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 0.133.0: Global shortcuts, login, icon and secrets
+### Added
+- `.on_global_shortcut(…)` and `GlobalShortcut`: a keyboard shortcut that works while another app has the keyboard. When
+  another app has it already, the app knows.
+- `LaunchAtLogin`: opens the app when the user logs in, and tells when they turned it off in the settings of the system.
+- `AppIcon`: a badge and a progress bar on the icon of the app, in the Dock and the taskbar.
+- `SecureStorage`: passwords and tokens encrypted by the system, in the Keychain on macOS and with DPAPI on Windows.
+- `.vk`: `.onGlobalShortcut(…)`, `launchAtLogin()`, `setLaunchAtLogin(…)`, `setAppBadge(…)`, `setAppProgress(…)`, `secret(…)`,
+  `saveSecret(…)` and `removeSecret(…)`. C: `veka_on_global_shortcut`, `veka_global_shortcut_*`, `veka_launch_at_login`,
+  `veka_app_icon_*` and `veka_secret_*`.
+- A guide, and the example `system_access`.
+- Veka Guidelines: VG-PLATFORM-07, ask before acting out of the app's windows, and VG-PLATFORM-08, keep passwords in the secure
+  storage.
+### Known issues
+- On Linux, and in the preview of Veka Editor, these services stay in memory.
+
 ## 0.132.3: Smoother merging views
 ### Changed
 - In a `.materialGroup`, a view with a `.materialID` grows out of the near end of a wide neighbour, such as a bar, and not
