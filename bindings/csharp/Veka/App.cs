@@ -137,7 +137,7 @@ public static unsafe class App
     }
 
     /// <summary>What follows an <c>await</c> comes back to the thread of the interface.</summary>
-    private sealed class MainThreadContext : SynchronizationContext
+    internal sealed class MainThreadContext : SynchronizationContext
     {
         public override void Post(SendOrPostCallback callback, object? state) => RunOnMainThread(() => callback(state));
 

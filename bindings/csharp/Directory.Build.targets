@@ -1,0 +1,15 @@
+<Project>
+
+  <!-- In this repository, the tests and the examples use the library that Cargo built: `cargo build -p veka-ffi`
+       (VekaTarget: another folder than target/debug). -->
+  <PropertyGroup>
+    <VekaTarget Condition="'$(VekaTarget)' == ''">$(MSBuildThisFileDirectory)../../target/debug/</VekaTarget>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Veka'">
+    <None Include="$(VekaTarget)veka.dll" Condition="Exists('$(VekaTarget)veka.dll')" Link="veka.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(VekaTarget)libveka.dylib" Condition="Exists('$(VekaTarget)libveka.dylib')" Link="libveka.dylib" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(VekaTarget)libveka.so" Condition="Exists('$(VekaTarget)libveka.so')" Link="libveka.so" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
