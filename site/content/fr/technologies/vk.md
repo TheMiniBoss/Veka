@@ -19,4 +19,4 @@ view Compteur {
 }
 ```
 
-Pour l'essayer : `veka compteur.vk`. Le détail est dans la [documentation](@/docs/index.md).
+Pour l'essayer : `veka counter.vk`. Le détail est dans la [documentation](@/docs/index.md).

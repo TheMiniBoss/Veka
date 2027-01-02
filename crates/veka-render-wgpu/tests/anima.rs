@@ -3,7 +3,7 @@
 
 #[allow(dead_code)]
 #[path = "../../veka/examples/anima.rs"]
-mod exemple;
+mod example;
 
 use veka::foundation::Instant;
 use veka::prelude::*;
@@ -31,7 +31,7 @@ fn anima_image_par_image() {
         }
     };
     let (w, h, scale) = (860u32, 720u32, 1.0);
-    let mut s = Surface::new(component(exemple::vue));
+    let mut s = Surface::new(component(example::view));
     s.resize(Size::new(w as f32, h as f32), scale);
     let t = |s: &mut Surface, secs: f64| s.frame_at(Instant::from_nanos((secs * 1e9) as u64)).clone();
     let rendu = |list: &veka::graphics::DrawList| {
@@ -47,7 +47,7 @@ fn anima_image_par_image() {
     };
     t(&mut s, 0.0);
     assert!(s.is_animating(), "la pulsation tourne en boucle");
-    // Chaud, Lancer, Déplacer, Pause (the pulse), Ajouter, Retirer.
+    // Warm, Play the curves, Move, Pause (the pulse), Add, Remove.
     let boutons = s.rects_of("Button");
     assert_eq!(boutons.len(), 6, "{boutons:?}");
     clic(&mut s, boutons[3].center());
@@ -57,9 +57,9 @@ fn anima_image_par_image() {
     }
     let depart = rendu(&t(&mut s, 5.0));
     assert!(!s.is_animating(), "rien ne bouge au repos");
-    assert!(s.texts().contains(&"Lecture".to_string()));
+    assert!(s.texts().contains(&"Play".to_string()));
 
-    // The card, then "Chaud", "Lancer les courbes", "Déplacer" and "Ajouter".
+    // The card, then "Warm", "Play the curves", "Move" and "Add".
     let carte = s.rects_of("onTapGesture")[0].center();
     clic(&mut s, carte);
     for b in [0usize, 1, 2, 4] {
@@ -78,7 +78,7 @@ fn anima_image_par_image() {
     let fin = rendu(&fin_list);
     assert_ne!(depart, milieu);
     assert_ne!(milieu, fin);
-    assert_eq!(s.texts().iter().filter(|t| t.starts_with("Élément")).count(), 4);
+    assert_eq!(s.texts().iter().filter(|t| t.starts_with("Item")).count(), 4);
     if let Ok(dir) = std::env::var("VEKA_DUMP_DIR") {
         for (nom, img) in [("depart", &depart), ("milieu", &milieu), ("fin", &fin)] {
             std::fs::write(format!("{dir}/anima_{nom}.rgba"), img).unwrap();

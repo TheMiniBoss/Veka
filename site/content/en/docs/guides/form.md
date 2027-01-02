@@ -5,7 +5,7 @@ order: 10
 ---
 Create a booking form. Type a name, choose the options, then click "Book" or press Enter from the field. The view shows a confirmation if the name was filled in.
 
-In Rust, replace the view function of your [first window](@/docs/start/first-window.md) with `booking`. In `.vk`, save `booking.vk` then run `veka booking.vk`. In C, reuse the `main` of [the C form example](https://github.com/TheMiniBoss/Veka/blob/main/examples/c/formulaire.c), with `Booking b = {0}`, then pass `setup`, `booking` and `&b` to `veka_app_add_window`.
+In Rust, replace the view function of your [first window](@/docs/start/first-window.md) with `booking`. In `.vk`, save `booking.vk` then run `veka booking.vk`. In C, reuse the `main` of [the C form example](https://github.com/TheMiniBoss/Veka/blob/main/examples/c/sign_up_form.c), with `Booking b = {0}`, then pass `setup`, `booking` and `&b` to `veka_app_add_window`.
 
 ```rust tab
 use veka::prelude::*;

@@ -1,0 +1,28 @@
+// The example of step 1, in .vk: `cargo run --example vk -- counter`
+// (the same drawing as `counter.rs`, tested).
+
+view Counter {
+    @Param var title = "Hello Veka"
+    @Param var step = 1
+    @State var clicks = 0
+
+    VStack(spacing: 16) {
+        Text(title)
+            .font(.title)
+        HStack(spacing: 12) {
+            RoundedRectangle(12)
+                .fill(.blue)
+                .frame(80, 48)
+            Capsule()
+                .fill(.orange)
+                .frame(96, 48)
+            Circle()
+                .fill(.green)
+                .frame(48, 48)
+        }
+        Button("Clicks: \(clicks)") {
+            clicks += step
+        }
+    }
+    .padding(24)
+}

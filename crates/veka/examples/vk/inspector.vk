@@ -1,0 +1,98 @@
+// An object inspector (step 14): `cargo run --example vk -- inspector`.
+// A menu with sections, a submenu and shortcuts; a right click to copy or paste the name; the color with its
+// components in the row; a shortcut to record; the curve of the frames with the tooltip of the hovered point;
+// an object to drag onto a room, with the label of the drop near the cursor.
+
+view Inspector {
+    @State var name = "Lamp"
+    @State var color = rgb(1, 0.8, 0.3)
+    @State var shortcut = "ctrl+l"
+    @State var hovered = ""
+    let images = [16.4, 16.9, 17.1, 33.2, 16.6, 16.8, 18.0, 16.5]
+    @State var attached = "Nothing attached"
+    @State var last = "No action"
+    @State var grid = true
+
+    VStack(alignment: .leading, spacing: 12) {
+        HStack {
+            Menu("Object") {
+                Section("Create") {
+                    Button("Lamp") {
+                        name = "Lamp"
+                    }
+                    Button("Camera") {
+                        name = "Camera"
+                    }
+                }
+                Menu("Color") {
+                    Button("Red") {
+                        color = rgb(1, 0.25, 0.2)
+                    }
+                    Button("Blue") {
+                        color = rgb(0.2, 0.45, 1)
+                    }
+                }
+                Toggle("Grid", isOn: $grid)
+                Divider()
+                Button("Duplicate") {
+                    last = "Duplicate \(name)"
+                }
+                .keyboardShortcut("d", modifiers: .command)
+            }
+            Spacer()
+            Text(last)
+                .font(.footnote)
+        }
+        TextField("Name", text: $name)
+            .contextMenu {
+                Button("Copy the name") {
+                    setClipboardText(name)
+                }
+                Button("Paste the name") {
+                    name = clipboardText()
+                }
+            }
+        ColorPicker("Color", selection: $color, inline: true)
+        HStack {
+            Text("Shortcut")
+            Spacer()
+            ShortcutRecorder($shortcut)
+        }
+        Chart(xAxis: false, grid: grid, xSelection: $hovered) {
+            ForEach(0..<images.count) { i in
+                AreaMark(x: i, y: images[i])
+                LineMark(x: i, y: images[i])
+            }
+            RuleMark(y: 16.7, color: .Green)
+        }
+            .frame(height: 90)
+        Text(hovered == "" ? "Hover the curve" : "Frame \(hovered)")
+            .font(.footnote)
+        HStack(spacing: 16) {
+            Text(name)
+                .padding(10)
+                .background(.Fill, shape: .capsule)
+                .draggable(name, kind: "object")
+            Text("Room")
+                .frame(width: 110, height: 44)
+                .background(.Fill)
+                .dropDestination(for: ["object"]) { items, location in
+                    attached = "\(items[0]) attached to Room"
+                }
+                .dropHint { items, location in
+                    "Attach \(items[0]) to Room"
+                }
+            Text("Locked")
+                .frame(width: 110, height: 44)
+                .background(.Fill)
+                .dropDestination(for: ["object"]) { items, location in
+                    attached = "?"
+                }
+                .dropHint { items, location in
+                    .refused("This group is locked")
+                }
+        }
+        Text(attached)
+    }
+    .padding(20)
+}

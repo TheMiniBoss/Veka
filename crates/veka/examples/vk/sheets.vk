@@ -1,0 +1,55 @@
+// Sheets, popovers and the text cursor: `cargo run --example vk -- sheets`.
+// `.sheet` presents a modal view in the center of the window, `.popover` a bubble under the view;
+// `.onCursorChange` gives the line, the column and the rectangle of the cursor of a `TextEditor`
+// (`c.x`, `c.y`, `c.height`: what it takes to place a completion).
+
+view Sheets {
+    @State var settings = false
+    @State var hint = false
+    @State var bold = true
+    @State var color = rgb(0.2, 0.5, 1)
+    @State var code = "view Main {\n    Text(\"Hello\")\n}\n"
+    @State var position = "Row 1, column 1"
+
+    VStack(alignment: .leading, spacing: 12) {
+        HStack(spacing: 12) {
+            Button("Settings") {
+                settings = true
+            }
+            Button("Help") {
+                hint = true
+            }
+            .popover(isPresented: $hint) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Tip")
+                        .font(.headline)
+                    Text("A click beside it closes the bubble.")
+                }
+                .padding(4)
+            }
+            Spacer()
+            Text(position)
+                .font(.footnote)
+        }
+        TextEditor(text: $code)
+            .codeHighlighting(.vk)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onCursorChange { c in
+                position = "Row \(c.line), column \(c.column)"
+            }
+    }
+    .padding(16)
+    .sheet(isPresented: $settings) {
+        VStack(spacing: 12) {
+            Text("Settings")
+                .font(.title)
+            Toggle("Bold text", isOn: $bold)
+            ColorPicker("Color", selection: $color)
+            Button("Done") {
+                settings = false
+            }
+        }
+        .padding(24)
+        .frame(width: 280)
+    }
+}
