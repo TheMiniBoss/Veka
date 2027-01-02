@@ -1,4 +1,4 @@
-//! Les vues de base, avec les noms de SwiftUI : `Text`, `Rectangle`, `Capsule`, `Button`…
+//! The basic views, with SwiftUI's names: `Text`, `Rectangle`, `Capsule`, `Button`…
 
 #![allow(non_snake_case)]
 
@@ -266,18 +266,18 @@ use veka_graphics::{CornerRadii, Shape};
 use crate::element::{Action, Element, View};
 use crate::layout::{Alignment, Axis, DEFAULT_SPACER_MIN, Spacer as SpacerPrim, Stack};
 
-/// Du texte : une chaîne, un [`AttributedString`] (`AttributedString::markdown("**gras**")`) ou une vue
-/// dans le texte (`Text(Image::system("star"))`). `Text("a") + Text("b").bold()` joins texts.
+/// Text: a string, an [`AttributedString`] (`AttributedString::markdown("**bold**")`) or a view in the text
+/// (`Text(Image::system("star"))`). `Text("a") + Text("b").bold()` joins texts.
 pub fn Text(content: impl Into<TextContent>) -> Element {
     content.into().into_element()
 }
 
-/// Un rectangle qui remplit la place proposée.
+/// A rectangle that fills the proposed space.
 pub fn Rectangle() -> Element {
     ShapePrim::element(Shape::Rectangle)
 }
 
-/// Un rectangle aux coins arrondis de rayon `radius`.
+/// A rectangle with rounded corners of radius `radius`.
 pub fn RoundedRectangle(radius: impl Into<CornerRadius>) -> Element {
     match radius.into() {
         CornerRadius::Points(n) => UnevenRoundedRectangle(CornerRadii::all(n)),
@@ -293,27 +293,27 @@ pub fn RoundedRectangle(radius: impl Into<CornerRadius>) -> Element {
     }
 }
 
-/// Un rectangle aux coins arrondis, un rayon par coin.
+/// A rectangle with rounded corners, one radius per corner.
 pub fn UnevenRoundedRectangle(radii: CornerRadii) -> Element {
     ShapePrim::element(Shape::RoundedRectangle(radii))
 }
 
-/// Un rectangle aux extrémités entièrement arrondies.
+/// A rectangle with entirely rounded ends.
 pub fn Capsule() -> Element {
     ShapePrim::element(Shape::Capsule)
 }
 
-/// Un cercle centré (diamètre = plus petit côté).
+/// A centered circle (diameter = the smallest side).
 pub fn Circle() -> Element {
     ShapePrim::element(Shape::Circle)
 }
 
-/// Une ellipse qui remplit la place proposée.
+/// An ellipse that fills the proposed space.
 pub fn Ellipse() -> Element {
     ShapePrim::element(Shape::Ellipse)
 }
 
-/// Un espace flexible qui pousse ses voisins dans une pile.
+/// A flexible space that pushes its neighbours in a stack.
 pub fn Spacer() -> Element {
     Element::new(
         SpacerPrim {
@@ -323,12 +323,12 @@ pub fn Spacer() -> Element {
     )
 }
 
-/// Un bouton : un libellé et une action lancée au clic.
+/// A button: a label and an action run on a click.
 pub fn Button(title: impl Into<String>, action: impl FnMut() + 'static) -> Element {
     ButtonWith(Text(Into::<String>::into(title)), action)
 }
 
-/// Un bouton dont le libellé est une vue quelconque.
+/// A button whose label is any view.
 pub fn ButtonWith(label: impl View, action: impl FnMut() + 'static) -> Element {
     Element::new(
         ButtonPrim {
@@ -338,7 +338,7 @@ pub fn ButtonWith(label: impl View, action: impl FnMut() + 'static) -> Element {
     )
 }
 
-/// Une pile (utilisée par les macros `VStack!`, `HStack!`, `ZStack!`).
+/// A stack (used by the macros `VStack!`, `HStack!`, `ZStack!`).
 #[track_caller]
 pub fn stack(axis: Axis, spacing: impl Into<crate::Gap>, children: Vec<Element>) -> Element {
     Element::new(
@@ -351,8 +351,8 @@ pub fn stack(axis: Axis, spacing: impl Into<crate::Gap>, children: Vec<Element>)
     )
 }
 
-/// Une pile dont les enfants sont alignés en travers (`VStack![alignment: Alignment::Leading; …]`), comme
-/// `VStack(alignment: .leading)` de SwiftUI.
+/// A stack whose children are aligned across (`VStack![alignment: Alignment::Leading; …]`), as SwiftUI's
+/// `VStack(alignment: .leading)`.
 #[track_caller]
 pub fn stack_aligned(
     axis: Axis,

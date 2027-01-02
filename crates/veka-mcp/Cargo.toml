@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 publish.workspace = true
-description = "Serveur MCP du .vk : liste les composants Veka, vérifie un fichier .vk, génère une capture d'aperçu."
+description = "The MCP server of .vk: lists Veka's components, checks a .vk file, captures a preview."
 
 [dependencies]
 veka-lang.workspace = true

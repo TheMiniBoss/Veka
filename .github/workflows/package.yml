@@ -1,4 +1,4 @@
-name: Installateurs
+name: Installers
 
 # Builds VekaSetup-….exe (Windows) and Veka-….dmg (macOS).
 # - On each PR: checks that packaging works ("dev" build).
@@ -102,7 +102,7 @@ jobs:
           echo "Tag: \`${tag:-none (no Release)}\`" >> "$GITHUB_STEP_SUMMARY"
 
   windows:
-    name: Installateur Windows
+    name: Windows installer
     needs: version
     if: needs.version.outputs.skip != 'true'
     runs-on: windows-latest
@@ -112,7 +112,7 @@ jobs:
       VEKA_CHANNEL: ${{ needs.version.outputs.channel }}
     steps:
       - uses: actions/checkout@v4
-      - name: Rust (version de rust-toolchain.toml)
+      - name: Rust (version from rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - name: Inno Setup 6
@@ -201,7 +201,7 @@ jobs:
             target/package/VekaOpenGL-*-windows-x64-opengl.zip
 
   macos:
-    name: Image disque macOS
+    name: macOS disk image
     needs: version
     # Only when the repository variable MACOS_CI is `true` (or on fork PRs): the project's Mac is not always
     # online. Without it the Release goes out with the Windows installer only.
@@ -215,14 +215,14 @@ jobs:
       VEKA_CHANNEL: ${{ needs.version.outputs.channel }}
     steps:
       - uses: actions/checkout@v4
-      - name: Rust (version de rust-toolchain.toml)
+      - name: Rust (version from rust-toolchain.toml)
         run: |
           rustup show active-toolchain || rustup toolchain install
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
         if: runner.environment == 'github-hosted'
       - run: cargo xtask package --universal
-      - name: Vérification de l'app et du SDK
+      - name: Check the app and the SDK
         run: |
           app=target/package/VekaEditor.app
           plutil -lint $app/Contents/Info.plist
@@ -274,7 +274,7 @@ jobs:
             target/package/VekaSDK-*-macOS-cpp.zip
 
   release:
-    name: Release GitHub
+    name: GitHub Release
     # Publishes with whatever installers were built: if one platform's job fails or never gets a runner
     # (macOS runners are often unavailable), the Release still goes out with the other one. The editor's
     # updater only offers a Release that has its own platform's installer.

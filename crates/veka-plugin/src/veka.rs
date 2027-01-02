@@ -1394,11 +1394,11 @@ pub struct VekaGridItem {
     pub min: f32,
     pub max: f32,
 }
-#[doc = " Un élément d'interface (texte, forme, pile…). Opaque."]
+#[doc = " A piece of interface (text, shape, stack…). Opaque."]
 pub struct VekaElement {
     _private: [u8; 0],
 }
-#[doc = " Le contexte passé aux fonctions de rappel. Opaque ; à repasser tel quel à Veka."]
+#[doc = " The context passed to callbacks. Opaque; hand it back to Veka as it is."]
 pub struct VekaContext {
     _private: [u8; 0],
 }
@@ -3224,11 +3224,11 @@ pub struct VekaApi {
         items: *const *mut VekaElement,
         count: usize,
     ) -> *mut VekaElement,
-    #[doc = " Le message de la dernière erreur sur ce fil, ou NULL. Valable jusqu'à la prochaine erreur."]
+    #[doc = " The message of the last error on this thread, or NULL. Valid until the next error."]
     pub last_error: unsafe extern "C" fn() -> *const c_char,
-    #[doc = " Efface la dernière erreur."]
+    #[doc = " Clears the last error."]
     pub clear_error: unsafe extern "C" fn(),
-    #[doc = " La version de Veka (« 0.1.0 »)."]
+    #[doc = " Veka's version (\"0.1.0\")."]
     pub version: unsafe extern "C" fn() -> *const c_char,
     #[doc = " Abstract Waves with Veka's settings: amplitude 2, waves of 81 points, refraction 26.7, dispersion 8,"]
     #[doc = " the Veka palette, always colored, interactive, corners of 16 (the Flow 6.0 prototype had amplitude 0.65,"]

@@ -1,7 +1,7 @@
 //! # Veka App
 //!
-//! L'hôte « fenêtre native » : il branche la plateforme de l'OS → une [`Surface`] par fenêtre →
-//! le renderer wgpu. Il ne dessine que quand la surface le demande : rien au repos.
+//! The "native window" host: it connects the OS platform → one [`Surface`] per window → the wgpu renderer. It
+//! draws only when the surface asks for it: nothing at rest.
 //!
 //! ```no_run
 //! use veka_app::App;
@@ -14,16 +14,14 @@
 //! App::new().window("Bonjour", bonjour).run().unwrap();
 //! ```
 //!
-//! Une fenêtre peut aussi venir d'un fichier `.vk` : [`App::window_vk`]. En debug, le fichier est
-//! relu dès qu'il change (voir [`App::hot_reload`]) ; une erreur s'affiche en bandeau, l'ancienne
-//! version reste à l'écran.
+//! A window can also come from a `.vk` file: [`App::window_vk`]. In debug, the file is read again as soon as
+//! it changes (see [`App::hot_reload`]); an error shows in a banner, and the former version stays on screen.
 //!
-//! Avec `VEKA_EXIT_AFTER_FIRST_FRAME=1`, l'application se ferme après sa première image (CI).
-//! With `VEKA_DRIVE=<folder>`, a development build takes test commands (`cargo xtask drive`, see
-//! `Docs/TEST_DRIVER.md`).
-//! Avec `VEKA_STATS=1`, chaque fenêtre affiche chaque seconde (sortie d'erreur) son nombre d'images et le
-//! temps moyen et maximal d'une image : interface (évaluation des vues, layout, liste de dessin) puis
-//! rendu et présentation (attente de l'écran comprise).
+//! With `VEKA_EXIT_AFTER_FIRST_FRAME=1`, the app closes after its first frame (CI). With
+//! `VEKA_DRIVE=<folder>`, a development build takes test commands (`cargo xtask drive`, see
+//! `Docs/TEST_DRIVER.md`). With `VEKA_STATS=1`, each window prints every second (on the error output) its
+//! number of frames and the mean and maximum time of a frame: interface (evaluating the views, layout, draw
+//! list), then rendering and presentation (waiting for the screen included).
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -78,10 +76,10 @@ pub use veka_platform::{ActivationPolicy, Chrome, Screen, Size, SystemBackdrop, 
 pub use veka_render_wgpu::{HostFormat, live::LiveImage};
 pub use veka_ui::window::screens;
 
-/// Les réglages d'une fenêtre : `Window::new("Titre").size(…).chrome(Chrome::custom())`.
+/// The settings of a window: `Window::new("Title").size(…).chrome(Chrome::custom())`.
 pub type Window = WindowDesc;
 
-/// Erreur au lancement de l'application.
+/// An error at the launch of the app.
 #[derive(Debug)]
 pub enum AppError {
     Platform(PlatformError),
@@ -99,12 +97,12 @@ impl std::fmt::Display for AppError {
 
 impl std::error::Error for AppError {}
 
-/// Une application Veka : une ou plusieurs fenêtres, chacune avec sa vue racine.
+/// A Veka app: one or several windows, each with its root view.
 pub struct App {
     windows: Vec<(WindowDesc, Element)>,
     groups: Vec<Group>,
     files: Vec<VkFile>,
-    /// Tous les programmes `.vk` (fichiers et sources embarquées), relus quand `launchFiles()` change.
+    /// All the `.vk` programs (files and embedded sources), read again when `launchFiles()` changes.
     programs: Vec<Program>,
     launch_files: veka_system::LaunchFiles,
     /// The host app's own system functions and views (`App::host_system`), tried before the file
@@ -256,25 +254,25 @@ impl DesignCheck {
     }
 }
 
-/// Une fenêtre déclarée par son nom, ouverte par [`open_window`](veka_ui::window::open_window).
+/// A window declared by its name, opened by [`open_window`](veka_ui::window::open_window).
 struct Group {
     id: String,
     desc: WindowDesc,
     view: Rc<dyn Fn() -> Element>,
 }
 
-/// Un fichier `.vk` affiché : son programme, et de quoi redessiner son bandeau d'erreurs.
+/// A `.vk` file on screen: its program, and what redraws its error banner.
 struct VkFile {
     path: PathBuf,
     /// Where its imports are read (its folder, its project's add-ons).
     imports: veka_project::AddonLoader,
     program: Program,
     banner: Banner,
-    /// Le fichier et ses imports, lus par le fil de surveillance.
+    /// The file and its imports, read by the watching thread.
     paths: SharedPaths,
 }
 
-/// Des chemins partagés avec le fil de surveillance.
+/// Paths shared with the watching thread.
 type SharedPaths = Arc<Mutex<Vec<PathBuf>>>;
 
 impl VkFile {
@@ -292,11 +290,11 @@ impl VkFile {
     }
 }
 
-/// Les erreurs à afficher par-dessus une vue `.vk`.
+/// The errors to show over a `.vk` view.
 #[derive(Clone, Default)]
 struct Banner {
     errors: Rc<RefCell<Vec<String>>>,
-    /// L'état du bandeau, connu après sa première évaluation.
+    /// The state of the banner, known after its first evaluation.
     state: Rc<Cell<Option<State<u32>>>>,
 }
 
@@ -334,8 +332,8 @@ impl Banner {
         all.len() != before && self.set(all)
     }
 
-    /// La vue, avec le bandeau en haut quand il y a des erreurs. L'arbre garde la même forme
-    /// avec ou sans bandeau : la vue (et ses états) n'est pas recréée.
+    /// The view, with the banner on top when there are errors. The tree keeps the same shape with or without
+    /// the banner: the view (and its states) is not created again.
     fn wrap(&self, content: impl Fn() -> Element + 'static) -> Element {
         let banner = self.clone();
         component(move || {
@@ -355,7 +353,7 @@ impl Banner {
                             .foreground(Color::White)
                     })
                     .collect();
-                // Une bande sur toute la largeur : le texte à gauche, un `Spacer` à droite.
+                // A band across the whole width: the text on the left, a `Spacer` on the right.
                 let texte = views::stack(Axis::Vertical, Some(4.0), lines);
                 let bandeau = views::stack(Axis::Horizontal, Some(0.0), vec![texte, views::Spacer()])
                     .padding(12)
@@ -397,10 +395,10 @@ fn settings_command() -> Element {
     )
 }
 
-/// Les réglages d'une `window` du `.vk` : `title:`, `width:`, `height:`, `minWidth:`, `minHeight:`,
-/// `resizable:`, `chrome: .system / .hidden / .custom / .transparent`,
-/// `backdrop: .none / .mica / .micaAlt / .acrylic`, `level: .desktop / .normal / .floating`, `activates:`,
-/// `inTaskSwitcher:`, `visible:`, `captureBehind:`, `x:` and `y:`.
+/// The settings of a `window` of the `.vk`: `title:`, `width:`, `height:`, `minWidth:`, `minHeight:`,
+/// `resizable:`, `chrome: .system / .hidden / .custom / .transparent`, `backdrop: .none / .mica / .micaAlt /
+/// .acrylic`, `level: .desktop / .normal / .floating`, `activates:`, `inTaskSwitcher:`, `visible:`,
+/// `captureBehind:`, `x:` and `y:`.
 fn vk_window_desc(id: &str, args: &[(Option<String>, Val)]) -> Result<WindowDesc, String> {
     use veka_ui::window::{PreviewBackdrop, PreviewChrome};
     // The same reading as the window previews of `VkPreview`.
@@ -448,7 +446,7 @@ fn vk_declared_desc(name: &str, args: &[(Option<String>, Val)]) -> Result<Window
     Ok(desc)
 }
 
-/// Un chemin avec des `/`, comme les autres chemins du `.vk`.
+/// A path with `/`, as the other paths of the `.vk`.
 fn slash(p: &std::path::Path) -> String {
     p.to_string_lossy().replace('\\', "/")
 }
@@ -478,7 +476,7 @@ impl App {
         Self::default()
     }
 
-    /// Ajoute une fenêtre de titre `title` dont le contenu est `view` (ré-appelée quand son état change).
+    /// Adds a window titled `title` whose content is `view` (called again when its state changes).
     pub fn window<F, V>(self, title: impl Into<String>, view: F) -> Self
     where
         F: Fn() -> V + 'static,
@@ -487,7 +485,7 @@ impl App {
         self.window_with(WindowDesc::new(title), view)
     }
 
-    /// Comme [`window`](Self::window), avec tous les réglages de la fenêtre.
+    /// As [`window`](Self::window), with all the settings of the window.
     ///
     /// With an [`id`](WindowDesc::id), the app moves, hides and shows it by that name. A dock:
     ///
@@ -516,9 +514,8 @@ impl App {
         self
     }
 
-    /// Déclare une fenêtre sans l'ouvrir, comme `Window(id:)` de SwiftUI. Elle s'ouvre par
-    /// `open_window(id)` (et passe devant si elle est déjà ouverte) ; `dismiss_window()` la ferme
-    /// depuis sa vue.
+    /// Declares a window without opening it, as SwiftUI's `Window(id:)`. `open_window(id)` opens it (and
+    /// brings it to the front if it is already open); `dismiss_window()` closes it from its view.
     ///
     /// ```no_run
     /// use veka_app::{App, Chrome, Window};
@@ -569,20 +566,20 @@ impl App {
         )
     }
 
-    /// Ajoute une fenêtre qui affiche la vue `view` du fichier `.vk` `path` (le titre est le nom
-    /// de la vue). Le fichier est lu tout de suite ; un fichier illisible ou faux s'affiche en erreur.
+    /// Adds a window that shows the view `view` of the `.vk` file `path` (the title is the name of the view).
+    /// The file is read at once; a file that is unreadable or wrong shows as an error.
     pub fn window_vk(self, path: impl Into<PathBuf>, view: &str) -> Self {
         self.window_vk_with(WindowDesc::new(view), path, view)
     }
 
-    /// Comme [`window_vk`](Self::window_vk), avec tous les réglages de la fenêtre.
+    /// As [`window_vk`](Self::window_vk), with all the settings of the window.
     pub fn window_vk_with(mut self, desc: WindowDesc, path: impl Into<PathBuf>, view: &str) -> Self {
         self.window_vk_program(desc, path, view);
         self
     }
 
-    /// Comme [`window_vk_with`](Self::window_vk_with), et rend le [`Program`] du fichier : pour
-    /// lui donner des données (`set_model`) et recevoir ses événements (`on_event`).
+    /// As [`window_vk_with`](Self::window_vk_with), and returns the [`Program`] of the file: to give it data
+    /// (`set_model`) and receive its events (`on_event`).
     pub fn window_vk_program(&mut self, desc: WindowDesc, path: impl Into<PathBuf>, view: &str) -> Program {
         let path = path.into();
         // `import "x.vk"`: relative to the file's folder; `import "@author/name"`: an add-on of its project.
@@ -631,9 +628,9 @@ impl App {
         program
     }
 
-    /// Ajoute une fenêtre qui affiche la vue `view` d'un `.vk` embarqué dans l'exécutable
-    /// (`include_str!`) : rien à lire sur le disque, pas de rechargement à chaud, pas d'`import`.
-    /// Rend le [`Program`], comme [`window_vk_program`](Self::window_vk_program).
+    /// Adds a window that shows the view `view` of a `.vk` embedded in the executable (`include_str!`):
+    /// nothing to read on the disk, no hot reload, no `import`. Returns the [`Program`], as
+    /// [`window_vk_program`](Self::window_vk_program).
     pub fn window_vk_source(&mut self, desc: WindowDesc, source: &str, view: &str) -> Program {
         // Its own `import "x.vk"`: impossible (nothing on disk). A full path is read: what a
         // `VkPreview(folder: …)` of the file asks for, with `<folder>/@author/name…` for an add-on of the
@@ -655,9 +652,9 @@ impl App {
         program
     }
 
-    /// Les fichiers que le système demande d'ouvrir au lancement (les arguments de la ligne de
-    /// commande, sur Windows) : rendus par `launchFiles()` dans le `.vk`. Sur macOS, ceux du Finder
-    /// arrivent par événement et s'ajoutent à la liste, même pendant que l'app tourne.
+    /// The files that the system asks to open at launch (the arguments of the command line, on Windows):
+    /// returned by `launchFiles()` in the `.vk`. On macOS, those of the Finder come as an event and are added
+    /// to the list, even while the app runs.
     pub fn launch_files(self, paths: impl IntoIterator<Item = impl Into<PathBuf>>) -> Self {
         self.launch_files
             .borrow_mut()
@@ -706,7 +703,7 @@ impl App {
         self.refresher.clone()
     }
 
-    /// Branche les fonctions système et la fenêtre d'un programme `.vk` ; rend son bandeau d'erreurs.
+    /// Connects the system functions and the window of a `.vk` program; returns its error banner.
     fn add_vk_window(
         &mut self,
         desc: WindowDesc,
@@ -714,7 +711,7 @@ impl App {
         errors: Vec<String>,
         view: &str,
     ) -> Banner {
-        // Fichiers et dossiers pour le `.vk` (`readFile`, `listDir`…), et les fonctions des plugins.
+        // Files and folders for the `.vk` (`readFile`, `listDir`…), and the functions of the plugins.
         let files = Rc::new(system().with_launch_files(self.launch_files.clone()));
         program.set_system(Rc::new(HostThenFiles {
             host: self.host_system.clone(),
@@ -881,13 +878,13 @@ impl App {
         self
     }
 
-    /// Relit les fichiers `.vk` quand ils changent. Par défaut : oui en debug, non en release.
+    /// Reads the `.vk` files again when they change. By default: yes in debug, no in release.
     pub fn hot_reload(mut self, on: bool) -> Self {
         self.hot_reload = on;
         self
     }
 
-    /// Qualité des effets d'arrière-plan (flou, verre) de toutes les fenêtres. `Off` : teintes unies.
+    /// Quality of the background effects (blur, glass) of all the windows. `Off`: plain tones.
     pub fn backdrop_quality(mut self, quality: BackdropQuality) -> Self {
         self.backdrop_quality = quality;
         self
@@ -923,7 +920,7 @@ impl App {
         self
     }
 
-    /// Ouvre les fenêtres avec la plateforme de l'OS et tourne jusqu'à la fermeture de la dernière.
+    /// Opens the windows with the OS platform and runs until the last one closes.
     pub fn run(self) -> Result<(), AppError> {
         #[cfg(all(debug_assertions, not(any(windows, target_os = "macos"))))]
         if drive::folder().is_some() {
@@ -963,7 +960,7 @@ impl App {
         self
     }
 
-    /// Comme [`run`](Self::run), avec une plateforme donnée.
+    /// As [`run`](Self::run), with a given platform.
     pub fn run_on(self, platform: impl Platform) -> Result<(), AppError> {
         startup::mark("platform run");
         let exit_after_first_frame =
@@ -1047,7 +1044,7 @@ impl App {
     }
 }
 
-/// Garde la première erreur de l'hôte pour la rendre à la fin de `run`.
+/// Keeps the first error of the host, returned at the end of `run`.
 struct Reporter {
     host: Host,
     error: Rc<RefCell<Option<AppError>>>,
@@ -1062,7 +1059,7 @@ impl PlatformApp for Reporter {
     }
 }
 
-/// Le presse-papiers du système, pour les champs de texte.
+/// The system clipboard, for the text fields.
 #[cfg(any(windows, target_os = "macos"))]
 struct SystemClipboard;
 
@@ -1267,7 +1264,7 @@ impl veka_lang::System for HostThenFiles {
     }
 }
 
-/// Les fonctions système du `.vk` : fichiers, et dialogues sur Windows et macOS.
+/// The system functions of the `.vk`: files, and dialogs on Windows and macOS.
 fn system() -> veka_system::FsSystem {
     #[cfg(any(windows, target_os = "macos"))]
     return veka_system::FsSystem::with_dialogs(Rc::new(SystemDialogs));
@@ -1334,7 +1331,7 @@ pub fn save_file_dialog(default_name: &str, extensions: &[String], title: &str) 
     }
 }
 
-/// Les dialogues Ouvrir, Enregistrer et Choisir un dossier du système.
+/// The system's Open, Save and Choose Folder dialogs.
 #[cfg(any(windows, target_os = "macos", debug_assertions))]
 struct SystemDialogs;
 
@@ -1404,15 +1401,15 @@ struct HostWindow {
     /// The title it opened with, to name it in the console.
     title: String,
     renderer: output::Output,
-    /// `VEKA_STATS=1` : le temps des images, affiché chaque seconde.
+    /// `VEKA_STATS=1`: the time of the frames, printed every second.
     stats: Option<Stats>,
-    /// Fenêtre transparente : les clics passent là où rien n'est dessiné.
-    /// Frames left before `PlatformWindow::end_first_color`.
+    /// Transparent window: clicks go through where nothing is drawn. Frames left before
+    /// `PlatformWindow::end_first_color`.
     first_color: Option<u8>,
     click_through: bool,
-    /// La zone donnée à l'IME la dernière fois.
+    /// The area last given to the IME.
     ime_area: Option<Rect>,
-    /// Le nom de la fenêtre, si elle a été ouverte par `open_window`.
+    /// The name of the window, if `open_window` opened it.
     group: Option<String>,
     /// A floating window declared by a view of another window (`Element::floating_window`).
     floating: Option<Floating>,
@@ -1444,7 +1441,7 @@ struct Floating {
     frame: Rect,
 }
 
-/// Le temps passé par image, cumulé sur une seconde.
+/// The time spent per frame, added up over a second.
 struct Stats {
     since: std::time::Instant,
     frames: u32,
@@ -1556,10 +1553,10 @@ struct DocWindow {
     shown: Option<(String, bool, Option<PathBuf>)>,
 }
 
-/// Le rechargement à chaud : un fil surveille la date des fichiers et réveille la boucle.
+/// Hot reload: a thread watches the date of the files and wakes the loop.
 struct Watch {
     files: Vec<VkFile>,
-    /// Un drapeau par fichier, levé par le fil de surveillance.
+    /// One flag per file, raised by the watching thread.
     changed: Vec<Arc<AtomicBool>>,
     on: bool,
 }
@@ -1584,7 +1581,7 @@ impl Watch {
         let spawned = std::thread::Builder::new()
             .name("veka-vk-watch".into())
             .spawn(move || {
-                // La date de chaque fichier ; un import nouveau est noté sans déclencher.
+                // The date of each file; a new import is noted without triggering.
                 let mut dates: HashMap<PathBuf, Option<SystemTime>> = HashMap::new();
                 loop {
                     let mut wake = false;
@@ -1597,7 +1594,7 @@ impl Watch {
                                 _ => {}
                             }
                         }
-                        // Toujours en attente (réveil perdu) : on redemande.
+                        // Still waiting (a lost wake-up): ask again.
                         wake |= flag.load(Ordering::Acquire);
                     }
                     if wake {
@@ -1611,14 +1608,14 @@ impl Watch {
         }
     }
 
-    /// Relit les fichiers signalés.
+    /// Reads the flagged files again.
     fn reload(&self) {
         for (file, flag) in self.files.iter().zip(&self.changed) {
             if !flag.swap(false, Ordering::AcqRel) {
                 continue;
             }
             match std::fs::read_to_string(&file.path) {
-                // Un éditeur peut vider le fichier avant de l'écrire : on attend la suite.
+                // An editor may empty the file before writing it: wait for the rest.
                 Ok(source) if source.trim().is_empty() => {}
                 Ok(source) => {
                     match file.program.reload(&source) {
@@ -1651,14 +1648,14 @@ impl Watch {
         changed
     }
 
-    /// Une erreur dans une action `.vk` (après un clic…).
+    /// An error in a `.vk` action (after a click…).
     fn runtime_errors(&self) {
         if let Some(d) = Program::take_runtime_error() {
             for f in &self.files {
                 f.banner.set(vec![d.to_string()]);
             }
         }
-        // Un `source(…)` lu depuis le dernier passage : son fichier est surveillé aussi.
+        // A `source(…)` read since the last pass: its file is watched too.
         for f in &self.files {
             let known = f.paths.lock().map(|p| p.len()).unwrap_or(0);
             if f.program.imports().len() + 1 != known {
@@ -1752,7 +1749,7 @@ impl Host {
             height,
             scale: window.scale(),
         };
-        // SAFETY : le renderer est retiré (et détruit) avant la fermeture de sa fenêtre.
+        // SAFETY: the renderer is removed (and destroyed) before its window closes.
         let renderer = unsafe { output::Output::open(window, frame, SurfaceOptions { transparent }) };
         let renderer = match renderer {
             Ok(r) => r,
@@ -2112,7 +2109,7 @@ impl Host {
         }
         self.close_popups(ctx, id);
         handles::closed(id);
-        // Le renderer d'abord, la fenêtre ensuite.
+        // The renderer first, then the window.
         self.windows.remove(&id);
         self.web.iter_mut().for_each(|w| w.closing(id));
         if let Some(d) = self.docs.remove(&id) {
@@ -2150,7 +2147,7 @@ impl Host {
         self.after_input(ctx, id);
     }
 
-    /// Après un événement : repeint, exécute les actions de fenêtre, traite les demandes.
+    /// After an event: repaints, runs the window actions, handles the requests.
     fn after_input(&mut self, ctx: &mut dyn PlatformContext, id: WindowId) {
         self.watch.runtime_errors();
         let Some(w) = self.windows.get_mut(&id) else {
@@ -2172,7 +2169,7 @@ impl Host {
         if w.surface.needs_frame_now() {
             ctx.window(id).request_redraw();
         }
-        // Après le traitement : une action peut fermer la fenêtre.
+        // After handling: an action may close the window.
         for action in actions {
             ctx.window(id).perform(action);
         }
@@ -2210,7 +2207,7 @@ impl Host {
         self.menu = Some((id, bar));
     }
 
-    /// `open_window` et `dismiss_window_id` demandés par les vues.
+    /// `open_window` and `dismiss_window_id` asked by the views.
     fn requests(&mut self, ctx: &mut dyn PlatformContext) {
         for r in documents::take_requests() {
             match r {
@@ -2281,7 +2278,7 @@ impl Host {
         self.watch.runtime_errors();
     }
 
-    /// La fenêtre ouverte sous le nom `id`.
+    /// The window open under the name `id`.
     fn find(&self, id: &str) -> Option<WindowId> {
         self.windows
             .iter()
@@ -2298,8 +2295,8 @@ impl Host {
                 .any(|p| p.window_names().iter().any(|n| n == VK_SETTINGS_WINDOW))
     }
 
-    /// Les réglages et le contenu de la fenêtre déclarée `id` : en Rust, puis dans les fichiers `.vk`,
-    /// puis dans les sources `.vk` embarquées.
+    /// The settings and the content of the window declared as `id`: in Rust, then in the `.vk` files, then in
+    /// the embedded `.vk` sources.
     fn declared(&self, id: &str) -> Option<(WindowDesc, Element)> {
         if let Some(g) = self.groups.iter().find(|g| g.id == id) {
             return Some((g.desc.clone(), (g.view)()));
@@ -2568,7 +2565,7 @@ impl Host {
                 self.launch_files
                     .borrow_mut()
                     .extend(paths.iter().map(|p| slash(p)));
-                // `launchFiles()` a changé : les vues sont ré-évaluées.
+                // `launchFiles()` changed: the views are evaluated again.
                 for p in &self.programs {
                     p.set_model(p.model());
                 }
@@ -2653,8 +2650,8 @@ impl Host {
                 let Some(w) = self.windows.get_mut(&window) else {
                     return;
                 };
-                // L'heure de la plateforme : les animations avancent jusque-là. Tant qu'une animation
-                // tourne, `needs_frame` reste vrai et on redessine à chaque synchronisation verticale.
+                // The platform's time: animations advance up to it. While an animation runs, `needs_frame`
+                // stays true and the window draws at each vertical sync.
                 let t0 = std::time::Instant::now();
                 let area = popups::overlay_area(ctx.window(window), &veka_ui::window::screens());
                 w.surface.set_overlay_area(area);
@@ -2731,7 +2728,7 @@ impl Host {
                             ctx.exit();
                         }
                     }
-                    // Surface perdue (changement d'écran, veille…) : elle est reconfigurée, on réessaie.
+                    // Lost surface (change of screen, sleep…): it is configured again, then retried.
                     Err(RenderError::Lost) => ctx.window(window).request_redraw(),
                     Err(e) => {
                         self.error = Some(AppError::Render(e));
@@ -2841,7 +2838,7 @@ impl Host {
                     self.after_input(ctx, parent);
                     return;
                 }
-                // `.on_close_request` garde la fenêtre ouverte : la vue décide.
+                // `.on_close_request` keeps the window open: the view decides.
                 let kept = self
                     .windows
                     .get_mut(&window)
@@ -2868,7 +2865,7 @@ impl Host {
                 pressed,
                 modifiers,
             } => {
-                // Les touches tenues d'abord : Maj + clic étend une sélection.
+                // The held keys first: Shift + click extends a selection.
                 self.input(ctx, window, InputEvent::Modifiers(modifiers));
                 let button = match button {
                     MouseButton::Primary => PointerButton::Primary,

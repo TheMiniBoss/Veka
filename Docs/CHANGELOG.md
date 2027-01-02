@@ -1,6 +1,6 @@
 # Changelog
 
-Le plus récent en premier.
+Newest first.
 
 ## 0.132.3: Smoother merging views
 ### Changed

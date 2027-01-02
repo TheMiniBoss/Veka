@@ -1,5 +1,5 @@
-//! L'API d'extension : tout composant de Veka (piles, texte, bouton…) est un [`Primitive`], et un
-//! utilisateur peut en écrire de nouveaux exactement de la même façon.
+//! The extension API: every component of Veka (stacks, text, button…) is a [`Primitive`], and a user can
+//! write new ones in exactly the same way.
 
 use std::any::Any;
 use std::rc::Rc;
@@ -12,7 +12,7 @@ use crate::element::Action;
 use crate::env::Environment;
 use crate::tree::{NodeId, Tree};
 
-/// Taille proposée par un parent. `None` sur un axe = « prends ta taille idéale ».
+/// The size proposed by a parent. `None` on an axis = "take your ideal size".
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Proposal {
     pub width: Option<f32>,
@@ -34,15 +34,16 @@ impl Proposal {
     }
 }
 
-/// Un bloc de base de l'interface : il se mesure, place ses enfants, se dessine et réagit au pointeur.
+/// A basic block of the interface: it measures itself, places its children, draws itself and answers the
+/// pointer.
 ///
-/// Toutes les méthodes ont un comportement par défaut « transparent » (prend la taille de ses enfants,
-/// les place sur son propre rectangle, les dessine).
+/// All the methods have a "transparent" default behavior (takes the size of its children, places them on its
+/// own rectangle, draws them).
 pub trait Primitive: Any {
-    /// Nom dans le schéma (`"VStack"`, `"Text"`, `"padding"`…).
+    /// Name in the schema (`"VStack"`, `"Text"`, `"padding"`…).
     fn name(&self) -> &'static str;
 
-    /// Modifie l'environnement transmis aux enfants (police, couleur…). Renvoie `true` si modifié.
+    /// Changes the environment passed to the children (font, color…). Returns `true` if it changed.
     fn update_env(&self, _env: &mut crate::env::EnvironmentEdit<'_>) -> bool {
         false
     }
@@ -68,7 +69,7 @@ pub trait Primitive: Any {
         self.local_layout()
     }
 
-    /// Taille voulue pour cette proposition.
+    /// The size wanted for this proposal.
     fn size_that_fits(&self, cx: &mut LayoutCx<'_>, proposal: Proposal) -> Size {
         let mut size = Size::ZERO;
         for child in cx.children() {
@@ -78,19 +79,19 @@ pub trait Primitive: Any {
         size
     }
 
-    /// Place les enfants dans `rect` (coordonnées de la fenêtre).
+    /// Places the children in `rect` (window coordinates).
     fn place(&self, cx: &mut LayoutCx<'_>, rect: Rect) {
         for child in cx.children() {
             cx.place(child, rect);
         }
     }
 
-    /// Dessine (par défaut : seulement les enfants).
+    /// Draws (by default: only the children).
     fn paint(&self, cx: &mut PaintCx<'_>, _rect: Rect) {
         cx.paint_children();
     }
 
-    /// Forme qui reçoit le pointeur, ou `None` si ce primitive n'en reçoit pas.
+    /// The shape that receives the pointer, or `None` if this primitive receives none.
     fn hit_shape(&self) -> Option<Shape> {
         None
     }
@@ -152,7 +153,7 @@ pub trait Primitive: Any {
         false
     }
 
-    /// Réagit au pointeur (seulement si [`hit_shape`](Self::hit_shape) n'est pas `None`).
+    /// Answers the pointer (only if [`hit_shape`](Self::hit_shape) is not `None`).
     fn pointer(&self, _cx: &mut EventCx<'_>, _event: PointerEvent) -> EventResult {
         EventResult::default()
     }
@@ -220,8 +221,8 @@ pub trait Primitive: Any {
         None
     }
 
-    /// Si `false`, les enfants ne reçoivent jamais le pointeur : ce primitive le prend pour eux
-    /// (un bouton de fenêtre qui contient une icône, par exemple).
+    /// If `false`, the children never receive the pointer: this primitive takes it for them (a window button
+    /// that contains an icon, for example).
     fn hit_children(&self) -> bool {
         true
     }
@@ -237,7 +238,8 @@ pub trait Primitive: Any {
         None
     }
 
-    /// La vue peut prendre le focus du clavier (étape 9) : un clic dessus le lui donne, Tab y passe.
+    /// The view can take the keyboard focus (step 9): a click on it gives it the focus, and Tab goes through
+    /// it.
     fn focusable(&self) -> bool {
         false
     }
@@ -248,13 +250,13 @@ pub trait Primitive: Any {
         true
     }
 
-    /// Du texte tapé ou composé (IME), envoyé seulement à la vue qui a le focus.
+    /// Typed or composed text (IME), sent only to the view that has the focus.
     fn text_input(&self, _cx: &mut EventCx<'_>, _input: &TextInput) -> EventResult {
         EventResult::default()
     }
 
-    /// La vue reçoit du texte quand elle a le focus (l'hôte active alors l'IME).
-    /// The view took (`true`) or lost the keyboard focus.
+    /// The view takes text when it has the focus (the host then turns the IME on). The view took (`true`) or
+    /// lost the keyboard focus.
     fn focus_changed(&self, _cx: &mut EventCx<'_>, _focused: bool) -> EventResult {
         EventResult::default()
     }
@@ -269,8 +271,8 @@ pub trait Primitive: Any {
         EventResult::default()
     }
 
-    /// Une touche appuyée (ou répétée). Appelé sur la vue qui a le focus puis sur ses parents, jusqu'à ce
-    /// qu'un primitive renvoie `handled`. Sans focus, sur toutes les vues, des plus profondes aux plus hautes.
+    /// A key pressed (or repeated). Called on the view that has the focus, then on its parents, until a
+    /// primitive returns `handled`. Without a focus, on all the views, from the deepest to the highest.
     fn key(&self, _cx: &mut EventCx<'_>, _event: &KeyEvent) -> EventResult {
         EventResult::default()
     }
@@ -308,28 +310,28 @@ pub trait Primitive: Any {
         false
     }
 
-    /// Le raccourci clavier de ce primitive (`.keyboard_shortcut`) : il déclenche l'action principale de
-    /// son contenu, de n'importe où dans la fenêtre.
+    /// The keyboard shortcut of this primitive (`.keyboard_shortcut`): it runs the main action of its
+    /// content, from anywhere in the window.
     fn keyboard_shortcut(&self) -> Option<(veka_foundation::Key, veka_foundation::Modifiers)> {
         None
     }
 
-    /// L'action principale (celle d'un bouton), lancée par un raccourci clavier.
+    /// The main action (that of a button), run by a keyboard shortcut.
     fn primary_action(&self) -> Option<Action> {
         None
     }
 
-    /// Le mode clair ou sombre demandé pour toute la fenêtre (`.preferred_color_scheme`).
+    /// The light or dark mode asked for the whole window (`.preferred_color_scheme`).
     fn preferred_color_scheme(&self) -> Option<veka_foundation::ColorScheme> {
         None
     }
 
-    /// La molette ou le pavé tactile (étape 10), proposés de la vue sous le pointeur vers la racine.
+    /// The wheel or the trackpad (step 10), offered from the view under the pointer up to the root.
     fn scroll(&self, _cx: &mut EventCx<'_>, _event: &ScrollEvent) -> ScrollResult {
         ScrollResult::Passed
     }
 
-    /// Un message d'un descendant (voir [`EventResult::message`]). `handled` l'arrête là.
+    /// A message from a descendant (see [`EventResult::message`]). `handled` stops it there.
     fn message(&self, _cx: &mut EventCx<'_>, _message: &dyn Any) -> EventResult {
         EventResult::default()
     }
@@ -340,8 +342,8 @@ pub trait Primitive: Any {
         false
     }
 
-    /// Ce primitive est une couche au-dessus de la fenêtre (un menu ouvert) : il est dessiné après tout le
-    /// reste et prend le pointeur en premier. Un clic à côté lui envoie [`DismissOverlay`] (à ses parents).
+    /// This primitive is a layer above the window (an open menu): it is drawn after everything else and takes
+    /// the pointer first. A click beside it sends it [`DismissOverlay`] (to its parents).
     fn is_overlay(&self) -> bool {
         false
     }
@@ -353,56 +355,56 @@ pub trait Primitive: Any {
         true
     }
 
-    /// Une image, tant que le primitive bouge tout seul (voir [`EventResult::animate`]).
+    /// A frame, as long as the primitive moves by itself (see [`EventResult::animate`]).
     fn tick(&self, _cx: &mut EventCx<'_>) -> TickResult {
         TickResult::default()
     }
 
-    /// Les enfants ne reçoivent le pointeur que dans le rectangle de ce primitive (une vue qui défile
-    /// coupe son contenu).
+    /// The children receive the pointer only in the rectangle of this primitive (a scrolling view clips its
+    /// content).
     fn clips_hits(&self) -> bool {
         false
     }
 
-    /// Ce primitive prend le pointeur en `p` avant ses enfants (la barre d'une vue qui défile).
+    /// This primitive takes the pointer at `p` before its children (the bar of a scrolling view).
     fn hits_before_children(&self, _state: &dyn Any, _rect: Rect, _p: Point) -> bool {
         false
     }
 
-    /// Ce primitive crée ses enfants lui-même pendant le layout (`LazyVStack`) : la réconciliation ne
-    /// les touche pas.
+    /// This primitive creates its children itself during the layout (`LazyVStack`): the reconciliation does
+    /// not touch them.
     fn manages_children(&self) -> bool {
         false
     }
 
-    /// Où serait l'enfant d'identité `key` s'il n'est pas encore construit (une ligne d'une
-    /// `LazyVStack` hors de la vue), en coordonnées de la fenêtre. Sert à `scroll_to`.
+    /// Where the child of identity `key` would be if it is not built yet (a row of a `LazyVStack` out of
+    /// view), in window coordinates. Serves `scroll_to`.
     fn find_key(&self, _state: &dyn Any, _rect: Rect, _key: &crate::element::Key) -> Option<Rect> {
         None
     }
 
-    /// La partie du nœud que les `ScrollView` du dessus doivent montrer quand il prend le focus ou
-    /// demande [`EventResult::reveal`] : le curseur d'un `TextEditor`. `None` : tout le nœud.
+    /// The part of the node that the `ScrollView`s above must show when it takes the focus or asks for
+    /// [`EventResult::reveal`]: the cursor of a `TextEditor`. `None`: the whole node.
     fn reveal_rect(&self, _state: &dyn Any, _rect: Rect) -> Option<Rect> {
         None
     }
 
-    /// État propre au nœud (survol, cache de texte…), créé une fois à l'insertion du nœud.
+    /// The node's own state (hover, text cache…), created once when the node is inserted.
     fn create_state(&self) -> Box<dyn Any> {
         Box::new(())
     }
 
-    /// Les valeurs animables (Anima) : nombres et couleurs, comme `animatableData` de SwiftUI. Quand
-    /// elles changent dans une animation, Veka les interpole et dessine
-    /// [`with_animatable`](Self::with_animatable). `None` : tout change d'un coup.
+    /// The animatable values (Anima): numbers and colors, as SwiftUI's `animatableData`. When they change in
+    /// an animation, Veka interpolates them and draws [`with_animatable`](Self::with_animatable). `None`:
+    /// everything changes at once.
     ///
-    /// Seules les valeurs qui ne changent pas la taille ont leur place ici : le layout, lui, s'anime
-    /// de lui-même (les rectangles des nœuds).
+    /// Only the values that do not change the size belong here: the layout animates by itself (the rectangles
+    /// of the nodes).
     fn animatable(&self, _env: &Environment) -> Option<veka_anima::AnimatableData> {
         None
     }
 
-    /// Le même primitive, avec des valeurs intermédiaires (lues dans l'ordre d'écriture).
+    /// The same primitive, with intermediate values (read in the order they were written).
     fn with_animatable(
         &self,
         _env: &Environment,
@@ -417,7 +419,7 @@ pub(crate) fn same<P: Primitive + PartialEq>(old: &P, new: &dyn Primitive) -> bo
     (new as &dyn Any).downcast_ref::<P>() == Some(old)
 }
 
-/// Contexte de mesure et de placement.
+/// The context of measuring and placing.
 pub struct LayoutCx<'a> {
     pub(crate) tree: &'a mut Tree,
     pub(crate) text: &'a mut TextSystem,
@@ -425,8 +427,8 @@ pub struct LayoutCx<'a> {
 }
 
 impl LayoutCx<'_> {
-    /// Les enfants à mesurer et placer (sans ceux qui sont en train de sortir). Sur la pile jusqu'à 4 :
-    /// mesurer et placer ne doit rien allouer pour les modifiers (un seul enfant).
+    /// The children to measure and place (without those on their way out). On the stack up to 4: measuring
+    /// and placing must allocate nothing for the modifiers (a single child).
     pub fn children(&self) -> smallvec::SmallVec<[NodeId; 4]> {
         self.tree.live_children_iter(self.node).collect()
     }
@@ -435,8 +437,8 @@ impl LayoutCx<'_> {
         &self.tree.nodes[self.node].env
     }
 
-    /// Nom du primitive d'un enfant (sert par exemple à reconnaître les `Spacer`).
-    /// Le rectangle de toute la fenêtre (pour placer un menu).
+    /// Name of a child's primitive (serves for example to recognize the `Spacer`s). The rectangle of the
+    /// whole window (to place a menu).
     pub fn window_rect(&self) -> Rect {
         self.tree.root_rect(self.node)
     }
@@ -517,8 +519,8 @@ impl LayoutCx<'_> {
         crate::tree::place(self.tree, self.text, child, rect);
     }
 
-    /// Crée un enfant (à la fin de la liste) avec son environnement : pour les primitives qui gèrent
-    /// leurs enfants ([`Primitive::manages_children`]).
+    /// Creates a child (at the end of the list) with its environment: for the primitives that manage their
+    /// children ([`Primitive::manages_children`]).
     pub(crate) fn insert_child(&mut self, element: crate::element::Element) -> NodeId {
         let id = self.tree.insert(element, Some(self.node));
         let env = self.tree.nodes[self.node].env.clone();
@@ -527,8 +529,8 @@ impl LayoutCx<'_> {
         id
     }
 
-    /// Met un enfant à jour avec un nouvel élément ; s'il n'est plus du même type, il est remplacé
-    /// (le nouvel identifiant est renvoyé).
+    /// Updates a child with a new element; if it is no longer of the same type, it is replaced (the new
+    /// identifier is returned).
     pub(crate) fn update_child(&mut self, child: NodeId, element: crate::element::Element) -> NodeId {
         if self.tree.same_type(child, &element) {
             self.tree.update_node(child, element);
@@ -548,18 +550,17 @@ impl LayoutCx<'_> {
         self.tree.nodes.get_mut(child)?.state.downcast_mut::<S>()
     }
 
-    /// Supprime un enfant tout de suite, sans transition.
+    /// Removes a child at once, without a transition.
     pub(crate) fn remove_child(&mut self, child: NodeId) {
         self.tree.remove(child);
     }
 
-    /// Remplace la liste des enfants (dans l'ordre d'affichage).
+    /// Replaces the list of the children (in display order).
     pub(crate) fn set_children(&mut self, children: Vec<NodeId>) {
         self.tree.nodes[self.node].children = children;
     }
 
-    /// La vue qui défile au-dessus de ce nœud : son état, pour lire la zone visible ou corriger le
-    /// décalage.
+    /// The view that scrolls above this node: its state, to read the visible area or correct the offset.
     pub(crate) fn scroll_ancestor(&mut self) -> Option<&mut crate::views::ScrollState> {
         let mut n = self.tree.nodes[self.node].parent;
         while let Some(id) = n {
@@ -594,12 +595,12 @@ impl LayoutCx<'_> {
         visible
     }
 
-    /// Demande un autre passage de layout (une mesure a changé ce que le parent avait prévu).
+    /// Asks for another layout pass (a measure changed what the parent had planned).
     pub(crate) fn request_relayout(&mut self) {
         self.tree.relayout = true;
     }
 
-    /// L'état du nœud et le système de texte, ensemble.
+    /// The state of the node and the text system, together.
     pub fn state_and_text<S: 'static, R>(
         &mut self,
         f: impl FnOnce(&mut S, &mut TextSystem, &Environment) -> R,
@@ -613,7 +614,7 @@ impl LayoutCx<'_> {
     }
 }
 
-/// Contexte de dessin.
+/// The drawing context.
 pub struct PaintCx<'a> {
     pub(crate) tree: &'a Tree,
     pub(crate) list: &'a mut DrawList,
@@ -643,7 +644,7 @@ impl PaintCx<'_> {
         self.tree.scale
     }
 
-    /// Ce nœud a le focus du clavier.
+    /// This node has the keyboard focus.
     pub fn is_focused(&self) -> bool {
         self.tree.focused == Some(self.node)
     }
@@ -653,7 +654,7 @@ impl PaintCx<'_> {
         self.is_focused() && !self.tree.focus_by_pointer
     }
 
-    /// Ce nœud ou l'un de ses descendants a le focus (le cadre d'un `TextEditor`).
+    /// This node or one of its descendants has the focus (the frame of a `TextEditor`).
     pub fn contains_focus(&self) -> bool {
         let mut n = self.tree.focused;
         while let Some(id) = n {
@@ -687,7 +688,7 @@ impl PaintCx<'_> {
         self.tree.source_rect(self.node, pos)
     }
 
-    /// Dessine un seul enfant (les autres restent cachés).
+    /// Draws a single child (the others stay hidden).
     pub fn paint_child(&mut self, child: NodeId) {
         self.unshifted(|cx| crate::tree::paint(cx.tree, cx.list, child));
     }
@@ -704,8 +705,8 @@ impl PaintCx<'_> {
         self.list.push(veka_graphics::DrawCommand::PopTransform);
     }
 
-    /// Dessine les enfants. Ceux qui entrent ou sortent (transition en cours) passent au-dessus de
-    /// leurs frères : une ligne qui glisse ne disparaît pas sous ses voisines.
+    /// Draws the children. Those on their way in or out (a transition is running) go above their siblings: a
+    /// row that slides does not disappear under its neighbours.
     pub fn paint_children(&mut self) {
         if !self.tree.nodes[self.node].children.is_empty() {
             self.unshifted(Self::paint_all);
@@ -732,10 +733,10 @@ impl PaintCx<'_> {
     }
 }
 
-/// Événement de pointeur reçu par un primitive.
+/// A pointer event received by a primitive.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PointerEvent {
-    /// Le pointeur bouge ; `inside` : il est dans la forme.
+    /// The pointer moves; `inside`: it is in the shape.
     Move {
         position: Point,
         inside: bool,
@@ -743,48 +744,48 @@ pub enum PointerEvent {
     Down {
         position: Point,
     },
-    /// Relâché ; `inside` : dans la forme du primitive qui a reçu l'appui.
+    /// Released; `inside`: in the shape of the primitive that received the press.
     Up {
         position: Point,
         inside: bool,
     },
-    /// Le pointeur a quitté la forme (ou la fenêtre).
+    /// The pointer left the shape (or the window).
     Leave,
 }
 
-/// Du texte reçu par la vue qui a le focus (étape 9).
+/// Text received by the view that has the focus (step 9).
 #[derive(Clone, Debug, PartialEq)]
 pub enum TextInput {
-    /// Un caractère tapé (après les touches mortes).
+    /// A typed character (after the dead keys).
     Char(char),
-    /// Le texte en cours de composition (IME) et la place du curseur dedans (octets) ; vide : fin.
+    /// The text being composed (IME) and the place of the cursor in it (bytes); empty: the end.
     Compose {
         text: String,
         cursor: Option<(usize, usize)>,
     },
-    /// La composition est validée avec ce texte.
+    /// The composition is validated with this text.
     Commit(String),
 }
 
-/// Une touche reçue par un primitive (étape 9).
+/// A key received by a primitive (step 9).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KeyEvent {
     pub key: veka_foundation::Key,
     pub modifiers: veka_foundation::Modifiers,
-    /// Répétition d'une touche tenue.
+    /// A held key repeats.
     pub repeat: bool,
 }
 
-/// Contexte d'un événement.
+/// The context of an event.
 pub struct EventCx<'a> {
     pub(crate) state: &'a mut dyn Any,
     pub(crate) rect: Rect,
     pub(crate) text: &'a mut TextSystem,
     pub(crate) focused: bool,
     pub(crate) env: &'a Environment,
-    /// L'heure de l'interface, en secondes (celle de la dernière image ou du dernier événement).
+    /// The time of the interface, in seconds (that of the last frame or the last event).
     pub(crate) now: f64,
-    /// Les touches de modification tenues (Maj, ⌘…), pour un clic qui étend une sélection.
+    /// The modifier keys held (Shift, ⌘…), for a click that extends a selection.
     pub(crate) modifiers: veka_foundation::Modifiers,
     /// The mouse button of the press in progress.
     pub(crate) button: crate::PointerButton,
@@ -797,7 +798,7 @@ impl EventCx<'_> {
             .expect("state type of the primitive")
     }
 
-    /// L'état du nœud et le système de texte, ensemble (un champ de texte qui se met à jour).
+    /// The state of the node and the text system, together (a text field that updates itself).
     pub fn state_and_text<S: 'static>(&mut self) -> (&mut S, &mut TextSystem) {
         (
             self.state
@@ -807,7 +808,7 @@ impl EventCx<'_> {
         )
     }
 
-    /// Ce nœud a le focus du clavier.
+    /// This node has the keyboard focus.
     pub fn is_focused(&self) -> bool {
         self.focused
     }
@@ -820,7 +821,7 @@ impl EventCx<'_> {
         self.rect
     }
 
-    /// L'heure de l'interface, en secondes.
+    /// The time of the interface, in seconds.
     pub fn now(&self) -> f64 {
         self.now
     }
@@ -836,28 +837,28 @@ impl EventCx<'_> {
     }
 }
 
-/// Le message envoyé aux parents d'une couche (voir [`Primitive::is_overlay`]) quand on clique à côté.
+/// The message sent to the parents of a layer (see [`Primitive::is_overlay`]) on a click beside it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DismissOverlay;
 
-/// Résultat d'un événement.
+/// The result of an event.
 #[derive(Default)]
 pub struct EventResult {
-    /// L'événement a été pris (l'appui capture alors le pointeur).
+    /// The event was taken (the press then captures the pointer).
     pub handled: bool,
-    /// Le primitive doit être redessiné (survol, appui…).
+    /// The primitive must be drawn again (hover, press…).
     pub repaint: bool,
-    /// Action à lancer une fois l'événement traité.
+    /// The action to run once the event is handled.
     pub action: Option<Action>,
-    /// Le primitive bouge tout seul (défilement, élan) : Veka appelle [`Primitive::tick`] à chaque
-    /// image jusqu'à ce qu'il s'arrête.
+    /// The primitive moves by itself (scrolling, momentum): Veka calls [`Primitive::tick`] at each frame
+    /// until it stops.
     pub animate: bool,
-    /// Les `ScrollView` du dessus montrent ce nœud (sa [`Primitive::reveal_rect`]) à la prochaine image.
+    /// The `ScrollView`s above show this node (its [`Primitive::reveal_rect`]) at the next frame.
     pub reveal: bool,
-    /// Un message pour les parents (un élément de menu choisi…) : Veka le passe à
-    /// [`Primitive::message`] du parent, puis du suivant, jusqu'à ce qu'un parent le prenne.
+    /// A message for the parents (a chosen menu item…): Veka passes it to [`Primitive::message`] of the
+    /// parent, then of the next one, until a parent takes it.
     pub message: Option<Rc<dyn Any>>,
-    /// La disposition change (un menu s'ouvre) : Veka refait le layout.
+    /// The layout changes (a menu opens): Veka lays out again.
     pub relayout: bool,
     /// A gesture recognized the press: the other gestures following it are cancelled (see
     /// [`Primitive::gesture_priority`]).
@@ -869,31 +870,32 @@ pub struct EventResult {
     pub take_focus: bool,
 }
 
-/// Un défilement reçu par un primitive (étape 10). `delta` en points, `y` positif vers le bas du contenu.
+/// A scroll received by a primitive (step 10). `delta` in points, positive `y` toward the bottom of the
+/// content.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ScrollEvent {
     pub delta: veka_foundation::Vector,
     pub phase: veka_foundation::ScrollPhase,
 }
 
-/// Ce qu'un primitive fait d'un défilement.
+/// What a primitive does with a scroll.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScrollResult {
-    /// Pris : le geste reste à ce primitive jusqu'à sa fin.
+    /// Taken: the gesture stays with this primitive until it ends.
     Consumed,
-    /// Laissé au parent.
+    /// Left to the parent.
     Passed,
 }
 
-/// Une image d'un primitive qui bouge tout seul.
+/// A frame of a primitive that moves by itself.
 #[derive(Default)]
 pub struct TickResult {
-    /// La position a changé : Veka replace les enfants et redessine.
+    /// The position changed: Veka places the children again and redraws.
     pub moved: bool,
-    /// Le dessin a changé (une barre qui s'efface…).
+    /// The drawing changed (a bar that fades…).
     pub repaint: bool,
-    /// Il bouge encore : une autre image est demandée.
+    /// It still moves: another frame is asked for.
     pub active: bool,
-    /// Action à lancer après l'image.
+    /// The action to run after the frame.
     pub action: Option<Action>,
 }
