@@ -280,12 +280,6 @@ impl Project {
         library.resolve(&self.manifest.plugins, &lock)
     }
 
-    /// The `.vk` prefixes of the plugins the project activates (`sfml` for `sfml.loadTexture(…)`),
-    /// read from their manifests without loading them: for the tools that check a `.vk`.
-    pub fn plugin_prefixes(&self) -> Vec<String> {
-        self.plugin_views().into_iter().map(|(p, _)| p).collect()
-    }
-
     /// The prefix of each plugin it activates, with the names of its views (`views` of `plugin.vk`), for
     /// `use prefix` in its `.vk` files.
     pub fn plugin_views(&self) -> Vec<(String, Vec<String>)> {

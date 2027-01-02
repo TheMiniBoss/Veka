@@ -625,17 +625,6 @@ impl Environment {
         self.palette().sets(token)
     }
 
-    /// The color of `token` in `state`: the theme's, or `shade(normal)`.
-    pub fn color_in_state(
-        &self,
-        token: &Token,
-        state: veka_colora::ControlState,
-        shade: impl FnOnce(veka_foundation::Color) -> veka_foundation::Color,
-    ) -> veka_foundation::Color {
-        self.state_color(token, state)
-            .unwrap_or_else(|| shade(self.color(&Paint::from(token.clone()))))
-    }
-
     /// Valeur d'un jeton.
     pub fn token(&self, token: &Token) -> Paint {
         self.palette().token(token, Hierarchy::Primary)

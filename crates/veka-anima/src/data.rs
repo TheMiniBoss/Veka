@@ -46,11 +46,6 @@ impl AnimatableData {
         self
     }
 
-    pub fn push_size(&mut self, s: Size) -> &mut Self {
-        self.values.extend([s.width, s.height]);
-        self
-    }
-
     /// Une couleur, en Oklab prémultiplié (4 nombres) : l'interpolation y est propre.
     pub fn push_color(&mut self, c: Color) -> &mut Self {
         self.values.extend(to_space(c, ColorSpace::Oklab));

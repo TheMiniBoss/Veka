@@ -190,10 +190,6 @@ impl EditBuffer {
         }
     }
 
-    pub fn is_secure(&self) -> bool {
-        self.secure
-    }
-
     /// Le texte (sans la composition en cours).
     pub fn text(&self) -> String {
         self.editor.text().chars().collect()

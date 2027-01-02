@@ -103,20 +103,6 @@ impl BlendMode {
     pub fn from_index(i: u32) -> Option<BlendMode> {
         Self::ALL.get(i as usize).copied()
     }
-
-    /// Un mode qui ne fait que de la composition alpha (normal et découpes) : calculé en lumière
-    /// linéaire, comme le reste du rendu. Les autres mélangent les couleurs en sRGB, comme les outils
-    /// de dessin.
-    pub fn is_alpha_only(self) -> bool {
-        matches!(
-            self,
-            BlendMode::Normal
-                | BlendMode::SourceAtop
-                | BlendMode::DestinationOver
-                | BlendMode::DestinationOut
-                | BlendMode::DestinationIn
-        )
-    }
 }
 
 fn srgb_encode(c: f32) -> f32 {

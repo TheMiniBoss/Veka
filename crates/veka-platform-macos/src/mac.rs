@@ -1672,10 +1672,6 @@ pub struct MacWindow {
 }
 
 impl MacWindow {
-    pub fn ns_window(&self) -> &NSWindow {
-        &self.window
-    }
-
     pub fn ns_view(&self) -> &NSView {
         &self.view
     }

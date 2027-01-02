@@ -121,16 +121,6 @@ impl Gpu {
         })
     }
 
-    /// Instance pour une fenêtre transparente : sur Windows, DX12 présente par DirectComposition.
-    pub fn transparent_instance() -> wgpu::Instance {
-        let mut desc = wgpu::InstanceDescriptor {
-            backends: Self::native_backends(),
-            ..wgpu::InstanceDescriptor::new_without_display_handle()
-        };
-        desc.backend_options.dx12.presentation_system = wgpu::Dx12SwapchainKind::DxgiFromVisual;
-        wgpu::Instance::new(desc)
-    }
-
     /// GPU sans fenêtre (tests, rendu hors écran).
     pub fn headless() -> Result<Self, RenderError> {
         pollster::block_on(Self::new(Self::default_instance(), None))

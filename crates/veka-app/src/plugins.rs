@@ -633,11 +633,6 @@ pub fn set_view_bridge(bridge: ViewBridge) {
     let _ = BRIDGE.set(bridge);
 }
 
-/// Whether plugins can build views in this process.
-pub fn has_view_bridge() -> bool {
-    BRIDGE.get().is_some()
-}
-
 /// One call (`VekaPluginCall*`): every value read or made through it lives until it ends.
 // Boxed: the plugin holds pointers to the values while the arena grows.
 #[allow(clippy::vec_box)]
