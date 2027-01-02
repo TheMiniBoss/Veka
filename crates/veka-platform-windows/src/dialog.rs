@@ -1,7 +1,7 @@
-//! Les dialogues Ouvrir, Enregistrer et Choisir un dossier (`IFileOpenDialog`, `IFileSaveDialog`).
+//! The Open, Save and Choose a folder dialogs (`IFileOpenDialog`, `IFileSaveDialog`).
 //!
-//! Modaux : ils tournent dans leur propre boucle de messages. Pendant ce temps, les événements des fenêtres
-//! Veka sont mis en file (`pump` ne ré-entre pas dans l'application) et traités au retour.
+//! Modal: they run in their own message loop. Meanwhile, the events of Veka's windows are queued (`pump` does
+//! not enter the application again) and handled on return.
 
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance, CoInitializeEx,
@@ -15,8 +15,8 @@ use windows::Win32::UI::Shell::{
 };
 use windows::core::{HSTRING, Interface, PCWSTR};
 
-/// Choisit un fichier existant. `extensions` : `["vk", "veka"]`, vide pour tous les fichiers.
-/// `title` : la question en haut du dialogue (vide : celle de Windows).
+/// Chooses an existing file. `extensions`: `["vk", "veka"]`, empty for all files. `title`: the question at
+/// the top of the dialog (empty: the one of Windows).
 pub fn open_file_dialog(extensions: &[String], title: &str) -> Option<String> {
     show(Kind::Open, extensions, "", title).and_then(|p| p.into_iter().next())
 }
@@ -27,12 +27,12 @@ pub fn open_files_dialog(extensions: &[String], title: &str, multiple: bool) -> 
     show(kind, extensions, "", title).unwrap_or_default()
 }
 
-/// Choisit où enregistrer, avec `default_name` proposé. Demande avant d'écraser un fichier.
+/// Chooses where to save, with `default_name` proposed. Asks before replacing a file.
 pub fn save_file_dialog(default_name: &str, extensions: &[String], title: &str) -> Option<String> {
     show(Kind::Save, extensions, default_name, title).and_then(|p| p.into_iter().next())
 }
 
-/// Choisit un dossier.
+/// Chooses a folder.
 pub fn choose_folder_dialog(title: &str) -> Option<String> {
     show(Kind::Folder, &[], "", title).and_then(|p| p.into_iter().next())
 }
@@ -60,10 +60,10 @@ unsafe fn path_of(item: &IShellItem) -> Option<String> {
 }
 
 fn show(kind: Kind, extensions: &[String], default_name: &str, title: &str) -> Option<Vec<String>> {
-    // SAFETY : appels COM sur le fil de l'interface ; les chaînes des filtres vivent jusqu'à la fin de
-    // `Show`, et la chaîne rendue par `GetDisplayName` est libérée par `CoTaskMemFree`.
+    // SAFETY: COM calls on the interface thread; the strings of the filters live until the end of `Show`, and
+    // the string returned by `GetDisplayName` is freed by `CoTaskMemFree`.
     unsafe {
-        // Déjà initialisé sur ce fil (S_FALSE) ou dans un autre mode : on garde l'état existant.
+        // Already initialized on this thread (S_FALSE) or in another mode: the existing state is kept.
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
         let dialog: IFileDialog = if kind == Kind::Save {
             CoCreateInstance::<_, IFileSaveDialog>(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)
@@ -128,7 +128,7 @@ fn show(kind: Kind, extensions: &[String], default_name: &str, title: &str) -> O
         }
 
         let owner = GetActiveWindow();
-        // Annulé : `Show` rend une erreur (`ERROR_CANCELLED`).
+        // Cancelled: `Show` returns an error (`ERROR_CANCELLED`).
         dialog.Show((!owner.is_invalid()).then_some(owner)).ok()?;
         if kind == Kind::OpenMany {
             let open: IFileOpenDialog = dialog.cast().ok()?;

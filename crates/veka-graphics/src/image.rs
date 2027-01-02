@@ -1,12 +1,12 @@
-//! Les images : des pixels décodés (PNG, JPEG) que la liste de dessin pose dans un rectangle.
+//! Images: decoded pixels (PNG, JPEG) that the draw list puts in a rectangle.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Une image décodée : pixels RGBA 8 bits, alpha non prémultiplié (sRGB), ligne après ligne.
+/// A decoded image: 8-bit RGBA pixels, alpha not premultiplied (sRGB), row after row.
 ///
-/// Elle se clone sans copier les pixels. Chaque image a un `id` : le renderer garde la texture d'une
-/// image tant qu'il la revoit.
+/// It is cloned without copying the pixels. Each image has an `id`: the renderer keeps the texture of an
+/// image as long as it sees it again.
 #[derive(Clone)]
 pub struct Image {
     pub id: u64,
@@ -33,7 +33,7 @@ impl PartialEq for Image {
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
 impl Image {
-    /// Une image à partir de pixels RGBA (4 octets par pixel, `width × height` pixels).
+    /// An image from RGBA pixels (4 bytes per pixel, `width × height` pixels).
     pub fn from_rgba(width: u32, height: u32, pixels: Vec<u8>) -> Result<Image, String> {
         let expected = (width as usize)
             .checked_mul(height as usize)
@@ -57,7 +57,7 @@ impl Image {
         })
     }
 
-    /// Décode un PNG ou un JPEG (reconnus à leur début, pas à une extension).
+    /// Decodes a PNG or a JPEG (recognized by their first bytes, not by an extension).
     pub fn decode(bytes: &[u8]) -> Result<Image, String> {
         if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
             decode_png(bytes)
@@ -87,7 +87,7 @@ impl Image {
 
 fn decode_png(bytes: &[u8]) -> Result<Image, String> {
     let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
-    // Tout en 8 bits : palettes dépliées, 16 bits réduits, gris étendus.
+    // All in 8 bits: palettes expanded, 16 bits reduced, grays extended.
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut reader = decoder.read_info().map_err(|e| format!("PNG: {e}"))?;
     let mut buf = vec![0; reader.output_buffer_size().ok_or("PNG: the image is too large")?];
@@ -133,7 +133,7 @@ mod tests {
 
     #[test]
     fn png_se_decode() {
-        // Un PNG 2×1 : un pixel rouge, un pixel vert à moitié transparent.
+        // A 2×1 PNG: a red pixel, a half transparent green pixel.
         let mut out = Vec::new();
         {
             let mut enc = png::Encoder::new(&mut out, 2, 1);

@@ -1,6 +1,6 @@
-//! Ressort amorti, résolu de façon analytique : position et vitesse exactes à tout instant.
+//! Damped spring, solved analytically: exact position and velocity at any moment.
 
-/// Paramètres physiques d'un ressort.
+/// Physical parameters of a spring.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SpringParams {
     pub mass: f64,
@@ -9,8 +9,8 @@ pub struct SpringParams {
 }
 
 impl SpringParams {
-    /// Façon SwiftUI : `response` = période du ressort sans amortissement (s), `damping_fraction` = 1
-    /// sans rebond, moins de 1 rebondit.
+    /// As in SwiftUI: `response` = period of the spring without damping (s), `damping_fraction` = 1 without a
+    /// bounce, less than 1 bounces.
     pub fn from_response(response: f64, damping_fraction: f64) -> Self {
         let response = response.max(1e-3);
         let w = std::f64::consts::TAU / response;
@@ -22,8 +22,8 @@ impl SpringParams {
     }
 }
 
-/// Écart à la cible `x` et vitesse `v` au temps `t`, pour un écart initial `x0` et une vitesse
-/// initiale `v0` (unités par seconde).
+/// Distance to the target `x` and velocity `v` at time `t`, for a starting distance `x0` and a starting
+/// velocity `v0` (units per second).
 pub fn spring_at(p: SpringParams, x0: f64, v0: f64, t: f64) -> (f64, f64) {
     let m = p.mass.max(1e-6);
     let k = p.stiffness.max(1e-6);
@@ -76,11 +76,11 @@ mod tests {
                 let (_, v) = spring_at(p, 1.0, 2.0, t);
                 assert!((v - numeric_v(p, 1.0, 2.0, t)).abs() < 1e-4, "ζ={zeta} t={t}");
             }
-            // Au repos après quelques secondes.
+            // At rest after a few seconds.
             let (x, v) = spring_at(p, 1.0, 0.0, 6.0);
             assert!(x.abs() < 1e-3 && v.abs() < 1e-2, "ζ={zeta}: {x} {v}");
         }
-        // Sous-amorti : dépasse la cible.
+        // Underdamped: goes past the target.
         let p = SpringParams::from_response(0.5, 0.3);
         assert!((0..100).any(|i| spring_at(p, 1.0, 0.0, i as f64 * 0.01).0 < -0.1));
     }

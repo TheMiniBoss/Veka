@@ -1,4 +1,4 @@
-//! Ce qui remplit une forme : couleur, jeton du thème ou dégradé.
+//! What fills a shape: color, theme token or gradient.
 
 use std::borrow::Cow;
 
@@ -6,7 +6,7 @@ use veka_foundation::{Color, Point, Rect};
 
 use crate::space::{ColorSpace, from_space, lerp_in_space, to_space};
 
-/// Un point dans le rectangle d'une forme : (0, 0) en haut à gauche, (1, 1) en bas à droite.
+/// A point in the rectangle of a shape: (0, 0) at the top left, (1, 1) at the bottom right.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct UnitPoint {
@@ -29,7 +29,7 @@ impl UnitPoint {
         Self { x, y }
     }
 
-    /// Le point dans `rect`, en points.
+    /// The point in `rect`, in points.
     pub fn in_rect(self, rect: &Rect) -> Point {
         Point::new(
             rect.x() + self.x * rect.width(),
@@ -38,7 +38,7 @@ impl UnitPoint {
     }
 }
 
-/// Niveaux d'alpha de Colora (Alpha 13) : 100 %, 60 %, 30 %, 18 %.
+/// Alpha levels of Colora (Alpha 13): 100%, 60%, 30%, 18%.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Hierarchy {
@@ -72,8 +72,8 @@ impl Hierarchy {
     }
 }
 
-/// Une couleur sémantique du thème (« jeton »). Les jetons de Veka sont des constantes
-/// (`Token::Accent`…) ; `Token::custom("Marque.Fond")` pour les siens.
+/// A semantic color of the theme (a "token"). Veka's tokens are constants (`Token::Accent`…);
+/// `Token::custom("Brand.Background")` for your own.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Token(Cow<'static, str>);
 
@@ -87,7 +87,7 @@ macro_rules! tokens {
 }
 
 tokens!(
-    // Couleurs de la palette système.
+    // Colors of the system palette.
     Success,
     Warning,
     Danger,
@@ -108,7 +108,7 @@ tokens!(
     Teal,
     White,
     Yellow,
-    // Couleurs de sens.
+    // Colors with a meaning.
     Tint,
     Background,
     WindowBackground,
@@ -118,9 +118,9 @@ tokens!(
     Placeholder,
     Link,
     Fill,
-    // Couleur d'accent de l'OS (sinon `Tint`).
+    // Accent color of the OS (`Tint` otherwise).
     SystemAccent,
-    // Jetons de contrôle : renvoient à un autre jeton tant qu'aucun thème ne les fixe.
+    // Control tokens: stand for another token as long as no theme sets them.
     ThemeAccent,
     ThemeBackground,
     ThemeText,
@@ -148,12 +148,12 @@ tokens!(
 );
 
 impl Token {
-    /// Un jeton à soi.
+    /// A token of your own.
     pub fn custom(name: impl Into<String>) -> Self {
         Token(Cow::Owned(name.into()))
     }
 
-    /// Un jeton par son nom (même valeur que la constante s'il s'agit d'un jeton de Veka).
+    /// A token by its name (equal to the constant when it is one of Veka's).
     pub fn named(name: &str) -> Self {
         Token(Cow::Owned(name.to_owned()))
     }
@@ -184,7 +184,7 @@ impl Token {
     }
 }
 
-/// Une couleur ou un jeton : la couleur d'un stop de dégradé ou d'un point de dégradé maillé.
+/// A color or a token: the color of a gradient stop or of a mesh gradient point.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ink {
     Color(Color),
@@ -204,7 +204,7 @@ impl From<Token> for Ink {
 }
 
 impl Ink {
-    /// La couleur, si elle n'est pas un jeton.
+    /// The color, if it is not a token.
     pub fn color(&self) -> Option<Color> {
         match self {
             Ink::Color(c) => Some(*c),
@@ -221,7 +221,7 @@ impl Ink {
     }
 }
 
-/// Un arrêt de dégradé : une couleur à une position (0 à 1).
+/// A gradient stop: a color at a position (0 to 1).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stop {
     pub ink: Ink,
@@ -237,7 +237,7 @@ impl Stop {
     }
 }
 
-/// Les arrêts d'un dégradé et l'espace dans lequel il interpole.
+/// The stops of a gradient and the space it interpolates in.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Gradient {
     pub stops: Vec<Stop>,
@@ -245,7 +245,7 @@ pub struct Gradient {
 }
 
 impl Gradient {
-    /// Couleurs réparties régulièrement de 0 à 1.
+    /// Colors spread evenly from 0 to 1.
     pub fn new<I: Into<Ink>>(inks: impl IntoIterator<Item = I>) -> Self {
         let inks: Vec<Ink> = inks.into_iter().map(Into::into).collect();
         let n = inks.len();
@@ -270,7 +270,7 @@ impl Gradient {
         }
     }
 
-    /// Couleur en `t` (0 à 1). Les stops doivent être résolus (un jeton compte comme transparent).
+    /// Color at `t` (0 to 1). The stops must be resolved (a token counts as transparent).
     pub fn sample(&self, t: f32) -> Color {
         let color = |s: &Stop| s.ink.color().unwrap_or(Color::Clear);
         let Some(first) = self.stops.first() else {
@@ -300,7 +300,7 @@ impl Gradient {
         color(self.stops.last().expect("at least one stop"))
     }
 
-    /// Couleur moyenne (pour un texte ou un contour qui ne sait pas encore dessiner un dégradé).
+    /// Average color (for a text or an outline that cannot draw a gradient yet).
     pub fn average(&self) -> Color {
         average((0..=16).map(|i| self.sample(i as f32 / 16.0)), self.space)
     }
@@ -321,7 +321,7 @@ impl Gradient {
 }
 
 fn average(colors: impl Iterator<Item = Color>, space: ColorSpace) -> Color {
-    // Moyenne de teintes : pas de sens simple, on moyenne en Oklab.
+    // Average of hues: it has no simple meaning, so the average is taken in Oklab.
     let space = if space == ColorSpace::OkLch {
         ColorSpace::Oklab
     } else {
@@ -345,7 +345,7 @@ fn average(colors: impl Iterator<Item = Color>, space: ColorSpace) -> Color {
 macro_rules! gradient_builders {
     ($t:ty) => {
         impl $t {
-            /// Espace d'interpolation (Oklab par défaut).
+            /// Interpolation space (Oklab by default).
             pub fn space(mut self, space: ColorSpace) -> Self {
                 self.gradient.space = space;
                 self
@@ -354,7 +354,7 @@ macro_rules! gradient_builders {
     };
 }
 
-/// Dégradé linéaire de `start` à `end`.
+/// Linear gradient from `start` to `end`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LinearGradient {
     pub gradient: Gradient,
@@ -363,7 +363,7 @@ pub struct LinearGradient {
 }
 
 impl LinearGradient {
-    /// De gauche à droite, couleurs réparties régulièrement.
+    /// From left to right, colors spread evenly.
     pub fn new<I: Into<Ink>>(inks: impl IntoIterator<Item = I>) -> Self {
         Self::with(Gradient::new(inks))
     }
@@ -387,7 +387,7 @@ impl LinearGradient {
     }
 }
 
-/// Dégradé en cercles autour de `center`, rayons en points.
+/// Gradient in circles around `center`, radii in points.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RadialGradient {
     pub gradient: Gradient,
@@ -421,7 +421,7 @@ impl RadialGradient {
     }
 }
 
-/// Dégradé en ellipses ajustées à la forme ; rayons en fraction de la demi-taille (1 = le bord).
+/// Gradient in ellipses fitted to the shape; radii as a fraction of half the size (1 = the edge).
 #[derive(Clone, Debug, PartialEq)]
 pub struct EllipticalGradient {
     pub gradient: Gradient,
@@ -456,7 +456,7 @@ impl EllipticalGradient {
     }
 }
 
-/// Balayage autour de `center`, de `start_angle` à `end_angle` (degrés, sens horaire depuis +X).
+/// Sweep around `center`, from `start_angle` to `end_angle` (degrees, clockwise from +X).
 #[derive(Clone, Debug, PartialEq)]
 pub struct AngularGradient {
     pub gradient: Gradient,
@@ -497,15 +497,15 @@ gradient_builders!(RadialGradient);
 gradient_builders!(EllipticalGradient);
 gradient_builders!(AngularGradient);
 
-/// Un point d'un dégradé maillé.
+/// A point of a mesh gradient.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MeshPoint {
     pub position: UnitPoint,
     pub ink: Ink,
 }
 
-/// Dégradé maillé : `width × height` points, ligne par ligne. Couleurs interpolées dans `space`,
-/// lissage bicubique (Catmull-Rom) des positions et des couleurs si `smooth`, sinon bilinéaire.
+/// Mesh gradient: `width × height` points, row by row. Colors interpolated in `space`, bicubic smoothing
+/// (Catmull-Rom) of positions and colors if `smooth`, bilinear otherwise.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MeshGradient {
     pub width: usize,
@@ -516,7 +516,7 @@ pub struct MeshGradient {
 }
 
 impl MeshGradient {
-    /// Grille régulière, couleurs ligne par ligne (les manquantes sont blanches).
+    /// Regular grid, colors row by row (the missing ones are white).
     pub fn grid<I: Into<Ink>>(width: usize, height: usize, inks: impl IntoIterator<Item = I>) -> Self {
         let (width, height) = (width.max(2), height.max(2));
         let mut inks = inks.into_iter().map(Into::into);
@@ -557,11 +557,11 @@ impl MeshGradient {
     }
 }
 
-/// Ce qui remplit une forme, un trait ou du texte.
+/// What fills a shape, a stroke or text.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Paint {
     Solid(Color),
-    /// Couleur sémantique : remplacée par sa valeur (thème, mode clair / sombre) avant le rendu.
+    /// Semantic color: replaced by its value (theme, light / dark mode) before rendering.
     Token(Token, Hierarchy),
     Linear(LinearGradient),
     Radial(RadialGradient),
@@ -624,7 +624,7 @@ impl From<MeshGradient> for Paint {
 }
 
 impl Paint {
-    /// La couleur unie, si c'en est une.
+    /// The plain color, if it is one.
     pub fn solid(&self) -> Option<Color> {
         match self {
             Paint::Solid(c) => Some(*c),
@@ -642,7 +642,7 @@ impl Paint {
         ok && !matches!(self, Paint::Token(..))
     }
 
-    /// Couleur moyenne (texte en dégradé, mélanges). Une peinture non résolue donne du transparent.
+    /// Average color (gradient text, blends). An unresolved paint gives transparent.
     pub fn average(&self) -> Color {
         match self {
             Paint::Solid(c) => *c,
@@ -658,8 +658,7 @@ impl Paint {
         }
     }
 
-    /// La même peinture, chaque couleur ou jeton remplacé par `f` (pour un `Paint::Token` : appelé avec
-    /// le jeton).
+    /// The same paint, each color or token replaced by `f` (for a `Paint::Token`: called with the token).
     pub fn map_inks(&self, f: &mut impl FnMut(&Ink) -> Ink) -> Paint {
         match self {
             Paint::Solid(c) => f(&Ink::Color(*c)).into(),
@@ -694,7 +693,7 @@ impl Paint {
         }
     }
 
-    /// Chaque couleur transformée par `f` (les jetons sont laissés tels quels).
+    /// Each color transformed by `f` (tokens are left as they are).
     pub fn map_colors(&self, f: impl Fn(Color) -> Color) -> Paint {
         self.map_inks(&mut |i| match i {
             Ink::Color(c) => Ink::Color(f(*c)),
@@ -702,7 +701,7 @@ impl Paint {
         })
     }
 
-    /// Multiplie l'opacité.
+    /// Multiplies the opacity.
     pub fn opacity(&self, factor: f32) -> Paint {
         self.map_inks(&mut |i| i.opacity(factor))
     }

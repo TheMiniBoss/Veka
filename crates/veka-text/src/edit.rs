@@ -1,5 +1,5 @@
-//! Un texte qu'on édite (étape 9) : curseur, sélection, composition IME, avec le `PlainEditor` de Parley.
-//! Le champ de texte de l'interface (`TextField`) n'en voit que [`EditBuffer`] et [`EditOp`].
+//! A text being edited (step 9): cursor, selection, IME composition, with Parley's `PlainEditor`. The text
+//! field of the interface (`TextField`) only sees [`EditBuffer`] and [`EditOp`].
 
 use std::ops::Range;
 use std::rc::Rc;
@@ -9,23 +9,23 @@ use veka_foundation::{Color, Point, Rect, Size};
 
 use crate::{TextLayout, TextStyle, TextSystem, convert};
 
-/// Le caractère qui cache le texte d'un champ secret.
+/// The character that hides the text of a secure field.
 const BULLET: char = '•';
 
-/// Une modification ou un déplacement dans un [`EditBuffer`].
+/// A change or a move in an [`EditBuffer`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum EditOp<'a> {
-    /// Écrit à la place de la sélection.
+    /// Writes in place of the selection.
     Insert(&'a str),
-    /// Efface le caractère avant le curseur (ou la sélection).
+    /// Deletes the character before the cursor (or the selection).
     Backspace,
-    /// Efface le caractère après le curseur (ou la sélection).
+    /// Deletes the character after the cursor (or the selection).
     Delete,
-    /// Efface le mot avant le curseur.
+    /// Deletes the word before the cursor.
     BackspaceWord,
-    /// Efface le mot après le curseur.
+    /// Deletes the word after the cursor.
     DeleteWord,
-    /// Un caractère (ou un mot) à gauche ; `select` étend la sélection.
+    /// One character (or one word) to the left; `select` extends the selection.
     Left {
         select: bool,
         word: bool,
@@ -34,21 +34,21 @@ pub enum EditOp<'a> {
         select: bool,
         word: bool,
     },
-    /// Début et fin du texte.
+    /// Start and end of the text.
     Home {
         select: bool,
     },
     End {
         select: bool,
     },
-    /// Début et fin de la ligne affichée (texte sur plusieurs lignes).
+    /// Start and end of the line shown (text over several lines).
     LineStart {
         select: bool,
     },
     LineEnd {
         select: bool,
     },
-    /// La ligne du dessus ou du dessous, à la même place.
+    /// The line above or below, at the same place.
     Up {
         select: bool,
     },
@@ -56,30 +56,30 @@ pub enum EditOp<'a> {
         select: bool,
     },
     SelectAll,
-    /// Sélectionne une plage d'octets du texte (vide : y place le curseur).
+    /// Selects a byte range of the text (empty: puts the cursor there).
     Select {
         start: usize,
         end: usize,
     },
-    /// Place le curseur au point (coordonnées du texte, depuis son coin haut-gauche).
+    /// Puts the cursor at the point (coordinates of the text, from its top left corner).
     MoveTo(Point),
-    /// Étend la sélection jusqu'au point (glisser, Maj+clic).
+    /// Extends the selection to the point (drag, Shift+click).
     ExtendTo(Point),
-    /// Sélectionne le mot sous le point (double-clic).
+    /// Selects the word under the point (double-click).
     SelectWordAt(Point),
-    /// Texte en cours de composition (IME), avec la place du curseur dedans (octets).
+    /// Text being composed (IME), with the place of the cursor in it (bytes).
     Compose {
         text: &'a str,
         cursor: Option<(usize, usize)>,
     },
-    /// La composition est validée telle quelle.
+    /// The composition is committed as it is.
     FinishCompose,
-    /// La composition est abandonnée.
+    /// The composition is given up.
     ClearCompose,
 }
 
 impl EditOp<'_> {
-    /// L'opération change le texte (une lecture seule l'ignore).
+    /// The operation changes the text (a read-only field ignores it).
     pub fn modifies(&self) -> bool {
         matches!(
             self,
@@ -94,7 +94,7 @@ impl EditOp<'_> {
     }
 }
 
-/// Ce qu'il faut pour dessiner un [`EditBuffer`], en coordonnées du texte.
+/// What it takes to draw an [`EditBuffer`], in coordinates of the text.
 #[derive(Clone, Debug, Default)]
 pub struct EditView {
     /// Shared with the buffer: kept while the text, its width, style and colors stay the same (moving
@@ -102,30 +102,30 @@ pub struct EditView {
     pub layout: Rc<TextLayout>,
     /// There is no text (the layout may have no glyphs although there is: only the lines in view get them).
     pub empty: bool,
-    /// Le curseur (barre fine), s'il est visible.
+    /// The cursor (thin bar), if it is visible.
     pub cursor: Option<Rect>,
-    /// Les rectangles de la sélection.
+    /// The rectangles of the selection.
     pub selection: Vec<Rect>,
     pub warnings: Vec<Rect>,
     /// The words the spell checker does not know, to underline in red.
     pub misspelled: Vec<Rect>,
-    /// Le texte en composition, à souligner.
+    /// The text being composed, to underline.
     pub compose: Option<Rect>,
-    /// La zone à donner à la fenêtre de l'IME.
+    /// The area to give to the window of the IME.
     pub ime_area: Rect,
 }
 
-/// Un texte qu'on édite.
+/// A text being edited.
 pub struct EditBuffer {
     editor: PlainEditor<Color>,
     style: TextStyle,
-    /// Le style a changé depuis la dernière mise en page.
+    /// The style changed since the last layout.
     restyle: bool,
-    /// Champ secret : chaque caractère est dessiné comme un point.
+    /// Secure field: each character is drawn as a dot.
     secure: bool,
-    /// Les couleurs par plage (coloration du code), sinon la couleur du style partout.
+    /// The colors per range (code highlighting), otherwise the color of the style everywhere.
     colors: Option<Vec<(Range<usize>, Color)>>,
-    /// La largeur où les lignes se coupent.
+    /// The width where lines wrap.
     width: Option<f32>,
     /// Counts the editor's layouts and the changes of `colors`: what [`Self::shown`] was made from.
     layouts: u64,
@@ -154,7 +154,7 @@ impl std::fmt::Debug for EditBuffer {
 impl EditBuffer {
     pub fn new(style: TextStyle, secure: bool) -> Self {
         let mut editor = PlainEditor::new(style.size);
-        // Une seule ligne : pas de retour à la ligne automatique.
+        // A single line: no automatic line wrap.
         editor.set_width(None);
         // Same coordinates as `TextSystem::layout_colored`, which draws the colored code over this layout:
         // rounded line heights would drift a little further from the drawn text on every line.
@@ -173,7 +173,7 @@ impl EditBuffer {
         }
     }
 
-    /// La largeur où les lignes se coupent (`None` : une seule ligne, sans retour automatique).
+    /// The width where lines wrap (`None`: a single line, without automatic wrap).
     pub fn set_width(&mut self, width: Option<f32>) {
         // The editor lays its whole text out again after any `set_width`, even the same one.
         if width != self.width {
@@ -190,12 +190,12 @@ impl EditBuffer {
         }
     }
 
-    /// Le texte (sans la composition en cours).
+    /// The text (without the composition under way).
     pub fn text(&self) -> String {
         self.editor.text().chars().collect()
     }
 
-    /// Remplace le texte (s'il est différent) ; la sélection est gardée, ramenée dans le texte.
+    /// Replaces the text (if it is different); the selection is kept, brought back into the text.
     pub fn set_text(&mut self, text: &str) {
         if self.editor.raw_text() != text && !self.editor.is_composing() {
             self.editor.set_text(text);
@@ -203,12 +203,12 @@ impl EditBuffer {
         }
     }
 
-    /// La sélection, en octets du texte (vide : le curseur).
+    /// The selection, in bytes of the text (empty: the cursor).
     pub fn selection(&self) -> Range<usize> {
         self.editor.raw_selection().text_range()
     }
 
-    /// Le texte sélectionné (jamais pour un champ secret).
+    /// The selected text (never for a secure field).
     pub fn selected_text(&self) -> Option<String> {
         if self.secure {
             return None;
@@ -234,12 +234,12 @@ impl EditBuffer {
         styles.insert(StyleProperty::FontSize(self.style.size));
         styles.insert(StyleProperty::FontWeight(FontWeight::new(self.style.weight.0)));
         styles.insert(StyleProperty::Brush(self.style.color));
-        // Un mot plus long que la largeur se coupe où il faut (sinon il dépasserait du bord).
+        // A word longer than the width is cut where needed (otherwise it would go past the edge).
         styles.insert(StyleProperty::OverflowWrap(parley::OverflowWrap::Anywhere));
     }
 
-    /// Un point du texte affiché vers un point du vrai texte (le même, sauf pour un champ secret, où
-    /// la position est retrouvée par le nombre de points).
+    /// A point of the text shown to a point of the real text (the same one, except for a secure field, where
+    /// the position is found by the number of dots).
     fn real_point(&mut self, ts: &mut TextSystem, p: Point) -> Option<usize> {
         if !self.secure {
             return None;
@@ -254,10 +254,10 @@ impl EditBuffer {
         Some(text.char_indices().nth(n).map_or(text.len(), |(i, _)| i))
     }
 
-    /// Applique une modification ou un déplacement.
+    /// Applies a change or a move.
     pub fn apply(&mut self, ts: &mut TextSystem, op: EditOp<'_>) {
         self.apply_style(ts);
-        // Champ secret : les points visés à la souris sont retrouvés dans le vrai texte.
+        // Secure field: the dots aimed at with the mouse are found again in the real text.
         let secure_point = match op {
             EditOp::MoveTo(p) | EditOp::ExtendTo(p) | EditOp::SelectWordAt(p) => self.real_point(ts, p),
             _ => None,
@@ -313,7 +313,7 @@ impl EditBuffer {
                 Some(i) => d.extend_selection_to_byte(i),
                 None => d.extend_selection_to_point(p.x, p.y),
             },
-            // Pas de mots dans un champ secret : tout est sélectionné.
+            // No words in a secure field: everything is selected.
             EditOp::SelectWordAt(_) if self.secure => d.select_all(),
             EditOp::SelectWordAt(p) => d.select_word_at_point(p.x, p.y),
             EditOp::Compose { text, cursor } => d.set_compose(text, cursor),
@@ -322,7 +322,7 @@ impl EditBuffer {
         }
     }
 
-    /// Des couleurs par plage d'octets du texte (la coloration du code), ou `None`.
+    /// Colors per byte range of the text (code highlighting), or `None`.
     pub fn set_colors(&mut self, colors: Option<Vec<(Range<usize>, Color)>>) {
         if colors != self.colors {
             self.colors = colors;
@@ -357,7 +357,7 @@ impl EditBuffer {
         h.max(self.style.size * 1.2)
     }
 
-    /// La mise en page, le curseur et la sélection, en coordonnées du texte.
+    /// The layout, the cursor and the selection, in coordinates of the text.
     pub fn view(&mut self, ts: &mut TextSystem) -> EditView {
         self.view_with_warnings(ts, &[])
     }
@@ -483,7 +483,7 @@ impl EditBuffer {
         }
     }
 
-    /// Un champ secret : des points, un par caractère ; curseur et sélection retrouvés par leur rang.
+    /// A secure field: dots, one per character; cursor and selection found again by their rank.
     fn secure_view(&mut self, ts: &mut TextSystem, height: f32) -> EditView {
         let text = self.text();
         let count = text.chars().count();
@@ -566,7 +566,7 @@ mod tests {
             },
         );
         assert!(b.is_composing());
-        // La composition n'est pas encore dans le texte.
+        // The composition is not in the text yet.
         assert_eq!(b.text(), "a");
         assert!(b.view(&mut ts).compose.is_some());
         b.apply(&mut ts, EditOp::FinishCompose);
@@ -594,7 +594,7 @@ mod tests {
             EditOp::Insert("une\ndeux trois quatre cinq six sept huit"),
         );
         let v = b.view(&mut ts);
-        // Le retour à la ligne et la largeur coupent le texte en plusieurs lignes.
+        // The line break and the width cut the text into several lines.
         assert!(v.layout.line_count >= 3, "{} lignes", v.layout.line_count);
         let bas = v.cursor.expect("curseur").y();
         b.apply(&mut ts, EditOp::Up { select: false });
@@ -752,7 +752,7 @@ mod tests {
         assert_eq!(b.selected_text(), None);
         let v = b.view(&mut ts);
         assert!(v.cursor.expect("curseur").x() > 0.0);
-        // Un clic au début met le curseur au début du vrai texte.
+        // A click at the start puts the cursor at the start of the real text.
         b.apply(&mut ts, EditOp::MoveTo(Point::new(0.0, 5.0)));
         assert_eq!(b.selection(), 0..0);
     }

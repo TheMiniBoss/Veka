@@ -1,13 +1,13 @@
-//! `List` (étape 11) : 100 000 contacts rangés par lettre, une recherche, la sélection (clic, ↑↓, Maj, ⌘ ou
-//! Ctrl) et Suppr pour effacer. Seules les lignes proches de la vue sont construites.
-//! `cargo run --example contacts` (même dessin que `vk/contacts.vk`, testé).
+//! `List` (step 11): 100,000 contacts sorted by letter, a search, the selection (click, ↑↓, Shift, ⌘ or Ctrl)
+//! and Delete to remove. Only the rows near the view are built. `cargo run --example contacts` (same drawing
+//! as `vk/contacts.vk`, tested).
 
 use std::collections::HashSet;
 
 use veka::prelude::*;
 
-/// 100 noms × 100 prénoms × 10 villes : le contact `i` a le nom `i / 1000`, le prénom `i / 10 % 100` et la
-/// ville `i % 10`. Les noms et les prénoms sont dans l'ordre alphabétique.
+/// 100 last names × 100 first names × 10 towns: the contact `i` has the last name `i / 1000`, the first name
+/// `i / 10 % 100` and the town `i % 10`. Last names and first names are in alphabetical order.
 pub const NOMS: [&str; 100] = [
     "Adam",
     "Aubert",
@@ -235,7 +235,7 @@ fn contact(i: i64) -> Element {
     .id(i as i64)
 }
 
-/// Les contacts du nom `n` qui restent.
+/// The contacts with the last name `n` that remain.
 fn lignes(n: usize, effaces: &HashSet<i64>) -> Vec<i64> {
     let base = (n * 1000) as i64;
     (base..base + 1000).filter(|i| !effaces.contains(i)).collect()

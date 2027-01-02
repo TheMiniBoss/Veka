@@ -1,8 +1,8 @@
-//! `veka` : Veka en ligne de commande (`veka help`). Compilé sous le nom `veka-run` (pour ne pas heurter
-//! `veka.dll` / `veka.pdb` de `veka-ffi` dans `target/`) ; les installateurs le copient sous le nom `veka`.
+//! `veka`: Veka on the command line (`veka help`). Compiled under the name `veka-run` (so as not to clash
+//! with `veka.dll` / `veka.pdb` of `veka-ffi` in `target/`); the installers copy it under the name `veka`.
 //!
-//! `cargo run -p veka-run -- apps/hub/hub.vk` ouvre un `.vk` dans une fenêtre, qui suit le fichier et ses
-//! imports : enregistrer le fichier la met à jour, sans perdre les états. Une erreur s'affiche en bandeau rouge.
+//! `cargo run -p veka-run -- apps/hub/hub.vk` opens a `.vk` in a window, which follows the file and its
+//! imports: saving the file updates it, without losing the states. An error shows in a red banner.
 
 use std::path::Path;
 

@@ -1,4 +1,5 @@
-//! Les contrôles (manques du hub) : Toggle, Slider, Stepper, Picker segmenté et Divider, sans fenêtre.
+//! The controls (missing in the hub): Toggle, Slider, Stepper, segmented Picker and Divider, without a
+//! window.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -50,7 +51,7 @@ fn run(s: &mut Surface, from: f64, secs: f64) {
     }
 }
 
-/// Une vue qui expose ses états au test.
+/// A view that gives its states to the test.
 fn with_states<T: Copy + 'static>(
     make: impl Fn() -> T + 'static,
     view: impl Fn(T) -> Element + 'static,
@@ -104,10 +105,10 @@ fn toggle_mixte_montre_un_tiret_et_bascule_au_clic() {
     let (on, mixed) = cell.get().unwrap();
     assert_eq!(dashes(&s), 1, "le tiret du milieu");
     let r = s.rects_of("Toggle")[0];
-    // Un clic donne l'inverse de la valeur liée, comme d'habitude.
+    // A click gives the opposite of the bound value, as usual.
     click(&mut s, r.center());
     assert!(on.get());
-    // L'hôte retire l'état mixte : plus de tiret.
+    // The host removes the mixed state: no more dash.
     mixed.set(false);
     run(&mut s, 1.0, 0.5);
     assert_eq!(dashes(&s), 0);
@@ -129,7 +130,7 @@ fn slider_suit_le_glisser_avec_pas() {
     down(&mut s, r.center());
     s.frame();
     assert_eq!(x.get(), 50.0);
-    // Glissé tout à droite (et au-delà) : 100, au pas.
+    // Dragged all the way to the right (and beyond): 100, on the step.
     s.handle(InputEvent::PointerMoved {
         position: Point::new(r.max_x() + 40.0, r.center().y),
     });
@@ -162,7 +163,7 @@ fn stepper_borne_et_repete() {
     click(&mut s, plus);
     assert_eq!(n.get(), 10, "borné à 10");
     assert!(s.texts().contains(&"Quantité : 10".to_string()));
-    // Garder − appuyé : le pas se répète.
+    // Holding − down: the step repeats.
     s.set_now(Instant::from_nanos(2_000_000_000));
     down(&mut s, moins);
     run(&mut s, 2.0, 1.0);
@@ -190,7 +191,7 @@ fn picker_segmente_choisit_au_clic() {
         assert!(s.texts().contains(&l.to_string()), "{l}");
     }
     let texts = s.rects_of("Text");
-    // Le libellé à gauche, les segments à droite, de même largeur.
+    // The label on the left, the segments on the right, of the same width.
     let (petit, grand) = (texts[1], texts[3]);
     click(&mut s, grand.center());
     assert_eq!(t.get(), "L");
@@ -211,10 +212,10 @@ fn divider_suit_l_axe_de_sa_pile() {
     }));
     let d = s.rects_of("Divider");
     assert_eq!(d.len(), 2);
-    // Horizontal dans la VStack : toute la largeur, 1 point de haut.
+    // Horizontal in the VStack: the whole width, 1 point high.
     assert_eq!(d[0].height(), 1.0);
     assert!(d[0].width() >= 100.0, "{:?}", d[0]);
-    // Vertical dans la HStack : 1 point de large, toute sa hauteur.
+    // Vertical in the HStack: 1 point wide, its whole height.
     assert_eq!(d[1].width(), 1.0);
     assert!(d[1].height() > 10.0, "{:?}", d[1]);
     s.frame();
@@ -237,8 +238,8 @@ fn picker_en_menu_s_ouvre_au_dessus_et_se_ferme() {
     let picker = s.rects_of("Picker")[0];
     let bouton = Point::new(picker.max_x() - 20.0, picker.center().y);
     assert_eq!(s.rects_of("Menu")[0].width(), 0.0, "fermé");
-    // Fermé : le libellé, le choix courant et le chevron, sans les autres choix par-dessus.
-    // Abstract Waves draws the chevron (a path, not a glyph).
+    // Closed: the label, the current choice and the chevron, without the other choices over them. Abstract
+    // Waves draws the chevron (a path, not a glyph).
     assert_eq!(glyph_runs(&s), 3, "Taille, Moyen et le bouton");
     click(&mut s, bouton);
     let menu = s.rects_of("Menu")[0];
@@ -249,11 +250,11 @@ fn picker_en_menu_s_ouvre_au_dessus_et_se_ferme() {
         "{menu:?} sur {picker:?}"
     );
     assert_eq!(items.len(), 3);
-    // Le menu passe devant le bouton du dessous : un clic dessus choisit « Grand ».
+    // The menu comes in front of the button below: a click on it chooses "Grand".
     click(&mut s, items[2].center());
     assert_eq!(t.get(), 2);
     assert_eq!(s.rects_of("Menu")[0].width(), 0.0, "refermé");
-    // Clavier : ↑ puis Entrée choisit « Moyen ».
+    // Keyboard: ↑ then Return chooses "Moyen".
     click(&mut s, bouton);
     for k in [KeyEquivalent::ArrowUp, KeyEquivalent::Enter] {
         s.handle(InputEvent::Key {
@@ -265,7 +266,7 @@ fn picker_en_menu_s_ouvre_au_dessus_et_se_ferme() {
         s.frame();
     }
     assert_eq!(t.get(), 1);
-    // Un clic à côté ferme sans choisir.
+    // A click outside closes without choosing.
     click(&mut s, bouton);
     click(&mut s, Point::new(5.0, 390.0));
     assert_eq!(s.rects_of("Menu")[0].width(), 0.0);

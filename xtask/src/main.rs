@@ -1,11 +1,11 @@
-//! Tâches de maintenance du dépôt : `cargo xtask <tâche>`.
+//! Maintenance tasks of the repository: `cargo xtask <task>`.
 //!
-//! - `check-core` : vérifie que le cœur de Veka ne dépend d'aucune API système et qu'il compile
-//!   pour WebAssembly (règle n° 1 de `Docs/VEKA_ETAPE1.md` §3).
-//! - `header` : régénère `crates/veka-ffi/include/veka.h` et `crates/veka-plugin/include/veka_plugin.h` avec cbindgen,
-//!   puis la table `VekaApi` des plugins (`api.rs`).
-//! - `header --check` : échoue si un en-tête n'est pas à jour (CI).
-//! - `bundle [--universal]` (macOS) : `target/package/VekaEditor.app`, l'éditeur en app.
+//! - `check-core`: checks that the core of Veka depends on no system API and that it compiles for WebAssembly
+//!   (rule no. 1 of `Docs/VEKA_ETAPE1.md` §3).
+//! - `header`: generates `crates/veka-ffi/include/veka.h` and `crates/veka-plugin/include/veka_plugin.h` with
+//!   cbindgen, then the `VekaApi` table of plugins (`api.rs`).
+//! - `header --check`: fails if a header is out of date (CI).
+//! - `bundle [--universal]` (macOS): `target/package/VekaEditor.app`, the editor as an app.
 //! - `drive start hub|editor|… | click <view> | shot <file> | …` : tests a Veka app by commands, without
 //!   controlling the screen (`Docs/TEST_DRIVER.md`).
 //! - `site [--out DIR] [--web-controls] [--serve [PORT]]` : builds the website (`site/`) into `target/site`.
@@ -13,7 +13,7 @@
 //! - `symbols <dir>` : rebuilds the built-in symbols from the `@tabler/icons` npm package.
 //! - `registry` : checks every package of `registry/` (the Library), downloading the published ones, and the
 //!   releases Veka ships (`plugins/*/release.json`).
-//! - `package [--universal]` : l'installateur de la plateforme (`VekaSetup-….exe` ou `Veka-….dmg`).
+//! - `package [--universal]`: the installer of the platform (`VekaSetup-….exe` or `Veka-….dmg`).
 
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
@@ -28,7 +28,7 @@ mod registry;
 mod site;
 mod symbols;
 
-/// Les crates du cœur : elles ne doivent jamais voir l'OS.
+/// The crates of the core: they must never see the OS.
 const CORE: &[&str] = &[
     "veka-foundation",
     "veka-colora",
@@ -41,7 +41,7 @@ const CORE: &[&str] = &[
     "veka-charts",
 ];
 
-/// Dépendances interdites dans le cœur (fenêtres, OS, GPU).
+/// Dependencies forbidden in the core (windows, OS, GPU).
 const FORBIDDEN: &[&str] = &[
     "windows",
     "windows-sys",
@@ -92,7 +92,7 @@ fn cargo() -> Command {
     Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
 }
 
-/// La racine du dépôt.
+/// The root of the repository.
 fn root() -> PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -119,7 +119,7 @@ fn figma_kit() -> ExitCode {
 fn check_core() -> ExitCode {
     let mut ok = true;
     for krate in CORE {
-        // Toutes les cibles : une dépendance propre à Windows ou macOS compte aussi.
+        // All the targets: a dependency of Windows or macOS alone counts too.
         let out = cargo()
             .args([
                 "tree", "-q", "-p", krate, "-e", "normal", "--target", "all", "--prefix", "none",
@@ -177,7 +177,8 @@ fn header(check: bool) -> ExitCode {
     if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
-/// Génère `include/<file>` du crate `krate` avec son `cbindgen.toml` ; rend son texte (`None` : échec).
+/// Generates `include/<file>` of the crate `krate` with its `cbindgen.toml`; returns its text (`None`:
+/// failure).
 fn header_of(krate: &std::path::Path, file: &str, check: bool) -> Option<Vec<u8>> {
     let path = krate.join("include").join(file);
     let config = match cbindgen::Config::from_file(krate.join("cbindgen.toml")) {

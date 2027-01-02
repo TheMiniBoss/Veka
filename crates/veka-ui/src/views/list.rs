@@ -1,5 +1,5 @@
-//! `List` (étape 11) : une liste paresseuse avec le style des listes du système, des sections, une sélection
-//! (une ligne ou plusieurs) et la suppression au clavier.
+//! `List` (step 11): a lazy list with the style of the system's lists, sections, a selection (one or several
+//! rows) and deletion from the keyboard.
 
 use std::any::Any;
 use std::collections::HashSet;
@@ -17,38 +17,38 @@ use crate::primitive::{
 use crate::state::State;
 use crate::views::{Bind, ForEach, IntoRows, ScrollAxes, ScrollViewPrim, ScrollViewProxy, lazy_stack};
 
-/// Marges d'une ligne.
+/// Margins of a row.
 const ROW_PADDING: Insets = Insets::new(6.0, 12.0, 6.0, 12.0);
-/// Hauteur minimum d'une ligne.
+/// Minimum height of a row.
 const ROW_MIN: f32 = 32.0;
-/// Marges d'un en-tête de section.
+/// Margins of a section header.
 const HEADER_PADDING: Insets = Insets::new(14.0, 12.0, 6.0, 12.0);
-/// `.inset` : la marge autour des groupes.
+/// `.inset`: the margin around the groups.
 const INSET_MARGIN: f32 = 16.0;
 
-/// Le style d'une liste, comme `.listStyle` de SwiftUI.
+/// The style of a list, as SwiftUI's `.listStyle`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ListStyle {
-    /// Les lignes d'un bord à l'autre, séparées par un filet.
+    /// Rows from edge to edge, separated by a thin line.
     #[default]
     Plain,
-    /// Chaque section dans un groupe aux coins arrondis, sur le fond de la fenêtre.
+    /// Each section in a group with rounded corners, on the background of the window.
     Inset,
     /// The rows of a sidebar: no lines between them, the chosen one a capsule. The sidebar of a
     /// `NavigationSplitView` has it by itself.
     Sidebar,
 }
 
-/// La sélection d'une liste : lue et écrite par des fonctions (un `State`, un état du `.vk` ou du C).
+/// The selection of a list: read and written by functions (a `State`, a state of `.vk` or C).
 #[derive(Clone)]
 pub enum ListSelection {
     None,
-    /// Une ligne au plus.
+    /// One row at most.
     Single {
         get: Rc<dyn Fn() -> Option<Key>>,
         set: Rc<dyn Fn(Option<Key>)>,
     },
-    /// Plusieurs lignes (Maj et ⌘ ou Ctrl).
+    /// Several rows (Shift and ⌘ or Ctrl).
     Multi {
         get: Rc<dyn Fn() -> HashSet<Key>>,
         set: Rc<dyn Fn(HashSet<Key>)>,
@@ -56,7 +56,7 @@ pub enum ListSelection {
 }
 
 impl ListSelection {
-    /// Une ligne, dans un `State<Option<Key>>`.
+    /// One row, in a `State<Option<Key>>`.
     pub fn single(state: State<Option<Key>>) -> Self {
         ListSelection::Single {
             get: Rc::new(move || state.try_with(Clone::clone).flatten()),
@@ -68,7 +68,7 @@ impl ListSelection {
         }
     }
 
-    /// Plusieurs lignes, dans un `State<HashSet<Key>>`.
+    /// Several rows, in a `State<HashSet<Key>>`.
     pub fn multi(state: State<HashSet<Key>>) -> Self {
         ListSelection::Multi {
             get: Rc::new(move || state.try_with(Clone::clone).unwrap_or_default()),
@@ -113,7 +113,7 @@ impl From<State<HashSet<Key>>> for ListSelection {
     }
 }
 
-/// Une section : un en-tête, des lignes et un pied, comme `Section` de SwiftUI.
+/// A section: a header, rows and a footer, as SwiftUI's `Section`.
 #[derive(Clone)]
 pub struct Section {
     pub header: Option<Element>,
@@ -121,7 +121,7 @@ pub struct Section {
     pub rows: Vec<ForEach>,
 }
 
-/// Une section avec un titre : `Section("Fruits", vec![ForEach(…)])`, ou `Section!["Fruits"; …]`.
+/// A section with a title: `Section("Fruits", vec![ForEach(…)])`, or `Section!["Fruits"; …]`.
 pub fn Section(title: impl Into<String>, rows: Vec<ForEach>) -> Section {
     let title = title.into();
     Section {
@@ -132,14 +132,14 @@ pub fn Section(title: impl Into<String>, rows: Vec<ForEach>) -> Section {
 }
 
 impl Section {
-    /// Un texte sous la section.
+    /// A text under the section.
     pub fn footer(mut self, text: impl Into<String>) -> Section {
         self.footer = Some(crate::views::Text(Into::<String>::into(text)));
         self
     }
 }
 
-/// Un morceau d'une liste : des lignes ou une section.
+/// A piece of a list: rows or a section.
 // A list has few parts, built once per evaluation: boxing its sections would gain nothing.
 #[allow(clippy::large_enum_variant)]
 pub enum ListPart {
@@ -147,7 +147,7 @@ pub enum ListPart {
     Section(Section),
 }
 
-/// Ce qu'on peut mettre dans une `List` : une vue, un [`ForEach`], une [`Section`] ou des sections.
+/// What can be put in a `List`: a view, a [`ForEach`], a [`Section`] or sections.
 pub trait IntoListPart {
     fn into_list_parts(self) -> Vec<ListPart>;
 }
@@ -170,7 +170,7 @@ impl<T: IntoRows> IntoListPart for T {
     }
 }
 
-/// Ce qu'une ligne est dans la liste.
+/// What a row is in the list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum RowKind {
     Row,
@@ -178,15 +178,15 @@ enum RowKind {
     Footer,
 }
 
-/// Le primitive d'une ligne : ses marges, son fond, son filet et sa sélection.
+/// The primitive of a row: its margins, its background, its thin line and its selection.
 #[derive(Clone, Debug)]
 pub struct ListRowPrim {
     kind: RowKind,
-    /// L'identité de la ligne (pour la sélection).
+    /// The identity of the row (for the selection).
     key: Key,
-    /// La place de la ligne dans toute la liste.
+    /// The place of the row in the whole list.
     index: usize,
-    /// Première et dernière ligne de sa section.
+    /// First and last row of its section.
     first: bool,
     last: bool,
     selected: bool,
@@ -214,7 +214,7 @@ impl ListRowPrim {
         }
     }
 
-    /// La zone de la ligne, sans la marge des groupes (`.inset`).
+    /// The area of the row, without the margin of the groups (`.inset`).
     fn body(&self, env: &crate::env::Environment, rect: Rect) -> Rect {
         if env.list_style == ListStyle::Inset {
             rect.inset(Insets::new(0.0, INSET_MARGIN, 0.0, INSET_MARGIN))
@@ -320,7 +320,7 @@ impl Primitive for ListRowPrim {
         let body = self.body(cx.env(), rect).inset(self.padding());
         if let Some(&c) = cx.children().first() {
             let s = cx.measure(c, Proposal::new(Some(body.width()), None));
-            // Le contenu à gauche, centré en hauteur, comme une ligne de liste.
+            // The content on the left, vertically centered, as a list row.
             let y = Alignment::Center.offset(body.y(), body.height(), s.height);
             cx.place(
                 c,
@@ -334,7 +334,8 @@ impl Primitive for ListRowPrim {
         let inset = env.list_style == ListStyle::Inset;
         let body = self.body(&env, rect);
         if self.kind == RowKind::Row {
-            // Le fond du groupe (`.inset`) : coins arrondis en haut de la première ligne, en bas de la dernière.
+            // The background of the group (`.inset`): rounded corners at the top of the first row, at the
+            // bottom of the last one.
             if inset {
                 let r = super::corners::card(&env);
                 let radii = CornerRadii {
@@ -375,7 +376,7 @@ impl Primitive for ListRowPrim {
                 };
                 cx.list().fill(shape, sel, accent);
             } else if !self.last && !env.list_alternating && env.list_style != ListStyle::Sidebar {
-                // Le filet sous la ligne, aligné sur le texte.
+                // The thin line under the row, aligned with the text.
                 let sep = env.color(&Paint::from(Token::Separator));
                 let line = Rect::new(
                     body.x() + ROW_PADDING.leading,
@@ -401,7 +402,7 @@ impl Primitive for ListRowPrim {
     }
 
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
-        // Le clic est pris ici ; la `List` (qui a le focus) choisit les lignes.
+        // The click is taken here; the `List` (which has the focus) chooses the rows.
         let movable = cx.env().on_move.is_some();
         let st = cx.state::<RowState>();
         match event {
@@ -513,15 +514,15 @@ pub struct RowState {
 }
 
 thread_local! {
-    /// La dernière ligne cliquée, lue par la `List` qui la contient (la ligne prend le clic, la liste
-    /// garde la sélection et le focus).
+    /// The last row clicked, read by the `List` that contains it (the row takes the click, the list keeps the
+    /// selection and the focus).
     static CLICKED: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
 }
 
-/// Le primitive de `List` : la sélection, le clavier et le fond. Son enfant est une `ScrollView`.
+/// The primitive of `List`: the selection, the keyboard and the background. Its child is a `ScrollView`.
 #[derive(Clone)]
 pub struct ListPrim {
-    /// Toutes les lignes (en-têtes compris), à la suite.
+    /// All the rows (headers included), one after the other.
     rows: ForEach,
     selection: ListSelection,
 }
@@ -532,7 +533,7 @@ impl std::fmt::Debug for ListPrim {
     }
 }
 
-/// L'état d'une `List` : la ligne d'où part une sélection à la Maj, et la dernière choisie.
+/// The state of a `List`: the row that a Shift selection starts from, and the last one chosen.
 #[derive(Default)]
 pub struct ListState {
     anchor: Option<usize>,
@@ -540,7 +541,7 @@ pub struct ListState {
 }
 
 impl ListPrim {
-    /// La ligne `i`, si c'en est une (pas un en-tête), et son identité.
+    /// The row `i`, if it is one (not a header), and its identity.
     fn row_key(&self, i: usize) -> Option<Key> {
         let e = (self.rows.build)(i);
         e.primitive::<ListRowPrim>()
@@ -548,7 +549,7 @@ impl ListPrim {
             .map(|r| r.key.clone())
     }
 
-    /// La place de la ligne choisie : d'abord celle qu'on connaît, sinon on la cherche.
+    /// The place of the chosen row: first the one known, otherwise it is looked for.
     fn index_of(&self, hint: Option<usize>, key: &Key) -> Option<usize> {
         if let Some(i) = hint.filter(|&i| i < self.rows.count)
             && self.row_key(i).as_ref() == Some(key)
@@ -558,7 +559,7 @@ impl ListPrim {
         (0..self.rows.count).find(|&i| self.row_key(i).as_ref() == Some(key))
     }
 
-    /// La ligne suivante (ou précédente), en sautant les en-têtes.
+    /// The next (or previous) row, skipping the headers.
     fn step(&self, from: usize, down: bool) -> Option<(usize, Key)> {
         let mut i = from;
         loop {
@@ -573,10 +574,10 @@ impl ListPrim {
         }
     }
 
-    /// Choisit la ligne `i` : seule, ajoutée (⌘ ou Ctrl), ou jusqu'à elle depuis l'ancre (Maj).
+    /// Chooses the row `i`: alone, added (⌘ or Ctrl), or up to it from the anchor (Shift).
     fn choose(&self, st: &mut ListState, i: usize, key: Key, mods: Modifiers) {
         let multi = matches!(self.selection, ListSelection::Multi { .. });
-        // ⌘ sur le Mac, Ctrl ailleurs.
+        // ⌘ on the Mac, Ctrl elsewhere.
         let toggle = mods.contains(Modifiers::COMMAND);
         let range = mods.contains(Modifiers::SHIFT);
         let mut keys = if multi && (toggle || range) {
@@ -665,7 +666,7 @@ impl Primitive for ListPrim {
     }
 
     fn pointer(&self, cx: &mut EventCx<'_>, event: PointerEvent) -> EventResult {
-        // Une ligne vient de prendre le clic : la liste la choisit (le focus vient avec).
+        // A row just took the click: the list chooses it (the focus comes with it).
         if let PointerEvent::Down { .. } = event
             && let Some(i) = CLICKED.with(|c| c.take())
             && let Some(key) = self.row_key(i)
@@ -701,7 +702,7 @@ impl Primitive for ListPrim {
                 let from = from.or_else(|| selected.iter().next().and_then(|k| self.index_of(st.cursor, k)));
                 let next = match from {
                     Some(f) => self.step(f, down),
-                    // Rien de choisi : la première (ou la dernière) ligne.
+                    // Nothing chosen: the first (or last) row.
                     None if down => self.row_key(0).map(|k| (0, k)).or_else(|| self.step(0, true)),
                     None => {
                         let last = self.rows.count.checked_sub(1);
@@ -709,7 +710,7 @@ impl Primitive for ListPrim {
                     }
                 };
                 if let Some((i, k)) = next {
-                    // Maj étend la sélection, sans Maj on ne garde que la nouvelle ligne.
+                    // Shift extends the selection, without Shift only the new row is kept.
                     let mods = if event.modifiers.contains(Modifiers::SHIFT) {
                         Modifiers::SHIFT
                     } else {
@@ -723,7 +724,7 @@ impl Primitive for ListPrim {
                 let keys = self.selection.selected();
                 match cx.env().on_delete.clone() {
                     Some(f) if !keys.is_empty() => {
-                        // Dans l'ordre de la liste.
+                        // In the order of the list.
                         let mut keys: Vec<Key> = keys.into_iter().collect();
                         keys.sort_by(key_order);
                         let action = crate::element::Action::new(move || (f.0)(keys.clone()));
@@ -745,7 +746,7 @@ impl Primitive for ListPrim {
     }
 }
 
-/// `.on_delete` : appelé avec les lignes choisies quand on appuie sur Suppr (ou ⌫).
+/// `.on_delete`: called with the chosen rows when Delete (or ⌫) is pressed.
 #[derive(Clone)]
 pub struct OnDelete(pub Rc<dyn Fn(Vec<Key>)>);
 
@@ -779,7 +780,7 @@ impl std::fmt::Debug for OnMove {
     }
 }
 
-/// Le primitive de `.list_style`, `.on_delete` et `.on_move`.
+/// The primitive of `.list_style`, `.on_delete` and `.on_move`.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ListEnv {
     Style(ListStyle),
@@ -810,7 +811,7 @@ impl Primitive for ListEnv {
 }
 
 impl Element {
-    /// Le style des listes du sous-arbre, comme `.listStyle` de SwiftUI.
+    /// The style of the lists of the subtree, as SwiftUI's `.listStyle`.
     pub fn list_style(self, style: ListStyle) -> Element {
         self.wrap(ListEnv::Style(style))
     }
@@ -821,8 +822,8 @@ impl Element {
         self.wrap(ListEnv::Alternating(on))
     }
 
-    /// Suppr (ou ⌫) efface les lignes choisies d'une liste du sous-arbre : `f` reçoit leurs identités,
-    /// comme `.onDelete` de SwiftUI.
+    /// Delete (or ⌫) deletes the chosen rows of a list of the subtree: `f` receives their identities, as
+    /// SwiftUI's `.onDelete`.
     pub fn on_delete(self, f: impl Fn(Vec<Key>) + 'static) -> Element {
         self.wrap(ListEnv::OnDelete(OnDelete(Rc::new(f))))
     }
@@ -835,7 +836,7 @@ impl Element {
     }
 }
 
-/// Enveloppe des lignes dans [`ListRowPrim`], à partir de la place `start` dans la liste.
+/// Wraps rows in [`ListRowPrim`]s, from the place `start` in the list.
 fn wrap_rows(
     rows: ForEach,
     kind: RowKind,
@@ -866,10 +867,10 @@ fn wrap_rows(
     })
 }
 
-/// Une liste : `List![ForEach(…)]`, `List![selection: choisi; Section!["Fruits"; …]]`. Elle défile et ne
-/// construit que les lignes visibles, comme `List` de SwiftUI.
+/// A list: `List![ForEach(…)]`, `List![selection: chosen; Section!["Fruits"; …]]`. It scrolls and only builds
+/// the visible rows, as SwiftUI's `List`.
 pub fn list(selection: ListSelection, parts: Vec<ListPart>) -> Element {
-    // Lue ici : la vue qui fait la liste est ré-évaluée quand la sélection change.
+    // Read here: the view that makes the list is evaluated again when the selection changes.
     let selected = Rc::new(selection.selected());
     let selectable = selection.is_some();
     let mut all = Vec::new();
@@ -879,7 +880,7 @@ pub fn list(selection: ListSelection, parts: Vec<ListPart>) -> Element {
         all.push(wrap_rows(rows, kind, *at, selected.clone(), selectable));
         *at += n;
     };
-    // Les lignes hors section, à la suite, forment une section sans titre.
+    // The rows out of a section, one after the other, make a section without a title.
     let mut loose = Vec::new();
     for part in parts {
         match part {
@@ -931,8 +932,8 @@ pub fn list(selection: ListSelection, parts: Vec<ListPart>) -> Element {
     Element::new(ListPrim { rows, selection }, vec![scroll])
 }
 
-/// Une [`Section`] rangée dans un `Element`, pour passer par une liste d'enfants (le schéma, le `.vk`,
-/// le C). Ailleurs qu'une `List`, elle ne dessine rien.
+/// A [`Section`] stored in an `Element`, to go through a list of children (the schema, `.vk`, C). Anywhere
+/// but in a `List`, it draws nothing.
 #[derive(Clone)]
 pub struct SectionRows(pub Section);
 
@@ -961,14 +962,14 @@ impl Section {
         self
     }
 
-    /// La range dans un `Element` (voir [`SectionRows`]).
+    /// Stores it in an `Element` (see [`SectionRows`]).
     pub fn into_element(self) -> Element {
         Element::new(SectionRows(self), Vec::new())
     }
 }
 
-/// Les enfants d'une liste venus du schéma : des sections (aussi dans un `ForEach`, comme
-/// `ForEach(lettres) { l in Section(l) { … } }`), des lignes paresseuses ou des vues seules.
+/// The children of a list that come from the schema: sections (also in a `ForEach`, as `ForEach(letters) { l
+/// in Section(l) { … } }`), lazy rows or views alone.
 pub fn list_parts_from_children(children: Vec<Element>) -> Vec<ListPart> {
     let mut out = Vec::new();
     for e in children {
@@ -978,7 +979,7 @@ pub fn list_parts_from_children(children: Vec<Element>) -> Vec<ListPart> {
         }
         let around = e.site_around();
         let rows = ForEach::from_child(e);
-        // Un `ForEach` de sections : on les construit toutes (leurs lignes restent paresseuses).
+        // A `ForEach` of sections: all are built (their rows stay lazy).
         if rows.count > 0 && rows.count <= 4096 && (rows.build)(0).primitive::<SectionRows>().is_some() {
             for i in 0..rows.count {
                 let e = (rows.build)(i);
@@ -1015,8 +1016,8 @@ fn value_to_key(v: &crate::schema::Value) -> Option<Key> {
 }
 
 impl ListSelection {
-    /// La sélection d'un état du schéma (`$choix` en `.vk`, un état du C) : un tableau donne une
-    /// sélection multiple ; un nombre ou un texte, une seule ligne (`-1` ou `""` : rien de choisi).
+    /// The selection of a state of the schema (`$choice` in `.vk`, a C state): an array gives a multiple
+    /// selection; a number or a text, a single row (`-1` or `""`: nothing chosen).
     pub fn from_binding(b: crate::schema::Binding) -> ListSelection {
         use crate::schema::Value;
         if let Value::Array(_) = (b.get)() {
@@ -1039,7 +1040,7 @@ impl ListSelection {
             set: Rc::new(move |k: Option<Key>| {
                 let v = match k {
                     Some(k) => key_to_value(&k),
-                    // « Rien », au type de l'état.
+                    // "Nothing", in the type of the state.
                     None => match g2() {
                         Value::String(_) | Value::Enum(_) => Value::String(Rc::from("")),
                         Value::Float(_) => Value::Float(-1.0),
@@ -1087,7 +1088,7 @@ impl Bind<Option<Key>> {
     }
 }
 
-/// L'ordre des identités : les nombres, puis les textes.
+/// The order of identities: numbers, then texts.
 fn key_order(a: &Key, b: &Key) -> std::cmp::Ordering {
     match (a, b) {
         (Key::Int(x), Key::Int(y)) => x.cmp(y),

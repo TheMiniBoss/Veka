@@ -564,14 +564,14 @@ fn ns_text(object: &AnyObject) -> String {
     String::new()
 }
 
-/// La position en octets UTF-8 qui correspond à `units` unités UTF-16 du texte.
+/// The position in UTF-8 bytes that matches `units` UTF-16 units of the text.
 fn byte_offset(text: &[u16], units: usize) -> usize {
     char::decode_utf16(text[..units.min(text.len())].iter().copied())
         .map(|c| c.map_or(3, char::len_utf8))
         .sum()
 }
 
-/// Le texte du presse-papiers du système.
+/// The text of the system clipboard.
 pub fn clipboard_text() -> Option<String> {
     // SAFETY : `NSPasteboardTypeString` est une constante d'AppKit.
     let kind = unsafe { NSPasteboardTypeString };

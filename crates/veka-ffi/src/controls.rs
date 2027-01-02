@@ -1,4 +1,4 @@
-//! Les contrôles : `veka_toggle`, `veka_slider`, `veka_stepper`, `veka_picker` et `veka_divider`.
+//! The controls: `veka_toggle`, `veka_slider`, `veka_stepper`, `veka_picker` and `veka_divider`.
 
 use std::ffi::c_char;
 
@@ -7,13 +7,13 @@ use veka_ui::views::{self, Bind, PickerStyle};
 use crate::state::state;
 use crate::{VekaElement, VekaState, boxed, guard, string};
 
-/// Le style d'un `veka_picker`.
+/// The style of a `veka_picker`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaPickerStyle {
-    /// Des segments côte à côte.
+    /// Segments side by side.
     Segmented,
-    /// Un bouton qui ouvre un menu.
+    /// A button that opens a menu.
     Menu,
 }
 
@@ -21,21 +21,21 @@ unsafe fn label(s: *const c_char, what: &str) -> Result<String, String> {
     if s.is_null() {
         return Ok(String::new());
     }
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     Ok(unsafe { string(s, what) }?.to_owned())
 }
 
-/// Un interrupteur avec un libellé (NULL : aucun), relié à un état booléen.
+/// A switch with a label (NULL: none), bound to a boolean state.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_toggle(title: *const c_char, is_on: *mut VekaState) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let t = unsafe { label(title, "veka_toggle") }?;
         Ok(boxed(views::Toggle(t, state::<bool>(is_on)?)))
     })
 }
 
-/// Une glissière reliée à un état nombre, de `min` à `max` ; `step` > 0 la fait aller de pas en pas.
+/// A slider bound to a number state, from `min` to `max`; `step` > 0 makes it go step by step.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_slider(value: *mut VekaState, min: f64, max: f64, step: f64) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
@@ -67,7 +67,7 @@ pub unsafe extern "C" fn veka_toggle_mixed(element: *mut VekaElement, mixed: boo
     })
 }
 
-/// Deux boutons − et + avec un libellé, reliés à un état entier, de `min` à `max` par pas de `step`.
+/// Two buttons − and + with a label, bound to an integer state, from `min` to `max` by steps of `step`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_stepper(
     title: *const c_char,
@@ -77,7 +77,7 @@ pub unsafe extern "C" fn veka_stepper(
     step: i64,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let t = unsafe { label(title, "veka_stepper") }?;
         let s = state::<i64>(value)?;
         let bind = Bind::new(move || s.get() as f64, move |v: f64| s.set(v.round() as i64));
@@ -93,7 +93,7 @@ pub unsafe extern "C" fn veka_stepper(
     })
 }
 
-/// Un choix parmi `count` libellés, relié à un état entier : la place du choix (0, 1…).
+/// A choice among `count` labels, bound to an integer state: the place of the choice (0, 1…).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_picker(
     title: *const c_char,
@@ -103,14 +103,14 @@ pub unsafe extern "C" fn veka_picker(
     style: VekaPickerStyle,
 ) -> *mut VekaElement {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let t = unsafe { label(title, "veka_picker") }?;
         if labels.is_null() && count > 0 {
             return Err("veka_picker: NULL labels".into());
         }
         let mut names = Vec::with_capacity(count);
         for i in 0..count {
-            // SAFETY : `count` libellés valides (contrat de l'API).
+            // SAFETY: `count` valid labels (contract of the API).
             names.push(unsafe { label(*labels.add(i), "veka_picker") }?);
         }
         let s = state::<i64>(selection)?;
@@ -126,7 +126,7 @@ pub unsafe extern "C" fn veka_picker(
     })
 }
 
-/// Un filet : horizontal dans une `veka_vstack`, vertical dans une `veka_hstack`.
+/// A thin line: horizontal in a `veka_vstack`, vertical in a `veka_hstack`.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_divider() -> *mut VekaElement {
     guard(std::ptr::null_mut(), || Ok(boxed(views::Divider())))

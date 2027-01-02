@@ -38,7 +38,7 @@ fn le_selecteur_s_ouvre_et_change_la_couleur() {
     let couleur = etat.get().unwrap();
     assert_eq!(s.rects_of("Popover")[0].width(), 0.0, "fermé");
     assert!(s.texts().contains(&"Fond".to_string()));
-    // Un clic sur la pastille ouvre la bulle.
+    // A click on the swatch opens the bubble.
     let pastille = s.rects_of("frame")[0];
     click(&mut s, pastille.center());
     assert!(s.rects_of("Popover")[0].width() > 0.0);
@@ -47,9 +47,9 @@ fn le_selecteur_s_ouvre_et_change_la_couleur() {
         s.rects_of("TextField").iter().filter(|r| r.width() > 0.0).count(),
         5
     );
-    // Quatre curseurs : R, V, B et l'opacité.
+    // Four sliders: R, G, B and the opacity.
     assert_eq!(s.rects_of("Slider").iter().filter(|r| r.width() > 0.0).count(), 4);
-    // Une couleur toute faite : le rouge garde l'opacité.
+    // A ready-made color: the red keeps the opacity.
     let cases: Vec<_> = s
         .rects_of("RoundedRectangle")
         .into_iter()
@@ -59,7 +59,7 @@ fn le_selecteur_s_ouvre_et_change_la_couleur() {
     click(&mut s, cases[0].center());
     let c = couleur.get();
     assert!(c.r > 0.9 && c.b < 0.3 && (c.a - 0.5).abs() < 0.01, "{c:?}");
-    // Un clic au milieu du curseur rouge le met vers 128.
+    // A click in the middle of the red slider puts it near 128.
     let rouge = s.rects_of("Slider")[0];
     click(
         &mut s,

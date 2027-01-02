@@ -1,7 +1,7 @@
 //! # Veka Colora
 //!
-//! Tout ce qui colore une vue : espaces de couleur (Oklab), dégradés, jetons du thème, thèmes et
-//! réglages de couleur. Sans aucun appel système.
+//! Everything that colors a view: color spaces (Oklab), gradients, theme tokens, themes and color
+//! adjustments. Without any system call.
 
 mod metrics;
 mod paint;

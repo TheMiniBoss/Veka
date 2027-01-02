@@ -1,8 +1,8 @@
 //! # Veka Foundation
 //!
-//! Types de base partagés par tous les modules de Veka : géométrie, couleurs, temps, notions de fenêtre.
+//! Base types shared by all the modules of Veka: geometry, colors, time, window notions.
 //!
-//! Ce module ne dépend d'aucune API système : il compile partout, y compris en WebAssembly.
+//! This module depends on no system API: it compiles everywhere, WebAssembly included.
 
 mod color;
 mod cursor;

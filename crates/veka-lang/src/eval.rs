@@ -4029,7 +4029,7 @@ impl Cx {
         }
         let vars = self.vars.expect("is_state");
         let old = vars.with(|m| m.get(name).cloned()).unwrap_or(Val::Unit);
-        // Un `Float` reste un `Float` quand on lui donne un entier.
+        // A `Float` stays a `Float` when it is given an integer.
         let v = match (&old, v) {
             (Val::Float(_), Val::Int(i)) => Val::Float(i as f64),
             (_, v) => v,

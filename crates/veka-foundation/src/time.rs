@@ -1,8 +1,8 @@
-//! Temps. Le cœur ne lit jamais l'horloge lui-même : c'est la plateforme qui fournit `Instant`.
+//! Time. The core never reads the clock itself: the platform gives the `Instant`.
 
 use std::time::Duration;
 
-/// Un instant, en nanosecondes depuis une origine choisie par la plateforme.
+/// A moment, in nanoseconds since an origin chosen by the platform.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Instant(pub u64);

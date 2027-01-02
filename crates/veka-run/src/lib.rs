@@ -1,4 +1,4 @@
-//! La commande `veka` (crate `veka-run`) : lue depuis la ligne de commande, testée sans fenêtre.
+//! The `veka` command (crate `veka-run`): read from the command line, tested without a window.
 //!
 //! ```text
 //! veka app.vk [--view Nom] [--size 800x600] [--title "Titre"]   ouvre un .vk dans une fenêtre
@@ -12,21 +12,21 @@ use std::path::PathBuf;
 
 use veka::lang::ast::Item;
 
-/// Ce que demande la ligne de commande.
+/// What the command line asks for.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Options {
     pub path: PathBuf,
-    /// `--view Nom` ; sinon `App`, sinon la dernière vue du fichier.
+    /// `--view Name`; otherwise `App`, otherwise the last view of the file.
     pub view: Option<String>,
     /// `--size 800x600`.
     pub size: (f32, f32),
-    /// `--title "…"` ; sinon le nom de la vue.
+    /// `--title "…"`; otherwise the name of the view.
     pub title: Option<String>,
 }
 
 pub const USAGE: &str = "usage: veka run file.vk [--view Name] [--size 800x600] [--title \"Title\"]";
 
-/// L'aide de `veka`.
+/// The help of `veka`.
 pub const HELP: &str = "veka: Veka on the command line
 
   veka file.vk [options]        opens a .vk in a window (as `veka run`)
@@ -53,7 +53,7 @@ pub enum Command {
     /// `veka guide [folder]`.
     Guide(PathBuf),
     Strings(StringsOptions),
-    /// Les arguments après `mcp`, lus par `veka_mcp::parse_args`.
+    /// The arguments after `mcp`, read by `veka_mcp::parse_args`.
     Mcp(Vec<String>),
     Help,
     Version,
@@ -68,7 +68,7 @@ pub struct StringsOptions {
     pub export: Option<PathBuf>,
 }
 
-/// Lit la ligne de commande de `veka` (sans le nom du programme).
+/// Reads the command line of `veka` (without the name of the program).
 pub fn parse_command(args: impl IntoIterator<Item = String>) -> Result<Command, String> {
     let mut args: Vec<String> = args.into_iter().collect();
     if args.is_empty() {
@@ -142,7 +142,7 @@ pub fn parse_command(args: impl IntoIterator<Item = String>) -> Result<Command, 
         "mcp" => Ok(Command::Mcp(args)),
         "help" | "-h" | "--help" => Ok(Command::Help),
         "--version" | "-V" | "version" => Ok(Command::Version),
-        // `veka app.vk …` : comme `veka run app.vk …`.
+        // `veka app.vk …`: as `veka run app.vk …`.
         _ if !first.starts_with('-')
             && (first.contains('.') || first.contains('/') || first.contains('\\')) =>
         {
@@ -153,7 +153,7 @@ pub fn parse_command(args: impl IntoIterator<Item = String>) -> Result<Command, 
     }
 }
 
-/// Lit les arguments (sans le nom du programme).
+/// Reads the arguments (without the name of the program).
 pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Options, String> {
     let mut path = None;
     let mut view = None;
@@ -188,8 +188,8 @@ pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Options, Str
     })
 }
 
-/// La vue à ouvrir : celle demandée, sinon `App`, sinon la dernière vue écrite dans le fichier. Une app à
-/// documents (`documentGroup`) sans vue `App` n'ouvre que ses documents.
+/// The view to open: the one asked for, otherwise `App`, otherwise the last view written in the file. A
+/// document app (`documentGroup`) without an `App` view only opens its documents.
 pub fn main_view(source: &str, asked: Option<&str>) -> Option<String> {
     if let Some(v) = asked {
         return Some(v.to_string());

@@ -1,4 +1,4 @@
-//! Les panneaux : `.frame(min/ideal/max)`, `HSplitView`, `VSplitView`, `DisclosureGroup` et `OutlineGroup`.
+//! Panels: `.frame(min/ideal/max)`, `HSplitView`, `VSplitView`, `DisclosureGroup` and `OutlineGroup`.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -38,7 +38,7 @@ fn moved(s: &mut Surface, p: Point) {
     s.frame();
 }
 
-/// Glisse de `from` à `to`.
+/// Drags from `from` to `to`.
 fn drag(s: &mut Surface, from: Point, to: Point) {
     moved(s, from);
     down(s, from);
@@ -48,7 +48,7 @@ fn drag(s: &mut Surface, from: Point, to: Point) {
     s.frame();
 }
 
-/// Un panneau qui remplit sa place, avec des bornes.
+/// A panel that fills its place, with bounds.
 fn pane(flex: Flex) -> Element {
     Rectangle()
         .fill(Color::Blue)
@@ -65,21 +65,21 @@ fn heights(s: &Surface) -> Vec<f32> {
 
 #[test]
 fn frame_souple_borne_et_remplit() {
-    // `maxWidth: .infinity` : toute la place proposée.
+    // `maxWidth: .infinity`: all the room proposed.
     let s = surface(
         VStack![Text("x").frame_flex(Flex::new().max(f32::INFINITY), Flex::new())],
         300.0,
         100.0,
     );
     assert!((s.rects_of("frame")[0].width() - 300.0).abs() < 0.5);
-    // Un minimum : jamais en dessous, même quand le contenu est plus petit.
+    // A minimum: never under it, even when the content is smaller.
     let s = surface(
         VStack![Text("x").frame_flex(Flex::new().min(120), Flex::new())],
         300.0,
         100.0,
     );
     assert!((s.rects_of("frame")[0].width() - 120.0).abs() < 0.5);
-    // Un maximum : jamais au-dessus.
+    // A maximum: never above it.
     let s = surface(
         VStack![
             Rectangle()
@@ -107,7 +107,7 @@ fn hsplit_partage_la_place_et_respecte_les_bornes() {
         200.0,
     );
     let w = widths(&s);
-    // Le premier garde sa taille idéale, le second prend le reste (moins le filet).
+    // The first one keeps its ideal size, the second takes the rest (minus the thin line).
     assert!((w[0] - 200.0).abs() < 1.0, "{w:?}");
     assert!((w[1] - 399.0).abs() < 1.0, "{w:?}");
     assert_eq!(s.rects_of("HSplitView").len(), 1);
@@ -129,11 +129,11 @@ fn hsplit_la_poignee_se_glisse_et_les_bornes_tiennent() {
     let w = widths(&s);
     assert!((w[0] - 250.0).abs() < 1.0, "{w:?}");
     assert!((w[0] + w[1] - 599.0).abs() < 1.0, "{w:?}");
-    // Au-delà du maximum du premier panneau.
+    // Past the maximum of the first panel.
     drag(&mut s, Point::new(250.5, 100.0), Point::new(500.0, 100.0));
     let w = widths(&s);
     assert!((w[0] - 300.0).abs() < 1.0, "{w:?}");
-    // Sous son minimum.
+    // Under its minimum.
     drag(&mut s, Point::new(300.5, 100.0), Point::new(10.0, 100.0));
     let w = widths(&s);
     assert!((w[0] - 100.0).abs() < 1.0, "{w:?}");
@@ -175,7 +175,7 @@ fn hsplit_la_barre_laterale_garde_sa_largeur_quand_la_fenetre_grandit() {
     s.frame();
     let w = widths(&s);
     assert!((w[0] - 200.0).abs() < 1.0 && (w[1] - 799.0).abs() < 1.0, "{w:?}");
-    // Et quand elle rétrécit : le panneau sans limite rend la place, jusqu'à son minimum.
+    // And when it shrinks: the panel without a limit gives the room back, down to its minimum.
     s.resize(Size::new(250.0, 200.0), 1.0);
     s.frame();
     let w = widths(&s);
@@ -197,7 +197,7 @@ fn hsplit_retrouve_ses_tailles_apres_une_fenetre_trop_petite() {
         200.0,
     );
     let avant = widths(&s);
-    // Sous la somme des minimums, puis de nouveau grande : rien n'est resté écrasé.
+    // Under the sum of the minimums, then large again: nothing stayed squashed.
     for w in [680.0, 380.0, 980.0] {
         s.resize(Size::new(w, 200.0), 1.0);
         s.frame();
@@ -259,7 +259,7 @@ fn disclosure_group_replie_et_deplie() {
     let header = s.rects_of("Text")[0].center();
     click(&mut s, header);
     assert_eq!(s.texts(), vec!["Fichiers", "a.vk", "b.vk"]);
-    // Le bloc est centré dans la fenêtre : l'en-tête a bougé.
+    // The block is centered in the window: the header moved.
     let header = s.rects_of("Text")[0].center();
     click(&mut s, header);
     assert_eq!(s.texts(), vec!["Fichiers"]);
@@ -311,23 +311,23 @@ fn outline_group_deplie_noeud_par_noeud() {
         300.0,
     );
     assert_eq!(s.texts(), vec!["src", "LISEZMOI"]);
-    // Le chevron de `src`.
+    // The chevron of `src`.
     let chevron = s.rects_of("SystemImage")[0].center();
     click(&mut s, chevron);
     assert_eq!(s.texts(), vec!["src", "main.vk", "util", "LISEZMOI"]);
-    // `util` est le deuxième chevron visible (le premier est celui de `src`, tourné).
+    // `util` is the second visible chevron (the first is that of `src`, turned).
     let util = s.rects_of("SystemImage")[1].center();
     click(&mut s, util);
     assert!(s.texts().contains(&"fs.vk".to_string()));
-    // Replier `src` cache tout son contenu, y compris `fs.vk`.
+    // Folding `src` hides all its content, `fs.vk` included.
     click(&mut s, chevron);
     assert_eq!(s.texts(), vec!["src", "LISEZMOI"]);
 }
 
 #[test]
 fn outline_group_retient_l_etat_par_identite() {
-    // L'ordre des racines dépend d'un état : avec une identité par nom, « src » reste déplié
-    // quand il change de place (avec la place pour identité, c'est l'autre racine qui s'ouvrirait).
+    // The order of the roots depends on a state: with an identity by name, "src" stays unfolded when it
+    // changes place (with the place as its identity, the other root would open).
     let flip: Rc<Cell<Option<State<bool>>>> = Rc::new(Cell::new(None));
     let f = flip.clone();
     let v = component(move || {
@@ -348,7 +348,7 @@ fn outline_group_retient_l_etat_par_identite() {
             .id(|n: &Noeud| Some(Key::from(n.nom)))
     });
     let mut s = surface(v, 300.0, 300.0);
-    // Déplie « src » (la première racine).
+    // Unfolds "src" (the first root).
     let p = s.rects_of("SystemImage")[0].center();
     click(&mut s, p);
     assert!(s.texts().contains(&"main.vk".to_string()));

@@ -1,5 +1,5 @@
-//! `TextEditor` (étape 10), sans fenêtre : plusieurs lignes, Entrée, ↑ ↓, lignes coupées à la largeur, et
-//! la vue qui défile pour suivre le curseur.
+//! `TextEditor` (step 10), without a window: several lines, Return, ↑ ↓, lines wrapped at the width, and the
+//! view that scrolls to follow the cursor.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -70,12 +70,12 @@ fn entree_va_a_la_ligne_et_les_fleches_changent_de_ligne() {
     click(&mut s, c.center());
     type_text(&mut s, "ab\ncd");
     assert_eq!(etat.get().unwrap().get(), "ab\ncd");
-    // ↑ revient à la même place sur la ligne du dessus.
+    // ↑ goes back to the same place on the line above.
     key(&mut s, KeyEquivalent::ArrowUp, Modifiers::NONE);
     type_text(&mut s, "X");
     assert_eq!(etat.get().unwrap().get(), "abX\ncd");
     key(&mut s, KeyEquivalent::ArrowDown, Modifiers::NONE);
-    // Origine et Fin vont au début et à la fin de la ligne, pas du texte.
+    // Home and End go to the start and end of the line, not of the text.
     key(&mut s, KeyEquivalent::Home, Modifiers::NONE);
     type_text(&mut s, "> ");
     assert_eq!(etat.get().unwrap().get(), "abX\n> cd");
@@ -90,9 +90,9 @@ fn les_lignes_se_coupent_a_la_largeur() {
     let (s, _) = editeur("un texte assez long pour ne pas tenir sur une seule ligne de deux cents points");
     let (s2, _) = editeur("court");
     assert_eq!(texte(&s).width(), 200.0);
-    // Le texte court remplit quand même la vue (on peut cliquer sous la dernière ligne)…
+    // The short text still fills the view (one can click under the last line)…
     assert_eq!(texte(&s2).height(), 100.0);
-    // … et le long est plus haut que deux lignes.
+    // … and the long one is higher than two lines.
     assert!(texte(&s).height() >= 60.0, "{:?}", texte(&s));
 }
 
@@ -115,7 +115,7 @@ fn la_vue_suit_le_curseur() {
     }
     type_text(&mut s, "fin");
     assert!(etat.get().unwrap().get().ends_with("ligne 11\nfin"));
-    // Le texte est plus haut que le cadre et a défilé : le curseur, en bas, reste visible.
+    // The text is higher than the frame and has scrolled: the cursor, at the bottom, stays visible.
     let t = texte(&s);
     assert!(t.height() > c.height() + 100.0, "{t:?}");
     assert!(t.y() < c.y() - 100.0, "le texte a défilé : {t:?}");
@@ -124,7 +124,7 @@ fn la_vue_suit_le_curseur() {
         ime.y() >= c.y() && ime.max_y() <= c.max_y(),
         "curseur {ime:?} dans {c:?}"
     );
-    // Retour au début du texte (Ctrl+Origine, ⌘↑ sur Mac) : la vue remonte.
+    // Back to the start of the text (Ctrl+Home, ⌘↑ on Mac): the view goes up again.
     if cfg!(target_os = "macos") {
         key(&mut s, KeyEquivalent::ArrowUp, Modifiers::META);
     } else {
@@ -161,16 +161,16 @@ fn tab_indente_dans_l_editeur() {
     let c = cadre(&s);
     click(&mut s, c.center());
     type_text(&mut s, "a");
-    // Tab écrit un niveau de retrait et garde le focus (le '\t' qui suit, sous Windows, est ignoré).
+    // Tab writes one level of indent and keeps the focus (the '\t' that follows, on Windows, is ignored).
     key(&mut s, KeyEquivalent::Tab, Modifiers::NONE);
     s.handle(InputEvent::Char('\t'));
     type_text(&mut s, "k");
     assert_eq!(etat.get().unwrap().get(), "a    k");
-    // Tout sélectionner puis Maj+Tab : la ligne recule (rien à retirer ici), puis Tab l'avance.
+    // Select all then Shift+Tab: the line moves back (nothing to remove here), then Tab moves it forward.
     key(&mut s, KeyEquivalent::Character('a'), Modifiers::COMMAND);
     key(&mut s, KeyEquivalent::Tab, Modifiers::SHIFT);
     assert_eq!(etat.get().unwrap().get(), "a    k");
-    // Fin du texte : ⌘↓ sur le Mac, Ctrl+Fin ailleurs.
+    // End of the text: ⌘↓ on the Mac, Ctrl+End elsewhere.
     if cfg!(target_os = "macos") {
         key(&mut s, KeyEquivalent::ArrowDown, Modifiers::META);
     } else {
@@ -182,7 +182,7 @@ fn tab_indente_dans_l_editeur() {
     assert_eq!(etat.get().unwrap().get(), "    a    k\n    b");
     key(&mut s, KeyEquivalent::Tab, Modifiers::SHIFT);
     assert_eq!(etat.get().unwrap().get(), "a    k\nb");
-    // ⌘Z annule l'indentation d'un coup.
+    // ⌘Z undoes the indentation at once.
     key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
     assert_eq!(etat.get().unwrap().get(), "    a    k\n    b");
 }
@@ -238,7 +238,7 @@ fn un_mot_trop_long_se_coupe() {
     let c = cadre(&s);
     click(&mut s, c.center());
     key(&mut s, KeyEquivalent::End, Modifiers::NONE);
-    // Le curseur, au bout du mot, est descendu de ligne et reste dans le cadre.
+    // The cursor, at the end of the word, went down one line and stays in the frame.
     let fin = s.text_input_area().expect("curseur");
     assert!(fin.y() > c.y() + 20.0, "{fin:?} {c:?}");
     assert!(fin.max_x() <= c.max_x(), "{fin:?} {c:?}");
@@ -263,7 +263,7 @@ fn en_lecture_seule_le_texte_se_selectionne_et_se_copie_sans_changer() {
     key(&mut s, KeyEquivalent::Character('v'), Modifiers::COMMAND);
     key(&mut s, KeyEquivalent::Character('z'), Modifiers::COMMAND);
     assert_eq!(etat.get().unwrap().get(), "view A {}\nligne 2");
-    // Tout choisir et copier marche ; couper copie seulement.
+    // Select all and copy work; cut only copies.
     key(&mut s, KeyEquivalent::Character('a'), Modifiers::COMMAND);
     key(&mut s, KeyEquivalent::Character('c'), Modifiers::COMMAND);
     assert_eq!(veka_ui::clipboard_text().as_deref(), Some("view A {}\nligne 2"));
@@ -302,13 +302,13 @@ fn le_code_vk_se_colore() {
             ("#FF8800", CodeKind::Number),
         ]
     );
-    // Une plage n'est pas un nombre décimal ; une lettre accentuée reste dans le mot.
+    // A range is not a decimal number; an accented letter stays in the word.
     let got: Vec<&str> = highlight(CodeSyntax::Vk, "0..<10 échelle")
         .into_iter()
         .map(|(r, _)| &"0..<10 échelle"[r])
         .collect();
     assert_eq!(got, ["0", "..<", "10"]);
-    // Le code d'une interpolation est coloré comme du code ; un appel sans point aussi.
+    // The code of an interpolation is colored as code; so is a call without a dot.
     let src = "Text(\"Clics : \\(n + 1) !\") joinPath(a)";
     let got: Vec<(&str, CodeKind)> = highlight(CodeSyntax::Vk, src)
         .into_iter()
@@ -354,7 +354,7 @@ fn l_editeur_dessine_le_code_en_couleurs() {
         out
     };
     assert_eq!(colors(false).len(), 1, "{:?}", colors(false));
-    // Le mot-clé, le type, la chaîne et le reste : plusieurs couleurs.
+    // The keyword, the type, the string and the rest: several colors.
     assert!(colors(true).len() >= 4, "{:?}", colors(true));
 }
 
@@ -385,13 +385,13 @@ fn le_curseur_est_signale_avec_sa_ligne_sa_colonne_et_son_rectangle() {
         "{:?} dans {zone:?}",
         dernier.rect
     );
-    // ← recule d'une colonne, et chaque position n'est signalée qu'une fois.
+    // ← goes back one column, and each position is only reported once.
     let avant = vus.borrow().len();
     key(&mut s, KeyEquivalent::ArrowLeft, Modifiers::NONE);
     let c = *vus.borrow().last().unwrap();
     assert_eq!((c.line, c.column), (2, 3));
     assert_eq!(vus.borrow().len(), avant + 1);
-    // ↑ remonte sur la première ligne.
+    // ↑ goes up to the first line.
     key(&mut s, KeyEquivalent::ArrowUp, Modifiers::NONE);
     let c = *vus.borrow().last().unwrap();
     assert_eq!(c.line, 1);

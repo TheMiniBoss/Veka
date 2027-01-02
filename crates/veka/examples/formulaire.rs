@@ -1,5 +1,5 @@
-//! Champs de texte (étape 9) : nom, e-mail et mot de passe. Tab passe d'un champ à l'autre, Entrée valide et
-//! Échap efface. `cargo run --example formulaire` (même dessin que `vk/formulaire.vk`, testé).
+//! Text fields (step 9): name, e-mail and password. Tab goes from a field to the next, Return submits and
+//! Escape clears. `cargo run --example formulaire` (same drawing as `vk/formulaire.vk`, tested).
 
 use veka::prelude::*;
 

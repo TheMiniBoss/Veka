@@ -812,7 +812,7 @@ impl EventCx<'_> {
         self.now
     }
 
-    /// Les touches de modification tenues.
+    /// The modifier keys held down.
     pub fn modifiers(&self) -> veka_foundation::Modifiers {
         self.modifiers
     }

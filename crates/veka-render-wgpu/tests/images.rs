@@ -1,6 +1,6 @@
-//! Rendu hors écran des images : chaque pixel doit venir des pixels de l'image.
+//! Offscreen rendering of images: each pixel must come from the pixels of the image.
 //!
-//! Sans GPU (ni logiciel), le test s'arrête sans échouer.
+//! Without a GPU (not even a software one), the test stops without failing.
 
 use veka_foundation::Rect;
 use veka_graphics::{DrawList, Image};
@@ -35,7 +35,7 @@ fn une_image_se_pose_et_se_recadre() {
         eprintln!("pas de GPU, test ignoré");
         return;
     };
-    // 2×1 : rouge à gauche, bleu à droite.
+    // 2×1: red on the left, blue on the right.
     let image = Image::from_rgba(2, 1, vec![255, 0, 0, 255, 0, 0, 255, 255]).unwrap();
     let toute = Rect::new(0.0, 0.0, 1.0, 1.0);
     let mut list = DrawList::new();
@@ -52,7 +52,7 @@ fn une_image_se_pose_et_se_recadre() {
         px(&img, 56, 32)
     );
 
-    // Seule la moitié droite, dans un rectangle plus petit ; le reste est transparent.
+    // Only the right half, in a smaller rectangle; the rest is transparent.
     let mut list = DrawList::new();
     list.image(
         &image,
@@ -64,7 +64,7 @@ fn une_image_se_pose_et_se_recadre() {
     assert!(proche(px(&img, 44, 44), [0, 0, 255, 255], 3));
     assert_eq!(px(&img, 4, 4)[3], 0);
 
-    // Moitié opaque : l'alpha suit l'opacité.
+    // Half opaque: the alpha follows the opacity.
     let mut list = DrawList::new();
     list.image(&image, Rect::new(0.0, 0.0, 64.0, 64.0), toute, 0.5);
     let img = rendre(&gpu, &list);
@@ -75,7 +75,7 @@ fn une_image_se_pose_et_se_recadre() {
 #[test]
 fn l_alpha_de_l_image_est_respecte() {
     let Ok(gpu) = Gpu::headless() else { return };
-    // Un pixel vert à moitié transparent sur un fond blanc.
+    // A half transparent green pixel over a white background.
     let image = Image::from_rgba(1, 1, vec![0, 255, 0, 128]).unwrap();
     let mut list = DrawList::new();
     list.fill(
@@ -91,7 +91,7 @@ fn l_alpha_de_l_image_est_respecte() {
     );
     let img = rendre(&gpu, &list);
     let p = px(&img, 32, 32);
-    // Mélangé en linéaire : le rouge et le bleu restent bien au-dessus de la moitié.
+    // Blended in linear: red and blue stay well above half.
     assert!(
         p[1] > 250 && p[0] > 120 && p[0] < 200 && p[2] > 120 && p[2] < 200 && p[3] == 255,
         "{p:?}"
@@ -109,7 +109,7 @@ fn le_filtrage_se_choisit_par_image() {
         list.image_filtered(image, rect, toute, 1.0, filter);
         rendre(&gpu, &list)
     };
-    // Agrandie (2×1 → 64×64) : lissée entre le rouge et le bleu au milieu, sauf en pixels nets.
+    // Enlarged (2×1 → 64×64): smoothed between red and blue in the middle, except with sharp pixels.
     let image = Image::from_rgba(2, 1, vec![255, 0, 0, 255, 0, 0, 255, 255]).unwrap();
     let grande = Rect::new(0.0, 0.0, 64.0, 64.0);
     let lisse = px(&draw(&image, grande, ImageFilter::Linear), 28, 32);
@@ -118,8 +118,8 @@ fn le_filtrage_se_choisit_par_image() {
         let p = px(&draw(&image, grande, filter), 28, 32);
         assert!(proche(p, rouge, 3), "{filter:?}: {p:?}");
     }
-    // Réduite de moitié (64 colonnes rouge / bleu → 32 pixels) : chaque pixel tombe entre deux colonnes ;
-    // lissée (Linear, Auto) elle mélange les deux, nette elle en prend une.
+    // Reduced by half (64 red / blue columns → 32 pixels): each pixel falls between two columns; smoothed
+    // (Linear, Auto) it mixes both, sharp it takes one.
     let colonnes: Vec<u8> = (0..64)
         .flat_map(|x| {
             if x % 2 == 0 {

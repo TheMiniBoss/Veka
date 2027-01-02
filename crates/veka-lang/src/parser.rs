@@ -1,5 +1,5 @@
-//! Le parseur : jetons → [`Module`]. Descente récursive écrite à la main ; une erreur dans une ligne
-//! n'empêche pas de lire les suivantes.
+//! The parser: tokens → [`Module`]. Recursive descent written by hand; an error in a line does not prevent
+//! from reading the next ones.
 
 use std::rc::Rc;
 
@@ -11,7 +11,7 @@ use crate::{Diagnostic, Span};
 
 type R<T> = Result<T, Diagnostic>;
 
-/// Lit un fichier `.vk`. Renvoie le module (au mieux, même avec des erreurs) et les erreurs.
+/// Reads a `.vk` file. Returns the module (at best, even with errors) and the errors.
 pub fn parse(source: &str) -> (Module, Vec<Diagnostic>) {
     parse_tokens(lex(source, Span::START))
 }
@@ -27,7 +27,7 @@ pub(crate) fn parse_tokens((tokens, mut errors): (Vec<Token>, Vec<Diagnostic>)) 
     (module, errors)
 }
 
-/// Lit une seule expression.
+/// Reads a single expression.
 pub fn parse_expr(source: &str) -> R<Expr> {
     parse_expr_at(source, Span::START)
 }
@@ -81,7 +81,7 @@ impl Parser {
         &self.t[(self.i + k).min(self.t.len() - 1)].tok
     }
 
-    /// Après `{` (et d'éventuelles fins de ligne) : `nom :` annonce un enregistrement.
+    /// After `{` (and possible line ends): `name:` announces a record.
     fn record_ahead(&self) -> bool {
         let mut k = 1;
         while matches!(self.peek_at(k), Tok::Newline) {
@@ -157,7 +157,7 @@ impl Parser {
         }
     }
 
-    /// Après une erreur : saute jusqu'à la fin de la ligne (ou à la `}` qui ferme le bloc).
+    /// After an error: skips to the end of the line (or to the `}` that closes the block).
     fn sync(&mut self) {
         let mut depth = 0i32;
         loop {
@@ -222,7 +222,7 @@ impl Parser {
                 Ok(item) => items.push(item),
                 Err(e) => {
                     self.errors.push(e);
-                    // Saute jusqu'à la prochaine déclaration.
+                    // Skips to the next declaration.
                     while !self.at_eof() && !TOP.iter().any(|k| self.is_ident(k)) {
                         self.bump();
                     }
@@ -378,7 +378,7 @@ impl Parser {
             let time = self.unary(true)?;
             self.expect(":")?;
             let value = self.expr(true)?;
-            // `1 .easeOut` : la courbe se lit comme un membre de la valeur.
+            // `1 .easeOut`: the curve reads as a member of the value.
             let (value, curve) = match value.kind {
                 ExprKind::Member { recv, name } if is_curve(&name) => (*recv, Some(name)),
                 kind => (
@@ -725,7 +725,7 @@ impl Parser {
         self.block_rest()
     }
 
-    /// Après `{` : les instructions jusqu'à `}`.
+    /// After `{`: the statements up to `}`.
     fn block_rest(&mut self) -> R<Vec<Stmt>> {
         let start = self.span();
         let mut out = Vec::new();
@@ -815,7 +815,7 @@ impl Parser {
         self.bump();
         let cond = self.expr(true)?;
         let then = self.block()?;
-        // `else` peut être sur la ligne suivante.
+        // `else` may be on the next line.
         let save = self.i;
         self.skip_newlines();
         let els = if self.is_ident("else") {
@@ -837,7 +837,7 @@ impl Parser {
         })
     }
 
-    /// `no_trailing` : dans une condition (`if x { … }`), `{` ouvre le bloc, pas une fermeture.
+    /// `no_trailing`: in a condition (`if x { … }`), `{` opens the block, not a closure.
     fn expr(&mut self, no_trailing: bool) -> R<Expr> {
         let cond = self.binary(0, no_trailing)?;
         if self.is("?") {
@@ -901,7 +901,7 @@ impl Parser {
         Ok(lhs)
     }
 
-    /// `a..<b`, `a...b` : entre les comparaisons et les additions.
+    /// `a..<b`, `a...b`: between comparisons and additions.
     fn range(&mut self, nt: bool) -> R<Expr> {
         let lo = self.additive(nt)?;
         let inclusive = match self.peek() {
@@ -931,7 +931,7 @@ impl Parser {
             }
             self.bump();
             let rhs = self.unary(nt)?;
-            // Multiplications d'abord.
+            // Multiplications first.
             let rhs = if prec == 5 { self.mul_tail(rhs, nt)? } else { rhs };
             lhs = bin(op, lhs, rhs);
         }
@@ -956,7 +956,7 @@ impl Parser {
         };
         self.bump();
         let expr = self.unary(nt)?;
-        // `-3` reste un littéral.
+        // `-3` stays a literal.
         if op == UnaryOp::Neg {
             match expr.kind {
                 ExprKind::Int(v) => {
@@ -1024,7 +1024,7 @@ impl Parser {
                 };
                 continue;
             }
-            // `.nom`, aussi au début de la ligne suivante (les modifiers).
+            // `.name`, also at the start of the next line (modifiers).
             let mut k = 0;
             while matches!(self.peek_at(k), Tok::Newline) {
                 k += 1;
@@ -1043,7 +1043,7 @@ impl Parser {
                     },
                     span,
                 };
-                // `.onTapGesture { … }` : un appel sans argument, avec une fermeture.
+                // `.onTapGesture { … }`: a call without arguments, with a closure.
                 if !nt && self.is("{") {
                     let trailing = Some(self.trailing()?);
                     e = Expr {
@@ -1177,7 +1177,7 @@ impl Parser {
                             kind: ExprKind::Ident(n),
                             span,
                         };
-                        // `VStack { … }` : une fermeture sans parenthèses.
+                        // `VStack { … }`: a closure without parentheses.
                         if !nt && self.is("{") {
                             let trailing = Some(self.trailing()?);
                             return Ok(Expr {
@@ -1198,7 +1198,7 @@ impl Parser {
                 self.bump();
                 ExprKind::Symbol(self.ident("a name after `.`")?)
             }
-            // `{ x: 1, y: 2 }` : un enregistrement, sur une ou plusieurs lignes.
+            // `{ x: 1, y: 2 }`: a record, on one or several lines.
             Tok::Punct("{") if self.record_ahead() => {
                 self.bump();
                 let mut fields = Vec::new();
@@ -1250,7 +1250,7 @@ impl Parser {
     }
 }
 
-/// Les mots qui commencent une déclaration (pour reprendre après une erreur).
+/// The words that start a declaration (to resume after an error).
 const TOP: &[&str] = &[
     "view", "window", "theme", "func", "timeline", "import", "use", "class",
 ];

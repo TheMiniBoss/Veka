@@ -31,7 +31,7 @@ fn etat_conserve_et_vues_imbriquees() {
     };
     tap(&mut s, l);
     assert_eq!(s.texts(), vec!["parent 0", "ligne 15"]);
-    // Ré-évaluer le parent garde l'état de la vue enfant.
+    // Evaluating the parent again keeps the state of the child view.
     tap(&mut s, p);
     assert_eq!(s.texts(), vec!["parent 1", "ligne 15"]);
 }

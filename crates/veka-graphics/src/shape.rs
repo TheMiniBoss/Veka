@@ -1,9 +1,9 @@
-//! Formes analytiques. La même fonction de distance (SDF) sert au hit-test, au rendu (le shader
-//! reprend ces formules) et plus tard à la réfraction du verre.
+//! Analytic shapes. The same distance function (SDF) is used by hit testing, by rendering (the shader has the
+//! same formulas) and by the refraction of the glass.
 
 use veka_foundation::{Point, Rect, Vector};
 
-/// Rayons des quatre coins.
+/// Radii of the four corners.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct CornerRadii {
@@ -23,7 +23,7 @@ impl CornerRadii {
         }
     }
 
-    /// Rayons bornés à la moitié du plus petit côté (et jamais négatifs).
+    /// Radii limited to half of the smallest side (and never negative).
     pub fn clamped(&self, rect: &Rect) -> CornerRadii {
         let m = rect.size.min_side() * 0.5;
         let c = |r: f32| r.clamp(0.0, m.max(0.0));
@@ -36,23 +36,23 @@ impl CornerRadii {
     }
 }
 
-/// Une forme qui remplit un rectangle donné.
+/// A shape that fills a given rectangle.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Shape {
     Rectangle,
     RoundedRectangle(CornerRadii),
-    /// Rectangle aux extrémités entièrement arrondies.
+    /// Rectangle with entirely rounded ends.
     Capsule,
-    /// Cercle centré, de diamètre le plus petit côté du rectangle.
+    /// Centered circle, with the smallest side of the rectangle as its diameter.
     Circle,
-    /// Ellipse inscrite dans le rectangle.
+    /// Ellipse inscribed in the rectangle.
     Ellipse,
 }
 
 impl Shape {
-    /// Distance signée de `p` au bord de la forme placée dans `rect` : négative dedans, positive dehors.
+    /// Signed distance from `p` to the edge of the shape placed in `rect`: negative inside, positive outside.
     ///
-    /// Exacte pour toutes les formes sauf l'ellipse (approximation, exacte sur le bord).
+    /// Exact for all shapes except the ellipse (an approximation, exact on the edge).
     pub fn distance(&self, rect: &Rect, p: Point) -> f32 {
         let c = rect.center();
         let q = p - c;
@@ -81,12 +81,12 @@ impl Shape {
         }
     }
 
-    /// Vrai si `p` est dans la forme (bord compris).
+    /// True if `p` is in the shape (edge included).
     pub fn contains(&self, rect: &Rect, p: Point) -> bool {
         self.distance(rect, p) <= 0.0
     }
 
-    /// Rayons de coin équivalents (pour les renderers qui ne connaissent que le rounded rect).
+    /// Equivalent corner radii (for renderers that only know the rounded rect).
     pub fn corner_radii(&self, rect: &Rect) -> CornerRadii {
         match *self {
             Shape::Rectangle | Shape::Ellipse => CornerRadii::default(),
@@ -96,7 +96,7 @@ impl Shape {
     }
 }
 
-/// SDF d'une boîte de demi-taille `half`, centrée, coins de rayon `r`.
+/// SDF of a box of half size `half`, centered, with corners of radius `r`.
 fn rounded_box(q: Vector, half: Vector, r: f32) -> f32 {
     let dx = q.x.abs() - half.x + r;
     let dy = q.y.abs() - half.y + r;
@@ -147,7 +147,7 @@ mod tests {
         assert!(!s.contains(&R, Point::new(2.0, 2.0)));
         assert!(s.contains(&R, Point::new(2.0, 20.0)));
         assert!(s.contains(&R, Point::new(80.0, 39.0)));
-        // Bord exact à mi-hauteur de l'extrémité.
+        // Exact edge halfway up the end.
         assert!(s.distance(&R, Point::new(0.0, 20.0)).abs() < 1e-4);
     }
 

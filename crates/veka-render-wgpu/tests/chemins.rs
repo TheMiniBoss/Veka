@@ -1,6 +1,6 @@
-//! Chemins (`Canvas`) : remplissage, trait, pointillés, trous et dégradés, rendus hors écran.
+//! Paths (`Canvas`): fill, stroke, dashes, holes and gradients, rendered offscreen.
 //!
-//! Sans GPU (ni logiciel), le test s'arrête sans échouer.
+//! Without a GPU (not even a software one), the test stops without failing.
 
 use std::sync::Arc;
 
@@ -33,14 +33,14 @@ fn les_chemins_se_remplissent_et_se_tracent() {
         eprintln!("pas de GPU, test ignoré");
         return;
     };
-    // Un triangle plein : dedans rouge, dehors vide, le bord en partie couvert.
+    // A full triangle: red inside, empty outside, the edge partly covered.
     let tri = Path::polygon(&[Point::new(8.0, 8.0), Point::new(56.0, 8.0), Point::new(8.0, 56.0)]);
     let mut list = DrawList::new();
     list.fill_path(Arc::new(tri), Color::Red, FillRule::NonZero);
     let img = rendre(&gpu, &list);
     assert_eq!(px(&img, 16, 16), [255, 59, 48, 255], "rouge système");
     assert_eq!(px(&img, 50, 50)[3], 0, "hors du triangle");
-    // Un bord vertical à x = 40.25 : le pixel 40 (centre 40.5) est couvert au quart.
+    // A vertical edge at x = 40.25: the pixel 40 (center 40.5) is covered by a quarter.
     let mut list = DrawList::new();
     list.fill_path(
         Arc::new(Path::rect(Rect::new(8.0, 8.0, 32.25, 48.0))),
@@ -53,7 +53,7 @@ fn les_chemins_se_remplissent_et_se_tracent() {
     assert!((40..=90).contains(&bord), "{bord}");
     assert_eq!(px(&img, 41, 32)[3], 0);
 
-    // Un trait de 4 points sur y = 32 : plein au milieu, rien à 3 points.
+    // A stroke of 4 points at y = 32: full in the middle, nothing 3 points away.
     let mut list = DrawList::new();
     list.stroke_path(
         Arc::new(Path::line(Point::new(4.0, 32.0), Point::new(60.0, 32.0))),
@@ -66,7 +66,7 @@ fn les_chemins_se_remplissent_et_se_tracent() {
     assert_eq!(px(&img, 30, 35)[3], 0);
     assert_eq!(px(&img, 30, 28)[3], 0);
 
-    // Pointillés de 8 et 8 : le premier tiret couvre x 4..12, le trou 12..20.
+    // Dashes of 8 and 8: the first dash covers x 4..12, the gap 12..20.
     let mut list = DrawList::new();
     list.stroke_path(
         Arc::new(Path::line(Point::new(4.0, 32.0), Point::new(60.0, 32.0))),
@@ -78,7 +78,7 @@ fn les_chemins_se_remplissent_et_se_tracent() {
     assert_eq!(px(&img, 16, 32)[3], 0);
     assert_eq!(px(&img, 24, 32)[3], 255);
 
-    // Pair-impair : le carré intérieur est un trou.
+    // Even-odd: the inner square is a hole.
     let mut deux = Path::rect(Rect::new(8.0, 8.0, 48.0, 48.0));
     deux.elements
         .extend(Path::rect(Rect::new(24.0, 24.0, 16.0, 16.0)).elements);
@@ -87,12 +87,12 @@ fn les_chemins_se_remplissent_et_se_tracent() {
     let img = rendre(&gpu, &list);
     assert_eq!(px(&img, 12, 12)[3], 255);
     assert_eq!(px(&img, 32, 32)[3], 0, "trou");
-    // Non nul, même sens : pas de trou.
+    // Non-zero, same direction: no hole.
     let mut list = DrawList::new();
     list.fill_path(Arc::new(deux), Color::Green, FillRule::NonZero);
     assert_eq!(px(&rendre(&gpu, &list), 32, 32)[3], 255);
 
-    // Un dégradé de gauche à droite sur le cercle.
+    // A gradient from left to right over the circle.
     let mut list = DrawList::new();
     list.fill_path(
         Arc::new(Path::circle(Point::new(32.0, 32.0), 28.0)),

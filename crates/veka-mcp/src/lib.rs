@@ -1,4 +1,4 @@
-//! Le protocole MCP (JSON-RPC 2.0, un message par ligne) et les outils Veka.
+//! The MCP protocol (JSON-RPC 2.0, one message per line) and the Veka tools.
 
 mod base64;
 mod prompts;
@@ -15,10 +15,10 @@ const INSTRUCTIONS: &str = "Tools for Veka's .vk language and the Veka Guideline
     .veka projects; complete_vk and hover_vk help while writing; edit_vk, write_vk and create_project_file \
     change .vk files inside the root folder.";
 
-/// Réglages du serveur.
+/// Settings of the server.
 #[derive(Clone, Debug)]
 pub struct Config {
-    /// Le dossier hors duquel aucun fichier n'est modifié (`--root`, sinon le dossier de lancement).
+    /// The folder out of which no file is changed (`--root`, otherwise the launch folder).
     pub root: std::path::PathBuf,
 }
 
@@ -30,12 +30,12 @@ impl Default for Config {
     }
 }
 
-/// Traite une ligne reçue ; `None` pour une notification (pas de réponse).
+/// Handles a received line; `None` for a notification (no answer).
 pub fn handle_line(line: &str) -> Option<String> {
     handle_line_with(&Config::default(), line)
 }
 
-/// Comme [`handle_line`], avec des réglages.
+/// As [`handle_line`], with settings.
 pub fn handle_line_with(config: &Config, line: &str) -> Option<String> {
     let reply = match serde_json::from_str::<Value>(line) {
         Ok(v) => handle_with(config, &v)?,
@@ -44,12 +44,12 @@ pub fn handle_line_with(config: &Config, line: &str) -> Option<String> {
     Some(reply.to_string())
 }
 
-/// Traite un message JSON-RPC ; `None` pour une notification.
+/// Handles a JSON-RPC message; `None` for a notification.
 pub fn handle(request: &Value) -> Option<Value> {
     handle_with(&Config::default(), request)
 }
 
-/// Comme [`handle`], avec des réglages.
+/// As [`handle`], with settings.
 pub fn handle_with(config: &Config, request: &Value) -> Option<Value> {
     let id = request.get("id").cloned()?;
     let method = request.get("method").and_then(Value::as_str).unwrap_or("");
@@ -101,7 +101,7 @@ fn error(id: Value, code: i32, message: &str) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
 }
 
-/// Les options de `veka mcp` (sans le nom de la commande). `Ok(None)` : l'aide a été demandée.
+/// The options of `veka mcp` (without the name of the command). `Ok(None)`: the help was asked for.
 pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Option<Config>, String> {
     let mut config = Config::default();
     let mut args = args.into_iter();
@@ -120,8 +120,8 @@ pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Option<Confi
 
 pub const USAGE: &str = "veka mcp [--root FOLDER]\n  --root: the only folder where Claude may change .vk files (default: the current folder)";
 
-/// Le serveur : lit l'entrée standard (un message JSON-RPC par ligne) et répond sur la sortie standard,
-/// jusqu'à la fin de l'entrée.
+/// The server: reads the standard input (one JSON-RPC message per line) and answers on the standard output,
+/// until the end of the input.
 pub fn serve(config: &Config) {
     use std::io::{BufRead, Write};
     let stdin = std::io::stdin();

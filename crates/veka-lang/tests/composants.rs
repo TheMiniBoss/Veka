@@ -1,4 +1,4 @@
-//! PR K : composants, données de l'hôte, fonctions, maths, horloge, imports.
+//! PR K: components, host data, functions, maths, clock, imports.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -113,10 +113,10 @@ fn parametres_slots_et_evenements() {
     click_button(&mut s, 1);
     click_button(&mut s, 0);
     assert_eq!(s.texts().last().unwrap(), "Dernier achat : Épée, total 20");
-    // L'article sans `.on` : l'événement va à l'hôte.
+    // The item without `.on`: the event goes to the host.
     click_button(&mut s, 2);
     assert_eq!(*recu.borrow(), ["Article.acheter(10)"]);
-    // L'hôte change ses données : la vue suit, les états restent.
+    // The host changes its data: the view follows, the states stay.
     p.set_model(Val::record([("articles", Val::from(Vec::<Val>::new()))]));
     s.frame();
     assert_eq!(
@@ -357,7 +357,7 @@ view A {
     let s = surface(p.view("A"));
     assert_eq!(s.texts(), ["le mien", "[x 4]", "[carte 4]", "•", "bas"]);
 
-    // Un nom inconnu derrière le préfixe est une erreur.
+    // An unknown name behind the prefix is an error.
     let p = Program::with_loader(
         "import \"ui.vk\" as UI\nview A {\n    UI.Rien()\n}\n",
         Schema::builtin(),
@@ -394,7 +394,7 @@ view A {
     assert_eq!(s.texts(), ["view Verre {}", "14 car."]);
     assert_eq!(p.imports(), ["verre.vk"]);
 
-    // Le texte est relu au rechargement.
+    // The text is read again at reload.
     fichiers
         .borrow_mut()
         .insert("verre.vk".into(), "view Verre { }\n".into());
@@ -402,7 +402,7 @@ view A {
     s.frame();
     assert_eq!(s.texts(), ["view Verre { }", "15 car."]);
 
-    // Un fichier absent : l'erreur le dit.
+    // A missing file: the error says so.
     let p = Program::with_loader(
         "view A {\n    Text(source(\"rien.vk\"))\n}\n",
         Schema::builtin(),
@@ -440,7 +440,7 @@ view Code {
     assert_eq!(editor, 1);
     let p2 = ok("view A {\n    Text(\"a\").readOnly(false)\n}\n");
     drop(p2);
-    // Le texte n'a pas changé : la vue se redessine pareil.
+    // The text did not change: the view draws the same again.
     let again = surface(p.view("Code"));
     assert_eq!(s.rects_of("TextEditor"), again.rects_of("TextEditor"));
 }
@@ -463,7 +463,7 @@ view Hub {
     click_button(&mut s, 0);
     assert!(s.texts().contains(&"Verre 1".to_string()), "{:?}", s.texts());
 
-    // Le code change (au clavier dans le hub) : l'aperçu suit et garde son état.
+    // The code changes (typed in the hub): the preview follows and keeps its state.
     let r = s.rects_of("TextEditor")[0];
     s.handle(InputEvent::PointerDown {
         position: r.origin,
@@ -489,7 +489,7 @@ view Hub {
     s.frame();
     assert!(s.texts().contains(&"Verre 1".to_string()), "{:?}", s.texts());
 
-    // Un code faux : un bandeau d'erreur, et le dernier aperçu reste.
+    // Wrong code: an error banner, and the last preview stays.
     s.handle(InputEvent::Char('}'));
     s.frame();
     s.frame();

@@ -1,4 +1,4 @@
-//! L'application et ses fenêtres.
+//! The application and its windows.
 
 use std::ffi::{c_char, c_void};
 
@@ -14,21 +14,21 @@ pub struct VekaApp {
     pub(crate) app: App,
 }
 
-/// Déclare les états de la fenêtre (rappelée avant chaque `body`).
+/// Declares the states of the window (called again before each `body`).
 pub type VekaSetupFn = Option<unsafe extern "C" fn(cx: *mut VekaContext, user: *mut c_void)>;
 
-/// Construit le contenu de la fenêtre. L'élément renvoyé est consommé par Veka.
+/// Builds the content of the window. The element returned is consumed by Veka.
 pub type VekaBodyFn =
     Option<unsafe extern "C" fn(cx: *mut VekaContext, user: *mut c_void) -> *mut VekaElement>;
 
-/// La vue d'une fenêtre C : `setup` puis `body`, rappelées quand un état change.
+/// The view of a C window: `setup` then `body`, called again when a state changes.
 pub(crate) fn window_view(
     setup: VekaSetupFn,
     body: VekaBodyFn,
     user: *mut c_void,
 ) -> impl Fn() -> Element + 'static {
     move || {
-        // SAFETY : fonctions et `user` fournis par le C, valides tant que l'application tourne.
+        // SAFETY: functions and `user` come from C, valid as long as the application runs.
         unsafe {
             if let Some(setup) = setup {
                 setup(context(), user);
@@ -45,7 +45,7 @@ pub(crate) fn window_view(
     }
 }
 
-/// Crée une application vide.
+/// Creates an empty application.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_app_new() -> *mut VekaApp {
     guard(std::ptr::null_mut(), || {
@@ -55,7 +55,7 @@ pub extern "C" fn veka_app_new() -> *mut VekaApp {
     })
 }
 
-/// Ajoute une fenêtre de `width` × `height` points. Renvoie 0, ou -1 en cas d'erreur.
+/// Adds a window of `width` × `height` points. Returns 0, or -1 on error.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_app_add_window(
     app: *mut VekaApp,
@@ -73,7 +73,7 @@ pub unsafe extern "C" fn veka_app_add_window(
         if body.is_none() {
             return Err("veka_app_add_window: NULL body".into());
         }
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let title = unsafe { string(title, "title") }?;
         let app = unsafe { &mut *app };
         let desc = WindowDesc::new(title).size(Size::new(width, height));
@@ -82,24 +82,24 @@ pub unsafe extern "C" fn veka_app_add_window(
     })
 }
 
-/// Décoration d'une fenêtre.
+/// Decoration of a window.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaChrome {
-    /// Barre et boutons du système.
+    /// Title bar and buttons of the system.
     System,
-    /// Barre du système masquée (macOS garde ses feux).
+    /// System title bar hidden (macOS keeps its traffic lights).
     Hidden,
-    /// Aucune décoration du système : Veka dessine tout.
+    /// No decoration from the system: Veka draws everything.
     Custom,
 }
 
-/// Tous les réglages d'une fenêtre.
+/// All the settings of a window.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct VekaWindowDesc {
     pub title: *const c_char,
-    /// Taille du contenu, en points.
+    /// Size of the content, in points.
     pub width: f32,
     pub height: f32,
     /// Taille minimale (0 : aucune).
@@ -109,18 +109,18 @@ pub struct VekaWindowDesc {
     pub chrome: VekaChrome,
     /// `VEKA_CHROME_CUSTOM` : fond transparent.
     pub transparent: bool,
-    /// `VEKA_CHROME_CUSTOM` : ombre du système.
+    /// `VEKA_CHROME_CUSTOM`: shadow of the system.
     pub shadow: bool,
-    /// `VEKA_CHROME_CUSTOM` : rayon des coins, en points.
+    /// `VEKA_CHROME_CUSTOM`: radius of the corners, in points.
     pub corner_radius: f32,
-    /// Largeur des bords de redimensionnement, en points (0 : 6 points).
+    /// Width of the resize borders, in points (0: 6 points).
     pub resize_margin: f32,
-    /// Matériau du système derrière le contenu (Mica, Acrylic, vibrancy macOS).
+    /// System material behind the content (Mica, Acrylic, macOS vibrancy).
     pub backdrop: VekaSystemBackdrop,
 }
 
-/// Matériau du système derrière le contenu d'une fenêtre : Windows 11 (Mica, Mica Alt, Acrylic) et
-/// macOS (fond de fenêtre, barre latérale, HUD). Veka se dessine par-dessus, sur un fond transparent.
+/// System material behind the content of a window: Windows 11 (Mica, Mica Alt, Acrylic) and macOS (window
+/// background, sidebar, HUD). Veka draws over it, on a transparent background.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaSystemBackdrop {
@@ -130,7 +130,7 @@ pub enum VekaSystemBackdrop {
     Acrylic,
 }
 
-/// Réglages par défaut : 480 × 320, redimensionnable, décoration du système.
+/// Default settings: 480 × 320, resizable, decoration of the system.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_window_desc_default(title: *const c_char) -> VekaWindowDesc {
     VekaWindowDesc {
@@ -149,7 +149,7 @@ pub extern "C" fn veka_window_desc_default(title: *const c_char) -> VekaWindowDe
     }
 }
 
-/// Ajoute une fenêtre avec tous ses réglages. Renvoie 0, ou -1 en cas d'erreur.
+/// Adds a window with all its settings. Returns 0, or -1 on error.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_app_add_window_ex(
     app: *mut VekaApp,
@@ -165,7 +165,7 @@ pub unsafe extern "C" fn veka_app_add_window_ex(
         if body.is_none() {
             return Err("veka_app_add_window_ex: NULL body".into());
         }
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let (app, d) = unsafe { (&mut *app, *desc) };
         let desc = unsafe { window_desc(&d) }?;
         app.app = std::mem::take(&mut app.app).window_with(desc, window_view(setup, body, user));
@@ -173,10 +173,10 @@ pub unsafe extern "C" fn veka_app_add_window_ex(
     })
 }
 
-/// Les réglages Rust d'une fenêtre C.
+/// The Rust settings of a C window.
 pub(crate) unsafe fn window_desc(d: &VekaWindowDesc) -> Result<WindowDesc, String> {
     {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let title = unsafe { string(d.title, "titre") }?;
         let mut desc = WindowDesc::new(title)
             .size(Size::new(d.width, d.height))
@@ -206,9 +206,8 @@ pub(crate) unsafe fn window_desc(d: &VekaWindowDesc) -> Result<WindowDesc, Strin
     }
 }
 
-/// Déclare une fenêtre sans l'ouvrir, sous le nom `id` (comme `Window(id:)` de SwiftUI). Elle
-/// s'ouvre par `veka_open_window(id)`, et passe devant si elle est déjà ouverte. Renvoie 0, ou -1 en
-/// cas d'erreur.
+/// Declares a window without opening it, under the name `id` (as SwiftUI's `Window(id:)`). It opens with
+/// `veka_open_window(id)`, and comes to the front if it is open already. Returns 0, or -1 on error.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_app_window_group(
     app: *mut VekaApp,
@@ -225,7 +224,7 @@ pub unsafe extern "C" fn veka_app_window_group(
         if body.is_none() {
             return Err("veka_app_window_group: NULL body".into());
         }
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let (app, d) = unsafe { (&mut *app, *desc) };
         let id = unsafe { string(id, "name of the window") }?;
         let desc = unsafe { window_desc(&d) }?;
@@ -336,9 +335,9 @@ pub unsafe extern "C" fn veka_app_add_shell_window(
         if body.is_none() {
             return Err("veka_app_add_shell_window: NULL body".into());
         }
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let id = unsafe { string(id, "name of the window") }?;
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let (app, d, s) = unsafe { (&mut *app, *desc, *shell) };
         let mut desc = unsafe { window_desc(&d) }?
             .id(id)
@@ -363,7 +362,7 @@ pub unsafe extern "C" fn veka_app_add_shell_window(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_show_window(id: *const c_char) -> i32 {
     guard(-1, || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let id = unsafe { string(id, "name of the window") }?;
         veka_ui::window::show_window(id);
         Ok(0)
@@ -375,7 +374,7 @@ pub unsafe extern "C" fn veka_show_window(id: *const c_char) -> i32 {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_hide_window(id: *const c_char) -> i32 {
     guard(-1, || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let id = unsafe { string(id, "name of the window") }?;
         veka_ui::window::hide_window(id);
         Ok(0)
@@ -393,7 +392,7 @@ pub unsafe extern "C" fn veka_set_window_frame(
     height: f32,
 ) -> i32 {
     guard(-1, || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let id = unsafe { string(id, "name of the window") }?;
         veka_ui::window::set_window_frame(id, veka_ui::Rect::new(x, y, width, height));
         Ok(0)
@@ -564,55 +563,54 @@ pub unsafe extern "C" fn veka_window_gpu(id: *const c_char) -> u64 {
     })
 }
 
-/// Ouvre la fenêtre déclarée sous le nom `id` (`veka_app_window_group`, ou `window` d'un `.vk`), ou
-/// la passe devant si elle est déjà ouverte. À appeler dans une action. Renvoie 0, ou -1 en cas
-/// d'erreur.
+/// Opens the window declared under the name `id` (`veka_app_window_group`, or `window` of a `.vk`), or brings
+/// it to the front if it is open already. To call in an action. Returns 0, or -1 on error.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_open_window(id: *const c_char) -> i32 {
     guard(-1, || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let id = unsafe { string(id, "name of the window") }?;
         veka_ui::window::open_window(id);
         Ok(0)
     })
 }
 
-/// Ferme la fenêtre de la vue en cours (`dismissWindow()` de SwiftUI). À appeler dans une action.
+/// Closes the window of the current view (SwiftUI's `dismissWindow()`). To call in an action.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_dismiss_window() {
     veka_ui::window::dismiss_window();
 }
 
-/// Ferme la fenêtre déclarée sous le nom `id`, si elle est ouverte. Renvoie 0, ou -1 en cas d'erreur.
+/// Closes the window declared under the name `id`, if it is open. Returns 0, or -1 on error.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_dismiss_window_id(id: *const c_char) -> i32 {
     guard(-1, || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let id = unsafe { string(id, "name of the window") }?;
         veka_ui::window::dismiss_window_id(id);
         Ok(0)
     })
 }
 
-/// Ouvre les fenêtres et bloque jusqu'à la fermeture de la dernière. Libère `app`.
-/// Renvoie 0, ou 1 en cas d'erreur (voir `veka_last_error`).
+/// Opens the windows and blocks until the last one closes. Frees `app`. Returns 0, or 1 on error (see
+/// `veka_last_error`).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_app_run(app: *mut VekaApp) -> i32 {
     guard(1, || {
         if app.is_null() {
             return Err("application NULL".into());
         }
-        // SAFETY : contrat de l'API ; l'application est consommée.
+        // SAFETY: contract of the API; the application is consumed.
         let app = unsafe { Box::from_raw(app) };
         app.app.run().map(|()| 0).map_err(|e| e.to_string())
     })
 }
 
-/// Libère une application qui n'a pas été lancée.
+/// Frees an application that was not run.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_app_free(app: *mut VekaApp) {
     if !app.is_null() {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         drop(unsafe { Box::from_raw(app) });
     }
 }

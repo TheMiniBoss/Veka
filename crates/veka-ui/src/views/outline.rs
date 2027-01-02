@@ -1,5 +1,5 @@
-//! `DisclosureGroup` (un titre qui replie son contenu) et `OutlineGroup` (un arbre dont chaque
-//! nœud se déplie), avec les noms de SwiftUI.
+//! `DisclosureGroup` (a title that folds its content) and `OutlineGroup` (a tree whose every node unfolds),
+//! with SwiftUI's names.
 //!
 //! ```
 //! # use veka_ui::prelude::*;
@@ -24,16 +24,16 @@ use crate::views::{
 };
 use veka_anima::{Animation, Transition};
 
-/// Les enfants d'un nœud.
+/// The children of a node.
 type Children<T> = Rc<dyn Fn(&T) -> Vec<T>>;
-/// L'identité d'un nœud (`None` : sa place dans l'arbre).
+/// The identity of a node (`None`: its place in the tree).
 type NodeId<T> = dyn Fn(&T) -> Option<Key>;
 
-/// La largeur de la colonne du chevron.
+/// The width of the column of the chevron.
 const CHEVRON_WIDTH: f32 = 14.0;
-/// Le retrait d'un niveau de `OutlineGroup`, en points.
+/// The indent of a level of `OutlineGroup`, in points.
 const INDENT: f32 = 16.0;
-/// Le retrait du contenu d'un `DisclosureGroup`, en points.
+/// The indent of the content of a `DisclosureGroup`, in points.
 const CONTENT_INDENT: f32 = 14.0;
 
 /// The chevron that turns: to the right when folded, down when unfolded. A symbol, not a character: characters
@@ -47,10 +47,10 @@ fn chevron(open: bool) -> Element {
         .animation(Some(Animation::smooth()), open)
 }
 
-/// Un titre, avec un chevron, qui montre ou cache son contenu, comme `DisclosureGroup` de SwiftUI.
+/// A title, with a chevron, that shows or hides its content, as SwiftUI's `DisclosureGroup`.
 ///
-/// `DisclosureGroup("Fichiers", vec![…])` garde son état tout seul (replié au départ) ;
-/// `.is_expanded(état)` le relie à un état, `.expanded(true)` le déplie au départ.
+/// `DisclosureGroup("Files", vec![…])` keeps its state by itself (folded at the start); `.is_expanded(state)`
+/// binds it to a state, `.expanded(true)` unfolds it at the start.
 #[allow(non_snake_case)]
 pub fn DisclosureGroup(title: impl Into<String>, content: Vec<Element>) -> DisclosureGroupView {
     DisclosureGroupView {
@@ -61,7 +61,7 @@ pub fn DisclosureGroup(title: impl Into<String>, content: Vec<Element>) -> Discl
     }
 }
 
-/// Un `DisclosureGroup` en cours d'écriture.
+/// A `DisclosureGroup` being written.
 #[derive(Clone)]
 pub struct DisclosureGroupView {
     label: Element,
@@ -71,19 +71,19 @@ pub struct DisclosureGroupView {
 }
 
 impl DisclosureGroupView {
-    /// Une vue quelconque à la place du titre.
+    /// Any view in place of the title.
     pub fn label(mut self, label: impl View) -> Self {
         self.label = label.into_element();
         self
     }
 
-    /// Relie l'ouverture à un état (`State<bool>`, ou un `Bind`).
+    /// Binds the opening to a state (`State<bool>`, or a `Bind`).
     pub fn is_expanded(mut self, expanded: impl Into<Bind<bool>>) -> Self {
         self.expanded = Some(expanded.into());
         self
     }
 
-    /// Déplié au départ (sans état relié).
+    /// Unfolded at the start (without a bound state).
     pub fn expanded(mut self, open: bool) -> Self {
         self.open = open;
         self
@@ -99,7 +99,7 @@ impl View for DisclosureGroupView {
             open,
         } = self;
         component(move || {
-            // Toujours créé, relié ou non : les états d'une vue gardent leur ordre d'appel.
+            // Always created, bound or not: the states of a view keep their order of call.
             let own = State::new(open);
             let (is_open, set): (bool, Rc<dyn Fn(bool)>) = match &expanded {
                 Some(b) => ((b.get)(), b.set.clone()),
@@ -125,9 +125,9 @@ impl View for DisclosureGroupView {
     }
 }
 
-/// Un arbre dont chaque nœud se déplie, comme `OutlineGroup` de SwiftUI : `roots` sont les nœuds du
-/// premier niveau, `children` donne les enfants d'un nœud (aucun : une feuille) et `row` dessine un nœud.
-/// Seuls les nœuds dépliés sont construits.
+/// A tree whose every node unfolds, as SwiftUI's `OutlineGroup`: `roots` are the nodes of the first level,
+/// `children` gives the children of a node (none: a leaf) and `row` draws a node. Only unfolded nodes are
+/// built.
 ///
 /// ```
 /// # use veka_ui::prelude::*;
@@ -138,8 +138,8 @@ impl View for DisclosureGroupView {
 /// # }
 /// ```
 ///
-/// Les nœuds sont retrouvés par leur place dans l'arbre ; `.id(…)` leur donne une identité qui survit
-/// aux changements de l'arbre (un chemin de fichier, par exemple).
+/// Nodes are found again by their place in the tree; `.id(…)` gives them an identity that survives the
+/// changes of the tree (a file path, for instance).
 #[allow(non_snake_case)]
 pub fn OutlineGroup<T: Clone + 'static>(
     roots: Vec<T>,
@@ -159,7 +159,7 @@ pub fn OutlineGroup<T: Clone + 'static>(
     }
 }
 
-/// Un `OutlineGroup` en cours d'écriture.
+/// An `OutlineGroup` being written.
 pub struct OutlineGroupView<T> {
     roots: Vec<T>,
     children: Children<T>,
@@ -193,19 +193,19 @@ impl<T> OutlineGroupView<T> {
         self.reveal = Some(target.into());
         self
     }
-    /// L'identité d'un nœud (`None` : sa place dans l'arbre, `0/2/1`).
+    /// The identity of a node (`None`: its place in the tree, `0/2/1`).
     pub fn id(mut self, id: impl Fn(&T) -> Option<Key> + 'static) -> Self {
         self.id = Some(Rc::new(id));
         self
     }
 
-    /// Le retrait de chaque niveau, en points (16 par défaut).
+    /// The indent of each level, in points (16 by default).
     pub fn indent(mut self, points: f32) -> Self {
         self.indent = points;
         self
     }
 
-    /// Tous les nœuds sont dépliés au départ.
+    /// All nodes are unfolded at the start.
     pub fn expanded(mut self, open: bool) -> Self {
         self.open_all = open;
         self
@@ -385,7 +385,7 @@ fn find<T>(
     false
 }
 
-/// Le parcours qui construit les lignes visibles.
+/// The walk that builds the visible rows.
 struct Walk<'a, T> {
     children: &'a Children<T>,
     row: &'a Rc<dyn Fn(&T) -> Element>,

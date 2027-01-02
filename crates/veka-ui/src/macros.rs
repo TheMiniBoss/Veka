@@ -1,4 +1,4 @@
-//! Les piles : `VStack![…]`, `HStack![…]`, `ZStack![…]`, avec `spacing: n;` en option.
+//! The stacks: `VStack![…]`, `HStack![…]`, `ZStack![…]`, with an optional `spacing: n;`.
 //!
 //! ```
 //! # use veka_ui::prelude::*;
@@ -55,13 +55,13 @@ macro_rules! HStack {
     ($($t:tt)*) => { $crate::__veka_stack!(Horizontal; $($t)*) };
 }
 
-/// Enfants superposés.
+/// Children on top of one another.
 #[macro_export]
 macro_rules! ZStack {
     ($($t:tt)*) => { $crate::__veka_stack!(Depth; $($t)*) };
 }
 
-/// Des panneaux côte à côte, séparés par des poignées glissables : `HSplitView![gauche, droite]`.
+/// Panels side by side, separated by handles that can be dragged: `HSplitView![left, right]`.
 #[macro_export]
 macro_rules! HSplitView {
     ($($child:expr),* $(,)?) => {
@@ -72,7 +72,7 @@ macro_rules! HSplitView {
     };
 }
 
-/// Des panneaux l'un sous l'autre, séparés par des poignées glissables : `VSplitView![haut, bas]`.
+/// Panels one under the other, separated by handles that can be dragged: `VSplitView![top, bottom]`.
 #[macro_export]
 macro_rules! VSplitView {
     ($($child:expr),* $(,)?) => {
@@ -83,8 +83,8 @@ macro_rules! VSplitView {
     };
 }
 
-/// Une vue qui défile, comme `ScrollView` de SwiftUI : `ScrollView![contenu]` (vertical),
-/// `ScrollView![.horizontal; contenu]` ou `ScrollView![ScrollAxes::BOTH; contenu]`.
+/// A view that scrolls, as SwiftUI's `ScrollView`: `ScrollView![content]` (vertical),
+/// `ScrollView![.horizontal; content]` or `ScrollView![ScrollAxes::BOTH; content]`.
 #[macro_export]
 macro_rules! ScrollView {
     (.horizontal; $child:expr $(,)?) => {
@@ -147,21 +147,21 @@ macro_rules! __veka_lazy {
     };
 }
 
-/// Pile verticale paresseuse, comme `LazyVStack` de SwiftUI : dans une `ScrollView`, seules les lignes
-/// proches de la zone visible sont construites. `LazyVStack![ForEach(0..100_000, |i| ligne(*i))]`.
+/// Lazy vertical stack, as SwiftUI's `LazyVStack`: in a `ScrollView`, only the rows near the visible area are
+/// built. `LazyVStack![ForEach(0..100_000, |i| row(*i))]`.
 #[macro_export]
 macro_rules! LazyVStack {
     ($($t:tt)*) => { $crate::__veka_lazy!(Vertical; $($t)*) };
 }
 
-/// Pile horizontale paresseuse, comme `LazyHStack` de SwiftUI.
+/// Lazy horizontal stack, as SwiftUI's `LazyHStack`.
 #[macro_export]
 macro_rules! LazyHStack {
     ($($t:tt)*) => { $crate::__veka_lazy!(Horizontal; $($t)*) };
 }
 
-/// Une liste, comme `List` de SwiftUI : des lignes paresseuses dans une vue qui défile, avec
-/// séparateurs, sections et sélection. `List![ForEach(…)]`, `List![selection: choix; Section![…], …]`.
+/// A list, as SwiftUI's `List`: lazy rows in a view that scrolls, with separators, sections and selection.
+/// `List![ForEach(…)]`, `List![selection: choice; Section![…], …]`.
 #[macro_export]
 macro_rules! List {
     (selection: $sel:expr; $($part:expr),* $(,)?) => {
@@ -186,7 +186,7 @@ macro_rules! List {
     };
 }
 
-/// Une section de liste avec son titre : `Section!["Fruits"; ForEach(…)]`.
+/// A section of a list with its title: `Section!["Fruits"; ForEach(…)]`.
 #[macro_export]
 macro_rules! Section {
     ($title:expr; $($rows:expr),* $(,)?) => {

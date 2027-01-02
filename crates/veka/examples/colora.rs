@@ -1,5 +1,5 @@
-//! Colora : jetons du thème, les cinq dégradés, un thème maison, le mode clair / sombre et les
-//! réglages de couleur. `cargo run --example colora`
+//! Colora: theme tokens, the five gradients, a theme of one's own, light / dark mode and color adjustments.
+//! `cargo run --example colora`
 
 use veka::prelude::*;
 
@@ -83,7 +83,7 @@ fn marque() -> Theme {
 }
 
 pub fn vue() -> impl View {
-    // 0 = comme le système, 1 = clair, 2 = sombre.
+    // 0 = as the system, 1 = light, 2 = dark.
     let mode = State::new(0);
     let gris = State::new(false);
     let libelle = match mode.get() {
@@ -122,7 +122,7 @@ pub fn vue() -> impl View {
     } else {
         contenu
     };
-    // Toute la fenêtre suit le mode choisi, barre de titre du système comprise.
+    // The whole window follows the chosen mode, title bar of the system included.
     let mode = match mode.get() {
         1 => Some(ColorScheme::Light),
         2 => Some(ColorScheme::Dark),

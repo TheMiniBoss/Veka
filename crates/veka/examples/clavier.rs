@@ -1,6 +1,5 @@
-//! Clavier et focus (étape 9) : Tab passe d'une case à l'autre, Entrée sur une case ajoute 10, Ctrl+R
-//! (Cmd+R sur Mac) compte, Échap remet à zéro. `cargo run --example clavier` (même dessin que `vk/clavier.vk`,
-//! testé).
+//! Keyboard and focus (step 9): Tab goes from a cell to the next, Return on a cell adds 10, Ctrl+R (Cmd+R on
+//! Mac) counts, Escape resets. `cargo run --example clavier` (same drawing as `vk/clavier.vk`, tested).
 
 use veka::prelude::*;
 

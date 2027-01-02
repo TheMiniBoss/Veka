@@ -24,7 +24,7 @@ use crate::bundle::{
 };
 use crate::{cargo, published, root};
 
-/// Les binaires à construire.
+/// The binaries to build.
 const PACKAGES: [&str; 5] = [
     "veka-editor",
     "veka-run",
@@ -54,7 +54,7 @@ pub fn package(args: &[String]) -> ExitCode {
     }
 }
 
-/// Construit en release ; rend le dossier des produits (`target/release`).
+/// Builds in release; returns the folder of the products (`target/release`).
 fn build(target: Option<&str>) -> Result<PathBuf, String> {
     let mut cmd = cargo();
     cmd.args(["build", "--release"]);
@@ -72,7 +72,7 @@ fn build(target: Option<&str>) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-/// Les bibliothèques système à lier avec la version statique de Veka (`--print native-static-libs`).
+/// The system libraries to link with the static version of Veka (`--print native-static-libs`).
 fn native_static_libs(target: Option<&str>) -> Result<String, String> {
     let mut cmd = cargo();
     cmd.args([
@@ -107,7 +107,7 @@ fn parse_native_libs(stderr: &str) -> String {
         .to_string()
 }
 
-/// Le SDK : en-tête, bibliothèques, CMake, exemple. `libs` : (fichier produit, nom dans `sdk/lib`).
+/// The SDK: header, libraries, CMake, example. `libs`: (file produced, name in `sdk/lib`).
 fn sdk(dest: &Path, products: &Path, libs: &[&str], static_libs: &str) -> Result<(), String> {
     let root = root();
     let lib = dest.join("lib");
@@ -339,7 +339,7 @@ fn windows_setup() -> Result<PathBuf, String> {
     Ok(setup)
 }
 
-/// `ISCC.exe` : dans le `PATH`, sinon aux emplacements habituels d'Inno Setup 6.
+/// `ISCC.exe`: in the `PATH`, otherwise at the usual places of Inno Setup 6.
 fn find_iscc() -> Option<PathBuf> {
     if Command::new("ISCC.exe").arg("/?").output().is_ok() {
         return Some(PathBuf::from("ISCC.exe"));
@@ -359,7 +359,7 @@ fn find_iscc() -> Option<PathBuf> {
 // ---------------------------------------------------------------------------------------------
 // macOS
 
-/// Les produits macOS dans un dossier : ceux de `target/release`, ou fusionnés par `lipo`.
+/// The macOS products in a folder: those of `target/release`, or merged by `lipo`.
 fn mac_products(universal: bool) -> Result<(PathBuf, String), String> {
     if !universal {
         return Ok((build(None)?, native_static_libs(None)?));
@@ -392,7 +392,7 @@ fn mac_products(universal: bool) -> Result<(PathBuf, String), String> {
     Ok((out, static_libs))
 }
 
-/// `target/package/VekaEditor.app` : l'éditeur, et la commande `veka` dans `Resources`.
+/// `target/package/VekaEditor.app`: the editor, and the `veka` command in `Resources`.
 pub fn mac_app(universal: bool) -> Result<PathBuf, String> {
     if !cfg!(target_os = "macos") {
         return Err("`bundle` builds a macOS app: run it on a Mac".into());
@@ -427,7 +427,7 @@ fn mac_editor(products: &Path) -> Result<PathBuf, String> {
     )
     .map_err(|e| e.to_string())?;
     std::fs::write(contents.join("PkgInfo"), "APPL????").map_err(|e| e.to_string())?;
-    // Signature ad hoc (obligatoire sur Apple Silicon) : le code imbriqué d'abord, puis l'app.
+    // Ad hoc signature (required on Apple Silicon): first the nested code, then the app.
     for code in [bin.join("veka"), macos.join("VekaPlayer")]
         .into_iter()
         .chain(plugin_code(&resources.join("plugins")))

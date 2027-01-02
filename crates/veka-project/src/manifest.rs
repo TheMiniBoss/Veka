@@ -1,4 +1,4 @@
-//! Le manifeste d'un projet : un seul enregistrement `.vk`.
+//! The manifest of a project: a single `.vk` record.
 //!
 //! ```text
 //! // MonApp.veka
@@ -23,7 +23,7 @@ use veka_lang::{Diagnostic, parse_expr};
 
 use crate::addon::{Dependency, dependencies, dependencies_source};
 
-/// Une plateforme d'export.
+/// An export platform.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Platform {
     Windows,
@@ -47,7 +47,7 @@ impl Platform {
     }
 }
 
-/// La fenêtre ouverte au lancement.
+/// The window opened at launch.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WindowSpec {
     pub titre: String,
@@ -60,9 +60,9 @@ pub struct Manifest {
     pub nom: String,
     pub id: String,
     pub version: String,
-    /// Le fichier `.vk` d'entrée, relatif à la racine du projet.
+    /// The entry `.vk` file, relative to the root of the project.
     pub entree: String,
-    /// La vue affichée dans la fenêtre.
+    /// The view shown in the window.
     pub vue: String,
     pub fenetre: WindowSpec,
     pub plateformes: Vec<Platform>,
@@ -85,7 +85,7 @@ pub struct DocumentSpec {
 }
 
 impl Manifest {
-    /// Un manifeste par défaut pour un nouveau projet.
+    /// A default manifest for a new project.
     pub fn new(nom: &str) -> Self {
         let slug: String = nom
             .chars()
@@ -112,7 +112,7 @@ impl Manifest {
         }
     }
 
-    /// Lit un manifeste ; toutes les erreurs sont rendues, avec leur position.
+    /// Reads a manifest; all the errors are returned, with their position.
     pub fn parse(source: &str) -> Result<Self, Vec<Diagnostic>> {
         let expr = parse_expr(source).map_err(|e| vec![e])?;
         let ExprKind::Record(fields) = &expr.kind else {
@@ -227,7 +227,7 @@ impl Manifest {
         })
     }
 
-    /// Le texte `.vk` du manifeste ; `parse(to_source())` redonne le même manifeste.
+    /// The `.vk` text of the manifest; `parse(to_source())` gives the same manifest.
     pub fn to_source(&self) -> String {
         let q = |s: &str| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""));
         let mut s = String::from("{\n");
@@ -273,7 +273,7 @@ impl Manifest {
     }
 }
 
-/// Un texte sans interpolation.
+/// A text without interpolation.
 pub(crate) fn string(e: &Expr) -> Option<String> {
     let ExprKind::Str(parts) = &e.kind else {
         return None;

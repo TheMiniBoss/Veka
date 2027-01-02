@@ -1,19 +1,18 @@
-//! Calques (étape 8) : un groupe (`blend_mode`, `compositing_group`) est dessiné dans une texture à part,
-//! puis composé sur ce qui est derrière lui (`group.wgsl`). La zone de derrière est lue dans la capture,
-//! comme pour le verre.
+//! Layers (step 8): a group (`blend_mode`, `compositing_group`) is drawn in a texture apart, then composited
+//! over what is behind it (`group.wgsl`). The area behind is read in the capture, as for the glass.
 
 use bytemuck::{Pod, Zeroable};
 
-/// Calques imbriqués au plus ; au-delà, un groupe est dessiné directement (sans mélange).
+/// Nested layers at most; beyond, a group is drawn directly (without blending).
 pub(crate) const MAX_DEPTH: usize = 8;
 
-/// Un calque à composer.
+/// A layer to composite.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub(crate) struct GroupInstance {
-    /// Zone, en pixels : min.xy, max.xy.
+    /// Area, in pixels: min.xy, max.xy.
     pub rect: [f32; 4],
-    /// Mode, opacité.
+    /// Mode, opacity.
     pub params: [f32; 4],
 }
 
@@ -32,9 +31,9 @@ pub(crate) struct Groups {
     layout: wgpu::BindGroupLayout,
     pub pipeline: wgpu::RenderPipeline,
     size: (u32, u32),
-    /// Textures des calques, par profondeur (la première est la profondeur 1).
+    /// Textures of the layers, by depth (the first one is depth 1).
     layers: Vec<(wgpu::Texture, wgpu::TextureView)>,
-    /// Par calque : sa texture et la capture de derrière.
+    /// Per layer: its texture and the capture of what is behind.
     bind_groups: Vec<wgpu::BindGroup>,
     pub instance_buf: Option<wgpu::Buffer>,
 }
@@ -80,7 +79,7 @@ impl GroupPipelines {
                 attributes: &GROUP_ATTRS,
             })],
             format,
-            // Le shader calcule le résultat complet (fond compris).
+            // The shader computes the complete result (background included).
             None,
         );
         Self {
@@ -109,7 +108,7 @@ impl Groups {
         }
     }
 
-    /// Les calques jusqu'à `depth`, à la taille de la fenêtre. `backdrop` : le niveau net de la capture.
+    /// The layers up to `depth`, at the size of the window. `backdrop`: the sharp level of the capture.
     pub fn ensure(
         &mut self,
         device: &wgpu::Device,
@@ -143,8 +142,8 @@ impl Groups {
             let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
             self.layers.push((tex, view));
         }
-        // La capture est recréée avec la fenêtre : les liaisons aussi, à chaque image (peu coûteux).
-        // Without a capture, no group is composited this frame (only the app's shaders read the layers).
+        // The capture is created again with the window: so are the bindings, at each frame (cheap). Without a
+        // capture, no group is composited this frame (only the app's shaders read the layers).
         let Some(backdrop) = backdrop else {
             self.bind_groups.clear();
             return;
@@ -171,7 +170,7 @@ impl Groups {
             .collect();
     }
 
-    /// La texture du calque de profondeur `depth` (à partir de 1).
+    /// The texture of the layer of depth `depth` (from 1).
     pub fn layer(&self, depth: usize) -> Option<&(wgpu::Texture, wgpu::TextureView)> {
         self.layers.get(depth.checked_sub(1)?)
     }

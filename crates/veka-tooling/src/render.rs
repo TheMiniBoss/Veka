@@ -5,7 +5,7 @@ use veka_render::FrameInfo;
 use veka_render_wgpu::{Gpu, render_to_rgba};
 use veka_ui::Surface;
 
-/// La valeur d'un `@Param` donné à la vue.
+/// The value of a `@Param` given to the view.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ParamValue {
     Bool(bool),
@@ -24,16 +24,16 @@ impl ParamValue {
     }
 }
 
-/// Réglages de l'aperçu.
+/// Settings of the preview.
 #[derive(Clone, Debug)]
 pub struct RenderOptions {
-    /// Taille en points logiques.
+    /// Size in logical points.
     pub width: u32,
     pub height: u32,
-    /// Échelle d'affichage (2.0 pour un écran Retina).
+    /// Display scale (2.0 for a Retina screen).
     pub scale: f32,
     pub dark: bool,
-    /// Instant de l'animation, en secondes depuis l'affichage de la vue.
+    /// Time of the animation, in seconds since the view appeared.
     pub time: f64,
     pub params: Vec<(String, ParamValue)>,
 }
@@ -51,19 +51,19 @@ impl Default for RenderOptions {
     }
 }
 
-/// Pourquoi un aperçu n'a pas pu être produit.
+/// Why a preview could not be made.
 #[derive(Debug)]
 pub enum RenderError {
-    /// Le fichier a des erreurs (le détail est dans [`check`](crate::check)).
+    /// The file has errors (the details are in [`check`](crate::check)).
     Invalid(Vec<crate::Problem>),
-    /// La vue demandée n'existe pas dans le fichier.
+    /// The view asked for does not exist in the file.
     UnknownView {
         name: String,
         available: Vec<String>,
     },
-    /// Taille nulle ou trop grande.
+    /// Zero or too large size.
     BadSize(String),
-    /// Pas de GPU (ni logiciel) sur cette machine.
+    /// No GPU (not even a software one) on this machine.
     NoGpu(String),
     Png(String),
 }
@@ -94,8 +94,8 @@ impl fmt::Display for RenderError {
 
 impl std::error::Error for RenderError {}
 
-/// Dessine la vue `view` du fichier `.vk` hors fenêtre : image RGBA 8 bits (sRGB), ligne par ligne,
-/// de `width × scale` sur `height × scale` pixels.
+/// Draws the view `view` of the `.vk` file without a window: 8-bit RGBA image (sRGB), row by row, of `width ×
+/// scale` by `height × scale` pixels.
 pub fn render_rgba(
     source: &str,
     loader: impl Fn(&str) -> Result<String, String> + 'static,
@@ -173,7 +173,7 @@ pub fn render_rgba(
     Ok((w, h, rgba))
 }
 
-/// Comme [`render_rgba`], encodé en PNG.
+/// As [`render_rgba`], encoded as a PNG.
 pub fn render_png(
     source: &str,
     loader: impl Fn(&str) -> Result<String, String> + 'static,

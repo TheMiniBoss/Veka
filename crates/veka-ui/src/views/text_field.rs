@@ -1,5 +1,4 @@
-//! Champs de texte (étapes 9 et 10) : `TextField`, `SecureField` et `TextEditor`, avec l'éditeur de
-//! `veka-text`.
+//! Text fields (steps 9 and 10): `TextField`, `SecureField` and `TextEditor`, with the editor of `veka-text`.
 
 use super::Bind;
 use std::ops::Range;
@@ -16,28 +15,28 @@ use crate::primitive::{
 };
 use crate::state::State;
 
-/// Marge du cadre autour du texte (`.roundedBorder`).
-/// Largeur idéale d'un champ (quand le parent ne propose rien).
+/// Margin of the frame around the text (`.roundedBorder`). Ideal width of a field (when the parent proposes
+/// nothing).
 const IDEAL_WIDTH: f32 = 180.0;
-/// Marge du texte d'un `TextEditor`, dans son cadre.
+/// Margin of the text of a `TextEditor`, in its frame.
 const EDITOR_PADDING: Insets = Insets::new(6.0, 8.0, 6.0, 8.0);
-/// Taille idéale d'un `TextEditor` (quand le parent ne propose rien).
+/// Ideal size of a `TextEditor` (when the parent proposes nothing).
 const EDITOR_IDEAL: Size = Size::new(240.0, 120.0);
-/// Le temps entre deux appuis d'un double-clic (secondes).
+/// The time between two presses of a double-click (seconds).
 const DOUBLE_CLICK: f64 = 0.5;
-/// Annulations gardées.
+/// Undo steps kept.
 const UNDO_DEPTH: usize = 100;
 
-/// Le primitive des champs de texte.
+/// The primitive of text fields.
 #[derive(Clone)]
 pub struct TextFieldPrim {
     pub placeholder: String,
-    /// Le texte de l'état relié.
+    /// The text of the bound state.
     pub get: Rc<dyn Fn() -> String>,
-    /// Écrit le texte dans l'état relié.
+    /// Writes the text in the bound state.
     pub set: Rc<dyn Fn(String)>,
     pub secure: bool,
-    /// Plusieurs lignes (`TextEditor`) : Entrée va à la ligne, les lignes se coupent à la largeur.
+    /// Several lines (`TextEditor`): Return goes to the next line, lines wrap at the width.
     pub multiline: bool,
     /// The text is written to the state only at the end of editing (Enter, focus lost), as with a value
     /// and a format (`TextField(value:format:)`); Escape gives the last value back.
@@ -71,7 +70,7 @@ impl std::fmt::Debug for TextFieldPrim {
     }
 }
 
-/// L'état d'un champ : l'éditeur, ce qui est dessiné, le défilement et les annulations.
+/// The state of a field: the editor, what is drawn, the scroll and the undo steps.
 #[derive(Default)]
 pub struct TextFieldState {
     /// The focus ring as it comes and goes (Abstract Waves).
@@ -83,25 +82,25 @@ pub struct TextFieldState {
     spell: Vec<Range<usize>>,
     spell_text: Option<(String, u64)>,
     placeholder: Option<Rc<TextLayout>>,
-    /// Décalage du texte vers la gauche, pour garder le curseur visible.
+    /// Offset of the text to the left, to keep the cursor visible.
     scroll: f32,
-    /// La zone du texte (sans le cadre), au dernier placement.
+    /// The area of the text (without the frame), at the last placement.
     area: Rect,
     dragging: bool,
     undo: Vec<(String, Range<usize>)>,
     redo: Vec<(String, Range<usize>)>,
-    /// La dernière modification était une frappe (les frappes d'affilée s'annulent ensemble).
+    /// The last change was typing (keystrokes in a row are undone together).
     typing: bool,
     /// `undo::typing_break` when the run of typing began.
     typing_break: u64,
-    /// La largeur où les lignes se coupent (`TextEditor`).
+    /// The width where lines wrap (`TextEditor`).
     wrap: Option<f32>,
-    /// Le dernier appui (instant, point) : un deuxième appui proche choisit le mot.
+    /// The last press (moment, point): a second press nearby chooses the word.
     last_down: Option<(f64, Point)>,
-    /// La coloration du code (langage, mode clair ou sombre), et le texte déjà coloré.
+    /// Code highlighting (language, light or dark mode), and the text highlighted already.
     syntax: Option<(super::CodeSyntax, veka_foundation::ColorScheme)>,
     colored: Option<(String, Option<(super::CodeSyntax, veka_foundation::ColorScheme)>)>,
-    /// Le dernier curseur donné à `.on_cursor_change`.
+    /// The last cursor given to `.on_cursor_change`.
     reported: Option<CursorInfo>,
     /// An Option press told to `.on_option_click`: its moves and release belong to it.
     option_press: bool,
@@ -126,8 +125,8 @@ pub struct TextFieldState {
     seen_undo: u64,
 }
 
-/// Où est le curseur d'un `TextEditor` : la ligne et la colonne (à partir de 1, en caractères), l'octet, et
-/// le rectangle du curseur dans la fenêtre (pour placer une complétion ou une infobulle).
+/// Where the cursor of a `TextEditor` is: the line and the column (from 1, in characters), the byte, and the
+/// rectangle of the cursor in the window (to place a completion or a tooltip).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CursorInfo {
     pub line: usize,
@@ -169,7 +168,7 @@ impl PartialEq for SelectionBinding {
     }
 }
 
-/// La fonction de `.on_cursor_change`.
+/// The function of `.on_cursor_change`.
 #[derive(Clone)]
 pub struct CursorHandler(pub Rc<dyn Fn(CursorInfo)>);
 
@@ -186,7 +185,7 @@ impl PartialEq for CursorHandler {
 }
 
 impl CursorInfo {
-    /// La place du curseur `offset` (octets) dans `text`.
+    /// The place of the cursor `offset` (bytes) in `text`.
     pub fn locate(text: &str, offset: usize, rect: Rect) -> CursorInfo {
         let offset = offset.min(text.len());
         let before = text.get(..offset).unwrap_or("");
@@ -237,10 +236,10 @@ impl TextFieldState {
         b
     }
 
-    /// Recalcule ce qui est dessiné et garde le curseur visible.
+    /// Computes again what is drawn and keeps the cursor visible.
     fn refresh(&mut self, text: &mut TextSystem) {
         let Some(b) = self.buffer.as_mut() else { return };
-        // Le code coloré suit le texte (recoloré seulement quand il change).
+        // Highlighted code follows the text (highlighted again only when it changes).
         let current = b.text();
         if self
             .colored
@@ -259,7 +258,7 @@ impl TextFieldState {
         let spell: Vec<Range<usize>> = self.spell.iter().filter(|r| !typing(r)).cloned().collect();
         self.view = b.view_with_marks(text, &self.warnings, &spell);
         if self.wrap.is_some() {
-            // Plusieurs lignes : rien ne dépasse de côté, c'est la `ScrollView` qui suit le curseur.
+            // Several lines: nothing overflows sideways, the `ScrollView` follows the cursor.
             self.scroll = 0.0;
             return;
         }
@@ -298,7 +297,7 @@ impl TextFieldPrim {
         }
     }
 
-    /// Applique une modification, puis renvoie l'action qui écrit le nouveau texte s'il a changé.
+    /// Applies a change, then returns the action that writes the new text if it changed.
     fn edit(&self, cx: &mut EventCx<'_>, ops: &[EditOp<'_>], typing: bool) -> Option<Action> {
         let style = self.style(cx.env());
         let secure = self.secure;
@@ -316,7 +315,7 @@ impl TextFieldPrim {
         let changed = after != before.0;
         if changed {
             st.group = None;
-            // Une frappe qui suit une frappe s'annule avec elle.
+            // A keystroke that follows a keystroke is undone with it.
             let group = crate::undo::typing_break();
             if !(typing && st.typing && st.typing_break == group) {
                 st.typing_break = group;
@@ -338,8 +337,8 @@ impl TextFieldPrim {
         changed.then(|| self.write(after))
     }
 
-    /// Une modification d'indentation (`super::indent`) : remplace une plage et place la sélection, en une
-    /// seule étape d'annulation. `None` : `f` n'a rien à faire (la touche suit son cours).
+    /// An indentation change (`super::indent`): replaces a range and places the selection, in a single undo
+    /// step. `None`: `f` has nothing to do (the key goes its way).
     fn indent(
         &self,
         cx: &mut EventCx<'_>,
@@ -375,7 +374,7 @@ impl TextFieldPrim {
         Action::new(move || set(text.clone()))
     }
 
-    /// Annule (ou refait) la dernière modification.
+    /// Undoes (or redoes) the last change.
     fn undo(&self, cx: &mut EventCx<'_>, redo: bool) -> Option<Action> {
         if cx.env().text_read_only {
             return None;
@@ -411,7 +410,7 @@ impl TextFieldPrim {
         Some(self.write(old))
     }
 
-    /// Un point de la fenêtre vers le texte (coordonnées de l'éditeur).
+    /// A point of the window to the text (coordinates of the editor).
     fn text_point(st: &TextFieldState, p: Point) -> Point {
         Point::new(p.x - st.area.x() + st.scroll, (p.y - st.area.y()).max(0.0))
     }
@@ -443,7 +442,7 @@ fn result(handled: bool, action: Option<Action>) -> EventResult {
     }
 }
 
-/// Un éditeur à plusieurs lignes qui a pris l'événement fait défiler sa vue jusqu'au curseur.
+/// A multi-line editor that took the event scrolls its view to the cursor.
 fn reveal_if(multiline: bool, mut r: EventResult) -> EventResult {
     r.reveal = multiline && r.handled;
     r
@@ -604,7 +603,7 @@ impl Primitive for TextFieldPrim {
             if self.multiline {
                 st.wrap = Some(st.area.width().max(1.0));
             }
-            // L'état a pu changer ailleurs : l'éditeur le suit.
+            // The state may have changed elsewhere: the editor follows it.
             let record = self.multiline && st.draft.is_none();
             st.follow(&style, self.secure, &value, record);
             st.buffer(&style, self.secure).set_visible(rows);
@@ -634,7 +633,7 @@ impl Primitive for TextFieldPrim {
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let env = cx.env().clone();
         let focused = cx.is_focused();
-        // Le cadre d'un `TextEditor` est dessiné autour de sa `ScrollView`.
+        // The frame of a `TextEditor` is drawn around its `ScrollView`.
         let plain = env.text_field_plain || self.multiline;
         let waves = env.waves_controls();
         if !plain && waves {
@@ -700,7 +699,7 @@ impl Primitive for TextFieldPrim {
                 .translate(veka_foundation::Vector::new(origin.x, origin.y));
             list.fill(Shape::Rectangle, line, env.text_style().color);
         }
-        // En lecture seule, pas de curseur : seulement la sélection.
+        // When read-only, no cursor: only the selection.
         if focused
             && !env.text_read_only
             && let Some(c) = view.cursor
@@ -931,7 +930,7 @@ impl TextFieldPrim {
         r
     }
 
-    /// Si le curseur a bougé depuis le dernier appel, ajoute l'appel de `.on_cursor_change` aux actions.
+    /// If the cursor moved since the last call, adds the call of `.on_cursor_change` to the actions.
     fn report_cursor(&self, cx: &mut EventCx<'_>, mut r: EventResult) -> EventResult {
         let Some(handler) = cx.env().on_cursor.clone() else {
             return r;
@@ -1055,7 +1054,7 @@ impl TextFieldPrim {
                 let now = cx.now();
                 let p = Self::text_point(cx.state::<TextFieldState>(), position);
                 let st = cx.state::<TextFieldState>();
-                // Double-clic : le mot sous le pointeur (pas pour un champ secret).
+                // Double-click: the word under the pointer (not for a secure field).
                 let double = !self.secure
                     && st.last_down.is_some_and(|(t, at)| {
                         now - t <= DOUBLE_CLICK
@@ -1092,18 +1091,18 @@ impl TextFieldPrim {
         let m = event.modifiers;
         let shift = m.contains(Modifiers::SHIFT);
         let command = m.contains(Modifiers::COMMAND);
-        // Aller de mot en mot : ⌥ sur le Mac, Ctrl ailleurs.
+        // To go from word to word: ⌥ on the Mac, Ctrl elsewhere.
         let word_mod = if cfg!(target_os = "macos") {
             Modifiers::ALT
         } else {
             Modifiers::CONTROL
         };
         let word = m.contains(word_mod);
-        // ⌘← et ⌘→ vont au début et à la fin de la ligne sur le Mac.
+        // ⌘← and ⌘→ go to the start and end of the line on the Mac.
         let line = cfg!(target_os = "macos") && m.contains(Modifiers::META);
         let multi = self.multiline;
-        // Plusieurs lignes : ⌘↑ / ⌘↓ (Mac) et Ctrl+Origine / Fin (ailleurs) vont au début et à la fin du
-        // texte ; Origine, Fin, ⌘← et ⌘→ au début et à la fin de la ligne.
+        // Several lines: ⌘↑ / ⌘↓ (Mac) and Ctrl+Home / End (elsewhere) go to the start and end of the text;
+        // Home, End, ⌘← and ⌘→ to the start and end of the line.
         let to_text = if cfg!(target_os = "macos") {
             m.contains(Modifiers::META)
         } else {
@@ -1130,8 +1129,8 @@ impl TextFieldPrim {
                         .flatten(),
                 );
             }
-            // Plusieurs lignes : Tab et Maj+Tab indentent au lieu de changer de champ (sauf en lecture seule).
-            // A value field gives its last value back.
+            // Several lines: Tab and Shift+Tab indent instead of changing fields (except when read-only). A
+            // value field gives its last value back.
             Key::Escape
                 if (self.deferred && cx.state::<TextFieldState>().draft.is_some())
                     || cx.env().on_cancel.is_some() =>
@@ -1219,7 +1218,7 @@ impl TextFieldPrim {
                     }
                     'v' => {
                         let pasted = crate::clipboard_text().unwrap_or_default();
-                        // Une seule ligne : les retours à la ligne collés deviennent des espaces.
+                        // A single line: pasted line breaks become spaces.
                         let text = if self.multiline {
                             pasted.replace("\r\n", "\n").replace('\r', "\n")
                         } else {
@@ -1231,12 +1230,12 @@ impl TextFieldPrim {
                     'z' | 'y' if !self.can_undo(cx, shift || c == 'y') => EventResult::default(),
                     'z' => result(true, self.undo(cx, shift)),
                     'y' if !cfg!(target_os = "macos") => result(true, self.undo(cx, true)),
-                    // Les autres raccourcis (⌘S…) restent aux boutons.
+                    // The other shortcuts (⌘S…) are left to the buttons.
                     _ => EventResult::default(),
                 };
             }
-            // Les caractères arrivent par `text_input` : la touche est prise ici pour ne pas
-            // déclencher un raccourci sans modificateur pendant la frappe.
+            // Characters come through `text_input`: the key is taken here so as not to trigger a shortcut
+            // without a modifier while typing.
             Key::Character(_) if !m.contains(Modifiers::CONTROL) && !m.contains(Modifiers::META) => {
                 return result(true, None);
             }
@@ -1248,10 +1247,10 @@ impl TextFieldPrim {
 
     fn text_input_inner(&self, cx: &mut EventCx<'_>, input: &TextInput) -> EventResult {
         let a = match input {
-            // Les caractères de contrôle (le '\t' qui suit Tab…) passent par `key`.
+            // Control characters (the '\t' that follows Tab…) go through `key`.
             TextInput::Char(c) if c.is_control() => None,
             TextInput::Char(c) => {
-                // Une fermante en début de ligne recule d'un niveau (code seulement).
+                // A closing one at the start of a line moves back by one level (code only).
                 let code = self.multiline && cx.env().code_syntax.is_some() && !cx.env().text_read_only;
                 let c = *c;
                 if code && let Some(a) = self.indent(cx, |t, sel| super::indent::close(t, sel, c)) {
@@ -1279,7 +1278,7 @@ impl TextFieldPrim {
 }
 
 impl TextFieldPrim {
-    /// La zone à donner à la fenêtre de l'IME, en coordonnées de la fenêtre.
+    /// The area to give to the window of the IME, in window coordinates.
     pub fn ime_area(st: &TextFieldState) -> Rect {
         let origin = Point::new(st.area.x() - st.scroll, st.area.y());
         let a = st
@@ -1294,8 +1293,8 @@ impl TextFieldPrim {
     }
 }
 
-/// Un champ de texte d'une ligne, relié à un état : `TextField("Nom", nom)`, comme
-/// `TextField("Nom", text: $nom)` de SwiftUI.
+/// A single-line text field, bound to a state: `TextField("Name", name)`, as SwiftUI's `TextField("Name",
+/// text: $name)`.
 pub fn TextField(placeholder: impl Into<String>, text: impl Into<Bind<String>>) -> Element {
     field(
         crate::localization::localized(placeholder.into()),
@@ -1304,7 +1303,7 @@ pub fn TextField(placeholder: impl Into<String>, text: impl Into<Bind<String>>) 
     )
 }
 
-/// Un champ dont le texte est caché par des points, comme `SecureField` de SwiftUI. Son texte ne se copie pas.
+/// A field whose text is hidden by dots, as SwiftUI's `SecureField`. Its text cannot be copied.
 pub fn SecureField(placeholder: impl Into<String>, text: impl Into<Bind<String>>) -> Element {
     field(
         crate::localization::localized(placeholder.into()),
@@ -1329,9 +1328,9 @@ fn prim(placeholder: String, text: Bind<String>, secure: bool, multiline: bool) 
     }
 }
 
-/// Un texte sur plusieurs lignes, relié à un état : `TextEditor(notes)`, comme `TextEditor(text: $notes)`
-/// de SwiftUI. Entrée va à la ligne, les lignes se coupent à la largeur, et sa `ScrollView` suit le
-/// curseur. Il prend la place proposée (240 × 120 sans proposition) : `.frame(…)` règle sa taille.
+/// A text over several lines, bound to a state: `TextEditor(notes)`, as SwiftUI's `TextEditor(text: $notes)`.
+/// Return goes to the next line, lines wrap at the width, and its `ScrollView` follows the cursor. It takes
+/// the room proposed (240 × 120 without a proposal): `.frame(…)` sets its size.
 ///
 /// On an [`AttributedString`](crate::views::AttributedString), the text keeps its styles and ⌘B, ⌘I and
 /// ⌘U change them.
@@ -1345,7 +1344,7 @@ impl super::TextEditorValue for String {
     }
 }
 
-/// Un `TextEditor` autour de son primitive (sert aussi au `.vk` et au C).
+/// A `TextEditor` around its primitive (also used by `.vk` and C).
 pub fn text_editor_element(prim: TextFieldPrim) -> Element {
     editor_frame(Element::new(prim, Vec::new()))
 }
@@ -1365,7 +1364,7 @@ pub(crate) fn editor_frame(inside: Element) -> Element {
     Element::new(EditorFrame, vec![scroll])
 }
 
-/// Le cadre d'un `TextEditor` : le fond, le bord et l'anneau du focus, autour de sa `ScrollView`.
+/// The frame of a `TextEditor`: the background, the border and the focus ring, around its `ScrollView`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct EditorFrame;
 
@@ -1408,7 +1407,7 @@ impl Primitive for EditorFrame {
             cx.list()
                 .fill(shape, rect, env.color(&Token::TextFieldBackground.into()));
         }
-        // Le texte et ses barres restent dans les coins arrondis.
+        // The text and its bars stay within the rounded corners.
         cx.list().push(DrawCommand::PushClip {
             shape: if plain { Shape::Rectangle } else { shape },
             rect,
@@ -1425,7 +1424,7 @@ impl Primitive for EditorFrame {
     }
 }
 
-/// Le primitive de `.on_submit` et `.text_field_style` : une valeur d'environnement pour les champs.
+/// The primitive of `.on_submit` and `.text_field_style`: an environment value for the fields.
 #[derive(Clone, Debug, PartialEq)]
 pub enum FieldEnv {
     OnSubmit(Action),
@@ -1488,25 +1487,25 @@ impl Element {
         self.wrap(FieldEnv::OnCancel(Action::new(action)))
     }
 
-    /// Action à l'appui sur Entrée dans un champ de texte du sous-arbre, comme `.onSubmit` de SwiftUI.
+    /// Action when Return is pressed in a text field of the subtree, as SwiftUI's `.onSubmit`.
     pub fn on_submit(self, action: impl FnMut() + 'static) -> Element {
         self.wrap(FieldEnv::OnSubmit(Action::new(action)))
     }
 
-    /// Les champs de texte du sous-arbre sans cadre (`true`, `.textFieldStyle(.plain)`), ou avec le cadre
-    /// arrondi (`false`, `.roundedBorder`, par défaut).
+    /// The text fields of the subtree without a frame (`true`, `.textFieldStyle(.plain)`), or with the
+    /// rounded frame (`false`, `.roundedBorder`, by default).
     pub fn text_field_style_plain(self, plain: bool) -> Element {
         self.wrap(FieldEnv::Plain(plain))
     }
 
-    /// Le code des `Text` et `TextEditor` du sous-arbre est coloré (mots-clés, chaînes, nombres, commentaires…),
-    /// en clair comme en sombre ; `None` l'enlève.
+    /// The code of the `Text`s and `TextEditor`s of the subtree is highlighted (keywords, strings, numbers,
+    /// comments…), in light and in dark; `None` removes it.
     pub fn code_highlighting(self, syntax: impl Into<Option<super::CodeSyntax>>) -> Element {
         self.wrap(FieldEnv::Syntax(syntax.into()))
     }
 
-    /// Appelle `f` quand le curseur d'un `TextEditor` du sous-arbre bouge : sa ligne, sa colonne et son
-    /// rectangle dans la fenêtre (de quoi placer une complétion avec `.popover`).
+    /// Calls `f` when the cursor of a `TextEditor` of the subtree moves: its line, its column and its
+    /// rectangle in the window (enough to place a completion with `.popover`).
     pub fn on_cursor_change(self, f: impl Fn(CursorInfo) + 'static) -> Element {
         self.wrap(FieldEnv::OnCursor(CursorHandler(Rc::new(f))))
     }
@@ -1567,8 +1566,8 @@ impl Element {
         e
     }
 
-    /// Les champs de texte du sous-arbre en lecture seule (`true`) : le texte se sélectionne et se copie
-    /// (clic, glisser, Maj + flèches, ⌘A, ⌘C), mais la frappe, le collage et les annulations ne le changent pas.
+    /// The text fields of the subtree are read-only (`true`): the text can be selected and copied (click,
+    /// drag, Shift + arrows, ⌘A, ⌘C), but typing, pasting and undoing do not change it.
     pub fn read_only(self, read_only: bool) -> Element {
         self.wrap(FieldEnv::ReadOnly(read_only))
     }

@@ -1,4 +1,4 @@
-//! Les valeurs du langage, et leur conversion vers les valeurs du schéma de Veka.
+//! The values of the language, and their conversion to the values of Veka's schema.
 
 use std::fmt;
 use std::rc::Rc;
@@ -13,7 +13,7 @@ use veka_foundation::Color;
 use veka_ui::TimelineState;
 use veka_ui::schema::{Value, ValueType};
 
-/// Une valeur `.vk` : ce que calculent les expressions, et les données de l'hôte (`model`).
+/// A `.vk` value: what expressions compute, and the data of the host (`model`).
 ///
 /// ```
 /// use veka_lang::Val;
@@ -31,19 +31,19 @@ pub enum Val {
     Str(Rc<str>),
     Color(Color),
     Paint(Paint),
-    /// `.nom`, `.nom(args)`, `.nom.autre(…)` : interprété selon ce qu'attend l'endroit où il va.
+    /// `.name`, `.name(args)`, `.name.other(…)`: interpreted according to what the place it goes to expects.
     Sym(Rc<Sym>),
     Array(Rc<Vec<Val>>),
     /// `lo..<hi` (fin exclue).
     Range(i64, i64),
     Theme(Arc<Theme>),
-    /// `{ nom: valeur, … }`, dans l'ordre d'écriture.
+    /// `{ name: value, … }`, in the order it is written.
     Record(Rc<Vec<(Rc<str>, Val)>>),
-    /// Une `@Timeline` (ou une `@Clock`) de la vue.
+    /// A `@Timeline` (or a `@Clock`) of the view.
     Timeline(TimelineState),
-    /// `$nom` : un `@State` lu et écrit par une vue (`.focused($focus)`, `TextField(text: $nom)`).
+    /// `$name`: a `@State` read and written by a view (`.focused($focus)`, `TextField(text: $name)`).
     Binding(veka_ui::schema::Binding),
-    /// Une image décodée (`loadImage("logo.png")`).
+    /// A decoded image (`loadImage("logo.png")`).
     Image(veka_ui::ImageData),
     /// Lines and curves to draw in a `Canvas` (`Path.circle(…)`, `Path.polygon(…)`).
     Path(Arc<veka_ui::Path>),
@@ -97,7 +97,7 @@ impl Obj {
                 return Err(format!("`{}` has no field `{name}`", self.0.class));
             };
             let old = &fields[i].1;
-            // Un `Float` reste un `Float` quand on lui donne un entier.
+            // A `Float` stays a `Float` when it is given an integer.
             let v = match (old, v) {
                 (Val::Float(_), Val::Int(n)) => Val::Float(n as f64),
                 (_, v) => v,
@@ -151,7 +151,7 @@ impl Val {
         Val::Record(Rc::new(fields.into_iter().map(|(k, v)| (k.into(), v)).collect()))
     }
 
-    /// Le champ `name` d'un enregistrement.
+    /// The field `name` of a record.
     pub fn get(&self, name: &str) -> Option<Val> {
         match self {
             Val::Record(r) => r.iter().find(|(k, _)| &**k == name).map(|(_, v)| v.clone()),
@@ -168,7 +168,7 @@ impl Val {
         }
     }
 
-    /// L'élément `i` d'un tableau.
+    /// The element `i` of an array.
     pub fn index(&self, i: usize) -> Option<Val> {
         match self {
             Val::Array(a) => a.get(i).cloned(),
@@ -179,7 +179,7 @@ impl Val {
         }
     }
 
-    /// Un enregistrement avec le champ `name` remplacé (ou ajouté).
+    /// A record with the field `name` replaced (or added).
     pub fn with(&self, name: &str, value: Val) -> Val {
         let mut fields = match self {
             Val::Record(r) => (**r).clone(),
@@ -239,7 +239,7 @@ impl From<Vec<Val>> for Val {
     }
 }
 
-/// Un symbole et ce qu'on lui a appliqué.
+/// A symbol and what was applied to it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sym {
     pub name: String,
@@ -382,7 +382,7 @@ impl fmt::Display for Val {
 }
 
 impl Val {
-    /// Le nom du type, pour les messages et `@State var x: Type`.
+    /// The name of the type, for messages and `@State var x: Type`.
     pub fn type_name(&self) -> &'static str {
         match self {
             Val::Unit => "Void",
@@ -422,7 +422,7 @@ impl Val {
         }
     }
 
-    /// Les éléments d'une collection (`ForEach`).
+    /// The elements of a collection (`ForEach`).
     pub fn items(&self) -> Option<Vec<Val>> {
         match self {
             Val::Array(a) => Some(a.to_vec()),
@@ -438,7 +438,7 @@ impl Val {
         }
     }
 
-    /// Le nom d'un symbole simple (`.leading`) ou une chaîne.
+    /// The name of a simple symbol (`.leading`) or a string.
     pub fn enum_name(&self) -> Option<&str> {
         match self {
             Val::Sym(s) if s.args.is_none() && s.chain.is_empty() => Some(&s.name),
@@ -449,7 +449,7 @@ impl Val {
 }
 
 pub type Args = [(Option<String>, Val)];
-/// Des arguments évalués : `(étiquette, valeur)`.
+/// Evaluated arguments: `(label, value)`.
 pub type ArgList = Vec<(Option<String>, Val)>;
 
 fn arg<'a>(args: &'a Args, i: usize, label: &str) -> Option<&'a Val> {
@@ -473,7 +473,7 @@ fn hierarchy(name: &str) -> Option<Hierarchy> {
     })
 }
 
-/// Les couleurs fixes (`.blue`), comme `Color::Blue` en Rust : elles ne suivent pas le thème.
+/// Fixed colors (`.blue`), as `Color::Blue` in Rust: they do not follow the theme.
 pub fn fixed_color(name: &str) -> Option<Color> {
     Some(match name {
         "clear" => Color::Clear,
@@ -493,7 +493,7 @@ pub fn fixed_color(name: &str) -> Option<Color> {
     })
 }
 
-/// Un jeton Colora : `.Accent`, `.Blue.secondary`, `.Marque.Fond` ; ou une couleur fixe : `.blue`.
+/// A Colora token: `.Accent`, `.Blue.secondary`, `.Brand.Background`; or a fixed color: `.blue`.
 fn token_ink(s: &Sym) -> Result<Ink, String> {
     if s.args.is_some() {
         return Err(format!("`.{}(…)` is not a color", s.name));
@@ -865,7 +865,7 @@ pub fn to_transition(v: &Val) -> Result<Transition, String> {
     Ok(t)
 }
 
-/// Les dégradés de Colora : `LinearGradient([.Blue, .Teal], from: .top, to: .bottom)`…
+/// Colora's gradients: `LinearGradient([.Blue, .Teal], from: .top, to: .bottom)`…
 pub fn gradient(name: &str, a: &Args) -> Option<Result<Paint, String>> {
     if !matches!(
         name,
@@ -882,7 +882,7 @@ pub fn gradient(name: &str, a: &Args) -> Option<Result<Paint, String>> {
             .collect()
     };
     let point = |label: &str| arg(a, usize::MAX, label).map(to_unit_point).transpose();
-    // Les valeurs par défaut sont celles de Rust : un argument absent ne change rien.
+    // The default values are those of Rust: a missing argument changes nothing.
     let r = (|| -> Result<Paint, String> {
         Ok(match name {
             "LinearGradient" => {
@@ -942,7 +942,7 @@ pub fn gradient(name: &str, a: &Args) -> Option<Result<Paint, String>> {
     Some(r)
 }
 
-/// Une valeur simple du schéma (pour un `$nom`) : booléen, nombre, texte, couleur.
+/// A simple value of the schema (for a `$name`): boolean, number, text, color.
 pub(crate) fn to_simple(v: &Val) -> Value {
     match v {
         Val::Bool(b) => Value::Bool(*b),
@@ -976,7 +976,7 @@ impl Val {
     }
 }
 
-/// L'inverse de [`to_simple`], au type de l'ancienne valeur (`None` : type différent).
+/// The inverse of [`to_simple`], with the type of the old value (`None`: different type).
 pub(crate) fn from_simple(v: &Value, old: &Val) -> Option<Val> {
     let new = match v {
         Value::Bool(b) => Val::Bool(*b),
@@ -1004,7 +1004,7 @@ pub(crate) fn from_simple(v: &Value, old: &Val) -> Option<Val> {
     (std::mem::discriminant(&new) == std::mem::discriminant(old)).then_some(new)
 }
 
-/// Convertit une valeur pour un paramètre du schéma de type `ty`.
+/// Converts a value for a schema parameter of type `ty`.
 pub fn to_param(
     v: &Val,
     entry: &veka_ui::schema::Entry,

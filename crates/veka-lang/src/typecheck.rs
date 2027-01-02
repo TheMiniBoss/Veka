@@ -1,9 +1,9 @@
-//! L'analyse des valeurs au chargement : ce que le schéma attend (type, valeur d'une énumération,
-//! nombre d'arguments) contre ce qui est écrit, et les noms de variables inconnus.
+//! The analysis of values at load: what the schema expects (type, enum value, number of arguments) against
+//! what is written, and unknown variable names.
 //!
-//! Prudente : seules les valeurs sûres sont vérifiées (littéraux : booléens, nombres, textes sans
-//! interpolation, couleurs, `.nom`), avec la même conversion que l'exécution (`to_schema`), donc jamais
-//! une erreur ici que l'exécution n'aurait pas donnée. Un type incertain n'est pas une erreur.
+//! Careful: only certain values are checked (literals: booleans, numbers, texts without interpolation,
+//! colors, `.name`), with the same conversion as at run time (`to_schema`), so never an error here that run
+//! time would not have given. An uncertain type is not an error.
 
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -19,7 +19,7 @@ fn err(span: Span, msg: impl Into<String>) -> Diagnostic {
     Diagnostic::error(span, msg)
 }
 
-/// La valeur d'une expression littérale, sinon `None`.
+/// The value of a literal expression, otherwise `None`.
 fn literal(e: &Expr) -> Option<Val> {
     Some(match &e.kind {
         ExprKind::Bool(b) => Val::Bool(*b),
@@ -50,7 +50,7 @@ pub(crate) fn check(module: &Module, schema: &Schema) -> Vec<Diagnostic> {
     known.collect(module);
     let mut out = Vec::new();
     for v in module.views() {
-        // Le contenu d'une `window` n'a pas les noms de la fenêtre : on ne le vérifie pas ici.
+        // The content of a `window` does not have the names of the window: it is not checked here.
         if v.name.starts_with(crate::program::WINDOW_VIEW) {
             continue;
         }
@@ -69,8 +69,8 @@ pub(crate) fn check(module: &Module, schema: &Schema) -> Vec<Diagnostic> {
     out
 }
 
-/// Tous les noms qu'une variable peut désigner dans le fichier. Sans ordre ni portée : on préfère ne
-/// pas signaler un nom plutôt que se tromper.
+/// All the names that a variable can mean in the file. Without order nor scope: better not to report a name
+/// than to be wrong.
 #[derive(Default)]
 struct Known {
     names: HashSet<String>,
@@ -101,7 +101,7 @@ impl Known {
                 }
                 Item::Timeline(t) => {
                     self.names.insert(t.name.clone());
-                    // Les événements s'écrivent comme des noms : `.onTimelineEvent(p, battement)`.
+                    // Events are written as names: `.onTimelineEvent(p, beat)`.
                     self.names.extend(t.events.iter().map(|(_, n)| n.clone()));
                     self.names.extend(t.tracks.iter().map(|k| k.name.clone()));
                 }
@@ -150,7 +150,7 @@ impl Known {
         }
     }
 
-    /// Les paramètres des fermetures.
+    /// The parameters of closures.
     fn expr(&mut self, e: &Expr) {
         each_child(e, &mut |c| self.expr(c));
         if let ExprKind::Call {
@@ -164,7 +164,7 @@ impl Known {
     }
 }
 
-/// Appelle `f` sur les sous-expressions directes de `e` (pas dans les fermetures).
+/// Calls `f` on the direct subexpressions of `e` (not in closures).
 fn each_child(e: &Expr, f: &mut impl FnMut(&Expr)) {
     match &e.kind {
         ExprKind::Str(parts) => {
@@ -243,7 +243,7 @@ impl Cx<'_> {
                 args,
                 trailing,
             } => {
-                // Le nom appelé n'est pas une variable ; un modificateur se lit sur son récepteur.
+                // The name called is not a variable; a modifier reads on its receiver.
                 match &callee.kind {
                     ExprKind::Ident(n) => {
                         if self.module.view(n).is_none()
@@ -316,7 +316,7 @@ impl Cx<'_> {
         }
     }
 
-    /// Un nom de variable en minuscule qui n'existe nulle part dans le fichier.
+    /// A lowercase variable name that exists nowhere in the file.
     fn ident(&mut self, n: &str, span: Span) {
         let lower = n.chars().next().is_some_and(char::is_lowercase);
         if !lower
@@ -334,13 +334,13 @@ impl Cx<'_> {
         ));
     }
 
-    /// Les arguments d'un appel du schéma : nombre, doublons, et type des valeurs littérales.
+    /// The arguments of a schema call: number, duplicates, and type of the literal values.
     fn args(&mut self, entry: &Entry, args: &[Arg]) {
         let mut given: Vec<&str> = Vec::new();
         let mut positional = entry.params.iter().filter(|p| p.ty != ValueType::Action);
         for a in args {
             let spec = match &a.label {
-                // Un paramètre mal nommé est déjà signalé par l'analyse des noms.
+                // A misnamed parameter is reported already by the analysis of names.
                 Some(l) => match entry.params.iter().find(|p| p.name == l) {
                     Some(p) => p,
                     None => continue,
@@ -366,7 +366,7 @@ impl Cx<'_> {
             }
             given.push(spec.name);
             let Some(v) = literal(&a.value) else { continue };
-            // Une peinture peut être un jeton (`.Pink`) : seuls les littéraux qui n'en sont pas se vérifient.
+            // A paint may be a token (`.Pink`): only literals that are not are checked.
             let checkable = match spec.ty {
                 ValueType::Bool
                 | ValueType::Number

@@ -1,11 +1,11 @@
-//! Les valeurs animables d'un primitive : une liste de nombres (les couleurs y sont en Oklab).
+//! The animatable values of a primitive: a list of numbers (the colors are in Oklab).
 
 use veka_colora::{ColorSpace, from_space, to_space};
 use veka_foundation::{Color, Point, Size};
 
-/// Une liste de nombres que l'on interpole composante par composante, et sa « forme » : deux listes ne
-/// s'animent l'une vers l'autre que si elles ont la même longueur et la même signature (sinon :
-/// changement immédiat). La signature distingue par exemple une couleur unie d'un dégradé.
+/// A list of numbers interpolated component by component, and its "shape": two lists only animate to one
+/// another when they have the same length and the same signature (otherwise the change is immediate). The
+/// signature tells a plain color from a gradient, for instance.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AnimatableData {
     pub values: Vec<f32>,
@@ -21,9 +21,9 @@ impl AnimatableData {
         Self { values, signature }
     }
 
-    /// Note une sorte de contenu (un dégradé, une forme…) dans la signature.
+    /// Records a kind of content (a gradient, a shape…) in the signature.
     pub fn mark(&mut self, tag: u64) -> &mut Self {
-        // FNV-1a sur les 8 octets.
+        // FNV-1a over the 8 bytes.
         for b in tag.to_le_bytes() {
             self.signature = (self.signature ^ b as u64).wrapping_mul(0x100_0000_01b3);
         }
@@ -31,7 +31,7 @@ impl AnimatableData {
         self
     }
 
-    /// Même forme : les deux peuvent s'animer l'une vers l'autre.
+    /// Same shape: each can animate to the other.
     pub fn compatible(&self, other: &AnimatableData) -> bool {
         self.signature == other.signature && self.values.len() == other.values.len()
     }
@@ -46,7 +46,7 @@ impl AnimatableData {
         self
     }
 
-    /// Une couleur, en Oklab prémultiplié (4 nombres) : l'interpolation y est propre.
+    /// A color, in premultiplied Oklab (4 numbers): interpolation is clean there.
     pub fn push_color(&mut self, c: Color) -> &mut Self {
         self.values.extend(to_space(c, ColorSpace::Oklab));
         self
@@ -68,7 +68,7 @@ impl AnimatableData {
     }
 }
 
-/// Relit une [`AnimatableData`] dans l'ordre où elle a été écrite.
+/// Reads an [`AnimatableData`] back in the order it was written.
 #[derive(Debug)]
 pub struct AnimatableReader<'a> {
     data: &'a [f32],

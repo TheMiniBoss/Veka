@@ -8,16 +8,16 @@ fn main_of_the_guide() {
     App::new()
         .window("Avatars", || {
             VStack![
-                // L'image à sa taille, une roue en attendant.
+                // The image at its size, a spinner while it loads.
                 AsyncImage("https://example.com/logo@2x.png").scale(2.0),
-                // Ajustée dans 120 points, un carré gris en attendant, en fondu à l'arrivée.
+                // Fitted in 120 points, a gray square while it loads, fading in on arrival.
                 AsyncImage("https://example.com/photo.jpg")
                     .content(|image| image.resizable().scaled_to_fit())
                     .placeholder(RoundedRectangle(8.0).fill(Color::rgb(0.85, 0.85, 0.85)))
                     .animation(Animation::default())
                     .into_element()
                     .frame(120, 120),
-                // Chaque phase à la main.
+                // Each phase by hand.
                 AsyncImage("https://example.com/avatar.png").phases(|phase| match phase {
                     AsyncImagePhase::Empty => ProgressView(),
                     AsyncImagePhase::Success(image) => image.clone().resizable().frame(48, 48),

@@ -42,10 +42,10 @@ fn annule_si_le_resultat_empire() {
         BON,
         "le fichier n'a pas changé"
     );
-    // Avec allow_errors, c'est écrit.
+    // With allow_errors, it is written.
     let r = edit_file(&d, Path::new("a.vk"), "Text", "Texte", false, true).unwrap();
     assert!(r.written);
-    // Corriger un fichier déjà faux est permis, même s'il reste des erreurs.
+    // Fixing a file that is wrong already is allowed, even if errors remain.
     let r = edit_file(&d, Path::new("a.vk"), "\"a\"", "\"c\"", false, false).unwrap();
     assert!(r.written, "{r:?}");
 }

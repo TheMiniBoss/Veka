@@ -1,7 +1,7 @@
-//! Rendu hors écran du compteur : on vérifie la couleur de quelques pixels.
+//! Offscreen rendering of the counter: checks the color of a few pixels.
 //!
-//! Sans GPU (ni logiciel comme lavapipe ou WARP), le test s'arrête sans échouer.
-//! `VEKA_DUMP=chemin.rgba` écrit l'image brute pour la regarder.
+//! Without a GPU (not even a software one such as lavapipe or WARP), the test stops without failing.
+//! `VEKA_DUMP=path.rgba` writes the raw image to look at it.
 
 use veka::prelude::*;
 use veka_render_wgpu::{FrameInfo, Gpu, render_to_rgba};
@@ -74,11 +74,11 @@ fn compteur_hors_ecran() {
         srgb8(Color::Green)
     ));
 
-    // Le coin du cercle est hors de la forme : on y voit le fond, pas du vert.
+    // The corner of the circle is outside the shape: the background shows there, not green.
     let coin = Point::new(vert.origin.x + 2.0, vert.origin.y + 2.0);
     assert!(!proche(pixel(&img, 960, scale, coin), srgb8(Color::Green)));
 
-    // Le texte du titre a laissé des pixels sombres dans sa boîte.
+    // The text of the title left dark pixels in its box.
     let titre = surface.rects_of("Text")[0];
     let mut sombres = 0;
     for y in (titre.origin.y as u32)..(titre.max_y() as u32) {
@@ -129,14 +129,14 @@ fn barre_de_titre_hors_ecran() {
     if let Ok(path) = std::env::var("VEKA_DUMP_BARRE") {
         std::fs::write(path, &img).unwrap();
     }
-    // La croix de fermeture passe par le centre du bouton : pixel sombre.
+    // The closing cross goes through the center of the button: dark pixel.
     let fermer = surface.regions()[3].rect;
     let [r, g, b, _] = pixel(&img, 960, scale, fermer.center());
     assert!(
         (r as u32 + g as u32 + b as u32) < 300,
         "croix dessinée au centre ({r}, {g}, {b})"
     );
-    // Un peu à côté de la croix : le fond.
+    // A little beside the cross: the background.
     let [r, _, _, _] = pixel(
         &img,
         960,

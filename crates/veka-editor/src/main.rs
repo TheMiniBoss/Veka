@@ -1,6 +1,6 @@
-//! `VekaEditor` : l'éditeur Veka, d'un double-clic.
+//! `VekaEditor`: the Veka editor, with a double-click.
 
-// Pas de console noire derrière la fenêtre (en debug, on la garde pour lire les erreurs).
+// No black console behind the window (in debug it stays, to read the errors).
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 /// A faster allocator: an animated `.vk` app makes thousands of small values in each frame.

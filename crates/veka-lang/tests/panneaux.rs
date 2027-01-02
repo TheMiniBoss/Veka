@@ -1,4 +1,4 @@
-//! Les panneaux en `.vk` : `.frame(minWidth:…)`, `HSplitView`, `DisclosureGroup` et `OutlineGroup`.
+//! Panels in `.vk`: `.frame(minWidth:…)`, `HSplitView`, `DisclosureGroup` and `OutlineGroup`.
 
 use veka_lang::{Program, Val, parse, print};
 use veka_ui::prelude::*;
@@ -104,12 +104,12 @@ view Groupes {
 }
 "#);
     let mut s = surface(p.view("Groupes"), 300.0, 300.0);
-    // Le groupe libre est replié, le groupe relié est ouvert (son état vaut `true`).
+    // The free group is folded, the bound group is open (its state is `true`).
     assert_eq!(s.texts(), vec!["Libre", "Relié", "contenu relié"]);
     let libre = s.rects_of("Text")[0].center();
     click(&mut s, libre);
     assert!(s.texts().contains(&"contenu libre".to_string()));
-    // Un clic sur « Relié » ferme le groupe en changeant `ouvert`.
+    // A click on "Relié" closes the group by changing `ouvert`.
     let relie = s
         .rects_of("Text")
         .into_iter()
@@ -136,7 +136,7 @@ view Fichiers {
     let chevron = s.rects_of("SystemImage")[0].center();
     click(&mut s, chevron);
     assert_eq!(s.texts(), vec!["src", "main.vk", "util", "LISEZMOI"]);
-    // Les données changent (un fichier de plus) : l'état de « src » reste ouvert, retrouvé par son `id`.
+    // The data changes (one more file): the state of "src" stays open, found again by its `id`.
     p.set_model(Val::record([("fichiers", {
         let Val::Array(a) = arbre() else { unreachable!() };
         let mut v = a.to_vec();
@@ -164,7 +164,7 @@ view Fichiers {
     p.set_model(Val::record([("fichiers", arbre())]));
     let mut s = surface(p.view("Fichiers"), 300.0, 300.0);
     let _ = Program::take_runtime_error();
-    // L'erreur est écrite dans la vue (un `OutlineGroup` n'a pas de paramètre `enfants`).
+    // The error is written in the view (an `OutlineGroup` has no parameter `enfants`).
     let t = s.texts().join(" ");
     assert!(t.contains("OutlineGroup") && t.contains("enfants"), "{t}");
     s.frame();

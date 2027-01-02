@@ -114,7 +114,7 @@ pub struct ParamSpec {
     pub doc: &'static str,
 }
 
-/// Enfants acceptés.
+/// Children accepted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Children {
     None,
@@ -5748,7 +5748,7 @@ fn backdrop_params(p: &Params, base: crate::views::BackdropBlur) -> crate::views
     b
 }
 
-/// Un réglage de couleur : un seul paramètre `amount`.
+/// A color adjustment: a single parameter `amount`.
 fn adjust(name: &'static str, doc: &'static str) -> Entry {
     // Le schéma veut une `fn` sans capture : chaque réglage a la sienne.
     let build: BuildFn = match name {

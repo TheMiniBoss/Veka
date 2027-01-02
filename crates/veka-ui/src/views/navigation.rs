@@ -438,9 +438,9 @@ fn toolbar_view(view: Element, items: Vec<Element>, kind: BarKind) -> Element {
 }
 
 impl Element {
-    /// Une barre d'outils au-dessus de la vue, comme `.toolbar` de SwiftUI : les `items` sont rangés de
-    /// gauche à droite, un `Spacer()` pousse les suivants à droite. Ceux qui ne tiennent pas passent dans
-    /// un menu « … » au bout de la barre (voir [`OverflowStack`](crate::views::OverflowStack)).
+    /// A toolbar above the view, as SwiftUI's `.toolbar`: the `items` are placed from left to right, a
+    /// `Spacer()` pushes the next ones to the right. Those that do not fit go into a "…" menu at the end of
+    /// the bar (see [`OverflowStack`](crate::views::OverflowStack)).
     ///
     /// A [`ToolbarItem`] goes to its place (`Navigation` at the start, `Principal` in the center,
     /// `PrimaryAction` at the end). Inside a view that already has a toolbar (a `NavigationStack`, a

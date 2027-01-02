@@ -1,13 +1,12 @@
-//! Listes longues (étape 11) : 100 000 lignes de hauteurs différentes dans une `LazyVStack`. Seules les
-//! lignes proches de la vue sont construites. `cargo run --example milliers` (même dessin que
-//! `vk/milliers.vk`, testé).
+//! Long lists (step 11): 100,000 rows of different heights in a `LazyVStack`. Only the rows near the view are
+//! built. `cargo run --example milliers` (same drawing as `vk/milliers.vk`, tested).
 
 use veka::prelude::*;
 
 const LIGNES: usize = 100_000;
 
 fn ligne(i: usize) -> Element {
-    // Une ligne sur trois a une deuxième ligne de texte : les hauteurs varient.
+    // One row in three has a second line of text: the heights vary.
     let titre = Text(format!("Ligne {i}"));
     let contenu = if i.is_multiple_of(3) {
         VStack![alignment: Alignment::Leading, spacing: 2;

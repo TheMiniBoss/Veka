@@ -1,6 +1,6 @@
-//! Couleurs. Stockées en sRGB (comme on les écrit), converties en linéaire pour le rendu.
+//! Colors. Stored in sRGB (as they are written), converted to linear for rendering.
 
-/// Une couleur sRGB avec alpha (non prémultiplié), composantes entre 0 et 1.
+/// An sRGB color with alpha (not premultiplied), components between 0 and 1.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Color {
@@ -57,7 +57,7 @@ impl Color {
         }
     }
 
-    /// Mélange linéaire (en sRGB, suffisant pour les états survol / appui).
+    /// Linear blend (in sRGB, enough for hover / pressed states).
     pub fn mix(self, other: Color, t: f32) -> Self {
         let l = |a: f32, b: f32| a + (b - a) * t;
         Self::rgba(
@@ -68,7 +68,7 @@ impl Color {
         )
     }
 
-    /// Composantes linéaires, alpha prémultiplié : ce qu'attend un renderer.
+    /// Linear components, premultiplied alpha: what a renderer expects.
     pub fn to_linear_premultiplied(self) -> [f32; 4] {
         let a = self.a.clamp(0.0, 1.0);
         [
@@ -80,7 +80,7 @@ impl Color {
     }
 }
 
-/// Mode clair ou sombre.
+/// Light or dark mode.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ColorScheme {

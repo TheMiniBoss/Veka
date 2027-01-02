@@ -1,8 +1,7 @@
-//! Le clavier, le focus et les champs de texte (étape 9).
+//! The keyboard, the focus and the text fields (step 9).
 //!
-//! Les touches se nomment comme en `.vk` : `"return"`, `"escape"`, `"tab"`, `"upArrow"`, `"f1"`… ou un
-//! caractère (`"r"`). Les modificateurs sont des bits `VEKA_MODIFIER_*` ; `VEKA_MODIFIER_COMMAND` vaut ⌘ sur
-//! le Mac et Ctrl ailleurs.
+//! Keys have the same names as in `.vk`: `"return"`, `"escape"`, `"tab"`, `"upArrow"`, `"f1"`… or a character
+//! (`"r"`). Modifiers are `VEKA_MODIFIER_*` bits; `VEKA_MODIFIER_COMMAND` is ⌘ on the Mac and Ctrl elsewhere.
 
 use std::cell::RefCell;
 use std::ffi::{CString, c_char, c_void};
@@ -16,11 +15,11 @@ use crate::{VekaContext, VekaElement, VekaState, build_boxed, guard, string};
 
 /// Maj.
 pub const VEKA_MODIFIER_SHIFT: u32 = 1;
-/// Ctrl, sur toutes les plateformes.
+/// Ctrl, on every platform.
 pub const VEKA_MODIFIER_CONTROL: u32 = 2;
-/// Alt (⌥ sur le Mac).
+/// Alt (⌥ on the Mac).
 pub const VEKA_MODIFIER_OPTION: u32 = 4;
-/// ⌘ sur le Mac, Ctrl ailleurs : un seul raccourci pour les deux.
+/// ⌘ on the Mac, Ctrl elsewhere: a single shortcut for both.
 pub const VEKA_MODIFIER_COMMAND: u32 = 16;
 
 fn handle(s: *mut VekaState) -> Result<u64, String> {
@@ -31,24 +30,24 @@ fn handle(s: *mut VekaState) -> Result<u64, String> {
 }
 
 thread_local! {
-    /// Le texte rendu par `veka_state_get_string`, gardé jusqu'au prochain appel.
+    /// The text returned by `veka_state_get_string`, kept until the next call.
     static LAST_STRING: RefCell<CString> = RefCell::new(CString::default());
 }
 
-/// Crée un état texte (la première fois) ou retrouve le même (les fois suivantes).
+/// Creates a text state (the first time) or finds the same one again (the next times).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_state_new_string(
     _cx: *mut VekaContext,
     initial: *const c_char,
 ) -> *mut VekaState {
     guard(std::ptr::null_mut(), || {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let initial = unsafe { string(initial, "veka_state_new_string") }?.to_owned();
         Ok(State::new(initial).to_bits() as usize as *mut VekaState)
     })
 }
 
-/// Le texte de l'état, en UTF-8. Valable jusqu'au prochain appel de `veka_state_get_string`.
+/// The text of the state, in UTF-8. Valid until the next call of `veka_state_get_string`.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_state_get_string(_cx: *mut VekaContext, s: *mut VekaState) -> *const c_char {
     guard(std::ptr::null(), || {
@@ -61,7 +60,7 @@ pub extern "C" fn veka_state_get_string(_cx: *mut VekaContext, s: *mut VekaState
     })
 }
 
-/// Change le texte : la vue sera reconstruite avant la prochaine image.
+/// Changes the text: the view will be rebuilt before the next frame.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_state_set_string(
     _cx: *mut VekaContext,
@@ -70,14 +69,14 @@ pub unsafe extern "C" fn veka_state_set_string(
 ) {
     guard((), || {
         let state = State::<String>::from_bits(handle(s)?);
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         let value = unsafe { string(value, "veka_state_set_string") }?;
         state.set(value.to_owned());
         Ok(())
     })
 }
 
-/// Relie un état texte (`veka_state_new_string`) au schéma.
+/// Binds a text state (`veka_state_new_string`) to the schema.
 pub(crate) fn string_binding(s: *mut VekaState) -> Result<Binding, String> {
     let state = State::<String>::from_bits(handle(s)?);
     Ok(Binding {
@@ -96,7 +95,7 @@ pub(crate) fn string_binding(s: *mut VekaState) -> Result<Binding, String> {
     })
 }
 
-/// Relie un état entier (`veka_state_new_int`) au schéma.
+/// Binds an integer state (`veka_state_new_int`) to the schema.
 pub(crate) fn int_binding(s: *mut VekaState) -> Result<Binding, String> {
     let state = State::<i64>::from_bits(handle(s)?);
     Ok(Binding {
@@ -113,7 +112,7 @@ unsafe fn field(name: &str, placeholder: *const c_char, text: *mut VekaState) ->
     guard(std::ptr::null_mut(), || {
         let mut params = Params::new().with("text", Value::Binding(string_binding(text)?));
         if !placeholder.is_null() {
-            // SAFETY : contrat de l'API.
+            // SAFETY: contract of the API.
             let p = unsafe { string(placeholder, name) }?;
             params = params.with("placeholder", Value::String(Rc::from(p)));
         }
@@ -121,32 +120,31 @@ unsafe fn field(name: &str, placeholder: *const c_char, text: *mut VekaState) ->
     })
 }
 
-/// Un champ de texte d'une ligne, relié à un état texte. `placeholder` peut être NULL.
+/// A single-line text field, bound to a text state. `placeholder` may be NULL.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_text_field(
     placeholder: *const c_char,
     text: *mut VekaState,
 ) -> *mut VekaElement {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { field("TextField", placeholder, text) }
 }
 
-/// Un champ de mot de passe : des points à la place des caractères, sans copier.
+/// A password field: dots instead of the characters, without copying.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_secure_field(
     placeholder: *const c_char,
     text: *mut VekaState,
 ) -> *mut VekaElement {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { field("SecureField", placeholder, text) }
 }
 
-/// Un texte sur plusieurs lignes, relié à un état texte : Entrée va à la ligne, les lignes se coupent à
-/// la largeur, et la vue défile pour suivre le curseur. Il prend la place proposée : `veka_frame` règle
-/// sa taille.
+/// A text over several lines, bound to a text state: Return goes to the next line, lines wrap at the width,
+/// and the view scrolls to follow the cursor. It takes the room proposed: `veka_frame` sets its size.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_text_editor(text: *mut VekaState) -> *mut VekaElement {
-    // SAFETY : contrat de l'API ; le placeholder NULL n'est pas lu.
+    // SAFETY: contract of the API; a NULL placeholder is not read.
     unsafe { field("TextEditor", std::ptr::null(), text) }
 }
 
@@ -172,13 +170,13 @@ pub extern "C" fn veka_format_menu() -> *mut VekaElement {
     })
 }
 
-/// Applique un modifier ; l'élément est consommé même si `params` a échoué.
+/// Applies a modifier; the element is consumed even if `params` failed.
 unsafe fn modify(element: *mut VekaElement, name: &str, params: Result<Params, String>) -> *mut VekaElement {
     match params {
-        // SAFETY : contrat de l'API.
+        // SAFETY: contract of the API.
         Ok(p) => unsafe { crate::elements::modify(element, name, p) },
         Err(e) => {
-            // SAFETY : l'élément est consommé même en cas d'erreur.
+            // SAFETY: the element is consumed even on error.
             unsafe { crate::veka_element_free(element) };
             crate::set_error(e);
             std::ptr::null_mut()
@@ -186,7 +184,7 @@ unsafe fn modify(element: *mut VekaElement, name: &str, params: Result<Params, S
     }
 }
 
-/// Action à l'appui sur Entrée dans un champ du sous-arbre.
+/// Action when Return is pressed in a field of the subtree.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_on_submit(
     element: *mut VekaElement,
@@ -194,30 +192,30 @@ pub unsafe extern "C" fn veka_on_submit(
     user: *mut c_void,
 ) -> *mut VekaElement {
     let params = action(callback, user).map(|a| Params::new().with("action", Value::Action(a)));
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify(element, "onSubmit", params) }
 }
 
-/// Champs du sous-arbre sans cadre (`true`), ou avec le cadre arrondi (`false`, par défaut).
+/// Fields of the subtree without a frame (`true`), or with the rounded frame (`false`, by default).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_text_field_plain(element: *mut VekaElement, plain: bool) -> *mut VekaElement {
     let style = if plain { "plain" } else { "roundedBorder" };
     let params = Params::new().with("style", Value::Enum(Rc::from(style)));
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify(element, "textFieldStyle", Ok(params)) }
 }
 
-/// Le langage d'un code coloré (`veka_code_highlighting`).
+/// The language of highlighted code (`veka_code_highlighting`).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaCodeSyntax {
-    /// Pas de coloration.
+    /// No highlighting.
     None,
-    /// Le `.vk` de Veka.
+    /// Veka's `.vk`.
     Vk,
 }
 
-/// Le code des `TextEditor` du sous-arbre est coloré dans le langage donné.
+/// The code of the `TextEditor`s of the subtree is highlighted in the given language.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_code_highlighting(
     element: *mut VekaElement,
@@ -228,15 +226,15 @@ pub unsafe extern "C" fn veka_code_highlighting(
         VekaCodeSyntax::Vk => "vk",
     };
     let params = Params::new().with("syntax", Value::Enum(Rc::from(name)));
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify(element, "codeHighlighting", Ok(params)) }
 }
 
-/// Les champs du sous-arbre en lecture seule (`true`) : le texte se sélectionne et se copie, sans se modifier.
+/// The fields of the subtree are read-only (`true`): the text can be selected and copied, not changed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_read_only(element: *mut VekaElement, read_only: bool) -> *mut VekaElement {
     let params = Params::new().with("readOnly", Value::Bool(read_only));
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify(element, "readOnly", Ok(params)) }
 }
 
@@ -249,15 +247,15 @@ pub unsafe extern "C" fn veka_spell_checking(element: *mut VekaElement, on: bool
     unsafe { modify(element, "spellChecking", Ok(params)) }
 }
 
-/// La vue prend le focus du clavier (clic, Tab).
+/// The view takes the keyboard focus (click, Tab).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_focusable(element: *mut VekaElement) -> *mut VekaElement {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify(element, "focusable", Ok(Params::new())) }
 }
 
-/// Relie le focus à un état entier : l'état vaut `value` quand ce sous-arbre a le focus, et 0 quand
-/// plus rien ne l'a. Changer l'état depuis le code donne le focus (comme `@FocusState`).
+/// Binds the focus to an integer state: the state is `value` when this subtree has the focus, and 0 when
+/// nothing has it any more. Changing the state from the code gives the focus (as `@FocusState`).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_focused(
     element: *mut VekaElement,
@@ -269,12 +267,12 @@ pub unsafe extern "C" fn veka_focused(
             .with("binding", Value::Binding(b))
             .with("equals", Value::Int(value))
     });
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify(element, "focused", params) }
 }
 
 fn key_params(key: *const c_char) -> Result<Params, String> {
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     let key = unsafe { string(key, "key") }?;
     if veka_ui::prelude::KeyEquivalent::from_name(key.trim_start_matches('.')).is_none() {
         return Err(format!("unknown key: \"{key}\""));
@@ -282,8 +280,8 @@ fn key_params(key: *const c_char) -> Result<Params, String> {
     Ok(Params::new().with("key", Value::String(Rc::from(key))))
 }
 
-/// Action à l'appui d'une touche (`"return"`, `"escape"`, `"r"`…), quand ce sous-arbre a le focus ou
-/// que rien ne l'a. La touche est prise : elle ne remonte pas plus haut.
+/// Action when a key is pressed (`"return"`, `"escape"`, `"r"`…), when this subtree has the focus or nothing
+/// has it. The key is taken: it does not go further up.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_on_key_press(
     element: *mut VekaElement,
@@ -292,12 +290,12 @@ pub unsafe extern "C" fn veka_on_key_press(
     user: *mut c_void,
 ) -> *mut VekaElement {
     let params = key_params(key).and_then(|p| Ok(p.with("action", Value::Action(action(callback, user)?))));
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify(element, "onKeyPress", params) }
 }
 
-/// Déclenche le bouton du sous-arbre depuis n'importe où dans la fenêtre : `"escape"` et 0 pour
-/// annuler, `"s"` et `VEKA_MODIFIER_COMMAND` pour ⌘S / Ctrl+S…
+/// Triggers the button of the subtree from anywhere in the window: `"escape"` and 0 to cancel, `"s"` and
+/// `VEKA_MODIFIER_COMMAND` for ⌘S / Ctrl+S…
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn veka_keyboard_shortcut(
     element: *mut VekaElement,
@@ -316,6 +314,6 @@ pub unsafe extern "C" fn veka_keyboard_shortcut(
         }
     }
     let params = key_params(key).map(|p| p.with("modifiers", Value::String(Rc::from(names.join(" ")))));
-    // SAFETY : contrat de l'API.
+    // SAFETY: contract of the API.
     unsafe { modify(element, "keyboardShortcut", params) }
 }

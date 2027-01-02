@@ -1,7 +1,7 @@
-//! Flou d'arrière-plan : le flou mélange bien ce qui est derrière, sans toucher le reste, et les effets
-//! partagent leurs captures.
+//! Backdrop blur: the blur does mix what is behind, without touching the rest, and effects share their
+//! captures.
 //!
-//! Sans GPU (ni logiciel comme lavapipe ou WARP), les tests s'arrêtent sans échouer.
+//! Without a GPU (not even a software one such as lavapipe or WARP), the tests stop without failing.
 
 use veka_foundation::{Color, Rect};
 use veka_graphics::{BackdropEffect, BlurEffect, DrawList, Shape};
@@ -28,7 +28,7 @@ fn frame() -> FrameInfo {
     }
 }
 
-/// Bandes verticales noires et blanches de 4 pixels.
+/// Black and white vertical bands of 4 pixels.
 fn bandes(l: &mut DrawList) {
     l.fill(
         Shape::Rectangle,
@@ -67,10 +67,10 @@ fn le_flou_melange_les_bandes() {
     let (img, stats) = render_to_rgba_with_stats(&gpu, &l, frame());
     assert_eq!(stats.captures, 1);
     assert_eq!(stats.effects, 1);
-    // Hors de l'effet : les bandes nettes.
+    // Outside the effect: the sharp bands.
     assert_eq!(px(&img, 1, 10), [255, 255, 255, 255]);
     assert_eq!(px(&img, 5, 10), [0, 0, 0, 255]);
-    // Dedans : un gris uniforme (moitié de lumière en linéaire ≈ 188 en sRGB), d'une bande à l'autre.
+    // Inside: an even gray (half of the light in linear ≈ 188 in sRGB), from one band to the next.
     let mut vals = Vec::new();
     for x in 100..116 {
         let p = px(&img, x, 64);
@@ -99,13 +99,13 @@ fn teinte_et_coins_arrondis() {
         }),
     );
     let (img, _) = render_to_rgba_with_stats(&gpu, &l, frame());
-    // Teinte pleine au centre (le rouge du système, #FF3B30).
+    // Full tint in the center (the system red, #FF3B30).
     let c = px(&img, 128, 64);
     assert!(
         c[0] >= 253 && c[1].abs_diff(59) <= 2 && c[2].abs_diff(48) <= 2,
         "{c:?}"
     );
-    // Le coin arrondi laisse voir les bandes.
+    // The rounded corner shows the bands.
     let coin = px(&img, 65, 33);
     assert!(coin == [255, 255, 255, 255] || coin == [0, 0, 0, 255], "{coin:?}");
 }
@@ -115,7 +115,7 @@ fn les_effets_voisins_partagent_une_capture() {
     let Some(gpu) = gpu() else { return };
     let mut l = DrawList::new();
     bandes(&mut l);
-    // Une rangée de boutons : un flou puis son libellé (dessiné dans la zone du bouton seulement).
+    // A row of buttons: a blur then its label (drawn in the area of the button only).
     for i in 0..6 {
         let r = Rect::new(8.0 + i as f32 * 40.0, 40.0, 32.0, 32.0);
         l.backdrop(Shape::Capsule, r, flou(4.0));
@@ -126,8 +126,8 @@ fn les_effets_voisins_partagent_une_capture() {
         );
     }
     let (_, stats) = render_to_rgba_with_stats(&gpu, &l, frame());
-    // Les libellés touchent la zone lue par le bouton voisin (le flou déborde de 8 pixels), donc pas
-    // tous partagés… sauf si on les espace :
+    // The labels touch the area read by the next button (the blur overflows by 8 pixels), so not all are
+    // shared… unless they are spaced out:
     assert!(stats.captures >= 1);
     let mut l = DrawList::new();
     bandes(&mut l);
@@ -143,7 +143,7 @@ fn les_effets_voisins_partagent_une_capture() {
     let (_, stats) = render_to_rgba_with_stats(&gpu, &l, frame());
     assert_eq!(stats.captures, 1, "{stats:?}");
     assert_eq!(stats.effects, 5);
-    // Un verre posé sur un autre doit le voir : nouvelle capture.
+    // A glass placed over another one must see it: new capture.
     let mut l = DrawList::new();
     bandes(&mut l);
     l.backdrop(Shape::Rectangle, Rect::new(10.0, 10.0, 100.0, 100.0), flou(4.0));
@@ -159,7 +159,7 @@ fn sans_effet_rien_ne_change() {
     bandes(&mut l);
     let (_, stats) = render_to_rgba_with_stats(&gpu, &l, frame());
     assert_eq!(stats.captures, 0);
-    // Le dessin et la copie vers la cible.
+    // The drawing and the copy to the target.
     assert_eq!(stats.passes, 2);
 }
 
@@ -174,7 +174,7 @@ fn le_verre_refracte_au_bord() {
     let Some(gpu) = gpu() else { return };
     let mut l = DrawList::new();
     bandes(&mut l);
-    // Un verre seul, puis deux gouttes fusionnées.
+    // A glass alone, then two merged drops.
     l.backdrop(
         Shape::Capsule,
         Rect::new(16.0, 24.0, 100.0, 48.0),
@@ -201,18 +201,18 @@ fn le_verre_refracte_au_bord() {
     let (img, stats) = render_to_rgba_with_stats(&gpu, &l, frame());
     dump("verre", &img);
     assert_eq!(stats.effects, 2);
-    // Au centre du verre seul : les bandes (4 px) restent visibles sous le léger flou, pas un gris uni.
+    // In the center of the lone glass: the bands (4 px) stay visible under the slight blur, not a plain gray.
     let row: Vec<u8> = (50..82).map(|x| px(&img, x, 48)[0]).collect();
     let (min, max) = (row.iter().min().unwrap(), row.iter().max().unwrap());
     assert!(max - min > 8, "{row:?}");
-    // Le pont entre les deux gouttes est du verre (teinté, lumineux), pas une bande noire nette.
+    // The bridge between the two drops is glass (tinted, bright), not a sharp black band.
     let pont = px(&img, 188, 52);
     assert!(pont[3] == 255, "{pont:?}");
 }
 
 #[test]
 fn le_verre_sur_un_fond_transparent_reste_clair() {
-    // Fenêtre posée sur Mica : rien n'est dessiné derrière le verre, il ne doit pas devenir noir.
+    // Window placed over Mica: nothing is drawn behind the glass, it must not turn black.
     let Some(gpu) = gpu() else { return };
     let mut l = DrawList::new();
     l.backdrop(
@@ -224,7 +224,7 @@ fn le_verre_sur_un_fond_transparent_reste_clair() {
     dump("verre-transparent", &img);
     let centre = px(&img, 116, 52);
     assert!(centre[3] < 128, "le corps reste transparent : {centre:?}");
-    // Le reflet du bord se voit, clair.
+    // The highlight of the edge shows, bright.
     let bord = (20..40).map(|y| px(&img, 116, y)).max_by_key(|p| p[3]).unwrap();
     assert!(bord[3] > 40 && bord[0] >= bord[3] / 2, "{bord:?}");
 }

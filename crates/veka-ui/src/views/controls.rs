@@ -1293,7 +1293,7 @@ impl Primitive for StepperPrim {
 /// Le style d'un `Picker`, comme `.pickerStyle` de SwiftUI.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PickerStyle {
-    /// Des segments côte à côte.
+    /// Segments side by side.
     #[default]
     Segmented,
     /// Un bouton qui ouvre un menu (dessiné par Veka, au-dessus de la fenêtre).

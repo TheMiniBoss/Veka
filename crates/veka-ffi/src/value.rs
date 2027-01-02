@@ -1,4 +1,4 @@
-//! Couleurs, valeurs et paramètres : le chemin « données » vers le schéma.
+//! Colors, values and parameters: the "data" way to the schema.
 
 use std::ffi::{c_char, c_void};
 use std::rc::Rc;
@@ -11,7 +11,7 @@ use crate::anima::{VekaAnimation, VekaTransition};
 use crate::colora::{VekaPaint, VekaTheme};
 use crate::{VekaContext, context, string};
 
-/// Une couleur sRGB, composantes de 0 à 1.
+/// An sRGB color, components from 0 to 1.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct VekaColor {
@@ -33,13 +33,13 @@ pub extern "C" fn veka_rgb(r: f32, g: f32, b: f32) -> VekaColor {
     VekaColor { r, g, b, a: 1.0 }
 }
 
-/// Couleur avec opacité.
+/// Color with an opacity.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_rgba(r: f32, g: f32, b: f32, a: f32) -> VekaColor {
     VekaColor { r, g, b, a }
 }
 
-/// Couleur depuis un entier `0xRRGGBB`.
+/// Color from an integer `0xRRGGBB`.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_hex(rgb: u32) -> VekaColor {
     let c = Color::hex(rgb);
@@ -51,10 +51,10 @@ pub extern "C" fn veka_hex(rgb: u32) -> VekaColor {
     }
 }
 
-/// Fonction appelée par une action (clic sur un bouton, toucher…).
+/// Function called by an action (click on a button, tap…).
 pub type VekaActionFn = Option<unsafe extern "C" fn(cx: *mut VekaContext, user: *mut c_void)>;
 
-/// Une action : la fonction et son pointeur `user`.
+/// An action: the function and its pointer `user`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct VekaAction {
@@ -64,12 +64,12 @@ pub struct VekaAction {
 
 pub(crate) fn action(callback: VekaActionFn, user: *mut c_void) -> Result<Action, String> {
     let callback = callback.ok_or("action: NULL function")?;
-    // SAFETY : la fonction et `user` viennent du C, qui garantit leur validité tant que l'interface
-    // existe (contrat de l'API).
+    // SAFETY: the function and `user` come from C, which guarantees that they are valid as long as the
+    // interface exists (contract of the API).
     Ok(Action::new(move || unsafe { callback(context(), user) }))
 }
 
-/// Type d'une [`VekaValue`].
+/// Type of a [`VekaValue`].
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VekaValueKind {
@@ -78,16 +78,16 @@ pub enum VekaValueKind {
     Number,
     String,
     Color,
-    /// Une valeur d'énumération par son nom (`"title"`, `"leading"`…), dans `string`.
+    /// An enum value by its name (`"title"`, `"leading"`…), in `string`.
     Enum,
     Action,
-    /// Une peinture (`VekaPaint*`, copiée : le C la garde).
+    /// A paint (`VekaPaint*`, copied: the C side keeps it).
     Paint,
-    /// Un thème (`VekaTheme*`, partagé : le C le garde).
+    /// A theme (`VekaTheme*`, shared: the C side keeps it).
     Theme,
-    /// Une spec d'animation, par valeur.
+    /// An animation spec, by value.
     Animation,
-    /// Une transition (`VekaTransition*`, copiée : le C la garde).
+    /// A transition (`VekaTransition*`, copied: the C side keeps it).
     Transition,
     /// An action that owns its `user` (`veka_action_owned`): consumed by the element it is given to.
     OwnedAction,
@@ -95,7 +95,7 @@ pub enum VekaValueKind {
     State,
 }
 
-/// Contenu d'une [`VekaValue`], selon son type.
+/// Content of a [`VekaValue`], according to its type.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub union VekaValueData {
@@ -144,7 +144,7 @@ pub extern "C" fn veka_state_value(state: *mut crate::state::VekaState, kind: Ve
     }
 }
 
-/// Une valeur de paramètre. Se construit avec `veka_number`, `veka_string`…
+/// A parameter value. Built with `veka_number`, `veka_string`…
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct VekaValue {
@@ -152,7 +152,7 @@ pub struct VekaValue {
     pub data: VekaValueData,
 }
 
-/// Un paramètre nommé, par exemple `{ "spacing", veka_number(16) }`.
+/// A named parameter, for example `{ "spacing", veka_number(16) }`.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct VekaParam {
@@ -184,7 +184,7 @@ pub extern "C" fn veka_number(value: f64) -> VekaValue {
     }
 }
 
-/// Chaîne UTF-8, copiée au moment de la construction de l'élément.
+/// UTF-8 string, copied when the element is built.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_string(value: *const c_char) -> VekaValue {
     VekaValue {
@@ -201,7 +201,7 @@ pub extern "C" fn veka_color(value: VekaColor) -> VekaValue {
     }
 }
 
-/// Valeur d'énumération par son nom : `veka_enum("title")`.
+/// Enum value by its name: `veka_enum("title")`.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_enum(name: *const c_char) -> VekaValue {
     VekaValue {
@@ -267,8 +267,8 @@ pub extern "C" fn veka_action_owned(
     }
 }
 
-/// Une peinture comme valeur de paramètre (`fill`, `foregroundColor`…). Elle est copiée au moment
-/// de la construction de l'élément : le C la garde et la libère.
+/// A paint as a parameter value (`fill`, `foregroundColor`…). It is copied when the element is built: the C
+/// side keeps it and frees it.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_paint_value(paint: *const VekaPaint) -> VekaValue {
     VekaValue {
@@ -277,7 +277,7 @@ pub extern "C" fn veka_paint_value(paint: *const VekaPaint) -> VekaValue {
     }
 }
 
-/// Un thème comme valeur de paramètre (modifier `theme`). Le C le garde.
+/// A theme as a parameter value (`theme` modifier). The C side keeps it.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_theme_value(theme: *const VekaTheme) -> VekaValue {
     VekaValue {
@@ -286,7 +286,7 @@ pub extern "C" fn veka_theme_value(theme: *const VekaTheme) -> VekaValue {
     }
 }
 
-/// Une spec d'animation comme valeur de paramètre.
+/// An animation spec as a parameter value.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_animation_value(animation: VekaAnimation) -> VekaValue {
     VekaValue {
@@ -295,7 +295,7 @@ pub extern "C" fn veka_animation_value(animation: VekaAnimation) -> VekaValue {
     }
 }
 
-/// Une transition comme valeur de paramètre (copiée à l'usage : le C la garde).
+/// A transition as a parameter value (copied when used: the C side keeps it).
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_transition_value(transition: *const VekaTransition) -> VekaValue {
     VekaValue {
@@ -304,7 +304,7 @@ pub extern "C" fn veka_transition_value(transition: *const VekaTransition) -> Ve
     }
 }
 
-/// Convertit les paramètres C.
+/// Converts the C parameters.
 pub(crate) unsafe fn params(params: *const VekaParam, count: usize) -> Result<Params, String> {
     let mut out = Params::new();
     if count == 0 {
@@ -313,11 +313,11 @@ pub(crate) unsafe fn params(params: *const VekaParam, count: usize) -> Result<Pa
     if params.is_null() {
         return Err("NULL array of parameters".into());
     }
-    // SAFETY : `count` paramètres lisibles (contrat de l'API).
+    // SAFETY: `count` readable parameters (contract of the API).
     for p in unsafe { std::slice::from_raw_parts(params, count) } {
-        // SAFETY : chaîne C valide (contrat de l'API).
+        // SAFETY: valid C string (contract of the API).
         let name = unsafe { string(p.name, "name of the parameter") }?;
-        // SAFETY : on ne lit que le champ indiqué par `kind`.
+        // SAFETY: only the field told by `kind` is read.
         let value = unsafe {
             match p.value.kind {
                 VekaValueKind::Bool => Value::Bool(p.value.data.boolean),

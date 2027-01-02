@@ -162,7 +162,7 @@ pub fn definitions() -> Value {
     ])
 }
 
-/// `None` si l'outil n'existe pas ; sinon le résultat MCP (une erreur d'outil porte `isError`).
+/// `None` if the tool does not exist; otherwise the MCP result (a tool error has `isError`).
 pub fn call(config: &Config, name: &str, args: &Value) -> Option<Value> {
     let outcome = match name {
         "list_components" => Ok(list_components(args)),
@@ -246,7 +246,7 @@ fn describe_component(args: &Value) -> Result<Vec<Value>, String> {
     }
 }
 
-/// Le texte, le dossier des imports et le chemin d'origine.
+/// The text, the folder of the imports and the original path.
 fn input(args: &Value) -> Result<(String, PathBuf), String> {
     if let Some(path) = args.get("path").and_then(Value::as_str) {
         let p = Path::new(path);
@@ -360,7 +360,7 @@ fn render_vk(args: &Value) -> Result<Vec<Value>, String> {
     ])
 }
 
-/// La première vue déclarée du texte.
+/// The first view declared in the text.
 fn first_view(src: &str) -> Option<String> {
     let rest = src.split("view ").nth(1)?;
     let name: String = rest
@@ -454,7 +454,7 @@ fn flag(args: &Value, key: &str) -> bool {
     args.get(key).and_then(Value::as_bool).unwrap_or(false)
 }
 
-/// Le compte rendu d'une modification, et la capture demandée si elle a été écrite.
+/// The report of a change, and the picture asked for if it was written.
 fn report(args: &Value, r: &veka_tooling::EditReport) -> Vec<Value> {
     let out = json!({
         "ok": r.written,
@@ -475,7 +475,7 @@ fn report(args: &Value, r: &veka_tooling::EditReport) -> Vec<Value> {
         if let Some(v) = args.get("view") {
             a["view"] = v.clone();
         }
-        // La capture est facultative : sans GPU, la modification reste valable.
+        // The picture is optional: without a GPU, the change stays valid.
         match render_vk(&a) {
             Ok(mut c) => content.append(&mut c),
             Err(e) => content.push(text(&format!("no picture: {e}"))),

@@ -1,14 +1,14 @@
 use std::path::Path;
 use veka_lang::Program;
 
-/// Gravité d'un problème.
+/// Severity of a problem.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Severity {
     Error,
     Warning,
 }
 
-/// Un problème à une position du fichier (ligne et colonne à partir de 1).
+/// A problem at a position of the file (line and column from 1).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Problem {
     pub severity: Severity,
@@ -30,9 +30,8 @@ fn convert(d: veka_lang::Diagnostic) -> Problem {
     }
 }
 
-/// Vérifie un texte `.vk` : syntaxe, composants et paramètres inconnus, erreurs d'import.
-/// `loader` lit les `import "…"` (chemin → texte) ; le cœur ne lit aucun fichier lui-même.
-/// Liste vide = fichier correct.
+/// Checks a `.vk` text: syntax, unknown components and parameters, import errors. `loader` reads the `import
+/// "…"`s (path → text); the core reads no file itself. Empty list = correct file.
 pub fn check(source: &str, loader: impl Fn(&str) -> Result<String, String> + 'static) -> Vec<Problem> {
     Program::with_loader(source, veka_charts::schema::schema(), loader)
         .errors()
@@ -41,7 +40,7 @@ pub fn check(source: &str, loader: impl Fn(&str) -> Result<String, String> + 'st
         .collect()
 }
 
-/// Vérifie un fichier `.vk` ; ses imports sont lus depuis le dossier du fichier.
+/// Checks a `.vk` file; its imports are read from the folder of the file.
 pub fn check_file(path: &Path) -> Result<Vec<Problem>, String> {
     let source = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();

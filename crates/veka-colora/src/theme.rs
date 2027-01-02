@@ -1,4 +1,4 @@
-//! Thèmes, palette de Veka et réglages de couleur.
+//! Themes, Veka's palette and color adjustments.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -7,7 +7,7 @@ use veka_foundation::{Color, ColorScheme};
 
 use crate::paint::{Hierarchy, Ink, Paint, Token};
 
-/// Une couleur de thème : une peinture par mode (un jeton peut valoir un dégradé).
+/// A theme color: one paint per mode (a token may be a gradient).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ThemeColor {
     pub light: Paint,
@@ -23,8 +23,8 @@ impl ThemeColor {
     }
 }
 
-/// Thème Colora : jetons → peintures par mode, et mesures de design (rayons, espacements…).
-/// Un thème ne redéfinit que ce qui change : un jeton absent vient du parent, puis de Veka.
+/// Colora theme: tokens → paints per mode, and design measures (radii, spacings…). A theme only redefines
+/// what changes: a missing token comes from the parent, then from Veka.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Theme {
     pub name: String,
@@ -46,7 +46,7 @@ impl Theme {
         self
     }
 
-    /// Valeur claire et valeur sombre d'un jeton.
+    /// Light value and dark value of a token.
     pub fn color(mut self, token: Token, light: impl Into<Paint>, dark: impl Into<Paint>) -> Self {
         self.colors.insert(
             token,
@@ -58,7 +58,7 @@ impl Theme {
         self
     }
 
-    /// Même valeur dans les deux modes.
+    /// Same value in both modes.
     pub fn color_all(self, token: Token, paint: impl Into<Paint>) -> Self {
         let p = paint.into();
         self.color(token, p.clone(), p)
@@ -69,7 +69,7 @@ impl Theme {
         self
     }
 
-    /// Cherche le jeton dans ce thème et ses parents (pas dans les valeurs de Veka).
+    /// Looks for the token in this theme and its parents (not in Veka's values).
     pub fn find_color(&self, token: &Token) -> Option<&ThemeColor> {
         self.colors
             .get(token)
@@ -84,8 +84,7 @@ impl Theme {
     }
 }
 
-/// Les jetons de Veka : (nom, clair, alpha clair, sombre, alpha sombre). Palette système d'Apple, comme
-/// Alpha 13.
+/// Veka's tokens: (name, light, light alpha, dark, dark alpha). Apple's system palette, as Alpha 13.
 const DEFAULTS: &[(&str, u32, f32, u32, f32)] = &[
     ("Success", 0x248A3D, 1.0, 0x30D158, 1.0),
     ("Warning", 0xAD5700, 1.0, 0xFF9F0A, 1.0),
@@ -118,7 +117,7 @@ const DEFAULTS: &[(&str, u32, f32, u32, f32)] = &[
     ("Fill", 0x787880, 0.2, 0x787880, 0.36),
 ];
 
-/// Jetons de contrôle → le jeton qu'ils valent tant qu'aucun thème ne les fixe.
+/// Control tokens → the token they stand for as long as no theme sets them.
 const CONTROLS: &[(&str, &str)] = &[
     ("ThemeAccent", "Tint"),
     ("ThemeBackground", "WindowBackground"),
@@ -146,17 +145,17 @@ const CONTROLS: &[(&str, &str)] = &[
     ("ScrollThumb", "ThemeText"),
 ];
 
-/// Les 26 jetons de couleur de Veka (sans les jetons de contrôle).
+/// Veka's 26 color tokens (without the control tokens).
 pub fn default_tokens() -> impl Iterator<Item = Token> {
     DEFAULTS.iter().map(|d| Token::named(d.0))
 }
 
-/// Les jetons de contrôle.
+/// The control tokens.
 pub fn control_tokens() -> impl Iterator<Item = Token> {
     CONTROLS.iter().map(|c| Token::named(c.0))
 }
 
-/// Le jeton qu'un jeton de contrôle vaut quand aucun thème ne le fixe.
+/// The token that a control token stands for when no theme sets it.
 pub fn control_target(token: &Token) -> Option<Token> {
     CONTROLS
         .iter()
@@ -164,7 +163,7 @@ pub fn control_target(token: &Token) -> Option<Token> {
         .map(|c| Token::named(c.1))
 }
 
-/// Valeur de Veka d'un jeton de la palette (pas des jetons de contrôle).
+/// Veka's value of a token of the palette (not of the control tokens).
 pub fn default_color(token: &Token, scheme: ColorScheme) -> Option<Color> {
     DEFAULTS.iter().find(|d| d.0 == token.name()).map(|d| {
         let (hex, a) = match scheme {
@@ -251,25 +250,25 @@ impl Palette<'_> {
     }
 }
 
-/// Couleur d'un jeton inconnu : bien visible.
+/// Color of an unknown token: easy to see.
 pub const UNKNOWN: Color = Color::rgb(1.0, 0.0, 1.0);
 
-/// Réglage de couleur d'un sous-arbre (comme SwiftUI).
+/// Color adjustment of a subtree (as in SwiftUI).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ColorAdjust {
-    /// Ajoute la valeur à chaque composante (-1 à 1).
+    /// Adds the value to each component (-1 to 1).
     Brightness(f32),
-    /// Écarte du gris moyen (1 = inchangé).
+    /// Moves away from middle gray (1 = unchanged).
     Contrast(f32),
-    /// 0 = gris, 1 = inchangé, plus de 1 = plus saturé.
+    /// 0 = gray, 1 = unchanged, more than 1 = more saturated.
     Saturation(f32),
-    /// Rotation de teinte, en degrés.
+    /// Hue rotation, in degrees.
     HueRotation(f32),
-    /// 0 = inchangé, 1 = entièrement gris.
+    /// 0 = unchanged, 1 = entirely gray.
     Grayscale(f32),
 }
 
-/// Matrice 4 × 5 appliquée au sRGB + alpha (comme `feColorMatrix`) : sortie = M · (r, g, b, a, 1).
+/// 4 × 5 matrix applied to sRGB + alpha (as `feColorMatrix`): output = M · (r, g, b, a, 1).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ColorMatrix(pub [[f32; 5]; 4]);
 
@@ -376,21 +375,21 @@ fn saturation(s: f32) -> [[f32; 3]; 3] {
     ]
 }
 
-/// Ce qu'il faut pour résoudre les jetons : thème, mode, réglages, accent de l'OS.
+/// What it takes to resolve tokens: theme, mode, adjustments, accent of the OS.
 #[derive(Clone, Copy, Debug)]
 pub struct Palette<'a> {
     pub theme: Option<&'a Theme>,
     pub scheme: ColorScheme,
     pub matrix: &'a ColorMatrix,
-    /// Couleur d'accent de l'OS, pour `Token::SystemAccent`.
+    /// Accent color of the OS, for `Token::SystemAccent`.
     pub system_accent: Option<Color>,
 }
 
-/// Profondeur maximale des renvois entre jetons (protège des cycles).
+/// Maximum depth of references between tokens (protects from cycles).
 const MAX_DEPTH: u32 = 16;
 
 impl Palette<'_> {
-    /// La peinture sans jeton, réglages de couleur appliqués : ce que reçoit le renderer.
+    /// The paint without tokens, color adjustments applied: what the renderer receives.
     pub fn resolve(&self, paint: &Paint) -> Paint {
         let p = self.resolve_raw(paint, 0);
         if self.matrix.is_identity() {
@@ -400,17 +399,17 @@ impl Palette<'_> {
         }
     }
 
-    /// Couleur unie d'une peinture (moyenne pour un dégradé), résolue.
+    /// Plain color of a paint (average for a gradient), resolved.
     pub fn color(&self, paint: &Paint) -> Color {
         self.resolve(paint).average()
     }
 
-    /// Valeur d'un jeton, résolue.
+    /// Value of a token, resolved.
     pub fn token(&self, token: &Token, hierarchy: Hierarchy) -> Paint {
         self.resolve(&Paint::Token(token.clone(), hierarchy))
     }
 
-    /// Mesure du thème, ou `default`.
+    /// Measure of the theme, or `default`.
     pub fn metric(&self, name: &str, default: f32) -> f32 {
         self.theme.and_then(|t| t.find_metric(name)).unwrap_or(default)
     }
@@ -426,15 +425,15 @@ impl Palette<'_> {
             },
             _ => paint.map_inks(&mut |i| match i {
                 Ink::Color(c) => Ink::Color(*c),
-                // Un jeton dans un dégradé : sa couleur (moyenne s'il vaut lui-même un dégradé).
+                // A token in a gradient: its color (the average if it is a gradient itself).
                 Ink::Token(t, h) => Ink::Color(self.token_raw(t, depth).average().opacity(h.alpha())),
             }),
         }
     }
 
-    /// Le renderer mélange en lumière linéaire, Apple et les outils de dessin en sRGB : un noir à 60 %
-    /// paraîtrait bien plus pâle. On corrige l'alpha d'un jeton transparent pour qu'il donne, sur le fond
-    /// de la fenêtre, la luminosité d'un mélange en sRGB.
+    /// The renderer blends in linear light, Apple and drawing tools in sRGB: a 60% black would look much
+    /// paler. The alpha of a transparent token is corrected so that it gives, on the background of the
+    /// window, the brightness of an sRGB blend.
     fn srgb_alpha(&self, c: Color, depth: u32) -> Color {
         let bg = self.token_raw(&Token::WindowBackground, depth + 1).average();
         let lin = veka_foundation::srgb_to_linear;
@@ -502,8 +501,8 @@ mod tests {
         let theme = Theme::new("t").color_all(Token::Tint, Color::Red);
         let p = palette(Some(&theme), ColorScheme::Light, &id);
         assert_eq!(p.color(&Token::ButtonAccent.into()), Color::Red);
-        // Noir à 60 % : l'alpha est corrigé pour donner, en lumière linéaire, le gris d'un mélange en
-        // sRGB sur le fond de la fenêtre (environ 0,4 en sRGB sur du blanc).
+        // 60% black: the alpha is corrected to give, in linear light, the gray of an sRGB blend on the
+        // background of the window (about 0.4 in sRGB over white).
         let c = p.color(&Token::Foreground.secondary().into());
         assert_eq!((c.r, c.g, c.b), (0.0, 0.0, 0.0));
         assert!(c.a > 0.8 && c.a < 0.9, "{c:?}");
@@ -518,11 +517,11 @@ mod tests {
             for h in [Hierarchy::Secondary, Hierarchy::Tertiary, Hierarchy::Quaternary] {
                 let c = p.color(&Paint::Token(Token::Foreground, h));
                 let base = p.color(&Token::Foreground.into());
-                // Mélange en linéaire avec l'alpha corrigé…
+                // Linear blend with the corrected alpha…
                 let l = |v: f32| veka_foundation::srgb_to_linear(v);
                 let lum = |r: f32, g: f32, b: f32| 0.2126 * l(r) + 0.7152 * l(g) + 0.0722 * l(b);
                 let got = lum(base.r, base.g, base.b) * c.a + lum(bg.r, bg.g, bg.b) * (1.0 - c.a);
-                // … = mélange en sRGB avec l'alpha de départ.
+                // … = sRGB blend with the starting alpha.
                 let a = base.a * h.alpha();
                 let m = |x: f32, y: f32| x * a + y * (1.0 - a);
                 let want = lum(m(base.r, bg.r), m(base.g, bg.g), m(base.b, bg.b));

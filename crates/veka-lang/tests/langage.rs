@@ -1,4 +1,4 @@
-//! Le langage : erreurs avec positions, rechargement qui garde les états, actions.
+//! The language: errors with positions, reload that keeps the states, actions.
 
 use veka_lang::{Program, parse, parse_expr, print, print_expr};
 use veka_ui::prelude::*;
@@ -96,12 +96,12 @@ fn rechargement_garde_les_etats() {
     click_first_button(&mut s);
     click_first_button(&mut s);
     assert_eq!(s.texts(), ["n = 2"]);
-    // Nouveau texte, nouvel état : `n` garde sa valeur, `m` prend la sienne.
+    // New text, new state: `n` keeps its value, `m` takes its own.
     let v2 = "view A {\n    @State var n = 0\n    @State var m = 10\n    Button(\"n + m = \\(n + m)\") {\n        n += 1\n    }\n}\n";
     p.reload(v2).unwrap();
     s.frame();
     assert_eq!(s.texts(), ["n + m = 12"]);
-    // Un fichier faux : l'ancien reste.
+    // A wrong file: the old one stays.
     let e = p.reload("view A {\n    Text(\n}\n").unwrap_err();
     assert!(!e.is_empty());
     s.frame();
@@ -201,8 +201,8 @@ fn multiline_record_alone_and_in_array() {
     assert!(matches!(e.kind, ExprKind::Record(f) if f.len() == 2));
 }
 
-/// Un appel système avec des arguments constants (`readFile("x")`, `launchFiles()`) n'est pas une
-/// constante : il est relu à chaque évaluation.
+/// A system call with constant arguments (`readFile("x")`, `launchFiles()`) is not a constant: it is read
+/// again at each evaluation.
 #[test]
 fn system_calls_are_never_constant() {
     use std::cell::Cell;

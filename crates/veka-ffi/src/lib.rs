@@ -187,7 +187,7 @@ unsafe fn take(element: *mut VekaElement) -> Result<Element, String> {
     if element.is_null() {
         return Err("NULL element".into());
     }
-    // SAFETY : pointeur obtenu de `boxed` et pas encore consommé (contrat de l'API).
+    // SAFETY: pointer obtained from `boxed` and not consumed yet (contract of the API).
     Ok(unsafe { Box::from_raw(element) }.element)
 }
 

@@ -1,8 +1,8 @@
-//! Les états : des valeurs gardées par Veka pour une vue, comme `State<T>` en Rust.
+//! States: values kept by Veka for a view, as `State<T>` in Rust.
 //!
-//! Les `veka_state_new_*` se font dans la fonction `setup` d'une fenêtre (ou dans `body`), toujours
-//! dans le même ordre : Veka retrouve les états par ordre d'appel. `setup` est rappelée avant chaque
-//! `body`, et renvoie alors les mêmes états.
+//! `veka_state_new_*` are called in the `setup` function of a window (or in `body`), always in the same
+//! order: Veka finds the states again by the order of the calls. `setup` is called again before each `body`,
+//! and then returns the same states.
 
 use veka_foundation::Color;
 use veka_ui::State;
@@ -15,7 +15,7 @@ use crate::value::{VekaColor, VekaStateKind, VekaStateValue};
 
 use crate::{VekaContext, guard};
 
-/// Un état. Opaque : c'est une poignée, pas un pointeur à libérer.
+/// A state. Opaque: it is a handle, not a pointer to free.
 pub struct VekaState {
     _private: u8,
 }
@@ -31,7 +31,7 @@ pub(crate) fn state<T>(s: *mut VekaState) -> Result<State<T>, String> {
     Ok(State::from_bits(s as usize as u64))
 }
 
-/// Crée un état entier (la première fois) ou retrouve le même (les fois suivantes).
+/// Creates an integer state (the first time) or finds the same one again (the next times).
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_state_new_int(_cx: *mut VekaContext, initial: i64) -> *mut VekaState {
     guard(std::ptr::null_mut(), || Ok(handle(State::new(initial))))
@@ -42,7 +42,7 @@ pub extern "C" fn veka_state_get_int(_cx: *mut VekaContext, s: *mut VekaState) -
     guard(0, || Ok(state::<i64>(s)?.get()))
 }
 
-/// Change la valeur : la vue sera reconstruite avant la prochaine image.
+/// Changes the value: the view will be rebuilt before the next frame.
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_state_set_int(_cx: *mut VekaContext, s: *mut VekaState, value: i64) {
     guard((), || {
@@ -87,7 +87,7 @@ pub extern "C" fn veka_state_set_bool(_cx: *mut VekaContext, s: *mut VekaState, 
     })
 }
 
-/// Crée un état couleur (la première fois) ou retrouve le même (les fois suivantes).
+/// Creates a color state (the first time) or finds the same one again (the next times).
 #[unsafe(no_mangle)]
 pub extern "C" fn veka_state_new_color(_cx: *mut VekaContext, initial: VekaColor) -> *mut VekaState {
     guard(std::ptr::null_mut(), || {

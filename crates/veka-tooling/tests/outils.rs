@@ -144,12 +144,12 @@ fn variable_inconnue() {
 
 #[test]
 fn pas_de_faux_positifs() {
-    // États, paramètres, fermetures, let, noms d'événements, symboles valides, couleurs.
+    // States, parameters, closures, lets, names of events, valid symbols, colors.
     let src = "view A {\n    @Param var titre = \"Salut\"\n    @State var items = [1, 2, 3]\n    let total = 3\n    VStack(spacing: 8) {\n        Text(titre).font(.title).padding(total)\n        ForEach(items) { item in\n            Text(\"\\(item)\")\n        }\n        Button(\"Ok\") { items = [] }\n    }\n    .padding(8, 4)\n}\n";
     assert_eq!(messages(src), Vec::<String>::new());
 }
 
-/// Le texte où `|` marque le curseur : (texte sans `|`, ligne, colonne).
+/// The text where `|` marks the cursor: (text without `|`, line, column).
 fn curseur(src: &str) -> (String, u32, u32) {
     let i = src.find('|').expect("un curseur `|`");
     let before = &src[..i];
@@ -187,7 +187,7 @@ fn complete_les_modificateurs() {
 fn complete_les_parametres_et_valeurs() {
     let (_, v) = propositions("view A {\n    VStack(|) { }\n}\n");
     assert!(v.contains(&"spacing".to_string()), "{v:?}");
-    // Un libellé déjà donné n'est pas reproposé.
+    // A label given already is not suggested again.
     let (_, v) = propositions("view A {\n    VStack(spacing: 8, |) { }\n}\n");
     assert!(!v.contains(&"spacing".to_string()), "{v:?}");
     let (_, v) = propositions("view A {\n    Text(\"a\").font(.ti|)\n}\n");

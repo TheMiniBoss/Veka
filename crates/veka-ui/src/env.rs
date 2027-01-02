@@ -1,4 +1,4 @@
-//! L'environnement : valeurs héritées par les enfants (police, couleurs…).
+//! The environment: values inherited by the children (font, colors…).
 
 use std::sync::Arc;
 
@@ -6,7 +6,7 @@ use veka_colora::{ColorAdjust, ColorMatrix, Hierarchy, Paint, Palette, Theme, To
 use veka_foundation::{Color, ColorScheme, WindowInfo};
 use veka_text::{TextStyle, Weight};
 
-/// Un thème partagé par un sous-arbre. Deux `ThemeRef` sont égaux s'ils désignent le même thème.
+/// A theme shared by a subtree. Two `ThemeRef`s are equal if they are the same theme.
 #[derive(Clone, Debug)]
 pub struct ThemeRef(pub Arc<Theme>);
 
@@ -16,7 +16,7 @@ impl PartialEq for ThemeRef {
     }
 }
 
-/// Styles de texte sémantiques.
+/// Semantic text styles.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Font {
     LargeTitle,
@@ -30,7 +30,7 @@ pub enum Font {
     Footnote,
     Caption,
     Caption2,
-    /// Taille et graisse libres.
+    /// Free size and weight.
     System {
         size: f32,
         weight: Weight,
@@ -193,7 +193,7 @@ impl Font {
         }
     }
 
-    /// Nom dans le schéma (`"title"`, `"body"`…).
+    /// Name in the schema (`"title"`, `"body"`…).
     pub fn from_name(name: &str) -> Option<Font> {
         Some(match name {
             "largeTitle" => Font::LargeTitle,
@@ -212,7 +212,7 @@ impl Font {
     }
 }
 
-/// Valeurs héritées.
+/// Inherited values.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Environment {
     pub font: Font,
@@ -224,34 +224,34 @@ pub struct Environment {
     pub working: bool,
     /// `.celebrate(value)`: the key of the value; when it changes, the surfaces of the subtree bloom once.
     pub celebration: Option<u64>,
-    /// Graisse imposée (`.font_weight()`), sinon celle de la police.
+    /// Imposed weight (`.font_weight()`), otherwise that of the font.
     pub font_weight: Option<Weight>,
-    /// Couleur du texte et des formes sans remplissage explicite.
+    /// Color of the text and of the shapes without an explicit fill.
     pub foreground: Paint,
-    /// Couleur d'accent (boutons).
+    /// Accent color (buttons).
     pub accent: Paint,
-    /// Fond de la fenêtre.
+    /// Background of the window.
     pub background: Paint,
-    /// Thème Colora du sous-arbre (`None` : valeurs de Veka).
+    /// Colora theme of the subtree (`None`: Veka's values).
     pub theme: Option<ThemeRef>,
-    /// Mode clair ou sombre (donné par l'hôte, sinon clair ; `.color_scheme()` le force).
+    /// Light or dark mode (given by the host, light otherwise; `.color_scheme()` forces it).
     pub color_scheme: ColorScheme,
-    /// Réglages de couleur accumulés (luminosité, saturation…).
+    /// Color adjustments gathered so far (brightness, saturation…).
     pub color_matrix: ColorMatrix,
-    /// Couleur d'accent de l'OS (`Token::SystemAccent`), donnée par l'hôte.
+    /// Accent color of the OS (`Token::SystemAccent`), given by the host.
     pub system_accent: Option<Color>,
-    /// L'état de la fenêtre (agrandie, active…), donné par l'hôte.
+    /// The state of the window (maximized, active…), given by the host.
     pub window: WindowInfo,
-    /// Le réglage « Réduire les animations » du système, donné par l'hôte.
+    /// The "Reduce motion" setting of the system, given by the host.
     pub reduce_motion: bool,
     /// `.redacted(reason:)`: why the content below is hidden (as SwiftUI's `redactionReasons`).
     pub redaction_reasons: crate::views::RedactionReasons,
     /// `.privacy_sensitive()`: hidden when the reason is `.privacy`.
     pub privacy_sensitive: bool,
-    /// `.ignore_reduce_motion()` : ce sous-arbre s'anime quand même.
+    /// `.ignore_reduce_motion()`: this subtree animates anyway.
     pub ignore_reduce_motion: bool,
-    /// Le réglage « Réduire la transparence » du système, donné par l'hôte : les effets d'arrière-plan
-    /// deviennent des teintes unies.
+    /// The "Reduce transparency" setting of the system, given by the host: backdrop effects become plain
+    /// tints.
     pub reduce_transparency: bool,
     /// « Increase contrast » of the system (SwiftUI's `colorSchemeContrast == .increased`).
     pub increase_contrast: bool,
@@ -261,7 +261,7 @@ pub struct Environment {
     pub layout_direction: crate::LayoutDirection,
     /// « Differentiate without color »: say a state with a shape or a word, not only a color.
     pub differentiate_without_color: bool,
-    /// Qualité des effets d'arrière-plan (réglée sur l'app).
+    /// Quality of the backdrop effects (set on the app).
     pub backdrop_quality: BackdropQuality,
     /// `.control_style`: how the controls of the subtree are drawn (Abstract Waves by default, or the
     /// classic look).
@@ -283,24 +283,24 @@ pub struct Environment {
     pub toolbar_depth: u8,
     /// `.control_tuning`: how the controls of the subtree are adapted (Abstract Waves).
     pub control_tuning: crate::control_tuning::SharedTuning,
-    /// Dans un `glass_group` : les verres donnent leur forme au groupe.
+    /// In a `glass_group`: glasses give their shape to the group.
     pub in_glass_group: bool,
     /// Materials between this node and its group (`material_group`): 1, the member that gives its shape
     /// to the group; more, a material drawn over that member (a slider over a panel), on its own.
     pub material_depth: u8,
-    /// `.on_submit` : l'action des champs de texte à l'appui sur Entrée.
+    /// `.on_submit`: the action of the text fields when Return is pressed.
     pub on_submit: Option<crate::Action>,
     /// `.on_cancel`: the action of the text fields on Escape (their draft is dropped first).
     pub on_cancel: Option<crate::Action>,
     /// The text settings (`italic`, `underline`, `line_limit`, `on_open_url`…).
     pub text: crate::views::TextEnv,
-    /// `.on_cursor_change` : appelé quand le curseur d'un `TextEditor` bouge.
+    /// `.on_cursor_change`: called when the cursor of a `TextEditor` moves.
     pub on_cursor: Option<crate::views::CursorHandler>,
     /// `.on_option_click`: called by an Option (Alt) click in a text field.
     pub on_option_click: Option<crate::views::CursorHandler>,
-    /// `.text_field_style(.plain)` : champs de texte sans cadre.
+    /// `.text_field_style(.plain)`: text fields without a frame.
     pub text_field_plain: bool,
-    /// `.read_only` : les champs de texte se lisent, se sélectionnent et se copient, sans se modifier.
+    /// `.read_only`: text fields can be read, selected and copied, not changed.
     pub text_read_only: bool,
     /// `.window_undo`: the `TextEditor`s also take Undo and Redo of the window when the focus is elsewhere.
     pub window_undo: bool,
@@ -309,16 +309,16 @@ pub struct Environment {
     /// Inside a [`WindowPreview`](crate::window::WindowPreview): the title bars, drag areas and window
     /// buttons of the subtree act on nothing (not on the window that shows the preview).
     pub window_preview: bool,
-    /// `.code_highlighting` : le code des `Text` et `TextEditor` du sous-arbre est coloré.
+    /// `.code_highlighting`: the code of the `Text`s and `TextEditor`s of the subtree is highlighted.
     pub code_syntax: Option<crate::views::CodeSyntax>,
     pub code_warnings: std::rc::Rc<[std::ops::Range<usize>]>,
     /// `.spell_checking`: the text fields of the subtree underline the words the checker does not know.
     pub spell_checking: bool,
     /// The menu of `.spell_checking(true)`, told which word a right click was on.
     pub spell_menu: Option<crate::spell::SpellMenu>,
-    /// `.scroll_indicators` : les barres des vues qui défilent.
+    /// `.scroll_indicators`: the bars of the views that scroll.
     pub scroll_indicators: crate::views::ScrollIndicators,
-    /// `.scroll_disabled` : les vues qui défilent ne bougent plus.
+    /// `.scroll_disabled`: the views that scroll no longer move.
     pub scroll_disabled: bool,
     /// `.disabled(true)` somewhere above: no input.
     pub disabled: bool,
@@ -332,7 +332,7 @@ pub struct Environment {
     pub text_selection: Option<crate::views::SelectionBinding>,
     /// The styles rich text editors allow (`.attributed_text_formatting_definition`).
     pub formatting_definition: crate::views::TextFormattingDefinition,
-    /// `.scroll_bounce` : les bords élastiques.
+    /// `.scroll_bounce`: the elastic edges.
     pub scroll_bounce: crate::views::ScrollBounce,
     /// `.default_scroll_anchor`: where a scroll view starts, and the end it keeps to when its content grows.
     pub scroll_anchor: Option<veka_colora::UnitPoint>,
@@ -342,7 +342,7 @@ pub struct Environment {
     pub scroll_clip_disabled: bool,
     /// `.content_margins`: the space around the content of the scroll views, inside their edges.
     pub content_margins: veka_foundation::Insets,
-    /// `.list_style` : l'apparence des listes.
+    /// `.list_style`: the look of lists.
     pub list_style: crate::views::ListStyle,
     /// `.alternating_row_backgrounds`: every other row of a list is shaded.
     pub list_alternating: bool,
@@ -352,7 +352,7 @@ pub struct Environment {
     pub table_grid: crate::views::TableGridLines,
     /// `.on_table_column_resize`: told the sizes of a table's columns when the person resized one.
     pub on_table_column_resize: Option<crate::views::OnColumnResize>,
-    /// `.on_delete` : l'action des listes à l'appui sur Suppr.
+    /// `.on_delete`: the action of lists when Delete is pressed.
     pub on_delete: Option<crate::views::OnDelete>,
     /// `.on_move` : rows of the lists can be dragged to another place.
     pub on_move: Option<crate::views::OnMove>,
@@ -391,12 +391,12 @@ pub struct Environment {
     pub form_label_column: bool,
 }
 
-/// Qualité des effets qui lisent l'arrière-plan (flou, verre).
+/// Quality of the effects that read the backdrop (blur, glass).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum BackdropQuality {
-    /// Aucun effet : une teinte unie à la place.
+    /// No effect: a plain tint instead.
     Off,
-    /// Un seul niveau de flou, sans mélange ni grain.
+    /// A single level of blur, without blending nor grain.
     Low,
     /// Tout.
     #[default]
@@ -548,8 +548,8 @@ impl Environment {
         self.control_style == ControlStyle::AbstractWaves
     }
 
-    /// Vrai si les mouvements doivent être évités ici : layout et déplacements sans animation,
-    /// transitions réduites à leur fondu.
+    /// True if motion must be avoided here: layout and moves without animation, transitions reduced to their
+    /// fade.
     pub fn reduces_motion(&self) -> bool {
         self.reduce_motion && !self.ignore_reduce_motion
     }
@@ -568,7 +568,7 @@ impl Environment {
         }
     }
 
-    /// De quoi résoudre les jetons de ce sous-arbre.
+    /// What it takes to resolve the tokens of this subtree.
     pub fn palette(&self) -> Palette<'_> {
         Palette {
             theme: self.theme.as_ref().map(|t| &*t.0),
@@ -578,13 +578,13 @@ impl Environment {
         }
     }
 
-    /// La peinture sans jeton, réglages appliqués : à donner à la liste de dessin.
+    /// The paint without tokens, adjustments applied: to give to the draw list.
     pub fn resolve(&self, paint: &Paint) -> Paint {
         self.palette().resolve(paint)
     }
 
-    /// La peinture sans jeton, **sans** les réglages de couleur (ce qu'Anima interpole : les réglages
-    /// sont appliqués ensuite, au dessin).
+    /// The paint without tokens, **without** the color adjustments (what Anima interpolates: the adjustments
+    /// are applied afterwards, when drawing).
     pub fn resolve_unadjusted(&self, paint: &Paint) -> Paint {
         Palette {
             matrix: &ColorMatrix::IDENTITY,
@@ -593,7 +593,7 @@ impl Environment {
         .resolve(paint)
     }
 
-    /// Couleur unie (moyenne d'un dégradé), résolue.
+    /// Plain color (average of a gradient), resolved.
     pub fn color(&self, paint: &Paint) -> Color {
         self.palette().color(paint)
     }
@@ -625,22 +625,22 @@ impl Environment {
         self.palette().sets(token)
     }
 
-    /// Valeur d'un jeton.
+    /// Value of a token.
     pub fn token(&self, token: &Token) -> Paint {
         self.palette().token(token, Hierarchy::Primary)
     }
 
-    /// Une couleur fixe, réglages de couleur appliqués.
+    /// A fixed color, color adjustments applied.
     pub fn adjusted(&self, color: Color) -> Color {
         self.color_matrix.apply(color)
     }
 
-    /// Mesure du thème (`CornerRadius.Card`…), ou `default`.
+    /// Measure of the theme (`CornerRadius.Card`…), or `default`.
     pub fn metric(&self, name: &str, default: f32) -> f32 {
         self.palette().metric(name, default)
     }
 
-    /// Ajoute un réglage de couleur : il s'applique avant ceux des parents (le plus intérieur d'abord).
+    /// Adds a color adjustment: it applies before those of the parents (the innermost first).
     pub fn adjust(&mut self, adjust: ColorAdjust) {
         self.color_matrix = ColorMatrix::new(adjust).then(&self.color_matrix);
     }

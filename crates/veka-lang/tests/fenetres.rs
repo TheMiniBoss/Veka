@@ -1,4 +1,4 @@
-//! Les fenêtres déclarées : `window Nom(…) { … }`, `openWindow(id:)` et `dismissWindow()`.
+//! Declared windows: `window Name(…) { … }`, `openWindow(id:)` and `dismissWindow()`.
 
 use veka_lang::{Program, Val, parse, print};
 use veka_ui::prelude::*;
@@ -78,7 +78,7 @@ fn une_fenetre_se_declare_et_se_relit() {
 fn les_reglages_et_le_contenu_d_une_fenetre() {
     let p = ok(APP);
     assert_eq!(p.window_names(), vec!["Reglages"]);
-    // Le contenu des fenêtres n'est pas une vue du fichier.
+    // The content of windows is not a view of the file.
     assert_eq!(p.view_names(), vec!["Accueil", "Reglages"]);
     let args = p.window_args("Reglages").expect("déclarée").expect("sans erreur");
     assert_eq!(args[0], (Some("title".into()), Val::Str("Réglages".into())));
@@ -87,7 +87,7 @@ fn les_reglages_et_le_contenu_d_une_fenetre() {
     assert!(p.window_args("Autre").is_none());
     let mut s = surface(p.window_view("Reglages"));
     assert_eq!(s.texts(), vec!["Réglages 0", "Fermer"]);
-    // `dismissWindow()` ferme la fenêtre de la vue.
+    // `dismissWindow()` closes the window of the view.
     click_button(&mut s, 0);
     assert!(s.take_window_actions().is_empty());
     assert!(s.take_force_close());
@@ -119,12 +119,12 @@ fn on_close_request_garde_la_fenetre_et_dismiss_window_la_ferme() {
     let p = ok(FERMETURE);
     let mut s = surface(p.view("Editeur"));
     assert_eq!(s.texts(), vec!["Bonjour le Veka", "Quitter"]);
-    // La croix : le rappel s'exécute, la fenêtre reste.
+    // The close button: the callback runs, the window stays.
     assert!(s.request_close());
     s.frame();
     assert_eq!(s.texts(), vec!["Enregistrer ?", "Quitter"]);
     assert!(!s.take_force_close());
-    // Un `dismissWindow()` ferme sans redemander.
+    // A `dismissWindow()` closes without asking again.
     click_button(&mut s, 0);
     assert!(s.take_force_close());
 }
@@ -206,7 +206,7 @@ fn une_faute_dans_le_nom_est_signalee() {
     let e = Program::take_runtime_error().expect("erreur").to_string();
     assert!(e.contains("did you mean `Reglages`"), "{e}");
     assert!(take_window_requests().is_empty());
-    // Un nom sans rapport : peut-être une fenêtre de l'hôte.
+    // An unrelated name: perhaps a window of the host.
     let p = ok(&APP.replace("openWindow(id: \"Reglages\")", "openWindow(id: \"Aide\")"));
     let mut s = surface(p.view("Accueil"));
     click_button(&mut s, 0);
