@@ -1,0 +1,53 @@
+// Text fields (step 9), in .vk: `cargo run --example vk -- sign_up_form`
+// (the same drawing as `sign_up_form.rs`, tested).
+
+view SignUpForm {
+    // The width of the fields.
+    @Param var width: Float = 280
+    @State var name = ""
+    @State var email = ""
+    @State var password = ""
+    @State var message = "Fill in the form, then press Enter."
+
+    VStack(alignment: .leading, spacing: 12) {
+        Text("Sign up")
+            .font(.title)
+        Text("Name")
+        TextField("Ana Martin", text: $name)
+            .frame(width: width)
+        Text("Email")
+        TextField("ana@example.com", text: $email)
+            .frame(width: width)
+        Text("Password")
+        SecureField("At least 8 characters", text: $password)
+            .frame(width: width)
+        Text(message)
+            .font(.headline)
+        HStack(spacing: 12) {
+            Button("Clear") {
+                name = ""
+                email = ""
+                password = ""
+                message = "Form cleared."
+            }
+            .keyboardShortcut(.escape, modifiers: [])
+            Button("Submit") {
+                if name == "" {
+                    message = "The name is missing."
+                } else {
+                    message = "Welcome, \(name) (\(email))!"
+                }
+            }
+        }
+        Text("Tab: next field · Enter: submit · Escape: clear")
+            .font(.caption)
+    }
+    .onSubmit {
+        if name == "" {
+            message = "The name is missing."
+        } else {
+            message = "Welcome, \(name) (\(email))!"
+        }
+    }
+    .padding(24)
+}

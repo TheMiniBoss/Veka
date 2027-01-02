@@ -3,10 +3,10 @@ title: Trouver une API Rust
 summary: Repérez les points d'entrée pour les vues, le rendu, l'état et les fenêtres.
 order: 20
 ---
-Depuis le dépôt, commencez par le compteur sans fenêtre. Il construit une `Surface`, lui transmet trois clics et affiche les textes calculés, dont `Clics : 3`.
+Depuis le dépôt, commencez par le compteur sans fenêtre. Il construit une `Surface`, lui transmet trois clics et affiche les textes calculés, dont `Clicks: 3`.
 
 ```sh
-cargo run --example compteur_sans_fenetre
+cargo run --example headless_counter
 ```
 
 Ce mode sert à tester l'interface et ses événements. Pour une fenêtre native, utilisez `App` comme dans [Votre première fenêtre](@/docs/start/first-window.md).

@@ -52,7 +52,7 @@ Il faut :
 ```sh
 git clone https://github.com/TheMiniBoss/Veka.git
 cd Veka
-cargo run --example compteur
+cargo run --example counter
 ```
 
 Une fenêtre s'ouvre : suite dans [Votre première fenêtre](@/docs/start/first-window.md).

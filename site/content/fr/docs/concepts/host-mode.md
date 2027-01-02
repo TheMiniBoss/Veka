@@ -6,10 +6,10 @@ order: 40
 Essayez le mode hôte avec l'exemple Rust du dépôt. Un programme dessine une scène, puis compose un panneau Veka par-dessus. L'exemple tourne sans fenêtre avec un GPU matériel ou logiciel.
 
 ```sh
-cargo run --example hote
+cargo run --example host
 ```
 
-La commande affiche le chemin de l'image `hote.ppm`. Elle simule un clic sur le panneau et un sur la scène. La ligne de résultat doit indiquer `panel clicks: 1` et `game clicks: 1`.
+La commande affiche le chemin de l'image `host.ppm`. Elle simule un clic sur le panneau et un sur la scène. La ligne de résultat doit indiquer `panel clicks: 1` et `game clicks: 1`.
 
 ## Choisissez qui possède la fenêtre
 

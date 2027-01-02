@@ -1,0 +1,102 @@
+// Fireworks written only in .vk, after a SwiftUI `Fireworks` (TimelineView + Canvas): a rocket rises with
+// its trail, bursts (a flash, then a spray of sparks that opens, falls a little, twinkles and goes out),
+// and starts again. Nothing but a clock (`@Clock`), maths and views.
+// `cargo run --example vk -- fireworks`
+
+// The randomness of the SwiftUI model: fract(sin(x × 12.9898) × 43758.5453), always the same for x.
+func chance(x: Float) -> Float {
+    let v = sin(x * 12.9898) * 43758.5453
+    v - Float(floor(v))
+}
+
+func rise(p: Float) -> Float {
+    1 - (1 - p) * (1 - p)
+}
+
+view FireworksShow {
+    @Param var colors = [.green, .purple, .indigo, .red, .pink, .yellow, .Cyan, .white]
+    @Param var bursts: Int = 6
+    @Param var sparks: Int = 180
+    @Param var size: Float = 1
+    @Param var extent: Float = 0.8
+    @Param var rocket: Float = 1
+    @Param var burst: Float = 2
+    @Param var width: Float = 560
+    @Param var height: Float = 100
+    @Clock var t
+
+    ZStack {
+        ForEach(0..<bursts) { i in
+            let cycle = t / (rocket + burst) + Float(i) * 0.37
+            let elapsed = (cycle - Float(floor(cycle))) * (rocket + burst)
+            let base = Float(i)
+            let n = len(colors)
+            let c1 = colors[min(n - 1, Int(chance(base + 1) * Float(n)))]
+            let c2 = colors[min(n - 1, Int(chance(base + 2) * Float(n)))]
+            // The point of the burst, from the center of the frame.
+            let x = chance(base + 3) * width - width / 2
+            let y = (0.1 + 0.8 * chance(base + 4)) * height - height / 2
+            if elapsed < rocket {
+                // The rocket: a white head and a gradient trail, from the bottom to the point.
+                let x0 = x + (chance(base + 5) - 0.5) * width * 0.3
+                let y0 = height / 2
+                let p = elapsed / rocket
+                let head = rise(p)
+                let tail = rise(max(0, p - 0.3))
+                let hx = x0 + (x - x0) * head
+                let hy = y0 + (y - y0) * head
+                let qx = x0 + (x - x0) * tail
+                let qy = y0 + (y - y0) * tail
+                Capsule()
+                    .fill(LinearGradient([.clear, c1], from: .leading, to: .trailing))
+                    .frame(max(0.1, sqrt((hx - qx) * (hx - qx) + (hy - qy) * (hy - qy))), 0.9 * size)
+                    .rotationEffect(atan2(hy - qy, hx - qx) * 180 / pi)
+                    .offset((hx + qx) / 2, (hy + qy) / 2)
+                Circle()
+                    .fill(.white)
+                    .frame(1.2 * size, 1.2 * size)
+                    .offset(hx, hy)
+            } else {
+                // The burst.
+                let p = (elapsed - rocket) / burst
+                let radius = height * extent * (0.4 + 0.3 * chance(base + 6)) * (1 - pow(1 - p, 4))
+                let fall = p * p * height * 0.07
+                if p < 0.15 {
+                    let r = height * 0.35 * extent
+                    Circle()
+                        .fill(RadialGradient([.white, .clear], r))
+                        .frame(2 * r, 2 * r)
+                        .opacity(1 - p / 0.15)
+                        .offset(x, y)
+                }
+                ForEach(0..<sparks) { k in
+                    let v = chance(base + Float(k) * 7.1)
+                    let angle = chance(base + Float(k) * 3.3) * 2 * pi
+                    let d = radius * pow(v, 0.3)
+                    let twinkle = 0.4 + 0.6 * abs(sin(t * (6 + 12 * v) + v * 40))
+                    Circle()
+                        .fill(k % 3 == 0 ? c2 : c1)
+                        .frame(2 * size, 2 * size)
+                        .offset(x + cos(angle) * d, y + sin(angle) * d + fall)
+                        .opacity((1 - p) * twinkle)
+                }
+            }
+        }
+    }
+    .frame(width, height)
+}
+
+// The card of the model: the fireworks on a rounded black background.
+view Fireworks {
+    ZStack {
+        RoundedRectangle(30)
+            .fill(.black)
+            .frame(560, 100)
+        // The edge: without it, the card melts into a dark window.
+        RoundedRectangle(30)
+            .stroke(.gray, lineWidth: 1)
+            .frame(560, 100)
+        FireworksShow(rocket: 1, burst: 2)
+    }
+    .padding(16)
+}
